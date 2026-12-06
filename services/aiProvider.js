@@ -194,6 +194,7 @@ export async function streamChat({
   supabaseClient,
   demoMode = false,
   messages,
+  routeId = "auto",
   systemPrompt = "",
   temperature = 0.7,
   maxTokens = 4096,
@@ -208,6 +209,7 @@ export async function streamChat({
   const response = await invokeProxy(supabaseClient, {
     action: "chat",
     messages: normalized,
+    routeId: /^[a-z0-9][a-z0-9_-]{0,47}$/.test(String(routeId)) ? String(routeId) : "auto",
     systemPrompt: String(systemPrompt ?? ""),
     temperature: Math.min(2, Math.max(0, Number(temperature) || 0)),
     maxTokens: Math.round(Math.min(32000, Math.max(1, Number(maxTokens) || 4096))),

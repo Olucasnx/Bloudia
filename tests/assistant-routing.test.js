@@ -11,6 +11,10 @@ test("the automatic assistant is ready when any Groq slot is configured", () => 
   assert.equal(isAssistantConfigured({ gemini: false, groq: { key_groq_4: true } }), true);
 });
 
+test("a configured server-owned custom endpoint enables the Bloudia assistant", () => {
+  assert.equal(isAssistantConfigured({ gemini: false, groq: {}, custom: { custom_qwen: true } }), true);
+});
+
 test("other provider secrets do not enable the Bloudia assistant", () => {
   assert.equal(isAssistantConfigured({ gemini: false, groq: {}, openai: true, anthropic: true }), false);
   assert.equal(isAssistantConfigured(null), false);

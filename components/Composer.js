@@ -1,6 +1,12 @@
 import { escapeHtml, icon, makeId } from "../utils/dom.js";
 
 const MAX_FILE_BYTES = 80 * 1024;
+const QUICK_PROMPTS = [
+  { label: "Explicar", prompt: "Explique um tema complexo em linguagem simples, com um exemplo." },
+  { label: "Escrever", prompt: "Ajude-me a escrever uma mensagem clara e natural sobre…" },
+  { label: "Planejar", prompt: "Transforme meu objetivo em um plano simples, passo a passo." },
+  { label: "Ideias", prompt: "Dê-me algumas ideias criativas para…" },
+];
 const TEXT_FILE_EXTENSIONS = new Set(["txt", "md", "markdown", "csv", "json", "log", "xml", "yaml", "yml", "ini", "js", "ts", "css", "html", "py", "java", "sql"]);
 
 function isTextFile(file) {
@@ -9,9 +15,9 @@ function isTextFile(file) {
 }
 
 export class Composer {
-  constructor(root, { onSubmit, onStop, onFileError }) {
+  constructor(root, { onSubmit, onPrompt, onStop, onFileError }) {
     this.root = root;
-    this.handlers = { onSubmit, onStop, onFileError };
+    this.handlers = { onSubmit, onPrompt, onStop, onFileError };
     this.attachments = [];
     this.isGenerating = false;
     this.canChat = false;
@@ -19,6 +25,10 @@ export class Composer {
     this.root.innerHTML = `
       <div class="composer-shell">
         <div class="composer-frame">
+          <div class="quick-prompt-row" role="group" aria-label="Sugestões de prompt">
+            <span class="quick-prompt-label">Tente</span>
+            ${QUICK_PROMPTS.map((item) => `<button class="quick-prompt-chip" type="button" data-action="quick-prompt" data-prompt="${escapeHtml(item.prompt)}">${escapeHtml(item.label)}</button>`).join("")}
+          </div>
           <form class="composer-card" id="composer-form" autocomplete="off">
             <div class="composer-attachments" id="composer-attachments" hidden></div>
             <label class="visually-hidden" for="message-input">Sua mensagem</label>
@@ -26,9 +36,9 @@ export class Composer {
             <div class="composer-toolbar">
               <input class="file-input-hidden" id="context-file-input" type="file" accept=".txt,.md,.markdown,.csv,.json,.log,.xml,.yaml,.yml,.ini,.js,.ts,.css,.html,.py,.java,.sql,text/*,application/json" multiple />
               <button class="composer-tool-button" type="button" data-action="attach-file" aria-label="Anexar arquivo de texto" title="Anexar contexto">${icon("paperclip", 18)}<span class="attach-label">Anexar</span></button>
-              <div class="composer-assistant" aria-label="O Bloudia escolhe a conexão automaticamente">
-                <span class="composer-assistant-mark">${icon("spark", 16)}</span>
-                <span class="composer-assistant-copy"><strong>Bloudia</strong><small>Assistente automático</small></span>
+              <div class="composer-assistant" id="composer-assistant" aria-label="Perfil do assistente">
+                <span class="composer-assistant-mark"><img src="./assets/app-icon.svg" alt="" width="24" height="24" /></span>
+                <span class="composer-assistant-copy"><strong id="composer-profile-name">Bloudia Auto</strong><small id="composer-profile-model">Gemini · Groq</small></span>
                 <span class="composer-assistant-status" id="composer-assistant-status">Conectando</span>
               </div>
               <button class="composer-submit" type="submit" id="composer-submit" aria-label="Enviar mensagem" title="Enviar mensagem">${icon("send", 18)}</button>
@@ -65,26 +75,41 @@ export class Composer {
     this.updateSubmitButton();
   }
 
-  setAssistantStatus({ assistantConfigured = false, proxyStatusReady = false, demoMode = false } = {}) {
-    this.canChat = Boolean(demoMode || (proxyStatusReady && assistantConfigured));
-    const isConfigured = proxyStatusReady && assistantConfigured && !demoMode;
+  setAssistantStatus({ assistantConfigured = false, proxyStatusReady = false, demoMode = false, selectedProfile } = {}) {
+    const profileAvailable = Boolean(selectedProfile?.available);
+    this.canChat = Boolean(demoMode || (proxyStatusReady && assistantConfigured && profileAvailable));
+    const isConfigured = proxyStatusReady && assistantConfigured && profileAvailable && !demoMode;
     this.assistantStatus.textContent = demoMode
       ? "Demonstração"
       : !proxyStatusReady
         ? "Conectando"
-        : assistantConfigured
-          ? "Configurado"
-          : "Indisponível";
+        : !assistantConfigured
+          ? "Indisponível"
+          : profileAvailable
+            ? "Pronto"
+            : "Configure a rota";
     this.assistantStatus.classList.toggle("is-configured", isConfigured);
+    const profileName = this.root.querySelector("#composer-profile-name");
+    const profileModel = this.root.querySelector("#composer-profile-model");
+    const assistant = this.root.querySelector("#composer-assistant");
+    const model = selectedProfile?.model;
+    if (profileName) profileName.textContent = selectedProfile?.name ?? "Bloudia Auto";
+    if (profileModel) profileModel.textContent = model
+      ? (model.id === "auto" ? model.endpointLabel : `${model.name} · ${model.endpointLabel}`)
+      : (demoMode ? "Exemplos locais" : "Gateway Bloudia");
+    if (assistant) assistant.setAttribute("aria-label", `Perfil ${selectedProfile?.name ?? "Bloudia Auto"}; ${model?.name ?? "Gateway Bloudia"}`);
+
     const hint = this.root.querySelector("#composer-hint");
     if (hint) {
       hint.textContent = demoMode
         ? "Demonstração local · Enter para enviar · Shift + Enter para nova linha"
         : !proxyStatusReady
           ? "Preparando seu assistente…"
-          : assistantConfigured
-            ? "Enter para enviar · Shift + Enter para nova linha"
-            : "O assistente está indisponível no momento. Tente novamente mais tarde.";
+          : !assistantConfigured
+            ? "O gateway está indisponível no momento. Tente novamente mais tarde."
+            : !profileAvailable
+              ? "Este perfil ainda não tem uma rota configurada. Escolha outro perfil nas configurações."
+              : "Enter para enviar · Shift + Enter para nova linha";
     }
     this.updateSubmitButton();
   }
@@ -182,6 +207,10 @@ export class Composer {
     if (!target) return;
     if (target.dataset.action === "attach-file") {
       this.fileInput.click();
+      return;
+    }
+    if (target.dataset.action === "quick-prompt") {
+      this.handlers.onPrompt?.(target.dataset.prompt ?? "");
       return;
     }
     if (target.dataset.action === "remove-attachment") {

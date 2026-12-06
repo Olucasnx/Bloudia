@@ -13,9 +13,18 @@ const DEFAULT_MODELS = {
 };
 const ALTERNATE_PROVIDER_STATUSES = new Set([400, 401, 403, 404, 408, 409, 422, 429, 500, 502, 503, 504]);
 
-type ProviderId = "gemini" | "groq";
+type ProviderId = "gemini" | "groq" | "openai-compatible";
 type ChatMessage = { role: "user" | "assistant"; content: string };
-type ProviderRoute = { provider: ProviderId; modelId: string; secretNames: string[] };
+type ProviderRoute = {
+  id: string;
+  name: string;
+  provider: ProviderId;
+  modelId: string;
+  endpointLabel: string;
+  secretNames: string[];
+  endpoint?: string;
+  maxTokensField?: "max_tokens" | "max_completion_tokens";
+};
 type ProviderFailure = { status: number; message: string };
 
 function jsonResponse(payload: unknown, status = 200): Response {
@@ -50,43 +59,146 @@ function getGroqSecretValue(secretName: string): string {
   return "";
 }
 
-function configuredProviders(): Record<string, boolean | Record<string, boolean>> {
-  const groq: Record<string, boolean> = {};
-  for (let index = 1; index <= GROQ_SLOT_COUNT; index += 1) {
-    groq[`key_groq_${index}`] = Boolean(getGroqSecretValue(`GROQ_API_KEY_${index}`));
-  }
-  return {
-    gemini: Boolean(Deno.env.get("GEMINI_API_KEY")?.trim()),
-    groq,
-  };
-}
-
 function safeModelId(name: string, fallback: string): string {
   const configured = Deno.env.get(name)?.trim() ?? "";
   return configured.length <= 160 && /^[A-Za-z0-9._/-]+$/.test(configured) ? configured : fallback;
 }
 
-function getProviderRoutes(): ProviderRoute[] {
-  const routes: ProviderRoute[] = [];
-  const geminiKey = Deno.env.get("GEMINI_API_KEY")?.trim();
-  if (geminiKey) {
-    routes.push({
-      provider: "gemini",
-      modelId: safeModelId("BLOUDIA_GEMINI_MODEL", DEFAULT_MODELS.gemini),
-      secretNames: ["GEMINI_API_KEY"],
-    });
-  }
+function safeRouteModelId(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const modelId = value.trim();
+  return modelId.length > 0 && modelId.length <= 160 && /^[A-Za-z0-9._/-]+$/.test(modelId) ? modelId : null;
+}
 
-  const groqSecretNames = getGroqSecretNamesStartingAt(getGroqStartSlot())
-    .filter((name) => Boolean(getGroqSecretValue(name)));
-  if (groqSecretNames.length > 0) {
+function readCustomRoutes(): ProviderRoute[] {
+  const raw = Deno.env.get("BLOUDIA_CUSTOM_ROUTES")?.trim() ?? "";
+  if (!raw || raw.length > 30000) return [];
+
+  let configured: unknown;
+  try {
+    configured = JSON.parse(raw);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(configured)) return [];
+
+  const reservedIds = new Set(["auto", "gemini", "groq"]);
+  const seenIds = new Set<string>();
+  const routes: ProviderRoute[] = [];
+  for (const candidate of configured.slice(0, 20)) {
+    if (!candidate || typeof candidate !== "object") continue;
+    const entry = candidate as Record<string, unknown>;
+    const id = typeof entry.id === "string" ? entry.id.trim() : "";
+    const name = typeof entry.name === "string" ? entry.name.trim().slice(0, 80) : "";
+    const modelId = safeRouteModelId(entry.modelId);
+    const apiKeyEnv = typeof entry.apiKeyEnv === "string" ? entry.apiKeyEnv.trim() : "";
+    if (!/^[a-z0-9][a-z0-9_-]{0,47}$/.test(id) || reservedIds.has(id) || seenIds.has(id)) continue;
+    if (!name || !modelId || !/^[A-Z][A-Z0-9_]{2,79}$/.test(apiKeyEnv)) continue;
+
+    let endpoint: URL;
+    try {
+      endpoint = new URL(String(entry.endpoint ?? ""));
+    } catch {
+      continue;
+    }
+    const hostname = endpoint.hostname.toLowerCase();
+    if (endpoint.protocol !== "https:" || endpoint.username || endpoint.password || endpoint.search || endpoint.hash) continue;
+    if (!hostname || hostname === "localhost" || hostname.endsWith(".localhost") || hostname.endsWith(".local")
+      || hostname.includes(":") || /^[0-9.]+$/.test(hostname) || /^0x[0-9a-f]+$/i.test(hostname)
+      || endpoint.href.length > 2048) continue;
+
+    const endpointLabel = typeof entry.endpointLabel === "string" && entry.endpointLabel.trim()
+      ? entry.endpointLabel.trim().slice(0, 80)
+      : hostname;
+    seenIds.add(id);
     routes.push({
-      provider: "groq",
-      modelId: safeModelId("BLOUDIA_GROQ_MODEL", DEFAULT_MODELS.groq),
-      secretNames: groqSecretNames,
+      id,
+      name,
+      provider: "openai-compatible",
+      modelId,
+      endpointLabel,
+      endpoint: endpoint.href,
+      maxTokensField: entry.maxTokensField === "max_completion_tokens" ? "max_completion_tokens" : "max_tokens",
+      secretNames: [apiKeyEnv],
     });
   }
   return routes;
+}
+
+function getDefinedProviderRoutes(): ProviderRoute[] {
+  const geminiModel = safeModelId("BLOUDIA_GEMINI_MODEL", DEFAULT_MODELS.gemini);
+  const groqModel = safeModelId("BLOUDIA_GROQ_MODEL", DEFAULT_MODELS.groq);
+  const groqSecretNames = getGroqSecretNamesStartingAt(getGroqStartSlot())
+    .filter((name) => Boolean(getGroqSecretValue(name)));
+  return [
+    {
+      id: "gemini",
+      name: geminiModel === DEFAULT_MODELS.gemini ? "Gemini 3.5 Flash-Lite" : `Gemini · ${geminiModel}`,
+      provider: "gemini",
+      modelId: geminiModel,
+      endpointLabel: "Bloudia · Google Gemini",
+      secretNames: ["GEMINI_API_KEY"],
+    },
+    {
+      id: "groq",
+      name: groqModel === DEFAULT_MODELS.groq ? "GPT-OSS 120B" : `Groq · ${groqModel}`,
+      provider: "groq",
+      modelId: groqModel,
+      endpointLabel: "Bloudia · Groq",
+      secretNames: groqSecretNames,
+    },
+    ...readCustomRoutes(),
+  ];
+}
+
+function routeIsConfigured(route: ProviderRoute): boolean {
+  return route.secretNames.some((secretName) => Boolean(
+    route.provider === "groq" ? getGroqSecretValue(secretName) : Deno.env.get(secretName)?.trim(),
+  ));
+}
+
+function getProviderRoutes(): ProviderRoute[] {
+  return getDefinedProviderRoutes().filter(routeIsConfigured);
+}
+
+function configuredProviders(): Record<string, boolean | Record<string, boolean>> {
+  const groq: Record<string, boolean> = {};
+  for (let index = 1; index <= GROQ_SLOT_COUNT; index += 1) {
+    groq[`key_groq_${index}`] = Boolean(getGroqSecretValue(`GROQ_API_KEY_${index}`));
+  }
+  const custom: Record<string, boolean> = {};
+  for (const route of readCustomRoutes()) {
+    custom[route.id] = routeIsConfigured(route);
+  }
+  return {
+    gemini: Boolean(Deno.env.get("GEMINI_API_KEY")?.trim()),
+    groq,
+    custom,
+  };
+}
+
+function getModelCatalog(): Array<Record<string, string | boolean>> {
+  const routes = getDefinedProviderRoutes();
+  return [
+    {
+      id: "auto",
+      name: "Bloudia Auto",
+      provider: "Bloudia",
+      modelId: "auto",
+      endpointId: "bloudia-api",
+      endpointLabel: "Gateway próprio",
+      configured: getProviderRoutes().length > 0,
+    },
+    ...routes.map((route) => ({
+      id: route.id,
+      name: route.name,
+      provider: route.provider === "openai-compatible" ? "API compatível" : (route.provider === "gemini" ? "Google Gemini" : "Groq"),
+      modelId: route.modelId,
+      endpointId: route.id,
+      endpointLabel: route.endpointLabel,
+      configured: routeIsConfigured(route),
+    })),
+  ];
 }
 
 function clampNumber(value: unknown, minimum: number, maximum: number, fallback: number): number {
@@ -147,10 +259,11 @@ async function readLimitedBody(request: Request, maximumBytes: number): Promise<
   return new TextDecoder().decode(body);
 }
 
-function endpointFor(provider: ProviderId, modelId: string, streaming: boolean): string {
-  if (provider === "groq") return "https://api.groq.com/openai/v1/chat/completions";
+function endpointFor(route: ProviderRoute, streaming: boolean): string {
+  if (route.endpoint) return route.endpoint;
+  if (route.provider === "groq") return "https://api.groq.com/openai/v1/chat/completions";
   const action = streaming ? "streamGenerateContent?alt=sse" : "generateContent";
-  return `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:${action}`;
+  return `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(route.modelId)}:${action}`;
 }
 
 function buildProviderRequest(
@@ -177,6 +290,9 @@ function buildProviderRequest(
     };
   } else {
     headers.Authorization = `Bearer ${apiKey}`;
+    const tokenLimitField = route.provider === "groq"
+      ? "max_completion_tokens"
+      : (route.maxTokensField ?? "max_tokens");
     body = {
       model: route.modelId,
       messages: [
@@ -184,13 +300,13 @@ function buildProviderRequest(
         ...messages,
       ],
       temperature,
-      max_completion_tokens: maxTokens,
+      [tokenLimitField]: maxTokens,
       stream: streaming,
     };
   }
 
   return {
-    endpoint: endpointFor(route.provider, route.modelId, streaming),
+    endpoint: endpointFor(route, streaming),
     init: { method: "POST", headers, body: JSON.stringify(body) },
   };
 }
@@ -279,16 +395,24 @@ Deno.serve(async (request: Request): Promise<Response> => {
     return jsonResponse({ error: { message: "O corpo da solicitação precisa ser JSON válido." } }, 400);
   }
 
-  if (input?.action === "status") return jsonResponse({ configured: configuredProviders() });
+  if (input?.action === "status") return jsonResponse({ configured: configuredProviders(), models: getModelCatalog() });
   if (input?.action !== "chat") return jsonResponse({ error: { message: "Ação inválida." } }, 400);
 
   const messages = validateMessages(input?.messages);
   if (!messages) return jsonResponse({ error: { message: "As mensagens estão vazias, grandes demais ou em formato inválido." } }, 400);
 
-  const routes = getProviderRoutes();
-  if (routes.length === 0) {
+  const configuredRoutes = getProviderRoutes();
+  if (configuredRoutes.length === 0) {
     return jsonResponse({ error: { message: "O assistente ainda não está configurado no servidor." } }, 503);
   }
+  const requestedRouteId = typeof input.routeId === "string" && /^[a-z0-9][a-z0-9_-]{0,47}$/.test(input.routeId)
+    ? input.routeId
+    : "auto";
+  const selectedRoute = requestedRouteId === "auto"
+    ? null
+    : configuredRoutes.find((route) => route.id === requestedRouteId) ?? null;
+  // Apenas IDs registrados no servidor podem selecionar uma rota. IDs inválidos ou antigos voltam ao failover automático.
+  const routes = selectedRoute ? [selectedRoute] : configuredRoutes;
 
   const systemPrompt = typeof input.systemPrompt === "string" ? input.systemPrompt.slice(0, 10000) : "";
   const temperature = clampNumber(input.temperature, 0, 2, 0.7);

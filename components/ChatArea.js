@@ -88,16 +88,17 @@ function renderWelcome(assistantConfigured, proxyStatusReady, demoMode) {
 }
 
 export class ChatArea {
-  constructor({ headerRoot, chatRoot, onToggleDrawer, onNewChat, onSuggestion, onCopyMessage, onCopyCode, onRegenerate, onStop, onOpenSettings, onEnterDemo, onExitDemo }) {
+  constructor({ headerRoot, chatRoot, onToggleDrawer, onNewChat, onSuggestion, onSelectProfile, onCopyMessage, onCopyCode, onRegenerate, onStop, onOpenSettings, onEnterDemo, onExitDemo }) {
     this.headerRoot = headerRoot;
     this.chatRoot = chatRoot;
-    this.handlers = { onToggleDrawer, onNewChat, onSuggestion, onCopyMessage, onCopyCode, onRegenerate, onStop, onOpenSettings, onEnterDemo, onExitDemo };
+    this.handlers = { onToggleDrawer, onNewChat, onSuggestion, onSelectProfile, onCopyMessage, onCopyCode, onRegenerate, onStop, onOpenSettings, onEnterDemo, onExitDemo };
 
     this.headerRoot.addEventListener("click", (event) => this.handleHeaderClick(event));
+    this.headerRoot.addEventListener("change", (event) => this.handleHeaderChange(event));
     this.chatRoot.addEventListener("click", (event) => this.handleChatClick(event));
   }
 
-  renderHeader({ assistantConfigured, proxyStatusReady, demoMode }) {
+  renderHeader({ assistantConfigured, proxyStatusReady, demoMode, profiles = [], selectedProfile }) {
     const status = demoMode
       ? "Demonstração"
       : !proxyStatusReady
@@ -106,14 +107,30 @@ export class ChatArea {
           ? "Assistente configurado"
           : "Indisponível";
     const statusClass = assistantConfigured && proxyStatusReady ? " is-configured" : "";
+    const activeProfileId = selectedProfile?.id ?? "profile-auto";
+    const profileOptions = profiles.map((profile) => {
+      const modelName = profile.model?.id === "auto"
+        ? (profile.model.endpointLabel ?? "Gateway próprio")
+        : (profile.model?.name ?? "Gateway Bloudia");
+      const selected = profile.id === activeProfileId;
+      const disabled = !profile.available && !selected;
+      return `<option value="${escapeHtml(profile.id)}"${selected ? " selected" : ""}${disabled ? " disabled" : ""}>${escapeHtml(profile.name)} · ${escapeHtml(modelName)}${profile.available ? "" : " · indisponível"}</option>`;
+    }).join("");
     this.headerRoot.innerHTML = `
       <div class="topbar">
         <button class="icon-button topbar-menu" type="button" data-action="toggle-drawer" aria-label="Abrir conversas">${icon("menu", 20)}</button>
         <div class="topbar-brand" aria-label="Bloudia">
-          <span class="topbar-brand-mark">${icon("spark", 18)}</span>
-          <span class="topbar-brand-copy"><strong>Bloudia</strong><small>Seu assistente pessoal</small></span>
+          <img class="topbar-brand-mark" src="./assets/app-icon.svg" alt="" width="38" height="38" />
+          <span class="topbar-brand-copy"><strong>Bloudia</strong><small>Seu espaço de ideias</small></span>
         </div>
-        <span class="topbar-status${statusClass}" role="status"><span class="topbar-status-dot"></span><span>${status}</span></span>
+        <label class="topbar-model-picker" aria-label="Perfil e modelo ativo">
+          ${icon("spark", 15)}
+          <span class="visually-hidden">Perfil e modelo</span>
+          <select data-action="select-profile" aria-label="Selecionar perfil de modelo">${profileOptions}</select>
+          ${icon("chevron", 14)}
+        </label>
+        <button class="icon-button topbar-settings" type="button" data-action="open-settings" aria-label="Configurar modelos e endpoints" title="Configurações do gateway">${icon("settings", 18)}</button>
+        <span class="topbar-status${statusClass}" role="status" aria-label="${escapeHtml(status)}"><span class="topbar-status-dot"></span><span>${status}</span></span>
         <span class="topbar-spacer"></span>
         <button class="button topbar-new-chat" type="button" data-action="new-chat" aria-label="Iniciar novo chat" title="Novo chat">${icon("plus", 17)}<span class="topbar-new-label">Nova conversa</span></button>
       </div>
@@ -170,6 +187,13 @@ export class ChatArea {
     if (!target) return;
     if (target.dataset.action === "toggle-drawer") this.handlers.onToggleDrawer?.();
     if (target.dataset.action === "new-chat") this.handlers.onNewChat?.();
+    if (target.dataset.action === "open-settings") this.handlers.onOpenSettings?.();
+  }
+
+  handleHeaderChange(event) {
+    if (event.target.dataset.action === "select-profile") {
+      this.handlers.onSelectProfile?.(event.target.value);
+    }
   }
 
   handleChatClick(event) {

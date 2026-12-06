@@ -1,27 +1,6 @@
 # Bloudia — assistente de IA integrado
 
-Aplicação mobile-first em JavaScript nativo, preparada para navegador, Android WebView e instalação como PWA. Qualquer pessoa pode criar uma conta Supabase; o proxy exige uma sessão JWT válida e mantém as chaves dos provedores exclusivamente no servidor.
-
-## Estrutura do projeto
-
-```text
-.
-├── index.html                  # ponto de entrada e metadados mobile
-├── app.js                       # estado da aplicação, eventos e persistência
-├── package.json                 # scripts locais, sem dependências de runtime
-├── manifest.webmanifest         # instalação como PWA
-├── service-worker.js            # cache do app shell offline
-├── supabase/
-│   ├── config.toml             # verify_jwt habilitado para a Edge Function
-│   └── functions/bloudia-ai/
-│       └── index.ts             # proxy autenticado e roteamento Gemini/Groq
-├── assets/                      # ícone do aplicativo
-├── styles/                      # temas dark/light e layout responsivo
-├── services/                    # Supabase, armazenamento e fluxo de conversa
-├── components/                  # autenticação, chat, histórico e preferências
-├── utils/                       # DOM seguro e renderização Markdown
-└── tests/                       # testes do proxy, cadastro e failover
-```
+Bloudia é um app de chat mobile-first, preparado para navegador, Android WebView e instalação como PWA. O app usa uma sessão autenticada do Supabase e uma Edge Function como gateway; chaves de provedores e URLs de endpoints ficam exclusivamente no servidor.
 
 ## Executar
 
@@ -31,37 +10,64 @@ Requer Python 3 para servir os módulos ES no navegador:
 npm start
 ```
 
-Abra `http://localhost:4173`. O cadastro é aberto: use **Criar conta**, confirme o e-mail e entre. **Continuar em modo demonstração** continua disponível para experimentar a interface sem chamar provedores. Os testes locais:
+Abra `http://localhost:4173`. O cadastro no Supabase é aberto; use **Criar conta**, confirme o e-mail e entre. **Continuar em modo demonstração** permite experimentar a interface sem chamar provedores. Para executar os testes locais:
 
 ```bash
 npm test
 ```
 
-O app shell pode ser instalado como PWA e aberto em Android WebView com uma origem HTTPS. O histórico permanece no dispositivo; chamadas aos provedores exigem internet.
+O shell do app pode ser instalado como PWA e aberto em Android WebView usando uma origem HTTPS. O histórico de conversas e os perfis ficam neste dispositivo; chamadas ao gateway precisam de internet.
 
-## Autenticação e publicação
+## Arquitetura e segurança
 
-O cadastro de e-mail está aberto no Supabase, mas a confirmação de e-mail continua habilitada. A Edge Function `bloudia-ai` mantém `verify_jwt=true`: qualquer pessoa pode criar uma conta e usar o proxy depois de confirmar e entrar. **Não é necessário configurar `BLOUDIA_ALLOWED_EMAILS`**; o proxy não usa lista privada de e-mails.
+O navegador autentica com o Supabase e chama apenas a Edge Function `bloudia-ai`, com `verify_jwt=true`. A função valida a presença do bearer token, limita o tamanho das solicitações e conserva as chaves no ambiente do servidor. O cliente envia mensagens, preferências de geração e um **ID de rota permitido**; ele não escolhe um URL, não fornece uma chave e não pode substituir o ID de modelo configurado no servidor.
 
-O app está publicado em `https://bloudia.vercel.app`. O `Site URL` do Supabase aponta para essa origem e a allowlist de redirects também aceita `http://localhost:4173` para desenvolvimento. O cadastro redireciona para a origem atual do app após a confirmação. A confirmação por e-mail permanece obrigatória; para uso público contínuo, configure um SMTP de envio confiável no Supabase.
+O cadastro de e-mail é aberto, com confirmação de e-mail habilitada. Não é necessário configurar `BLOUDIA_ALLOWED_EMAILS`: o proxy não usa uma lista privada de usuários. Configure limites e alertas nos provedores para controlar o consumo de um serviço com cadastro público.
 
-O chat oferece um único assistente, sem seletor de API ou modelo. O navegador envia apenas a conversa e as preferências; a Edge Function escolhe Gemini como rota principal e tenta Groq automaticamente se houver uma falha recuperável antes do início da resposta. Se só Groq estiver configurado, ele assume a rota. Depois que o streaming começa, a geração não é repetida em outro provedor.
+O app está publicado em `https://bloudia.vercel.app`; a interface desta branch deve ser publicada separadamente para chegar a essa origem. O `Site URL` do Supabase aponta para essa origem e a allowlist de redirects também aceita `http://localhost:4173`. Para uso público contínuo, configure um SMTP de envio confiável no Supabase.
 
-## Secrets e modelos do servidor
+## Gateway Bloudia e modelos
 
-Cadastre os valores das chaves diretamente em **Supabase → Edge Functions → Secrets** — nunca no chat, no navegador ou no repositório:
+“Ter uma API própria” pode significar ter o **gateway Bloudia**: um endpoint autenticado que recebe as conversas, aplica regras da aplicação e encaminha as solicitações a provedores LLM. Isso não exige treinar um modelo gigante do zero. O gateway Bloudia já preserva a validação da sessão, o streaming, o cancelamento e o failover entre provedores.
 
-- `GEMINI_API_KEY` para Gemini.
-- `GROQ_API_KEY_1` a `GROQ_API_KEY_10`, um secret por chave Groq. `GROQ_API_KEY` sem número continua aceito como alias legado do slot 1; `GROQ_API_KEY_1` tem prioridade se ambos existirem.
+Em **Configurações → Seu gateway. Suas rotas**, o app mostra os modelos e endpoints que o servidor registrou. É possível criar perfis locais com um nome, uma rota registrada, instruções, criatividade e limite de resposta. O seletor rápido de perfis fica no cabeçalho. Perfis e preferências não armazenam URLs ou segredos.
 
-A rotação de chaves Groq acontece **somente** em HTTP 429: o servidor começa em `BLOUDIA_GROQ_START_SLOT` (padrão `1`), percorre os slots configurados em ordem circular e tenta cada chave no máximo uma vez. Essa rotação é diferente do failover entre Gemini e Groq.
+O perfil **Bloudia Auto** conserva o failover: tenta Gemini e depois Groq quando há uma falha recuperável antes do início do streaming; se somente um estiver configurado, usa essa rota. Depois que o streaming começa, a resposta não é repetida em outro provedor. Um perfil fixo usa apenas a rota selecionada — e ainda passa pela Edge Function e pela sessão Supabase.
 
-Os IDs de modelo também são definidos no servidor. Os padrões são `gemini-3.5-flash-lite` e `openai/gpt-oss-120b`, modelos atualmente disponíveis nos respectivos endpoints. Se necessário, podem ser substituídos por `BLOUDIA_GEMINI_MODEL` e `BLOUDIA_GROQ_MODEL` nos secrets da Edge Function. Usuários não precisam fornecer chaves nem escolher provedores ou modelos.
+### Rotas existentes
 
-As chamadas consomem tokens. Como o cadastro é público, configure limites e alertas de uso nos provedores e monitore a cota.
+Defina estas secrets em **Supabase → Edge Functions → Secrets**:
 
-## Dados e segurança
+- `GEMINI_API_KEY` — habilita Gemini.
+- `GROQ_API_KEY_1` a `GROQ_API_KEY_10` — um secret por chave Groq. `GROQ_API_KEY` continua aceito como alias legado do slot 1; `GROQ_API_KEY_1` tem prioridade se ambos existirem.
+- `BLOUDIA_GEMINI_MODEL` e `BLOUDIA_GROQ_MODEL` — opcionais; substituem os IDs de modelo padrão `gemini-3.5-flash-lite` e `openai/gpt-oss-120b`.
 
-As chaves de provedor são lidas apenas pela Edge Function e nunca são enviadas pelo cliente. O navegador mantém a sessão Supabase em `sessionStorage`, as preferências em `localStorage` e o histórico de conversa neste dispositivo. A inicialização remove o catálogo local antigo, incluindo quaisquer valores de chaves que tenham sido salvos por versões anteriores.
+A rotação das chaves Groq acontece somente em HTTP 429: o servidor começa em `BLOUDIA_GROQ_START_SLOT` (padrão `1`), percorre os slots configurados em ordem circular e tenta cada chave no máximo uma vez. Essa rotação é diferente do failover automático entre Gemini e Groq.
 
-Anexos aceitos são arquivos de texto/código de até 80 KB cada, limitados a cinco por mensagem.
+### Registrar um endpoint OpenAI-compatible
+
+Endpoints adicionais são registrados **por um administrador no servidor**, em `BLOUDIA_CUSTOM_ROUTES`, uma secret JSON de até 20 rotas. Por exemplo:
+
+```json
+[
+  {
+    "id": "qwen-openrouter",
+    "name": "Qwen 3 via OpenRouter",
+    "modelId": "qwen/qwen3-32b",
+    "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+    "endpointLabel": "OpenRouter",
+    "apiKeyEnv": "OPENROUTER_API_KEY",
+    "maxTokensField": "max_tokens"
+  }
+]
+```
+
+Cadastre também a secret `OPENROUTER_API_KEY` no ambiente da Edge Function. O campo `apiKeyEnv` é somente o **nome** dessa secret; nunca coloque o valor da chave no JSON. `endpoint` precisa ser um URL HTTPS remoto sem usuário, senha, query string ou fragmento. Endereços locais e URLs com IP literal são rejeitados. `endpointLabel` é um rótulo seguro exibido nas configurações; o endereço completo permanece no servidor.
+
+Publique a versão atualizada de `bloudia-ai` e cadastre as secrets correspondentes; depois disso, o endpoint aparece na lista do app. O usuário pode criar um perfil com esse ID e escolher o modelo/endpoint registrado. O cliente não pode registrar um URL próprio nem mudar o endpoint de uma rota; isso evita expor credenciais e impede que uma solicitação do navegador vire acesso a um host arbitrário.
+
+## Experiência e dados
+
+A interface usa tema escuro como padrão, ações em lima (`#d7ff45`), alvos de toque grandes, safe areas e altura dinâmica para o teclado virtual. O compositor mantém sugestões rápidas, anexos de texto, streaming e botão explícito para interromper a geração. Respostas Markdown incluem blocos de código com rolagem horizontal e ação de copiar.
+
+A sessão Supabase permanece no armazenamento de sessão; preferências e perfis ficam em `localStorage`; conversas ficam neste dispositivo. A inicialização remove o catálogo local antigo de provedores, incluindo quaisquer valores de chaves que tenham sido salvos por versões anteriores. Anexos aceitos são arquivos de texto/código de até 80 KB cada, limitados a cinco por mensagem.

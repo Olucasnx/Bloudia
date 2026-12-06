@@ -1,12 +1,12 @@
 {
-  "name": "Bloudia — seu espaço de IA",
+  "name": "Bloudia — seu espaço de ideias",
   "short_name": "Bloudia",
-  "description": "Converse com seu assistente de IA em uma interface simples e privada.",
+  "description": "Converse com seu assistente de IA por um gateway seguro e perfis configuráveis.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#0c0d14",
-  "theme_color": "#0c0d14",
+  "background_color": "#080a07",
+  "theme_color": "#d7ff45",
   "orientation": "portrait",
   "icons": [
     {

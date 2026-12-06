@@ -4,5 +4,9 @@ export function isAssistantConfigured(configuredProviders) {
   const groqAvailable = groq && typeof groq === "object"
     ? Object.values(groq).some(Boolean)
     : Boolean(groq);
-  return Boolean(configuredProviders.gemini) || groqAvailable;
+  const custom = configuredProviders.custom;
+  const customAvailable = custom && typeof custom === "object"
+    ? Object.values(custom).some(Boolean)
+    : Boolean(custom);
+  return Boolean(configuredProviders.gemini) || groqAvailable || customAvailable;
 }

@@ -20,6 +20,7 @@ test("chat uses the authenticated proxy without sending a provider, model, or AP
 
   const response = await streamChat({
     model: { provider: "openai", modelId: "client-controlled-model", apiKey: "client-secret" },
+    routeId: "groq",
     supabaseClient,
     messages: [{ role: "user", content: "teste" }],
     onDelta: (delta) => { streamedText += delta; },
@@ -29,9 +30,30 @@ test("chat uses the authenticated proxy without sending a provider, model, or AP
   assert.equal(streamedText, response);
   assert.equal(requestPayload.action, "chat");
   assert.deepEqual(requestPayload.messages, [{ role: "user", content: "teste" }]);
+  assert.equal(requestPayload.routeId, "groq");
   assert.equal("provider" in requestPayload, false);
   assert.equal("model" in requestPayload, false);
+  assert.equal("modelId" in requestPayload, false);
+  assert.equal("endpoint" in requestPayload, false);
   assert.equal("apiKey" in requestPayload, false);
+});
+
+test("proxy normalizes an unsafe route value to automatic routing and never includes an endpoint", async () => {
+  let requestPayload;
+  await streamChat({
+    routeId: "https://attacker.example/api?key=secret",
+    supabaseClient: {
+      async invokeFunction(payload) {
+        requestPayload = payload;
+        return Response.json({ choices: [{ message: { content: "ok" } }] });
+      },
+    },
+    messages: [{ role: "user", content: "teste" }],
+  });
+
+  assert.equal(requestPayload.routeId, "auto");
+  assert.equal("endpoint" in requestPayload, false);
+  assert.equal(JSON.stringify(requestPayload).includes("attacker.example"), false);
 });
 
 test("non-stream JSON response supports Gemini's response shape", async () => {

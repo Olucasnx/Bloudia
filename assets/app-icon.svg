@@ -1,5 +1,33 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" role="img" aria-label="Bloudia">
-  <rect width="192" height="192" rx="48" fill="#0b0d0e"/>
-  <path d="M96 33c7.8 33.2 17.8 43.2 51 51-33.2 7.8-43.2 17.8-51 51-7.8-33.2-17.8-43.2-51-51 33.2-7.8 43.2-17.8 51-51Z" fill="#f4f5f6"/>
-  <circle cx="145" cy="141" r="10" fill="#a5a9ae"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">Bloudia — mascote</title>
+  <defs>
+    <linearGradient id="tile" x1="70" y1="35" x2="440" y2="474" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#e5ff70" />
+      <stop offset="1" stop-color="#c8f32d" />
+    </linearGradient>
+    <linearGradient id="face" x1="173" y1="96" x2="358" y2="421" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#1b2111" />
+      <stop offset="1" stop-color="#090c07" />
+    </linearGradient>
+    <filter id="drop" x="70" y="65" width="372" height="386" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="16" stdDeviation="13" flood-color="#101707" flood-opacity=".24" />
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="128" fill="url(#tile)" />
+  <circle cx="402" cy="110" r="34" fill="#f4ffbd" opacity=".42" />
+  <path d="m402 89 5.7 15.3L423 110l-15.3 5.7L402 131l-5.7-15.3L381 110l15.3-5.7L402 89Z" fill="#fff" opacity=".84" />
+  <circle cx="97" cy="358" r="9" fill="#f7ffc9" opacity=".8" />
+  <g filter="url(#drop)">
+    <path d="M106 235c-1-39 12-73 43-91l14-58c3-14 19-18 28-7l37 43c21-7 45-8 67-2l30-38c10-12 29-8 32 8l12 55c34 19 50 53 47 95l-7 91c-4 58-51 101-111 101h-78c-61 0-108-43-111-101l-3-96Z" fill="url(#face)" />
+    <path d="M149 177c19-13 43-21 66-22m87 1c24 1 45 9 63 23" fill="none" stroke="#303a22" stroke-linecap="round" stroke-width="8" opacity=".76" />
+    <ellipse cx="199" cy="235" rx="28" ry="39" fill="#f8fbeF" />
+    <ellipse cx="313" cy="235" rx="28" ry="39" fill="#f8fbef" />
+    <ellipse cx="207" cy="240" rx="11" ry="19" fill="#10150b" />
+    <ellipse cx="321" cy="240" rx="11" ry="19" fill="#10150b" />
+    <circle cx="211" cy="232" r="4" fill="#fff" />
+    <circle cx="325" cy="232" r="4" fill="#fff" />
+    <path d="m245 287 11-7 11 7-11 9-11-9Z" fill="#d7ff45" />
+    <path d="M224 316c8 13 19 20 32 20s24-7 32-20" fill="none" stroke="#f8fbef" stroke-linecap="round" stroke-width="9" />
+    <path d="M158 293c8 5 16 5 23 0m150 0c7 5 15 5 23 0" fill="none" stroke="#525d36" stroke-linecap="round" stroke-width="7" />
+  </g>
 </svg>

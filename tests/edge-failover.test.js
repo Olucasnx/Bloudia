@@ -98,6 +98,8 @@ test("server selects Groq and its model even when the client submits a forged pr
     assert.equal(keyFromRequest(endpoint, init), groqKey(3));
     return Response.json({ choices: [{ message: { content: "server route" } }] });
   }, makeRequest({
+    routeId: "client-selected-route",
+    endpoint: "https://client-forged.example/chat/completions",
     model: { provider: "openai", modelId: "client-selected-model", apiKeyRef: "key_openai" },
   }));
 
@@ -108,6 +110,122 @@ test("server selects Groq and its model even when the client submits a forged pr
   assert.equal(upstreamBody.max_tokens, undefined);
   assert.equal(JSON.stringify(upstreamBody).includes("client-selected-model"), false);
   assert.equal(JSON.stringify(upstreamBody).includes("test-groq-key"), false);
+});
+
+test("a valid profile route selects its registered server model, never a client model or endpoint", async () => {
+  const previousGeminiKey = secrets.get("GEMINI_API_KEY");
+  const previousGeminiModel = secrets.get("BLOUDIA_GEMINI_MODEL");
+  secrets.set("GEMINI_API_KEY", "test-gemini-key");
+  secrets.set("BLOUDIA_GEMINI_MODEL", "server-gemini-profile-model");
+  const attemptedEndpoints = [];
+
+  try {
+    const response = await invokeWithFetch(async (endpoint, init) => {
+      attemptedEndpoints.push(String(endpoint));
+      assert.equal(init.headers["x-goog-api-key"], "test-gemini-key");
+      assert.equal(JSON.stringify(JSON.parse(init.body)).includes("client-forged"), false);
+      return Response.json({ candidates: [{ content: { parts: [{ text: "registered route" }] } }] });
+    }, makeRequest({
+      routeId: "gemini",
+      model: { provider: "openai", modelId: "client-forged-model" },
+      endpoint: "https://client-forged.example/chat/completions",
+    }));
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(attemptedEndpoints, ["https://generativelanguage.googleapis.com/v1beta/models/server-gemini-profile-model:streamGenerateContent?alt=sse"]);
+    assert.equal((await response.json()).candidates[0].content.parts[0].text, "registered route");
+  } finally {
+    if (previousGeminiKey === undefined) secrets.delete("GEMINI_API_KEY");
+    else secrets.set("GEMINI_API_KEY", previousGeminiKey);
+    if (previousGeminiModel === undefined) secrets.delete("BLOUDIA_GEMINI_MODEL");
+    else secrets.set("BLOUDIA_GEMINI_MODEL", previousGeminiModel);
+  }
+});
+
+test("registered OpenAI-compatible endpoints are server-only and selected by route ID", async () => {
+  const routeConfigName = "BLOUDIA_CUSTOM_ROUTES";
+  const keyName = "QWEN_API_KEY";
+  const previousRouteConfig = secrets.get(routeConfigName);
+  const previousKey = secrets.get(keyName);
+  const secret = "test-qwen-secret-value";
+  secrets.set(routeConfigName, JSON.stringify([
+    {
+      id: "custom-qwen",
+      name: "Qwen 3",
+      modelId: "qwen/qwen3-32b",
+      endpoint: "https://api.example.test/v1/chat/completions",
+      endpointLabel: "Qwen gateway",
+      apiKeyEnv: keyName,
+    },
+    {
+      id: "custom-completion",
+      name: "Completion endpoint",
+      modelId: "openai/gpt-oss-120b",
+      endpoint: "https://chat.example.test/v1/chat/completions",
+      endpointLabel: "Completion gateway",
+      apiKeyEnv: keyName,
+      maxTokensField: "max_completion_tokens",
+    },
+    {
+      id: "unsafe-local",
+      name: "Local server",
+      modelId: "qwen-local",
+      endpoint: "http://127.0.0.1:8080/v1/chat/completions",
+      apiKeyEnv: keyName,
+    },
+  ]));
+  secrets.set(keyName, secret);
+
+  try {
+    const statusResponse = await handler(makeAuthorizedRequest({ action: "status" }));
+    const status = await statusResponse.json();
+    const customModel = status.models.find((model) => model.id === "custom-qwen");
+    assert.equal(status.configured.custom["custom-qwen"], true);
+    assert.equal(customModel.name, "Qwen 3");
+    assert.equal(customModel.endpointLabel, "Qwen gateway");
+    assert.equal(status.models.some((model) => model.id === "unsafe-local"), false);
+    assert.equal(JSON.stringify(status).includes(secret), false);
+    assert.equal(JSON.stringify(status).includes("api.example.test"), false);
+    assert.equal(JSON.stringify(status).includes(keyName), false);
+
+    let selectedEndpoint = "";
+    let upstreamBody;
+    const response = await invokeWithFetch(async (endpoint, init) => {
+      selectedEndpoint = String(endpoint);
+      assert.equal(init.headers.Authorization, `Bearer ${secret}`);
+      upstreamBody = JSON.parse(init.body);
+      return Response.json({ choices: [{ message: { content: "custom gateway route" } }] });
+    }, makeRequest({
+      routeId: "custom-qwen",
+      model: { provider: "openai", modelId: "client-model" },
+      modelId: "client-model",
+      endpoint: "https://client-forged.example/v1/chat/completions",
+      maxTokens: 2048,
+    }));
+
+    assert.equal(response.status, 200);
+    assert.equal(selectedEndpoint, "https://api.example.test/v1/chat/completions");
+    assert.equal(upstreamBody.model, "qwen/qwen3-32b");
+    assert.equal(upstreamBody.max_tokens, 2048);
+    assert.equal(upstreamBody.max_completion_tokens, undefined);
+    assert.equal(JSON.stringify(upstreamBody).includes(secret), false);
+    assert.equal((await response.json()).choices[0].message.content, "custom gateway route");
+
+    let completionBody;
+    const completionResponse = await invokeWithFetch(async (endpoint, init) => {
+      assert.equal(String(endpoint), "https://chat.example.test/v1/chat/completions");
+      completionBody = JSON.parse(init.body);
+      return Response.json({ choices: [{ message: { content: "completion limit field" } }] });
+    }, makeRequest({ routeId: "custom-completion", maxTokens: 1024 }));
+    assert.equal(completionResponse.status, 200);
+    assert.equal(completionBody.max_completion_tokens, 1024);
+    assert.equal(completionBody.max_tokens, undefined);
+  } finally {
+    if (previousRouteConfig === undefined) secrets.delete(routeConfigName);
+    else secrets.set(routeConfigName, previousRouteConfig);
+    if (previousKey === undefined) secrets.delete(keyName);
+    else secrets.set(keyName, previousKey);
+  }
 });
 
 test("Gemini uses the stable free-tier model by default when no server override is set", async () => {
