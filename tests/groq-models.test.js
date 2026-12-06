@@ -8,6 +8,7 @@ import {
   MODEL_PROVIDERS,
   getGroqModel,
   getModel,
+  getProvider,
   getSelectableModels,
   groupModelsByProvider,
   isGroqModelId,
@@ -24,6 +25,8 @@ const SERVER_ALLOWED_MODEL_IDS = [
 
 test("the local catalog mirrors the Edge Function allowlist and keeps Gemini hidden until server support exists", () => {
   assert.deepEqual(MODEL_PROVIDERS.map(({ id }) => id), ["groq", "gemini"]);
+  assert.equal(getProvider("groq").logo, "./assets/provider-logos/groq.svg");
+  assert.equal(getProvider("gemini").logo, "./assets/provider-logos/gemini.svg");
   assert.deepEqual(GROQ_MODELS.map(({ id }) => id), SERVER_ALLOWED_MODEL_IDS);
   assert.deepEqual(LOCAL_MODELS.map(({ id }) => id), SERVER_ALLOWED_MODEL_IDS);
   assert.deepEqual(GEMINI_MODELS, []);

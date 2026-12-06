@@ -1,4 +1,4 @@
-import { DEFAULT_MODEL_ID, LOCAL_MODELS, getModel, getSelectableModels, groupModelsByProvider, normalizeModelId } from "../services/groqModels.js";
+import { DEFAULT_MODEL_ID, LOCAL_MODELS, getModel, getProvider, getSelectableModels, groupModelsByProvider, normalizeModelId } from "../services/groqModels.js";
 import { shouldDisableModelPicker } from "../services/assistantStatus.js";
 import { escapeHtml, icon, makeId } from "../utils/dom.js";
 
@@ -35,6 +35,7 @@ export class Composer {
               <input class="file-input-hidden" id="context-file-input" type="file" accept=".txt,.md,.markdown,.csv,.json,.log,.xml,.yaml,.yml,.ini,.js,.ts,.css,.html,.py,.java,.sql,text/*,application/json" multiple />
               <button class="composer-tool-button" type="button" data-action="attach-file" aria-label="Anexar arquivo de texto" title="Anexar arquivo">${icon("paperclip", 18)}<span class="attach-label">Anexar</span></button>
               <button class="composer-model-selector" type="button" data-action="open-model-picker" id="composer-model-selector" aria-haspopup="dialog" aria-expanded="false" aria-controls="model-picker-overlay">
+                <img class="composer-model-provider-icon" id="composer-model-provider-icon" src="${escapeHtml(getProvider(getModel(this.selectedModelId).provider).logo)}" alt="" width="16" height="16" />
                 <span class="composer-model-label" id="composer-model-label">${escapeHtml(getModel(this.selectedModelId).label)}</span>
                 ${icon("chevron", 14, "composer-model-chevron")}
               </button>
@@ -67,6 +68,7 @@ export class Composer {
     this.attachmentsRoot = this.root.querySelector("#composer-attachments");
     this.assistantStatus = this.root.querySelector("#composer-assistant-status");
     this.modelSelector = this.root.querySelector("#composer-model-selector");
+    this.modelProviderIcon = this.root.querySelector("#composer-model-provider-icon");
     this.modelLabel = this.root.querySelector("#composer-model-label");
     this.modelPicker = this.root.querySelector("#model-picker-overlay");
     this.modelOptions = this.root.querySelector("#model-picker-options");
@@ -151,9 +153,15 @@ export class Composer {
 
   updateModelLabel() {
     const model = this.availableModels.find(({ id }) => id === this.selectedModelId) ?? getModel(this.selectedModelId);
+    const provider = getProvider(model.provider);
     const label = this.demoMode ? "Modo demo" : model.label;
+    this.modelProviderIcon.hidden = this.demoMode;
+    this.modelProviderIcon.setAttribute("src", provider.logo);
+    this.modelProviderIcon.dataset.provider = provider.id;
     this.modelLabel.textContent = label;
-    this.modelSelector.setAttribute("aria-label", this.demoMode ? "Seletor de modelos indisponível na demonstração" : `Modelo atual: ${label}. Alterar modelo`);
+    this.modelSelector.setAttribute("aria-label", this.demoMode
+      ? "Seletor de modelos indisponível na demonstração"
+      : `Modelo atual: ${label} (${provider.label}). Alterar modelo`);
   }
 
   updateModelSelectorState() {
@@ -174,7 +182,10 @@ export class Composer {
     }
     this.modelOptions.innerHTML = groupModelsByProvider(this.availableModels).map((provider) => `
       <section class="model-picker-provider-group" aria-label="${escapeHtml(provider.label)}">
-        <h3 class="model-picker-provider-title">${escapeHtml(provider.label)}</h3>
+        <h3 class="model-picker-provider-title">
+          <img class="model-picker-provider-logo" src="${escapeHtml(provider.logo)}" alt="" width="18" height="18" />
+          <span>${escapeHtml(provider.label)}</span>
+        </h3>
         <div class="model-picker-provider-options">
           ${provider.models.map((model) => `
             <button class="model-picker-option${model.id === this.selectedModelId ? " is-selected" : ""}" type="button" data-action="select-model" data-model-id="${escapeHtml(model.id)}" aria-pressed="${model.id === this.selectedModelId}">

@@ -25,8 +25,18 @@ export const GROQ_MODELS = Object.freeze([
 export const GEMINI_MODELS = Object.freeze([]);
 
 export const MODEL_PROVIDERS = Object.freeze([
-  Object.freeze({ id: "groq", label: "Groq", models: GROQ_MODELS }),
-  Object.freeze({ id: "gemini", label: "Gemini", models: GEMINI_MODELS }),
+  Object.freeze({
+    id: "groq",
+    label: "Groq",
+    logo: "./assets/provider-logos/groq.svg",
+    models: GROQ_MODELS,
+  }),
+  Object.freeze({
+    id: "gemini",
+    label: "Gemini",
+    logo: "./assets/provider-logos/gemini.svg",
+    models: GEMINI_MODELS,
+  }),
 ]);
 
 export const LOCAL_MODELS = Object.freeze(MODEL_PROVIDERS.flatMap(({ models }) => models));
@@ -53,6 +63,10 @@ export function normalizeGroqModelId(modelId) {
 
 export function getModel(modelId) {
   return MODELS_BY_ID.get(modelId) ?? MODELS_BY_ID.get(DEFAULT_MODEL_ID);
+}
+
+export function getProvider(providerId) {
+  return MODEL_PROVIDERS.find(({ id }) => id === providerId) ?? MODEL_PROVIDERS[0];
 }
 
 export function getGroqModel(modelId) {

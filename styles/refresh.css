@@ -599,6 +599,18 @@ h4,
   cursor: default;
 }
 
+.composer-model-provider-icon {
+  display: block;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  object-fit: contain;
+}
+
+.composer-model-provider-icon[hidden] {
+  display: none;
+}
+
 .composer-model-label {
   min-width: 0;
   overflow: hidden;
@@ -773,12 +785,23 @@ h4,
 }
 
 .model-picker-provider-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
   margin: 0 2px 1px;
   color: var(--muted);
   font-size: 10px;
   font-weight: 680;
   letter-spacing: .06em;
   text-transform: uppercase;
+}
+
+.model-picker-provider-logo {
+  display: block;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  object-fit: contain;
 }
 
 .model-picker-option {
