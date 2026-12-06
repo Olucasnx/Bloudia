@@ -80,14 +80,14 @@ export class Composer {
     this.canChat = Boolean(demoMode || (proxyStatusReady && assistantConfigured && profileAvailable));
     const isConfigured = proxyStatusReady && assistantConfigured && profileAvailable && !demoMode;
     this.assistantStatus.textContent = demoMode
-      ? "Demonstração"
+      ? "Demo"
       : !proxyStatusReady
         ? "Conectando"
         : !assistantConfigured
           ? "Indisponível"
           : profileAvailable
             ? "Pronto"
-            : "Configure a rota";
+            : "Sem rota";
     this.assistantStatus.classList.toggle("is-configured", isConfigured);
     const profileName = this.root.querySelector("#composer-profile-name");
     const profileModel = this.root.querySelector("#composer-profile-model");
@@ -102,14 +102,14 @@ export class Composer {
     const hint = this.root.querySelector("#composer-hint");
     if (hint) {
       hint.textContent = demoMode
-        ? "Demonstração local · Enter para enviar · Shift + Enter para nova linha"
+        ? "Demonstração local."
         : !proxyStatusReady
-          ? "Preparando seu assistente…"
+          ? "Conectando…"
           : !assistantConfigured
-            ? "O gateway está indisponível no momento. Tente novamente mais tarde."
+            ? "Assistente indisponível."
             : !profileAvailable
-              ? "Este perfil ainda não tem uma rota configurada. Escolha outro perfil nas configurações."
-              : "Enter para enviar · Shift + Enter para nova linha";
+              ? "Escolha um modelo disponível."
+              : "Enter envia · Shift + Enter quebra linha";
     }
     this.updateSubmitButton();
   }

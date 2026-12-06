@@ -58,18 +58,18 @@ export class AuthScreen {
           <div class="auth-brand"><span class="auth-brand-mark"><img src="./assets/app-icon.svg" alt="" width="38" height="38" /></span><span><strong>Bloudia</strong><small>seu espaço de ideias</small></span></div>
           <p class="auth-eyebrow">Seu espaço de IA</p>
           <h1 class="auth-title">${isSignup ? "Crie sua conta" : "Entre no Bloudia"}</h1>
-          <p class="auth-copy">${isSignup ? "O cadastro é aberto. Crie sua conta para começar a conversar." : "Entre com sua conta ou crie uma gratuitamente para acessar o chat."}</p>
+          <p class="auth-copy">${isSignup ? "Crie sua conta e comece." : "Acesse seu espaço de ideias."}</p>
           ${feedback}
           <form class="auth-form" data-auth-form>
             <label class="auth-field"><span>E-mail</span><input name="email" type="email" autocomplete="email" inputmode="email" required maxlength="254" placeholder="voce@exemplo.com" /></label>
-            <label class="auth-field"><span>Senha</span><input name="password" type="password" autocomplete="${isSignup ? "new-password" : "current-password"}" required minlength="6" maxlength="128" placeholder="${isSignup ? "Crie uma senha com pelo menos 6 caracteres" : "Sua senha"}" /></label>
+            <label class="auth-field"><span>Senha</span><input name="password" type="password" autocomplete="${isSignup ? "new-password" : "current-password"}" required minlength="6" maxlength="128" placeholder="${isSignup ? "Senha com ao menos 6 caracteres" : "Sua senha"}" /></label>
             <button class="button button-primary auth-submit" type="submit"${this.pending ? " disabled" : ""}>${this.pending ? "Aguarde…" : isSignup ? "Criar conta" : "Entrar"}</button>
           </form>
           <div class="auth-switch-row"><span>${isSignup ? "Já tem uma conta?" : "Primeira vez aqui?"}</span><button type="button" data-auth-mode="${isSignup ? "signin" : "signup"}"${this.pending ? " disabled" : ""}>${isSignup ? "Entrar" : "Criar conta"}</button></div>
           <div class="auth-divider"><span>ou</span></div>
-          <button class="button auth-demo-button" type="button" data-auth-demo${this.pending ? " disabled" : ""}>Continuar em modo demonstração</button>
-          <p class="auth-demo-copy">A demonstração é local e não envia mensagens aos provedores.</p>
-          <p class="auth-security-note">O acesso ao proxy exige uma sessão válida. As chaves dos provedores permanecem no servidor.${isSignup ? " Você precisará confirmar seu e-mail para ativar a conta." : ""}</p>
+          <button class="button auth-demo-button" type="button" data-auth-demo${this.pending ? " disabled" : ""}>Usar demonstração</button>
+          <p class="auth-demo-copy">Uso local. Sem chamadas de IA.</p>
+          <p class="auth-security-note">Chaves protegidas no servidor.${isSignup ? " Confirme seu e-mail para ativar a conta." : ""}</p>
         </div>
       </section>
     `;

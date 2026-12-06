@@ -23,7 +23,7 @@ export class Sidebar {
         <div class="sidebar-header">
           <a class="brand-lockup" href="./" aria-label="Bloudia, início" data-action="home">
             <span class="brand-mark"><img src="./assets/app-icon.svg" alt="" width="36" height="36" /></span>
-            <span><span class="brand-name">Bloudia</span><span class="brand-caption">SEU ASSISTENTE</span></span>
+            <span class="brand-name">Bloudia</span>
           </a>
           <button class="icon-button sidebar-close" type="button" data-action="close-drawer" aria-label="Fechar conversas">${icon("close", 19)}</button>
         </div>
@@ -40,7 +40,7 @@ export class Sidebar {
           <button class="sidebar-settings" type="button" data-action="open-settings">
             ${icon("settings", 18)}<span class="sidebar-settings-label">Configurações</span>${icon("chevron", 16)}
           </button>
-          <div class="local-note"><span class="local-note-dot"></span><span>Histórico salvo neste dispositivo</span></div>
+          <div class="local-note"><span class="local-note-dot"></span><span>Salvo neste dispositivo</span></div>
           <div class="sidebar-account" id="sidebar-account" hidden>
             <span class="sidebar-account-email" id="sidebar-account-email"></span>
             <button class="sidebar-signout" type="button" data-action="sign-out" aria-label="Sair da conta">Sair</button>

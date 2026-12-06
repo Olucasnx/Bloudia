@@ -53,8 +53,8 @@ export class SettingsModal {
   renderRouteOptions(selectedRouteId) {
     return this.modelCatalog.map((model) => {
       const selected = model.id === selectedRouteId;
-      const routeState = model.configured ? "disponível" : "aguardando configuração no servidor";
-      return `<option value="${escapeHtml(model.id)}"${selected ? " selected" : ""}>${escapeHtml(model.name)} · ${escapeHtml(model.endpointLabel)} · ${routeState}</option>`;
+      const routeState = model.configured ? "Ativo" : "Inativo";
+      return `<option value="${escapeHtml(model.id)}"${selected ? " selected" : ""}>${escapeHtml(model.name)} · ${routeState}</option>`;
     }).join("");
   }
 
@@ -69,12 +69,12 @@ export class SettingsModal {
   renderRouteCards() {
     return this.modelCatalog.map((model) => `
       <article class="settings-route-card${model.configured ? " is-configured" : ""}">
-        <span class="settings-route-mark">${icon(model.id === "auto" ? "spark" : "key", 16)}</span>
+        <span class="settings-route-dot" aria-hidden="true"></span>
         <span class="settings-route-info">
           <strong>${escapeHtml(model.name)}</strong>
           <small>${escapeHtml(model.provider || "Gateway Bloudia")} · ${escapeHtml(model.endpointLabel)}</small>
         </span>
-        <span class="settings-route-state">${model.configured ? "Disponível" : "No servidor"}</span>
+        <span class="settings-route-state">${model.configured ? "Ativo" : "Inativo"}</span>
       </article>
     `).join("");
   }
@@ -82,11 +82,9 @@ export class SettingsModal {
   renderProfileEditor(profile) {
     const isDefault = profile.id === DEFAULT_PROFILE_ID;
     const settings = this.draftSettings;
-    const route = this.modelCatalog.find((model) => model.id === profile.routeId);
     const systemPrompt = isDefault ? settings.systemPrompt : profile.systemPrompt;
     const temperature = isDefault ? settings.temperature : profile.temperature;
     const maxTokens = isDefault ? settings.maxTokens : profile.maxTokens;
-    const canDelete = !isDefault;
     const promptBinding = isDefault
       ? `data-setting="systemPrompt"`
       : `data-profile-field="systemPrompt" data-profile-id="${escapeHtml(profile.id)}"`;
@@ -98,43 +96,27 @@ export class SettingsModal {
       : `data-profile-field="maxTokens" data-profile-id="${escapeHtml(profile.id)}"`;
 
     return `
-      <div class="settings-profile-heading">
-        <div>
-          <span class="settings-field-label">Perfil selecionado</span>
-          <p class="settings-profile-summary">${escapeHtml(route?.name ?? "Bloudia Auto")} <span>·</span> ${escapeHtml(route?.endpointLabel ?? "Gateway próprio")}</p>
-        </div>
-        ${canDelete ? `<button class="button button-small button-danger-outline" type="button" data-action="delete-profile" data-id="${escapeHtml(profile.id)}">${icon("trash", 15)}<span>Excluir</span></button>` : ""}
-      </div>
+      ${!isDefault ? `<div class="settings-profile-heading"><button class="button button-small button-danger-outline" type="button" data-action="delete-profile" data-id="${escapeHtml(profile.id)}">${icon("trash", 15)}<span>Excluir perfil</span></button></div>` : ""}
       <div class="settings-profile-grid">
         <div class="settings-field">
-          <label for="profile-name">Nome do perfil</label>
+          <label for="profile-name">Nome</label>
           <input id="profile-name" type="text" maxlength="48" value="${escapeHtml(profile.name)}" data-profile-field="name" data-profile-id="${escapeHtml(profile.id)}" ${isDefault ? "disabled" : ""} />
-          <small>${isDefault ? "O perfil automático mantém o failover do gateway." : "Um nome curto para identificar quando você quer usar este modelo."}</small>
         </div>
         <div class="settings-field">
-          <label for="profile-route">Modelo e endpoint registrados</label>
+          <label for="profile-route">Modelo</label>
           <select id="profile-route" data-profile-field="routeId" data-profile-id="${escapeHtml(profile.id)}" ${isDefault ? "disabled" : ""}>${this.renderRouteOptions(profile.routeId)}</select>
-          <small>O navegador escolhe apenas uma rota cadastrada. A URL e as credenciais ficam no servidor.</small>
         </div>
         <div class="settings-field full-width">
-          <label for="profile-system-prompt">Instruções do perfil</label>
-          <textarea class="textarea-large" id="profile-system-prompt" maxlength="10000" ${promptBinding} placeholder="Ex.: Responda em português, com clareza e sem rodeios.">${escapeHtml(systemPrompt)}</textarea>
-          <small>${isDefault ? "Aplicadas ao perfil automático em todas as conversas." : "Instruções específicas deste perfil; em branco, usa as instruções gerais."}</small>
+          <label for="profile-system-prompt">Instruções</label>
+          <textarea class="textarea-large" id="profile-system-prompt" maxlength="10000" ${promptBinding} placeholder="Como o assistente deve responder?">${escapeHtml(systemPrompt)}</textarea>
         </div>
         <div class="settings-field full-width">
-          <label for="profile-temperature">Criatividade das respostas</label>
+          <label for="profile-temperature">Criatividade</label>
           <div class="settings-range-row"><input id="profile-temperature" type="range" min="0" max="2" step="0.1" value="${formatTemperature(temperature)}" ${temperatureBinding} /><output class="settings-range-value" id="profile-temperature-output">${formatTemperature(temperature)}</output></div>
-          <small>Menos criatividade deixa as respostas previsíveis; mais criatividade explora possibilidades.</small>
         </div>
         <div class="settings-field">
-          <label for="profile-max-tokens">Limite de resposta</label>
+          <label for="profile-max-tokens">Limite</label>
           <input id="profile-max-tokens" type="number" min="128" max="8192" step="128" value="${Number(maxTokens)}" ${maxTokensBinding} />
-          <small>Máximo de tokens que o gateway pode solicitar.</small>
-        </div>
-        <div class="settings-field settings-profile-model-note">
-          <span class="settings-field-label">Rota do gateway</span>
-          <span class="settings-model-id">${escapeHtml(route?.modelId ?? "Escolhida pelo servidor")}</span>
-          <small>${route?.configured ? "Pronta para uso" : "A rota será ativada quando o servidor receber as credenciais."}</small>
         </div>
       </div>
     `;
@@ -149,56 +131,51 @@ export class SettingsModal {
 
     this.root.innerHTML = `
       <div class="settings-overlay" hidden>
-        <section class="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title" aria-describedby="settings-subtitle">
+        <section class="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title">
           <header class="settings-header">
-            <div><h2 class="settings-heading" id="settings-title">Configurações</h2><p class="settings-subtitle" id="settings-subtitle">Modelos, gateway e identidade do seu chat.</p></div>
+            <h2 class="settings-heading" id="settings-title">Configurações</h2>
             <button class="icon-button close-button" type="button" data-action="close-settings" aria-label="Fechar configurações">${icon("close", 19)}</button>
           </header>
           <div class="settings-content" id="settings-content" role="region" aria-label="Configurações do Bloudia">
             <section class="settings-section" aria-labelledby="gateway-title">
               <div class="settings-section-intro">
-                <span class="settings-kicker">CAMADA DE IA</span>
-                <h3 class="settings-section-title" id="gateway-title">Seu gateway. Suas rotas.</h3>
-                <p class="settings-section-copy">O Bloudia já funciona como seu próprio gateway: sua sessão autenticada chega à Edge Function, que encaminha a conversa ao modelo configurado. Não é preciso treinar um modelo gigante do zero.</p>
+                <h3 class="settings-section-title" id="gateway-title">Modelos</h3>
+                <p class="settings-section-copy">Rotas disponíveis.</p>
               </div>
-              <div class="settings-route-list" aria-label="Modelos e endpoints registrados">${this.renderRouteCards()}</div>
-              <div class="settings-security-callout">${icon("lock", 17)}<span>Endpoints e chaves de provedores são configurados no servidor. Este app nunca pede nem armazena segredos de API.</span></div>
-              ${this.modelCatalogSupported ? "" : `<div class="settings-security-callout settings-gateway-update-note">${icon("info", 17)}<span>A conexão atual oferece o modo automático. Atualize a Edge Function para anunciar rotas individuais e liberar a seleção de modelos neste dispositivo.</span></div>`}
+              <div class="settings-route-list" aria-label="Modelos registrados">${this.renderRouteCards()}</div>
+              <p class="settings-security-callout">Chaves protegidas no servidor.</p>
+              ${this.modelCatalogSupported ? "" : `<p class="settings-security-callout settings-gateway-update-note">Atualize o gateway para ativar as rotas individuais.</p>`}
             </section>
 
             <section class="settings-section settings-profiles-section" aria-labelledby="profiles-title">
               <div class="settings-section-heading-row">
                 <div class="settings-section-intro">
-                  <span class="settings-kicker">PERFIS</span>
-                  <h3 class="settings-section-title" id="profiles-title">Escolha como conversar</h3>
-                  <p class="settings-section-copy">Cada perfil pode usar uma rota cadastrada e instruções próprias. O seletor rápido também fica no cabeçalho.</p>
+                  <h3 class="settings-section-title" id="profiles-title">Perfis</h3>
+                  <p class="settings-section-copy">Respostas no seu estilo.</p>
                 </div>
                 <button class="button button-small settings-add-profile" type="button" data-action="add-profile" ${canAddProfile ? "" : "disabled"}>${icon("plus", 15)}<span>Novo perfil</span></button>
               </div>
               <div class="settings-profile-picker">
-                <label class="settings-field-label" for="settings-profile-picker">Perfil ativo</label>
+                <label class="settings-field-label" for="settings-profile-picker">Perfil</label>
                 <select id="settings-profile-picker" data-setting="selectedProfileId">${this.renderProfileOptions()}</select>
               </div>
               <div class="settings-profile-editor" aria-live="polite">${this.renderProfileEditor(profile)}</div>
-              <p class="settings-small-note">O perfil automático mantém o failover Gemini → Groq antes de o streaming começar. Perfis de modelo fixo usam a rota escolhida e continuam passando pelo gateway autenticado.</p>
             </section>
 
             <section class="settings-section settings-appearance-section" aria-labelledby="appearance-title">
               <div class="settings-section-intro">
-                <span class="settings-kicker">APARÊNCIA</span>
-                <h3 class="settings-section-title" id="appearance-title">Do seu jeito</h3>
+                <h3 class="settings-section-title" id="appearance-title">Aparência</h3>
               </div>
               <div class="theme-options" role="group" aria-label="Tema do aplicativo">
-                <button class="theme-option${settings.theme === "dark" ? " is-selected" : ""}" type="button" data-action="theme-choice" data-theme="dark" aria-pressed="${settings.theme === "dark"}">${icon("moon", 18)}<span>Escuro</span></button>
-                <button class="theme-option${settings.theme === "light" ? " is-selected" : ""}" type="button" data-action="theme-choice" data-theme="light" aria-pressed="${settings.theme === "light"}">${icon("sun", 18)}<span>Claro</span></button>
+                <button class="theme-option${settings.theme === "dark" ? " is-selected" : ""}" type="button" data-action="theme-choice" data-theme="dark" aria-pressed="${settings.theme === "dark"}">Escuro</button>
+                <button class="theme-option${settings.theme === "light" ? " is-selected" : ""}" type="button" data-action="theme-choice" data-theme="light" aria-pressed="${settings.theme === "light"}">Claro</button>
               </div>
             </section>
           </div>
           <footer class="settings-footer">
-            <span class="settings-footer-note">Preferências e perfis salvos neste dispositivo.</span>
             <div class="settings-footer-actions">
               <button class="button button-small" type="button" data-action="cancel-settings">Cancelar</button>
-              <button class="button button-primary button-small" type="button" data-action="save-settings">${icon("check", 15)}Salvar alterações</button>
+              <button class="button button-primary button-small" type="button" data-action="save-settings">Salvar</button>
             </div>
           </footer>
         </section>

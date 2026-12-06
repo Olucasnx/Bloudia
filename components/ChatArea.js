@@ -2,10 +2,10 @@ import { escapeHtml, icon } from "../utils/dom.js";
 import { renderMarkdown } from "../utils/markdown.js";
 
 const SUGGESTIONS = [
-  { icon: "spark", label: "Aprender", text: "Explique um tema difícil de um jeito simples" },
-  { icon: "edit", label: "Escrever", text: "Ajude-me a começar ou revisar um texto" },
-  { icon: "clock", label: "Planejar", text: "Monte um plano prático para esta semana" },
-  { icon: "file", label: "Resolver", text: "Ajude-me a entender este código" },
+  { label: "Aprender", text: "Explique um tema difícil de um jeito simples" },
+  { label: "Escrever", text: "Ajude-me a começar ou revisar um texto" },
+  { label: "Planejar", text: "Monte um plano prático para esta semana" },
+  { label: "Resolver", text: "Ajude-me a entender este código" },
 ];
 
 function formatStatus(message) {
@@ -60,26 +60,24 @@ function renderAssistantMessage(message, chatId) {
 
 function renderWelcome(assistantConfigured, proxyStatusReady, demoMode) {
   const demoNotice = demoMode
-    ? `<div class="demo-notice">${icon("info", 16)}<span>Você está no modo de demonstração. As respostas são exemplos e não chamam a IA. <button type="button" data-action="exit-demo">Entrar na conta</button></span></div>`
+    ? `<div class="demo-notice"><span>Demonstração local · respostas de exemplo.</span><button type="button" data-action="exit-demo">Entrar</button></div>`
     : !proxyStatusReady
-      ? `<div class="demo-notice" role="status">${icon("info", 16)}<span>Preparando seu assistente…</span></div>`
+      ? `<div class="demo-notice" role="status">Preparando seu espaço…</div>`
       : !assistantConfigured
-        ? `<div class="demo-notice" role="status">${icon("info", 16)}<span>O assistente está temporariamente indisponível. Tente novamente mais tarde.</span></div>`
+        ? `<div class="demo-notice" role="status">Assistente indisponível.</div>`
         : "";
 
   return `
     <section class="welcome-panel" aria-label="Boas-vindas">
       ${demoNotice}
-      <div class="welcome-brand-chip"><span class="welcome-eyebrow-mark">${icon("spark", 16)}</span><span>SEU ESPAÇO DE IDEIAS</span></div>
+      <p class="welcome-brand-chip">UM ESPAÇO PARA IDEIAS</p>
       <h1 class="welcome-title">O que vamos criar hoje?</h1>
-      <p class="welcome-copy">Converse com o Bloudia. Escreva o que precisa e deixe o assistente cuidar do resto.</p>
-      <div class="welcome-suggestions-heading"><span>Comece por aqui</span><span>ou escreva sua própria ideia</span></div>
+      <p class="welcome-copy">Seu espaço para pensar, criar e resolver.</p>
+      <div class="welcome-suggestions-heading"><span>Experimente</span></div>
       <div class="suggestion-grid">
         ${SUGGESTIONS.map((suggestion) => `
-          <button class="suggestion-card" type="button" data-action="suggestion" data-prompt="${escapeHtml(suggestion.text)}">
-            <span class="suggestion-icon">${icon(suggestion.icon, 16)}</span>
-            <span class="suggestion-copy"><span class="suggestion-label">${escapeHtml(suggestion.label)}</span><span class="suggestion-text">${escapeHtml(suggestion.text)}</span></span>
-            <span class="suggestion-arrow" aria-hidden="true">${icon("arrow", 14)}</span>
+          <button class="suggestion-card" type="button" data-action="suggestion" data-prompt="${escapeHtml(suggestion.text)}" aria-label="${escapeHtml(suggestion.text)}">
+            <span class="suggestion-label">${escapeHtml(suggestion.label)}</span>
           </button>
         `).join("")}
       </div>
@@ -100,11 +98,11 @@ export class ChatArea {
 
   renderHeader({ assistantConfigured, proxyStatusReady, demoMode, profiles = [], selectedProfile }) {
     const status = demoMode
-      ? "Demonstração"
+      ? "Demo"
       : !proxyStatusReady
         ? "Conectando"
         : assistantConfigured
-          ? "Assistente configurado"
+          ? "Online"
           : "Indisponível";
     const statusClass = assistantConfigured && proxyStatusReady ? " is-configured" : "";
     const activeProfileId = selectedProfile?.id ?? "profile-auto";
@@ -121,7 +119,7 @@ export class ChatArea {
         <button class="icon-button topbar-menu" type="button" data-action="toggle-drawer" aria-label="Abrir conversas">${icon("menu", 20)}</button>
         <div class="topbar-brand" aria-label="Bloudia">
           <img class="topbar-brand-mark" src="./assets/app-icon.svg" alt="" width="38" height="38" />
-          <span class="topbar-brand-copy"><strong>Bloudia</strong><small>Seu espaço de ideias</small></span>
+          <span class="topbar-brand-copy"><strong>Bloudia</strong></span>
         </div>
         <label class="topbar-model-picker" aria-label="Perfil e modelo ativo">
           ${icon("spark", 15)}
@@ -129,7 +127,7 @@ export class ChatArea {
           <select data-action="select-profile" aria-label="Selecionar perfil de modelo">${profileOptions}</select>
           ${icon("chevron", 14)}
         </label>
-        <button class="icon-button topbar-settings" type="button" data-action="open-settings" aria-label="Configurar modelos e endpoints" title="Configurações do gateway">${icon("settings", 18)}</button>
+        <button class="icon-button topbar-settings" type="button" data-action="open-settings" aria-label="Configurações" title="Configurações">${icon("settings", 18)}</button>
         <span class="topbar-status${statusClass}" role="status" aria-label="${escapeHtml(status)}"><span class="topbar-status-dot"></span><span>${status}</span></span>
         <span class="topbar-spacer"></span>
         <button class="button topbar-new-chat" type="button" data-action="new-chat" aria-label="Iniciar novo chat" title="Novo chat">${icon("plus", 17)}<span class="topbar-new-label">Nova conversa</span></button>
