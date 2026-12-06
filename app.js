@@ -6,6 +6,7 @@ import { SettingsModal } from "./components/SettingsModal.js";
 import { streamChat } from "./services/aiProvider.js";
 import { SupabaseClient } from "./services/supabaseClient.js";
 import { isAssistantConfigured } from "./services/assistantStatus.js";
+import { DEFAULT_GROQ_MODEL_ID, isGroqModelId } from "./services/groqModels.js";
 import {
   clearLegacyRegistry,
   loadChats,
@@ -61,9 +62,11 @@ class BloudiaApp {
     });
 
     this.composer = new Composer(document.getElementById("composer-root"), {
-      onSubmit: (text, attachments) => this.submitMessage(text, attachments),
+      selectedModelId: this.settings.modelId,
+      onSubmit: (text, attachments, modelId) => this.submitMessage(text, attachments, modelId),
       onStop: () => this.stopGeneration(this.activeChatId),
       onFileError: (message) => this.showToast(message, "error"),
+      onModelChange: (modelId) => this.selectModel(modelId),
     });
 
     this.settingsModal = new SettingsModal(document.getElementById("settings-root"), {
@@ -119,12 +122,25 @@ class BloudiaApp {
       const response = await this.supabaseClient.invokeFunction({ action: "status" });
       if (!response.ok) {
         this.assistantStatus = {};
+        this.composer.setAvailableModels(null);
       } else {
         const payload = await response.json();
-        this.assistantStatus = { configured: payload?.configured === true };
+        const modelIds = Array.isArray(payload?.modelIds)
+          ? payload.modelIds.filter(isGroqModelId)
+          : null;
+        if (modelIds !== null) {
+          const selectedModelId = this.composer.setAvailableModels(modelIds);
+          if (modelIds.length && selectedModelId !== this.settings.modelId) this.selectModel(selectedModelId);
+        } else {
+          this.composer.setAvailableModels(null);
+        }
+        this.assistantStatus = {
+          configured: payload?.configured === true && (modelIds === null || modelIds.length > 0),
+        };
       }
     } catch {
       this.assistantStatus = {};
+      this.composer.setAvailableModels(null);
     }
     if (this.authSession && !this.authSession.demo) this.renderAll();
   }
@@ -167,6 +183,7 @@ class BloudiaApp {
     this.sidebar.setOpen(this.drawerOpen);
     this.sidebar.renderChats(this.chats, this.activeChatId);
     this.chatArea.render({ chat, ...state });
+    this.composer.setSelectedModelId(this.settings.modelId);
     this.composer.setAssistantStatus(state);
     this.composer.setGenerating(Boolean(chat && this.generations.has(chat.id)));
     this.persistUiState();
@@ -270,7 +287,7 @@ class BloudiaApp {
     this.showToast("Histórico apagado.");
   }
 
-  submitMessage(text, attachments = []) {
+  submitMessage(text, attachments = [], modelId = this.settings.modelId) {
     if (!this.authSession) {
       this.authScreen.show("signin");
       return false;
@@ -308,7 +325,11 @@ class BloudiaApp {
     if (isFirstMessage) chat.title = this.makeConversationTitle(cleanText || safeAttachments[0].name);
     chat.updatedAt = Date.now();
 
-    return this.beginGeneration(chat, chat.messages.map(({ role, content: messageContent }) => ({ role, content: messageContent })));
+    return this.beginGeneration(
+      chat,
+      chat.messages.map(({ role, content: messageContent }) => ({ role, content: messageContent })),
+      isGroqModelId(modelId) ? modelId : this.settings.modelId,
+    );
   }
 
   makeConversationTitle(text) {
@@ -317,7 +338,7 @@ class BloudiaApp {
     return title.length > 43 ? `${title.slice(0, 40).trimEnd()}…` : title;
   }
 
-  beginGeneration(chat, history) {
+  beginGeneration(chat, history, modelId = this.settings.modelId) {
     if (this.generations.has(chat.id)) return false;
     if (!this.authSession || (!this.authSession.demo && !this.hasConfiguredAssistant())) {
       this.showToast("O assistente está indisponível no momento. Tente novamente mais tarde.", "error");
@@ -333,14 +354,15 @@ class BloudiaApp {
     };
     chat.messages.push(assistantMessage);
     chat.updatedAt = Date.now();
-    this.generations.set(chat.id, { controller, messageId: assistantMessage.id });
+    const selectedModelId = isGroqModelId(modelId) ? modelId : DEFAULT_GROQ_MODEL_ID;
+    this.generations.set(chat.id, { controller, messageId: assistantMessage.id, modelId: selectedModelId });
     this.persist();
     this.renderAll();
-    this.runGeneration(chat, history, assistantMessage, controller);
+    this.runGeneration(chat, history, assistantMessage, controller, selectedModelId);
     return true;
   }
 
-  async runGeneration(chat, history, assistantMessage, controller) {
+  async runGeneration(chat, history, assistantMessage, controller, modelId = DEFAULT_GROQ_MODEL_ID) {
     let lastPersistAt = Date.now();
 
     try {
@@ -348,6 +370,7 @@ class BloudiaApp {
         supabaseClient: this.authSession?.demo ? null : this.supabaseClient,
         demoMode: Boolean(this.authSession?.demo),
         messages: history,
+        modelId,
         systemPrompt: this.settings.systemPrompt.trim(),
         temperature: this.settings.temperature,
         signal: controller.signal,
@@ -407,6 +430,14 @@ class BloudiaApp {
     chat.updatedAt = Date.now();
     this.activeChatId = chat.id;
     this.beginGeneration(chat, history);
+  }
+
+  selectModel(modelId) {
+    if (!isGroqModelId(modelId)) return false;
+    if (this.composer?.availableModels?.length && !this.composer.availableModels.some(({ id }) => id === modelId)) return false;
+    this.settings = saveSettings({ ...this.settings, modelId });
+    this.composer?.setSelectedModelId(this.settings.modelId);
+    return true;
   }
 
   openSettings() {

@@ -51,12 +51,34 @@ function getAuthorization(init) {
   return new Headers(init.headers).get("authorization");
 }
 
-test("status reports availability only and never returns the secret", async () => {
-  const response = await handler(makeAuthorizedRequest({ action: "status" }));
+test("status validates the server credential and returns only allowlisted active models", async () => {
+  const response = await invokeWithFetch(async (url, init) => {
+    assert.equal(String(url), "https://api.groq.com/openai/v1/models");
+    assert.equal(new Headers(init.headers).get("authorization"), `Bearer ${serverKey}`);
+    return Response.json({
+      data: [
+        { id: "openai/gpt-oss-120b" },
+        { id: "openai/gpt-oss-20b" },
+        { id: "qwen/qwen3.8-27b" },
+        { id: "llama-3.3-70b-versatile" },
+        { id: "untrusted-model" },
+      ],
+    });
+  }, makeAuthorizedRequest({ action: "status" }));
   const status = await response.json();
   assert.equal(response.status, 200);
-  assert.deepEqual(status, { configured: true });
+  assert.deepEqual(status, {
+    configured: true,
+    modelIds: ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"],
+  });
   assert.equal(JSON.stringify(status).includes(serverKey), false);
+});
+
+test("status marks an invalid Groq credential unavailable without exposing its response", async () => {
+  const response = await invokeWithFetch(async () => Response.json({
+    error: { code: "invalid_api_key", message: `private ${serverKey}` },
+  }, { status: 401 }), makeAuthorizedRequest({ action: "status" }));
+  assert.deepEqual(await response.json(), { configured: false, modelIds: [] });
 });
 
 test("status and chat both require an authenticated request", async () => {
@@ -74,7 +96,7 @@ test("status and chat both require an authenticated request", async () => {
   assert.equal(upstreamCalls, 0);
 });
 
-test("every chat uses the fixed Groq endpoint and model, ignoring client route fields", async () => {
+test("chat uses the selected allowlisted Groq model and ignores client route fields", async () => {
   const endpoint = "https://api.groq.com/openai/v1/chat/completions";
   let endpointSeen = "";
   let upstreamBody;
@@ -90,7 +112,7 @@ test("every chat uses the fixed Groq endpoint and model, ignoring client route f
     routeId: "untrusted-route",
     provider: "untrusted-provider",
     model: "untrusted-model",
-    modelId: "client-controlled-model",
+    modelId: "openai/gpt-oss-20b",
     endpoint: "https://attacker.example/chat",
     apiKey: "client-controlled-key",
     temperature: 0.4,
@@ -100,7 +122,7 @@ test("every chat uses the fixed Groq endpoint and model, ignoring client route f
   assert.equal(response.status, 200);
   assert.equal(endpointSeen, endpoint);
   assert.deepEqual(upstreamBody, {
-    model: "openai/gpt-oss-120b",
+    model: "openai/gpt-oss-20b",
     messages: [
       { role: "system", content: "Seja claro." },
       { role: "user", content: "hello" },
@@ -108,11 +130,49 @@ test("every chat uses the fixed Groq endpoint and model, ignoring client route f
     temperature: 0.4,
     max_completion_tokens: 4096,
     stream: true,
+    reasoning_effort: "low",
+    include_reasoning: false,
   });
   assert.equal(JSON.stringify(upstreamBody).includes(serverKey), false);
   assert.equal(JSON.stringify(upstreamBody).includes("client-controlled-key"), false);
   assert.equal(response.headers.get("content-type"), "text/event-stream");
   assert.match(await response.text(), /fixed route/);
+});
+
+test("legacy clients default to GPT-OSS 120B using a low-reasoning response budget", async () => {
+  let upstreamBody;
+  const response = await invokeWithFetch(async (_url, init) => {
+    upstreamBody = JSON.parse(init.body);
+    return new Response("data: [DONE]\\n\\n", { status: 200, headers: { "content-type": "text/event-stream" } });
+  });
+  assert.equal(response.status, 200);
+  assert.equal(upstreamBody.model, "openai/gpt-oss-120b");
+  assert.equal(upstreamBody.max_completion_tokens, 4096);
+  assert.equal(upstreamBody.reasoning_effort, "low");
+  assert.equal(upstreamBody.include_reasoning, false);
+});
+
+test("the Qwen preview model gets only its supported reasoning settings", async () => {
+  let upstreamBody;
+  const response = await invokeWithFetch(async (_url, init) => {
+    upstreamBody = JSON.parse(init.body);
+    return new Response("data: [DONE]\\n\\n", { status: 200, headers: { "content-type": "text/event-stream" } });
+  }, makeRequest({ modelId: "qwen/qwen3.8-27b" }));
+  assert.equal(response.status, 200);
+  assert.equal(upstreamBody.model, "qwen/qwen3.8-27b");
+  assert.equal(upstreamBody.reasoning_effort, "none");
+  assert.equal("include_reasoning" in upstreamBody, false);
+});
+
+test("unapproved model IDs are rejected without making an upstream request", async () => {
+  let upstreamCalls = 0;
+  const response = await invokeWithFetch(async () => {
+    upstreamCalls += 1;
+    return Response.json({});
+  }, makeRequest({ modelId: "llama-3.3-70b-versatile" }));
+  assert.equal(response.status, 400);
+  assert.deepEqual((await response.json()).error.code, "MODEL_NOT_ALLOWED");
+  assert.equal(upstreamCalls, 0);
 });
 
 test("a rate limit returns one friendly error without retrying another configured key", async () => {
@@ -133,6 +193,29 @@ test("a rate limit returns one friendly error without retrying another configure
   } finally {
     secrets.delete("GROQ_API_KEY_2");
   }
+});
+
+test("upstream auth and retired-model failures get safe, distinct diagnostics", async (context) => {
+  await context.test("invalid server credential", async () => {
+    const response = await invokeWithFetch(async () => Response.json({
+      error: { code: "invalid_api_key", type: "authentication_error", message: `private detail ${serverKey}` },
+    }, { status: 401 }));
+    const payload = await response.json();
+    assert.equal(response.status, 503);
+    assert.equal(payload.error.code, "PROVIDER_AUTH_ERROR");
+    assert.equal(payload.error.message.includes("private detail"), false);
+    assert.equal(payload.error.requestId.length > 0, true);
+  });
+
+  await context.test("model no longer available upstream", async () => {
+    const response = await invokeWithFetch(async () => Response.json({
+      error: { code: "model_not_found", type: "invalid_request_error", message: "private model detail" },
+    }, { status: 404 }));
+    const payload = await response.json();
+    assert.equal(response.status, 422);
+    assert.equal(payload.error.code, "MODEL_UNAVAILABLE");
+    assert.equal(payload.error.message.includes("private model detail"), false);
+  });
 });
 
 test("network and upstream errors do not trigger route or key failover", async (context) => {
@@ -170,7 +253,7 @@ test("missing credentials and invalid messages fail closed", async () => {
       if (name.startsWith("GROQ_API_KEY")) secrets.delete(name);
     }
     const status = await handler(makeAuthorizedRequest({ action: "status" }));
-    assert.deepEqual(await status.json(), { configured: false });
+    assert.deepEqual(await status.json(), { configured: false, modelIds: [] });
     const unavailable = await invokeWithFetch(async () => {
       throw new Error("The configured key must not be used");
     });

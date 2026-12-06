@@ -1,3 +1,5 @@
+import { DEFAULT_GROQ_MODEL_ID, normalizeGroqModelId } from "./groqModels.js";
+
 function createAbortError() {
   if (typeof DOMException !== "undefined") return new DOMException("A geração foi interrompida.", "AbortError");
   const error = new Error("A geração foi interrompida.");
@@ -52,12 +54,25 @@ async function streamDemo({ messages, signal, onDelta }) {
   return answer;
 }
 
-function responseError(status) {
+function responseError(status, code = "") {
   if (status === 401) return new Error("Sua sessão expirou. Entre novamente no Bloudia.");
   if (status === 403) return new Error("Não foi possível autorizar esta solicitação.");
   if (status === 413) return new Error("A mensagem é muito grande. Tente enviar menos conteúdo.");
-  if (status === 429) return new Error("O assistente está ocupado. Aguarde um pouco e tente novamente.");
+  if (status === 429 || code === "RATE_LIMITED") return new Error("O assistente está ocupado. Aguarde um pouco e tente novamente.");
+  if (code === "MODEL_UNAVAILABLE" || code === "MODEL_NOT_ALLOWED") return new Error("Este modelo não está disponível agora. Escolha outro modelo e tente novamente.");
+  if (code === "MODEL_REQUEST_REJECTED") return new Error("Este modelo não conseguiu processar a solicitação. Tente outro modelo.");
+  if (status === 503 || code === "PROVIDER_AUTH_ERROR") return new Error("O assistente está indisponível no momento. Tente novamente mais tarde.");
   return new Error("Não foi possível gerar uma resposta agora. Tente novamente.");
+}
+
+async function getResponseErrorCode(response) {
+  try {
+    const payload = await response.json();
+    const code = payload?.error?.code;
+    return typeof code === "string" ? code : "";
+  } catch {
+    return "";
+  }
 }
 
 function extractContent(value) {
@@ -167,6 +182,7 @@ export async function streamChat({
   supabaseClient,
   demoMode = false,
   messages,
+  modelId = DEFAULT_GROQ_MODEL_ID,
   systemPrompt = "",
   temperature = 0.7,
   signal,
@@ -180,12 +196,13 @@ export async function streamChat({
   const parsedTemperature = Number(temperature);
   const response = await sendChatRequest(supabaseClient, {
     action: "chat",
+    modelId: normalizeGroqModelId(modelId),
     messages: normalized,
     systemPrompt: String(systemPrompt ?? "").slice(0, 10000),
     temperature: Number.isFinite(parsedTemperature) ? Math.min(2, Math.max(0, parsedTemperature)) : 0.7,
   }, signal);
 
-  if (!response.ok) throw responseError(response.status);
+  if (!response.ok) throw responseError(response.status, await getResponseErrorCode(response));
   const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
   if (contentType.includes("text/event-stream")) return readEventStream(response, onDelta, signal);
   return readJsonResponse(response, onDelta, signal);

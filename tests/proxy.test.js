@@ -3,7 +3,7 @@ import test from "node:test";
 import { streamChat } from "../services/aiProvider.js";
 import { SupabaseClient } from "../services/supabaseClient.js";
 
-test("chat sends only conversation preferences through the authenticated client", async () => {
+test("chat sends only the selected model ID and conversation preferences through the authenticated client", async () => {
   let requestPayload;
   let streamedText = "";
   const supabaseClient = {
@@ -19,6 +19,7 @@ test("chat sends only conversation preferences through the authenticated client"
   };
 
   const response = await streamChat({
+    modelId: "openai/gpt-oss-20b",
     model: { provider: "untrusted", modelId: "client-controlled-model", apiKey: "client-secret" },
     routeId: "untrusted-route",
     endpoint: "https://attacker.example/chat",
@@ -33,6 +34,7 @@ test("chat sends only conversation preferences through the authenticated client"
   assert.equal(streamedText, response);
   assert.deepEqual(requestPayload, {
     action: "chat",
+    modelId: "openai/gpt-oss-20b",
     messages: [{ role: "user", content: "teste" }],
     systemPrompt: "Responda com clareza.",
     temperature: 0.4,
@@ -40,6 +42,21 @@ test("chat sends only conversation preferences through the authenticated client"
   assert.equal(JSON.stringify(requestPayload).includes("client-secret"), false);
   assert.equal(JSON.stringify(requestPayload).includes("client-controlled-model"), false);
   assert.equal(JSON.stringify(requestPayload).includes("attacker.example"), false);
+});
+
+test("client request falls back to the fixed default for an unrecognized model ID", async () => {
+  let requestPayload;
+  await streamChat({
+    modelId: "attacker-controlled-id",
+    supabaseClient: {
+      async invokeFunction(payload) {
+        requestPayload = payload;
+        return Response.json({ choices: [{ message: { content: "ok" } }] });
+      },
+    },
+    messages: [{ role: "user", content: "teste" }],
+  });
+  assert.equal(requestPayload.modelId, "openai/gpt-oss-120b");
 });
 
 test("standard chat completion JSON responses are streamed to the interface", async () => {
@@ -118,7 +135,7 @@ test("upstream failures are translated into short, non-technical messages", asyn
   for (const [status, expected] of [
     [429, /ocupado/i],
     [502, /não foi possível gerar/i],
-    [503, /não foi possível gerar/i],
+    [503, /indisponível/i],
   ]) {
     await context.test(`HTTP ${status}`, async () => {
       await assert.rejects(
@@ -139,6 +156,62 @@ test("upstream failures are translated into short, non-technical messages", asyn
       );
     });
   }
+});
+
+test("server-side model diagnostics become safe, useful client messages", async (context) => {
+  await context.test("unavailable model", async () => {
+    await assert.rejects(
+      streamChat({
+        supabaseClient: {
+          async invokeFunction() {
+            return Response.json({ error: { code: "MODEL_UNAVAILABLE", message: "private upstream model detail" } }, { status: 422 });
+          },
+        },
+        messages: [{ role: "user", content: "teste" }],
+      }),
+      (error) => {
+        assert.match(error.message, /este modelo não está disponível/i);
+        assert.equal(error.message.includes("private upstream model detail"), false);
+        return true;
+      },
+    );
+  });
+
+  await context.test("request rejected by selected model", async () => {
+    await assert.rejects(
+      streamChat({
+        supabaseClient: {
+          async invokeFunction() {
+            return Response.json({ error: { code: "MODEL_REQUEST_REJECTED", message: "private upstream detail" } }, { status: 422 });
+          },
+        },
+        messages: [{ role: "user", content: "teste" }],
+      }),
+      (error) => {
+        assert.match(error.message, /não conseguiu processar/i);
+        assert.equal(error.message.includes("private upstream detail"), false);
+        return true;
+      },
+    );
+  });
+
+  await context.test("invalid server-side credential", async () => {
+    await assert.rejects(
+      streamChat({
+        supabaseClient: {
+          async invokeFunction() {
+            return Response.json({ error: { code: "PROVIDER_AUTH_ERROR", message: "private auth detail" } }, { status: 503 });
+          },
+        },
+        messages: [{ role: "user", content: "teste" }],
+      }),
+      (error) => {
+        assert.match(error.message, /assistente está indisponível/i);
+        assert.equal(error.message.includes("private auth detail"), false);
+        return true;
+      },
+    );
+  });
 });
 
 test("chat stays unavailable without an authenticated client", async () => {

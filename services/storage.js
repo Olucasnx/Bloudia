@@ -1,3 +1,5 @@
+import { DEFAULT_GROQ_MODEL_ID, isGroqModelId } from "./groqModels.js";
+
 const STORAGE_KEYS = Object.freeze({
   legacyRegistry: "bloudia:registry:v1",
   settings: "bloudia:settings:v1",
@@ -9,6 +11,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   theme: "dark",
   systemPrompt: "",
   temperature: 0.7,
+  modelId: DEFAULT_GROQ_MODEL_ID,
 });
 
 function readJson(key, fallback) {
@@ -44,6 +47,7 @@ function normalizeSettings(candidate = {}) {
     theme: settings.theme === "light" ? "light" : "dark",
     systemPrompt: String(settings.systemPrompt ?? DEFAULT_SETTINGS.systemPrompt).slice(0, 10000),
     temperature: Math.round(clampNumber(settings.temperature, 0, 2, DEFAULT_SETTINGS.temperature) * 10) / 10,
+    modelId: isGroqModelId(settings.modelId) ? settings.modelId : DEFAULT_SETTINGS.modelId,
   };
 }
 
@@ -60,7 +64,7 @@ export function clearLegacyRegistry() {
 export function loadSettings() {
   const stored = readJson(STORAGE_KEYS.settings, {});
   const settings = normalizeSettings(stored);
-  const allowedKeys = new Set(["theme", "systemPrompt", "temperature"]);
+  const allowedKeys = new Set(["theme", "systemPrompt", "temperature", "modelId"]);
   if (stored && typeof stored === "object" && Object.keys(stored).some((key) => !allowedKeys.has(key))) {
     writeJson(STORAGE_KEYS.settings, settings);
   }

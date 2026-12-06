@@ -1,3 +1,4 @@
+import { DEFAULT_GROQ_MODEL_ID, GROQ_MODELS, getGroqModel, normalizeGroqModelId } from "../services/groqModels.js";
 import { escapeHtml, icon, makeId } from "../utils/dom.js";
 
 const MAX_FILE_BYTES = 80 * 1024;
@@ -9,12 +10,17 @@ function isTextFile(file) {
 }
 
 export class Composer {
-  constructor(root, { onSubmit, onStop, onFileError }) {
+  constructor(root, { onSubmit, onStop, onFileError, onModelChange, selectedModelId = DEFAULT_GROQ_MODEL_ID }) {
     this.root = root;
-    this.handlers = { onSubmit, onStop, onFileError };
+    this.handlers = { onSubmit, onStop, onFileError, onModelChange };
     this.attachments = [];
     this.isGenerating = false;
     this.canChat = false;
+    this.demoMode = false;
+    this.statusReady = false;
+    this.assistantConfigured = false;
+    this.availableModels = [...GROQ_MODELS];
+    this.selectedModelId = normalizeGroqModelId(selectedModelId);
 
     this.root.innerHTML = `
       <div class="composer-shell">
@@ -26,16 +32,29 @@ export class Composer {
             <div class="composer-toolbar">
               <input class="file-input-hidden" id="context-file-input" type="file" accept=".txt,.md,.markdown,.csv,.json,.log,.xml,.yaml,.yml,.ini,.js,.ts,.css,.html,.py,.java,.sql,text/*,application/json" multiple />
               <button class="composer-tool-button" type="button" data-action="attach-file" aria-label="Anexar arquivo de texto" title="Anexar arquivo">${icon("paperclip", 18)}<span class="attach-label">Anexar</span></button>
-              <div class="composer-assistant" id="composer-assistant" aria-label="Bloudia">
-                <span class="composer-assistant-mark"><img src="./assets/app-icon.svg" alt="" width="24" height="24" /></span>
-                <span class="composer-assistant-copy"><strong>Bloudia</strong></span>
-                <span class="composer-assistant-status" id="composer-assistant-status">Preparando</span>
-              </div>
+              <button class="composer-model-selector" type="button" data-action="open-model-picker" id="composer-model-selector" aria-haspopup="dialog" aria-expanded="false" aria-controls="model-picker-overlay">
+                <span class="composer-model-label" id="composer-model-label">${escapeHtml(getGroqModel(this.selectedModelId).label)}</span>
+                ${icon("chevron", 14, "composer-model-chevron")}
+              </button>
+              <span class="composer-assistant-status" id="composer-assistant-status">Preparando</span>
               <button class="composer-submit" type="submit" id="composer-submit" aria-label="Enviar mensagem" title="Enviar mensagem">${icon("send", 18)}</button>
             </div>
           </form>
           <div class="composer-hint" id="composer-hint">Enter para enviar · Shift + Enter para nova linha</div>
         </div>
+      </div>
+      <div class="model-picker-overlay" id="model-picker-overlay" hidden>
+        <section class="model-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="model-picker-title" aria-describedby="model-picker-copy">
+          <span class="model-picker-handle" aria-hidden="true"></span>
+          <header class="model-picker-header">
+            <div>
+              <h2 id="model-picker-title">Escolher modelo</h2>
+              <p id="model-picker-copy">Selecione o modelo para esta conversa.</p>
+            </div>
+            <button class="model-picker-close" type="button" data-action="close-model-picker" aria-label="Fechar seletor">${icon("close", 18)}</button>
+          </header>
+          <div class="model-picker-options" id="model-picker-options" role="group" aria-label="Modelos disponíveis"></div>
+        </section>
       </div>
     `;
 
@@ -45,6 +64,10 @@ export class Composer {
     this.fileInput = this.root.querySelector("#context-file-input");
     this.attachmentsRoot = this.root.querySelector("#composer-attachments");
     this.assistantStatus = this.root.querySelector("#composer-assistant-status");
+    this.modelSelector = this.root.querySelector("#composer-model-selector");
+    this.modelLabel = this.root.querySelector("#composer-model-label");
+    this.modelPicker = this.root.querySelector("#model-picker-overlay");
+    this.modelOptions = this.root.querySelector("#model-picker-options");
 
     this.form.addEventListener("submit", (event) => {
       event.preventDefault();
@@ -62,11 +85,18 @@ export class Composer {
     });
     this.fileInput.addEventListener("change", () => this.handleFiles(this.fileInput.files));
     this.root.addEventListener("click", (event) => this.handleClick(event));
+    this.root.addEventListener("keydown", (event) => this.handleKeydown(event));
+    this.renderModelOptions();
+    this.setSelectedModelId(this.selectedModelId);
     this.updateSubmitButton();
+    this.updateModelSelectorState();
   }
 
   setAssistantStatus({ assistantConfigured = false, statusReady = false, demoMode = false } = {}) {
     this.canChat = Boolean(demoMode || (statusReady && assistantConfigured));
+    this.demoMode = Boolean(demoMode);
+    this.statusReady = Boolean(statusReady);
+    this.assistantConfigured = Boolean(assistantConfigured);
     this.assistantStatus.textContent = demoMode
       ? "Demo"
       : !statusReady
@@ -85,11 +115,91 @@ export class Composer {
             ? "Tente novamente mais tarde."
             : "Enter envia · Shift + Enter quebra linha";
     }
+    this.updateModelLabel();
+    this.updateModelSelectorState();
     this.updateSubmitButton();
+  }
+
+  setAvailableModels(modelIds) {
+    if (Array.isArray(modelIds)) {
+      const availableIds = new Set(modelIds);
+      this.availableModels = GROQ_MODELS.filter(({ id }) => availableIds.has(id));
+    } else {
+      this.availableModels = [...GROQ_MODELS];
+    }
+
+    if (!this.availableModels.some(({ id }) => id === this.selectedModelId)) {
+      this.selectedModelId = this.availableModels[0]?.id ?? DEFAULT_GROQ_MODEL_ID;
+    }
+    this.renderModelOptions();
+    this.updateModelLabel();
+    this.updateModelSelectorState();
+    return this.selectedModelId;
+  }
+
+  setSelectedModelId(modelId) {
+    const normalizedModelId = normalizeGroqModelId(modelId);
+    const availableModel = this.availableModels.find(({ id }) => id === normalizedModelId)
+      ?? this.availableModels[0];
+    this.selectedModelId = availableModel?.id ?? normalizedModelId;
+    this.updateModelLabel();
+    this.renderModelOptions();
+    return this.selectedModelId;
+  }
+
+  updateModelLabel() {
+    const model = this.availableModels.find(({ id }) => id === this.selectedModelId) ?? getGroqModel(this.selectedModelId);
+    const label = this.demoMode ? "Modo demo" : model.label;
+    this.modelLabel.textContent = label;
+    this.modelSelector.setAttribute("aria-label", this.demoMode ? "Seletor de modelos indisponível na demonstração" : `Modelo atual: ${label}. Alterar modelo`);
+  }
+
+  updateModelSelectorState() {
+    if (!this.modelSelector) return;
+    this.modelSelector.disabled = this.demoMode
+      || !this.statusReady
+      || !this.assistantConfigured
+      || this.isGenerating
+      || this.availableModels.length < 2;
+  }
+
+  renderModelOptions() {
+    if (!this.modelOptions) return;
+    if (!this.availableModels.length) {
+      this.modelOptions.innerHTML = '<p class="model-picker-empty">Nenhum modelo está disponível agora.</p>';
+      return;
+    }
+    this.modelOptions.innerHTML = this.availableModels.map((model) => `
+      <button class="model-picker-option${model.id === this.selectedModelId ? " is-selected" : ""}" type="button" data-action="select-model" data-model-id="${escapeHtml(model.id)}" aria-pressed="${model.id === this.selectedModelId}">
+        <span class="model-picker-option-copy">
+          <span class="model-picker-option-title">${escapeHtml(model.label)}${model.preview ? '<span class="model-picker-badge">Prévia</span>' : ""}</span>
+          <span class="model-picker-option-description">${escapeHtml(model.description)}</span>
+        </span>
+        <span class="model-picker-option-check">${icon("check", 16)}</span>
+      </button>
+    `).join("");
+  }
+
+  openModelPicker() {
+    if (this.modelSelector.disabled) return;
+    this.root.classList.add("model-picker-open");
+    this.modelPicker.hidden = false;
+    this.modelSelector.setAttribute("aria-expanded", "true");
+    requestAnimationFrame(() => {
+      this.modelPicker.querySelector(".model-picker-option.is-selected")?.focus({ preventScroll: true });
+    });
+  }
+
+  closeModelPicker({ restoreFocus = false } = {}) {
+    this.modelPicker.hidden = true;
+    this.root.classList.remove("model-picker-open");
+    this.modelSelector.setAttribute("aria-expanded", "false");
+    if (restoreFocus) this.modelSelector.focus({ preventScroll: true });
   }
 
   setGenerating(isGenerating) {
     this.isGenerating = Boolean(isGenerating);
+    this.updateModelSelectorState();
     this.updateSubmitButton();
   }
 
@@ -168,7 +278,7 @@ export class Composer {
     }
     const text = this.textarea.value.trim();
     if (!text && this.attachments.length === 0) return;
-    const accepted = this.handlers.onSubmit?.(text, [...this.attachments]);
+    const accepted = this.handlers.onSubmit?.(text, [...this.attachments], this.selectedModelId);
     if (accepted === false) return;
     this.textarea.value = "";
     this.attachments = [];
@@ -179,7 +289,10 @@ export class Composer {
 
   handleClick(event) {
     const target = event.target.closest("[data-action]");
-    if (!target) return;
+    if (!target) {
+      if (event.target === this.modelPicker) this.closeModelPicker({ restoreFocus: true });
+      return;
+    }
     if (target.dataset.action === "attach-file") {
       this.fileInput.click();
       return;
@@ -188,6 +301,31 @@ export class Composer {
       this.attachments = this.attachments.filter((attachment) => attachment.id !== target.dataset.id);
       this.renderAttachments();
       this.updateSubmitButton();
+      return;
+    }
+    if (target.dataset.action === "open-model-picker") {
+      this.openModelPicker();
+      return;
+    }
+    if (target.dataset.action === "close-model-picker") {
+      this.closeModelPicker({ restoreFocus: true });
+      return;
+    }
+    if (target.dataset.action === "select-model") {
+      const selected = this.availableModels.find(({ id }) => id === target.dataset.modelId);
+      if (!selected) return;
+      this.selectedModelId = selected.id;
+      this.updateModelLabel();
+      this.renderModelOptions();
+      this.closeModelPicker({ restoreFocus: true });
+      this.handlers.onModelChange?.(selected.id);
+    }
+  }
+
+  handleKeydown(event) {
+    if (event.key === "Escape" && !this.modelPicker.hidden) {
+      event.preventDefault();
+      this.closeModelPicker({ restoreFocus: true });
     }
   }
 }
