@@ -1,0 +1,75 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { loadChats, loadSettings, saveChats, saveSettings } from "../services/storage.js";
+
+function withLocalStorage(initialEntries, callback) {
+  const entries = new Map(Object.entries(initialEntries).map(([key, value]) => [key, JSON.stringify(value)]));
+  const priorWindow = globalThis.window;
+  globalThis.window = {
+    localStorage: {
+      getItem: (key) => entries.get(key) ?? null,
+      setItem: (key, value) => entries.set(key, String(value)),
+      removeItem: (key) => entries.delete(key),
+    },
+  };
+  try {
+    return callback(entries);
+  } finally {
+    if (priorWindow === undefined) delete globalThis.window;
+    else globalThis.window = priorWindow;
+  }
+}
+
+test("settings migrate to personality, creativity, and theme only", () => {
+  withLocalStorage({
+    "bloudia:settings:v1": {
+      theme: "light",
+      systemPrompt: "Seja objetivo.",
+      temperature: 1.3,
+      maxTokens: 2048,
+      selectedProfileId: "old-profile",
+      profiles: [{ id: "old-profile", routeId: "custom", apiKey: "old-secret-value" }],
+    },
+  }, (entries) => {
+    const settings = loadSettings();
+    assert.deepEqual(settings, {
+      theme: "light",
+      systemPrompt: "Seja objetivo.",
+      temperature: 1.3,
+    });
+    const persisted = entries.get("bloudia:settings:v1");
+    assert.equal(persisted.includes("old-profile"), false);
+    assert.equal(persisted.includes("old-secret-value"), false);
+    assert.equal(persisted.includes("routeId"), false);
+    assert.equal(persisted.includes("maxTokens"), false);
+  });
+});
+
+test("saved preferences clamp creativity and discard unrelated model or credential fields", () => {
+  withLocalStorage({}, (entries) => {
+    const settings = saveSettings({
+      theme: "dark",
+      systemPrompt: "x".repeat(10020),
+      temperature: 9,
+      routeId: "untrusted-route",
+      modelId: "untrusted-model",
+      apiKey: "never-store-this",
+    });
+    assert.equal(settings.temperature, 2);
+    assert.equal(settings.systemPrompt.length, 10000);
+    assert.deepEqual(Object.keys(settings).sort(), ["systemPrompt", "temperature", "theme"]);
+    const persisted = entries.get("bloudia:settings:v1");
+    assert.equal(persisted.includes("never-store-this"), false);
+    assert.equal(persisted.includes("untrusted-route"), false);
+    assert.equal(persisted.includes("untrusted-model"), false);
+  });
+});
+
+test("clearing chat storage leaves an empty local history", () => {
+  withLocalStorage({}, () => {
+    saveChats([{ id: "chat-1", title: "Teste", messages: [] }]);
+    assert.equal(loadChats().length, 1);
+    assert.equal(saveChats([]), true);
+    assert.deepEqual(loadChats(), []);
+  });
+});

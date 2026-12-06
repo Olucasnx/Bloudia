@@ -1,33 +1,51 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
-  <title id="title">Bloudia — mascote</title>
+  <title id="title">Bloudia</title>
   <defs>
-    <linearGradient id="tile" x1="70" y1="35" x2="440" y2="474" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#e5ff70" />
-      <stop offset="1" stop-color="#c8f32d" />
+    <linearGradient id="tile" x1="72" y1="34" x2="438" y2="482" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#202326" />
+      <stop offset=".52" stop-color="#111316" />
+      <stop offset="1" stop-color="#09090b" />
     </linearGradient>
-    <linearGradient id="face" x1="173" y1="96" x2="358" y2="421" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#1b2111" />
-      <stop offset="1" stop-color="#090c07" />
+    <radialGradient id="tileGlow" cx=".19" cy=".08" r=".88">
+      <stop stop-color="#d7ff45" stop-opacity=".2" />
+      <stop offset="1" stop-color="#d7ff45" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="mascot" x1="174" y1="104" x2="361" y2="410" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#f2ffb4" />
+      <stop offset=".32" stop-color="#d7ff45" />
+      <stop offset="1" stop-color="#a4d82b" />
     </linearGradient>
-    <filter id="drop" x="70" y="65" width="372" height="386" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
-      <feDropShadow dx="0" dy="16" stdDeviation="13" flood-color="#101707" flood-opacity=".24" />
+    <radialGradient id="mascotLight" cx=".31" cy=".12" r=".9">
+      <stop stop-color="#fff" stop-opacity=".34" />
+      <stop offset=".55" stop-color="#fff" stop-opacity=".04" />
+      <stop offset="1" stop-color="#26330d" stop-opacity=".18" />
+    </radialGradient>
+    <linearGradient id="features" x1="206" y1="222" x2="313" y2="318" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#242b18" />
+      <stop offset="1" stop-color="#10140b" />
+    </linearGradient>
+    <filter id="mascotShadow" x="30" y="28" width="452" height="472" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="17" stdDeviation="16" flood-color="#000" flood-opacity=".42" />
     </filter>
+    <clipPath id="tileMask">
+      <rect width="512" height="512" rx="118" />
+    </clipPath>
+    <path id="mascotShape" d="M256 104c25 0 46 18 52 43l5 18c35-8 71 7 89 36 15 22 15 50 2 72 17 21 21 50 9 74-11 23-33 39-59 42-15 22-39 35-67 35h-62c-28 0-52-13-67-35-26-3-48-19-59-42-12-24-8-53 9-74-13-22-13-50 2-72 18-29 54-44 89-36l5-18c6-25 27-43 52-43Z" />
   </defs>
-  <rect width="512" height="512" rx="128" fill="url(#tile)" />
-  <circle cx="402" cy="110" r="34" fill="#f4ffbd" opacity=".42" />
-  <path d="m402 89 5.7 15.3L423 110l-15.3 5.7L402 131l-5.7-15.3L381 110l15.3-5.7L402 89Z" fill="#fff" opacity=".84" />
-  <circle cx="97" cy="358" r="9" fill="#f7ffc9" opacity=".8" />
-  <g filter="url(#drop)">
-    <path d="M106 235c-1-39 12-73 43-91l14-58c3-14 19-18 28-7l37 43c21-7 45-8 67-2l30-38c10-12 29-8 32 8l12 55c34 19 50 53 47 95l-7 91c-4 58-51 101-111 101h-78c-61 0-108-43-111-101l-3-96Z" fill="url(#face)" />
-    <path d="M149 177c19-13 43-21 66-22m87 1c24 1 45 9 63 23" fill="none" stroke="#303a22" stroke-linecap="round" stroke-width="8" opacity=".76" />
-    <ellipse cx="199" cy="235" rx="28" ry="39" fill="#f8fbeF" />
-    <ellipse cx="313" cy="235" rx="28" ry="39" fill="#f8fbef" />
-    <ellipse cx="207" cy="240" rx="11" ry="19" fill="#10150b" />
-    <ellipse cx="321" cy="240" rx="11" ry="19" fill="#10150b" />
-    <circle cx="211" cy="232" r="4" fill="#fff" />
-    <circle cx="325" cy="232" r="4" fill="#fff" />
-    <path d="m245 287 11-7 11 7-11 9-11-9Z" fill="#d7ff45" />
-    <path d="M224 316c8 13 19 20 32 20s24-7 32-20" fill="none" stroke="#f8fbef" stroke-linecap="round" stroke-width="9" />
-    <path d="M158 293c8 5 16 5 23 0m150 0c7 5 15 5 23 0" fill="none" stroke="#525d36" stroke-linecap="round" stroke-width="7" />
+  <g clip-path="url(#tileMask)">
+    <rect width="512" height="512" fill="url(#tile)" />
+    <rect width="512" height="512" fill="url(#tileGlow)" />
+    <path d="M0 0h512v112c-89-38-188-53-294-37C137 85 62 109 0 145V0Z" fill="#fff" opacity=".025" />
+    <g filter="url(#mascotShadow)">
+      <use href="#mascotShape" fill="url(#mascot)" />
+      <use href="#mascotShape" fill="url(#mascotLight)" />
+      <use href="#mascotShape" fill="none" stroke="#f5ffbf" stroke-opacity=".27" stroke-width="3" />
+    </g>
+    <g fill="url(#features)">
+      <ellipse cx="216" cy="249" rx="15" ry="21" />
+      <ellipse cx="296" cy="249" rx="15" ry="21" />
+    </g>
+    <path d="M226 297c8 11 18 16 30 16s22-5 30-16" fill="none" stroke="url(#features)" stroke-linecap="round" stroke-width="12" />
+    <rect x="1.5" y="1.5" width="509" height="509" rx="116.5" fill="none" stroke="#fff" stroke-opacity=".09" stroke-width="3" />
   </g>
 </svg>

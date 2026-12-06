@@ -47,7 +47,7 @@ h4,
 .composer-assistant-mark {
   overflow: hidden;
   border: 0;
-  border-radius: 12px;
+  border-radius: 25%;
   background: transparent;
   box-shadow: none;
 }
@@ -301,55 +301,6 @@ h4,
   display: none;
 }
 
-.topbar-model-picker {
-  min-height: 42px;
-  gap: 7px;
-  margin-left: clamp(4px, 1vw, 16px);
-  padding: 0 12px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--surface-1);
-  color: var(--text-soft);
-}
-
-.topbar-model-picker:hover,
-.topbar-model-picker:focus-within {
-  border: 0;
-  background: var(--surface-2);
-}
-
-.topbar-model-picker > svg:first-child {
-  display: none;
-}
-
-.topbar-model-picker > svg:last-child {
-  width: 13px;
-  height: 13px;
-  color: var(--muted);
-}
-
-.topbar-model-picker select {
-  width: min(27vw, 260px);
-  min-width: 82px;
-  height: 40px;
-  border: 0;
-  appearance: none;
-  -webkit-appearance: none;
-  background: transparent;
-  color: var(--text);
-  font-size: 12px;
-  font-weight: 580;
-}
-
-.topbar-model-picker select:focus-visible {
-  box-shadow: none;
-}
-
-.topbar-model-picker option {
-  background: var(--surface-1);
-  color: var(--text);
-}
-
 .topbar-settings {
   width: 42px;
   height: 42px;
@@ -430,8 +381,8 @@ h4,
 .welcome-title {
   max-width: 700px;
   font-size: clamp(38px, 6.4vw, 68px);
-  font-weight: 620;
-  letter-spacing: -.02em;
+  font-weight: 680;
+  letter-spacing: -.04em;
   line-height: 1.03;
 }
 
@@ -563,33 +514,6 @@ h4,
 
 .composer-frame {
   width: min(100%, 850px);
-}
-
-.quick-prompt-row {
-  min-height: 36px;
-  gap: 4px;
-  margin: 0 0 7px;
-}
-
-.quick-prompt-label {
-  display: none;
-}
-
-.quick-prompt-chip {
-  min-height: 36px;
-  padding: 0 13px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 550;
-}
-
-.quick-prompt-chip:hover {
-  border: 0;
-  background: var(--surface-1);
-  color: var(--accent);
 }
 
 .composer-card {
@@ -800,8 +724,8 @@ h4,
 .settings-heading {
   margin: 0;
   font-size: clamp(21px, 2.8vw, 26px);
-  font-weight: 620;
-  letter-spacing: -.02em;
+  font-weight: 680;
+  letter-spacing: -.025em;
 }
 
 .settings-subtitle {
@@ -828,268 +752,95 @@ h4,
 }
 
 .settings-section-title {
+  margin: 0;
+  color: var(--text);
   font-size: 20px;
-  font-weight: 620;
+  font-weight: 650;
   letter-spacing: -.02em;
 }
 
 .settings-section-copy {
-  margin-top: 5px;
+  max-width: 620px;
+  margin: 5px 0 0;
   color: var(--muted);
   font-size: 12px;
-  line-height: 1.5;
-}
-
-.settings-field {
-  gap: 8px;
-}
-
-.settings-field label,
-.settings-field-label {
-  color: var(--text-soft);
-  font-size: 12px;
-  font-weight: 570;
-}
-
-.settings-field small {
-  display: none;
-}
-
-.settings-field input,
-.settings-field textarea,
-.settings-field select,
-.settings-profile-picker select {
-  min-height: 48px;
-  padding: 11px 14px;
-  border: 0;
-  border-radius: 14px;
-  outline: 0;
-  background: var(--surface-1);
-  color: var(--text);
-  font-size: 14px;
-}
-
-.settings-field input:focus,
-.settings-field textarea:focus,
-.settings-field select:focus,
-.settings-profile-picker select:focus {
-  border: 0;
-  box-shadow: var(--focus-ring);
-}
-
-.settings-field textarea {
-  min-height: 106px;
-  resize: vertical;
   line-height: 1.55;
 }
 
-.settings-field .textarea-large {
-  min-height: 106px;
-}
-
-.settings-route-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
-  gap: 8px;
-  margin-top: 15px;
-}
-
-.settings-route-card {
+.settings-field {
   display: flex;
   min-width: 0;
-  min-height: 66px;
-  align-items: center;
-  gap: 11px;
-  padding: 12px 14px;
-  border: 0;
-  border-radius: 16px;
-  background: var(--surface-1);
+  flex-direction: column;
+  gap: 9px;
 }
 
-.settings-route-mark {
-  display: none;
-}
-
-.settings-route-dot {
-  width: 7px;
-  height: 7px;
-  flex: 0 0 7px;
-  border-radius: 50%;
-  background: var(--subtle);
-}
-
-.settings-route-card.is-configured .settings-route-dot {
-  background: var(--accent);
-}
-
-.settings-route-info {
-  gap: 3px;
-}
-
-.settings-route-info strong {
-  font-size: 12px;
-  font-weight: 620;
-}
-
-.settings-route-info small {
-  color: var(--muted);
-  font-size: 10px;
-}
-
-.settings-route-state {
-  color: var(--subtle);
-  font-size: 10px;
-  font-weight: 570;
-}
-
-.settings-route-card.is-configured .settings-route-state {
-  color: var(--accent);
-}
-
-.settings-security-callout {
-  display: block;
-  margin: 12px 0 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--subtle);
-  font-size: 11px;
-  line-height: 1.5;
-}
-
-.settings-security-callout svg {
-  display: none;
-}
-
-.settings-gateway-update-note {
-  color: var(--muted);
-}
-
-.settings-section-heading-row {
-  align-items: center;
-}
-
-.settings-add-profile {
-  min-height: 42px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--surface-1);
+.settings-field label {
   color: var(--text-soft);
-}
-
-.settings-add-profile:hover:not(:disabled) {
-  border: 0;
-  background: var(--surface-2);
-  color: var(--accent);
-}
-
-.settings-profile-picker {
-  display: grid;
-  grid-template-columns: 115px minmax(0, 1fr);
-  align-items: center;
-  gap: 14px;
-  margin: 22px 0 16px;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-}
-
-.settings-profile-picker select,
-.settings-field select {
-  width: 100%;
-  cursor: pointer;
-}
-
-.settings-profile-editor {
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-}
-
-.settings-profile-heading {
-  display: flex;
-  justify-content: flex-end;
-  margin: 0 0 12px;
-}
-
-.settings-profile-summary {
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.settings-profile-grid {
-  gap: 19px 18px;
-}
-
-.settings-profile-grid .settings-field {
-  gap: 8px;
-}
-
-.settings-profile-grid .settings-field label,
-.settings-profile-grid .settings-field-label {
-  font-size: 12px;
-  font-weight: 570;
-}
-
-.settings-profile-grid .settings-field input,
-.settings-profile-grid .settings-field textarea,
-.settings-profile-grid .settings-field select {
-  border: 0;
-  border-radius: 14px;
-  background: var(--surface-1);
-}
-
-.settings-profile-grid .settings-field input:focus,
-.settings-profile-grid .settings-field textarea:focus,
-.settings-profile-grid .settings-field select:focus {
-  border: 0;
-  box-shadow: var(--focus-ring);
-}
-
-.settings-profile-grid .settings-field .textarea-large {
-  min-height: 106px;
-}
-
-.settings-profile-grid .settings-field small {
-  display: none;
-}
-
-.settings-profile-grid .settings-range-row input[type="range"] {
-  min-height: 26px;
-  padding: 0;
-  accent-color: var(--accent);
-  background: transparent;
-  cursor: pointer;
-}
-
-.settings-range-row {
-  gap: 14px;
-}
-
-.settings-range-value {
-  color: var(--accent);
-  font-family: inherit;
   font-size: 12px;
   font-weight: 600;
 }
 
-.settings-profile-grid .settings-range-row input[type="range"] {
-  appearance: none;
-  -webkit-appearance: none;
-  height: 26px;
-  background: transparent;
+.settings-field textarea {
+  width: 100%;
+  min-height: 136px;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: 17px;
+  outline: 0;
+  background: var(--surface-1);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.65;
+  resize: vertical;
 }
 
-.settings-profile-grid .settings-range-row input[type="range"]::-webkit-slider-runnable-track {
+.settings-field textarea:focus {
+  box-shadow: var(--focus-ring);
+}
+
+.settings-field textarea::placeholder {
+  color: var(--subtle);
+}
+
+.settings-field .textarea-large {
+  min-height: 136px;
+}
+
+.settings-range-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.settings-creativity-row {
+  display: grid;
+  grid-template-columns: max-content minmax(60px, 1fr) 34px max-content;
+  gap: 12px;
+}
+
+.settings-creativity-row input[type="range"] {
+  width: 100%;
+  min-width: 60px;
+  min-height: 30px;
+  padding: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.settings-creativity-row input[type="range"]:focus-visible {
+  box-shadow: none;
+}
+
+.settings-creativity-row input[type="range"]::-webkit-slider-runnable-track {
   height: 3px;
   border-radius: 999px;
   background: var(--surface-3);
 }
 
-.settings-profile-grid .settings-range-row input[type="range"]::-webkit-slider-thumb {
+.settings-creativity-row input[type="range"]::-webkit-slider-thumb {
   width: 14px;
   height: 14px;
   margin-top: -5.5px;
@@ -1100,14 +851,14 @@ h4,
   background: var(--accent);
 }
 
-.settings-profile-grid .settings-range-row input[type="range"]::-moz-range-track {
+.settings-creativity-row input[type="range"]::-moz-range-track {
   height: 3px;
   border: 0;
   border-radius: 999px;
   background: var(--surface-3);
 }
 
-.settings-profile-grid .settings-range-row input[type="range"]::-moz-range-thumb {
+.settings-creativity-row input[type="range"]::-moz-range-thumb {
   width: 14px;
   height: 14px;
   border: 0;
@@ -1115,24 +866,53 @@ h4,
   background: var(--accent);
 }
 
-.settings-model-id {
-  padding: 10px 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
+.settings-range-caption {
   color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
 }
 
-.settings-small-note {
-  display: none;
+.settings-range-value {
+  min-width: 34px;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 650;
+  text-align: center;
 }
 
-.button-danger-outline,
-.button-danger-outline:hover {
-  min-height: 38px;
+.settings-history-section {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding-top: 2px;
+}
+
+.settings-history-copy {
+  min-width: 0;
+}
+
+.settings-clear-history {
+  display: inline-flex;
+  min-height: 42px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 12px;
   border: 0;
   border-radius: 999px;
   background: transparent;
+  color: var(--danger);
+  font-size: 12px;
+  font-weight: 620;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--motion-fast), color var(--motion-fast);
+}
+
+.settings-clear-history:hover {
+  background: color-mix(in srgb, var(--danger) 9%, var(--surface-1));
   color: var(--danger);
 }
 
@@ -1300,28 +1080,11 @@ h4,
     width: 32px;
     height: 32px;
     flex-basis: 32px;
-    border-radius: 10px;
+    border-radius: 25%;
   }
 
   .topbar-brand-copy strong {
     font-size: 13px;
-  }
-
-  .topbar-model-picker {
-    min-width: 0;
-    min-height: 42px;
-    flex: 1 1 auto;
-    gap: 5px;
-    margin-left: 1px;
-    padding-inline: 10px;
-  }
-
-  .topbar-model-picker select {
-    width: 100%;
-    min-width: 0;
-    max-width: 180px;
-    flex: 1 1 auto;
-    font-size: 11px;
   }
 
   .topbar-settings {
@@ -1378,18 +1141,6 @@ h4,
 
   .composer-shell {
     padding: 7px 10px calc(8px + env(safe-area-inset-bottom));
-  }
-
-  .quick-prompt-row {
-    min-height: 34px;
-    gap: 1px;
-    margin-bottom: 5px;
-  }
-
-  .quick-prompt-chip {
-    min-height: 34px;
-    padding-inline: 10px;
-    font-size: 10px;
   }
 
   .composer-card {
@@ -1451,53 +1202,6 @@ h4,
     font-size: 19px;
   }
 
-  .settings-route-list {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 7px;
-    margin-top: 13px;
-  }
-
-  .settings-route-card {
-    min-height: 62px;
-    padding: 11px 13px;
-  }
-
-  .settings-section-heading-row {
-    align-items: center;
-    gap: 10px;
-  }
-
-  .settings-add-profile {
-    min-height: 42px;
-    padding-inline: 12px;
-  }
-
-  .settings-profile-picker {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
-    margin: 20px 0 15px;
-  }
-
-  .settings-profile-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-  }
-
-  .settings-profile-grid .settings-field.full-width {
-    grid-column: auto;
-  }
-
-  .settings-profile-grid .settings-field input,
-  .settings-profile-grid .settings-field textarea,
-  .settings-profile-grid .settings-field select,
-  .settings-profile-picker select {
-    font-size: 16px;
-  }
-
-  .settings-profile-grid .settings-field .textarea-large {
-    min-height: 100px;
-  }
-
   .settings-footer {
     min-height: 70px;
     padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
@@ -1546,14 +1250,6 @@ h4,
     width: 30px;
     height: 30px;
     flex-basis: 30px;
-  }
-
-  .topbar-model-picker {
-    padding-inline: 8px;
-  }
-
-  .topbar-model-picker select {
-    font-size: 10px;
   }
 
   .message-column.is-welcome {
@@ -1630,19 +1326,6 @@ h4,
 
   .topbar-brand {
     gap: 7px;
-  }
-
-  .topbar-model-picker {
-    flex: 1 1 auto;
-    min-width: 0;
-    margin-left: 0;
-    padding-inline: 9px;
-  }
-
-  .topbar-model-picker select {
-    width: min(18vw, 170px);
-    min-width: 72px;
-    flex: 1 1 auto;
   }
 
   .topbar-status {

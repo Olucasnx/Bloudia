@@ -52,34 +52,12 @@ async function streamDemo({ messages, signal, onDelta }) {
   return answer;
 }
 
-async function readErrorDetail(response) {
-  try {
-    const text = await response.text();
-    if (!text) return "";
-    try {
-      const parsed = JSON.parse(text);
-      return parsed?.error?.message ?? parsed?.message ?? text;
-    } catch {
-      return text;
-    }
-  } catch {
-    return "";
-  }
-}
-
-function proxyHttpError(status, detail = "") {
-  const cleanDetail = String(detail ?? "").trim();
-  const suffix = cleanDetail ? `\n\nDetalhe: ${cleanDetail.slice(0, 500)}` : "";
-  if (status === 401) return new Error(`Sua sessão expirou. Entre novamente no Bloudia.${suffix}`);
-  if (status === 403) return new Error(`A conta ou o proxy recusou esta solicitação.${suffix}`);
-  if (status === 429) return new Error(`O limite de uso foi atingido. Aguarde e tente novamente.${suffix}`);
-  if (status === 502) {
-    const genericMessage = "Não foi possível alcançar o provedor de IA. Verifique a conexão e tente novamente.";
-    if (!cleanDetail || cleanDetail === genericMessage) return new Error(genericMessage);
-    return new Error(`Não foi possível alcançar o provedor de IA.${suffix}`);
-  }
-  if (status === 503) return new Error(`O assistente ainda não está configurado no servidor.${suffix}`);
-  return new Error(cleanDetail || `O proxy seguro respondeu com HTTP ${status}.`);
+function responseError(status) {
+  if (status === 401) return new Error("Sua sessão expirou. Entre novamente no Bloudia.");
+  if (status === 403) return new Error("Não foi possível autorizar esta solicitação.");
+  if (status === 413) return new Error("A mensagem é muito grande. Tente enviar menos conteúdo.");
+  if (status === 429) return new Error("O assistente está ocupado. Aguarde um pouco e tente novamente.");
+  return new Error("Não foi possível gerar uma resposta agora. Tente novamente.");
 }
 
 function extractContent(value) {
@@ -90,16 +68,11 @@ function extractContent(value) {
 
 function extractText(payload, eventName = "") {
   if (!payload || typeof payload !== "object") return "";
-
   if (eventName === "error" || payload.type === "error" || payload.error) {
-    const error = payload.error;
-    const message = typeof error === "string" ? error : error?.message ?? payload.message;
-    if (message) throw new Error(message);
+    throw new Error("Não foi possível completar a resposta. Tente novamente.");
   }
-
-  const parts = payload.candidates?.[0]?.content?.parts;
-  if (Array.isArray(parts)) return parts.map((part) => part?.text ?? "").join("");
-  return extractContent(payload.choices?.[0]?.delta?.content ?? payload.choices?.[0]?.message?.content);
+  const content = payload.choices?.[0]?.delta?.content ?? payload.choices?.[0]?.message?.content;
+  return extractContent(content);
 }
 
 async function readJsonResponse(response, onDelta, signal) {
@@ -107,7 +80,7 @@ async function readJsonResponse(response, onDelta, signal) {
   try {
     payload = await response.json();
   } catch {
-    throw new Error("O proxy respondeu em um formato que não pôde ser interpretado como JSON.");
+    throw new Error("A resposta não pôde ser interpretada. Tente novamente.");
   }
   assertNotAborted(signal);
   const text = extractText(payload);
@@ -170,7 +143,7 @@ async function readEventStream(response, onDelta, signal) {
     dispatch();
     return completeText;
   } catch (error) {
-    try { await reader.cancel(error); } catch { /* stream já encerrado */ }
+    try { await reader.cancel(error); } catch { /* fluxo já encerrado */ }
     if (signal?.aborted || error?.name === "AbortError") throw createAbortError();
     throw error;
   } finally {
@@ -178,7 +151,7 @@ async function readEventStream(response, onDelta, signal) {
   }
 }
 
-async function invokeProxy(supabaseClient, payload, signal) {
+async function sendChatRequest(supabaseClient, payload, signal) {
   try {
     return await supabaseClient.invokeFunction(payload, signal);
   } catch (error) {
@@ -186,7 +159,7 @@ async function invokeProxy(supabaseClient, payload, signal) {
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
       throw new Error("Sem conexão com a internet. Verifique sua rede e tente novamente.");
     }
-    throw new Error(error?.message ?? "Não foi possível conectar ao proxy seguro do Supabase.");
+    throw new Error("Não foi possível conectar. Verifique sua conexão e tente novamente.");
   }
 }
 
@@ -194,28 +167,25 @@ export async function streamChat({
   supabaseClient,
   demoMode = false,
   messages,
-  routeId = "auto",
   systemPrompt = "",
   temperature = 0.7,
-  maxTokens = 4096,
   signal,
   onDelta = () => {},
 }) {
   assertNotAborted(signal);
   const normalized = normalizedMessages(messages);
   if (demoMode) return streamDemo({ messages: normalized, signal, onDelta });
-  if (!supabaseClient) throw new Error("O proxy seguro não está disponível. Entre no Bloudia e tente novamente.");
+  if (!supabaseClient) throw new Error("Entre no Bloudia para começar uma conversa.");
 
-  const response = await invokeProxy(supabaseClient, {
+  const parsedTemperature = Number(temperature);
+  const response = await sendChatRequest(supabaseClient, {
     action: "chat",
     messages: normalized,
-    routeId: /^[a-z0-9][a-z0-9_-]{0,47}$/.test(String(routeId)) ? String(routeId) : "auto",
-    systemPrompt: String(systemPrompt ?? ""),
-    temperature: Math.min(2, Math.max(0, Number(temperature) || 0)),
-    maxTokens: Math.round(Math.min(32000, Math.max(1, Number(maxTokens) || 4096))),
+    systemPrompt: String(systemPrompt ?? "").slice(0, 10000),
+    temperature: Number.isFinite(parsedTemperature) ? Math.min(2, Math.max(0, parsedTemperature)) : 0.7,
   }, signal);
 
-  if (!response.ok) throw proxyHttpError(response.status, await readErrorDetail(response));
+  if (!response.ok) throw responseError(response.status);
   const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
   if (contentType.includes("text/event-stream")) return readEventStream(response, onDelta, signal);
   return readJsonResponse(response, onDelta, signal);

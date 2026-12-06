@@ -2,10 +2,10 @@ import { escapeHtml, icon } from "../utils/dom.js";
 import { renderMarkdown } from "../utils/markdown.js";
 
 const SUGGESTIONS = [
-  { label: "Aprender", text: "Explique um tema difícil de um jeito simples" },
-  { label: "Escrever", text: "Ajude-me a começar ou revisar um texto" },
-  { label: "Planejar", text: "Monte um plano prático para esta semana" },
-  { label: "Resolver", text: "Ajude-me a entender este código" },
+  { label: "Explique um assunto", text: "Explique um assunto difícil em palavras simples." },
+  { label: "Revise um texto", text: "Revise este texto e deixe-o mais claro." },
+  { label: "Planeje minha semana", text: "Ajude-me a planejar uma semana mais leve." },
+  { label: "Crie ideias", text: "Me dê ideias criativas para…" },
 ];
 
 function formatStatus(message) {
@@ -58,22 +58,22 @@ function renderAssistantMessage(message, chatId) {
   `;
 }
 
-function renderWelcome(assistantConfigured, proxyStatusReady, demoMode) {
-  const demoNotice = demoMode
+function renderWelcome(assistantConfigured, statusReady, demoMode) {
+  const notice = demoMode
     ? `<div class="demo-notice"><span>Demonstração local · respostas de exemplo.</span><button type="button" data-action="exit-demo">Entrar</button></div>`
-    : !proxyStatusReady
+    : !statusReady
       ? `<div class="demo-notice" role="status">Preparando seu espaço…</div>`
       : !assistantConfigured
-        ? `<div class="demo-notice" role="status">Assistente indisponível.</div>`
+        ? `<div class="demo-notice" role="status">O assistente está indisponível agora.</div>`
         : "";
 
   return `
     <section class="welcome-panel" aria-label="Boas-vindas">
-      ${demoNotice}
+      ${notice}
       <p class="welcome-brand-chip">UM ESPAÇO PARA IDEIAS</p>
       <h1 class="welcome-title">O que vamos criar hoje?</h1>
       <p class="welcome-copy">Seu espaço para pensar, criar e resolver.</p>
-      <div class="welcome-suggestions-heading"><span>Experimente</span></div>
+      <div class="welcome-suggestions-heading"><span>Comece por aqui</span></div>
       <div class="suggestion-grid">
         ${SUGGESTIONS.map((suggestion) => `
           <button class="suggestion-card" type="button" data-action="suggestion" data-prompt="${escapeHtml(suggestion.text)}" aria-label="${escapeHtml(suggestion.text)}">
@@ -86,34 +86,24 @@ function renderWelcome(assistantConfigured, proxyStatusReady, demoMode) {
 }
 
 export class ChatArea {
-  constructor({ headerRoot, chatRoot, onToggleDrawer, onNewChat, onSuggestion, onSelectProfile, onCopyMessage, onCopyCode, onRegenerate, onStop, onOpenSettings, onEnterDemo, onExitDemo }) {
+  constructor({ headerRoot, chatRoot, onToggleDrawer, onNewChat, onSuggestion, onCopyMessage, onCopyCode, onRegenerate, onStop, onOpenSettings, onExitDemo }) {
     this.headerRoot = headerRoot;
     this.chatRoot = chatRoot;
-    this.handlers = { onToggleDrawer, onNewChat, onSuggestion, onSelectProfile, onCopyMessage, onCopyCode, onRegenerate, onStop, onOpenSettings, onEnterDemo, onExitDemo };
+    this.handlers = { onToggleDrawer, onNewChat, onSuggestion, onCopyMessage, onCopyCode, onRegenerate, onStop, onOpenSettings, onExitDemo };
 
     this.headerRoot.addEventListener("click", (event) => this.handleHeaderClick(event));
-    this.headerRoot.addEventListener("change", (event) => this.handleHeaderChange(event));
     this.chatRoot.addEventListener("click", (event) => this.handleChatClick(event));
   }
 
-  renderHeader({ assistantConfigured, proxyStatusReady, demoMode, profiles = [], selectedProfile }) {
+  renderHeader({ assistantConfigured, statusReady, demoMode }) {
     const status = demoMode
       ? "Demo"
-      : !proxyStatusReady
-        ? "Conectando"
+      : !statusReady
+        ? "Preparando"
         : assistantConfigured
-          ? "Online"
+          ? "Pronto"
           : "Indisponível";
-    const statusClass = assistantConfigured && proxyStatusReady ? " is-configured" : "";
-    const activeProfileId = selectedProfile?.id ?? "profile-auto";
-    const profileOptions = profiles.map((profile) => {
-      const modelName = profile.model?.id === "auto"
-        ? (profile.model.endpointLabel ?? "Gateway próprio")
-        : (profile.model?.name ?? "Gateway Bloudia");
-      const selected = profile.id === activeProfileId;
-      const disabled = !profile.available && !selected;
-      return `<option value="${escapeHtml(profile.id)}"${selected ? " selected" : ""}${disabled ? " disabled" : ""}>${escapeHtml(profile.name)} · ${escapeHtml(modelName)}${profile.available ? "" : " · indisponível"}</option>`;
-    }).join("");
+    const statusClass = assistantConfigured && statusReady ? " is-configured" : "";
     this.headerRoot.innerHTML = `
       <div class="topbar">
         <button class="icon-button topbar-menu" type="button" data-action="toggle-drawer" aria-label="Abrir conversas">${icon("menu", 20)}</button>
@@ -121,27 +111,21 @@ export class ChatArea {
           <img class="topbar-brand-mark" src="./assets/app-icon.svg" alt="" width="38" height="38" />
           <span class="topbar-brand-copy"><strong>Bloudia</strong></span>
         </div>
-        <label class="topbar-model-picker" aria-label="Perfil e modelo ativo">
-          ${icon("spark", 15)}
-          <span class="visually-hidden">Perfil e modelo</span>
-          <select data-action="select-profile" aria-label="Selecionar perfil de modelo">${profileOptions}</select>
-          ${icon("chevron", 14)}
-        </label>
         <button class="icon-button topbar-settings" type="button" data-action="open-settings" aria-label="Configurações" title="Configurações">${icon("settings", 18)}</button>
-        <span class="topbar-status${statusClass}" role="status" aria-label="${escapeHtml(status)}"><span class="topbar-status-dot"></span><span>${status}</span></span>
+        <span class="topbar-status${statusClass}" role="status" aria-label="${escapeHtml(status)}"><span class="topbar-status-dot"></span><span>${escapeHtml(status)}</span></span>
         <span class="topbar-spacer"></span>
         <button class="button topbar-new-chat" type="button" data-action="new-chat" aria-label="Iniciar novo chat" title="Novo chat">${icon("plus", 17)}<span class="topbar-new-label">Nova conversa</span></button>
       </div>
     `;
   }
 
-  renderMessages({ chat, assistantConfigured = false, proxyStatusReady = false, demoMode = false }) {
+  renderMessages({ chat, assistantConfigured = false, statusReady = false, demoMode = false }) {
     const scroll = this.chatRoot.querySelector(".message-scroll");
     const wasNearBottom = !scroll || scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 150;
     const messages = chat?.messages ?? [];
     const isWelcome = messages.length === 0;
     const body = isWelcome
-      ? renderWelcome(assistantConfigured, proxyStatusReady, demoMode)
+      ? renderWelcome(assistantConfigured, statusReady, demoMode)
       : messages.map((message) => message.role === "user" ? renderUserMessage(message) : renderAssistantMessage(message, chat.id)).join("");
 
     this.chatRoot.innerHTML = `
@@ -188,12 +172,6 @@ export class ChatArea {
     if (target.dataset.action === "open-settings") this.handlers.onOpenSettings?.();
   }
 
-  handleHeaderChange(event) {
-    if (event.target.dataset.action === "select-profile") {
-      this.handlers.onSelectProfile?.(event.target.value);
-    }
-  }
-
   handleChatClick(event) {
     const codeButton = event.target.closest('[data-action="copy-code"]');
     if (codeButton) {
@@ -207,7 +185,6 @@ export class ChatArea {
     const { action, id, chatId } = target.dataset;
     if (action === "suggestion") this.handlers.onSuggestion?.(target.dataset.prompt ?? "");
     if (action === "open-settings") this.handlers.onOpenSettings?.();
-    if (action === "enter-demo") this.handlers.onEnterDemo?.();
     if (action === "exit-demo") this.handlers.onExitDemo?.();
     if (action === "copy-message") this.handlers.onCopyMessage?.(id);
     if (action === "regenerate-message") this.handlers.onRegenerate?.(chatId, id);

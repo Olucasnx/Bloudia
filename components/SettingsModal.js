@@ -1,15 +1,7 @@
-import { DEFAULT_PROFILE_ID, normalizeProfiles } from "../services/modelProfiles.js";
-import { normalizeModelCatalog } from "../services/modelCatalog.js";
-import { escapeHtml, icon, makeId } from "../utils/dom.js";
+import { escapeHtml, icon } from "../utils/dom.js";
 
 function clone(value) {
   return JSON.parse(JSON.stringify(value));
-}
-
-function currentProfile(settings) {
-  return settings.profiles.find((profile) => profile.id === settings.selectedProfileId)
-    ?? settings.profiles.find((profile) => profile.id === DEFAULT_PROFILE_ID)
-    ?? settings.profiles[0];
 }
 
 function formatTemperature(value) {
@@ -17,23 +9,19 @@ function formatTemperature(value) {
 }
 
 export class SettingsModal {
-  constructor(root, { onSave, onClose, onPreviewTheme }) {
+  constructor(root, { onSave, onClose, onPreviewTheme, onClearHistory }) {
     this.root = root;
-    this.handlers = { onSave, onClose, onPreviewTheme };
+    this.handlers = { onSave, onClose, onPreviewTheme, onClearHistory };
     this.root.className = "settings-root";
     this.previousFocus = null;
     this.root.addEventListener("click", (event) => this.handleClick(event));
     this.root.addEventListener("input", (event) => this.handleInput(event));
-    this.root.addEventListener("change", (event) => this.handleChange(event));
     this.root.addEventListener("keydown", (event) => this.handleKeydown(event));
   }
 
-  open({ settings, modelCatalog, modelCatalogSupported = true }) {
+  open({ settings }) {
     this.previousFocus = document.activeElement;
     this.draftSettings = clone(settings);
-    this.draftSettings.profiles = normalizeProfiles(this.draftSettings.profiles, this.draftSettings);
-    this.modelCatalog = normalizeModelCatalog(modelCatalog);
-    this.modelCatalogSupported = Boolean(modelCatalogSupported);
     this.originalTheme = settings.theme;
     this.render();
     this.root.querySelector(".settings-overlay").hidden = false;
@@ -50,84 +38,11 @@ export class SettingsModal {
     this.previousFocus?.focus?.({ preventScroll: true });
   }
 
-  renderRouteOptions(selectedRouteId) {
-    return this.modelCatalog.map((model) => {
-      const selected = model.id === selectedRouteId;
-      const routeState = model.configured ? "Ativo" : "Inativo";
-      return `<option value="${escapeHtml(model.id)}"${selected ? " selected" : ""}>${escapeHtml(model.name)} · ${routeState}</option>`;
-    }).join("");
-  }
-
-  renderProfileOptions() {
-    return this.draftSettings.profiles.map((profile) => {
-      const route = this.modelCatalog.find((model) => model.id === profile.routeId);
-      const current = profile.id === this.draftSettings.selectedProfileId;
-      return `<option value="${escapeHtml(profile.id)}"${current ? " selected" : ""}>${escapeHtml(profile.name)}${route ? ` · ${escapeHtml(route.name)}` : ""}</option>`;
-    }).join("");
-  }
-
-  renderRouteCards() {
-    return this.modelCatalog.map((model) => `
-      <article class="settings-route-card${model.configured ? " is-configured" : ""}">
-        <span class="settings-route-dot" aria-hidden="true"></span>
-        <span class="settings-route-info">
-          <strong>${escapeHtml(model.name)}</strong>
-          <small>${escapeHtml(model.provider || "Gateway Bloudia")} · ${escapeHtml(model.endpointLabel)}</small>
-        </span>
-        <span class="settings-route-state">${model.configured ? "Ativo" : "Inativo"}</span>
-      </article>
-    `).join("");
-  }
-
-  renderProfileEditor(profile) {
-    const isDefault = profile.id === DEFAULT_PROFILE_ID;
-    const settings = this.draftSettings;
-    const systemPrompt = isDefault ? settings.systemPrompt : profile.systemPrompt;
-    const temperature = isDefault ? settings.temperature : profile.temperature;
-    const maxTokens = isDefault ? settings.maxTokens : profile.maxTokens;
-    const promptBinding = isDefault
-      ? `data-setting="systemPrompt"`
-      : `data-profile-field="systemPrompt" data-profile-id="${escapeHtml(profile.id)}"`;
-    const temperatureBinding = isDefault
-      ? `data-setting="temperature"`
-      : `data-profile-field="temperature" data-profile-id="${escapeHtml(profile.id)}"`;
-    const maxTokensBinding = isDefault
-      ? `data-setting="maxTokens"`
-      : `data-profile-field="maxTokens" data-profile-id="${escapeHtml(profile.id)}"`;
-
-    return `
-      ${!isDefault ? `<div class="settings-profile-heading"><button class="button button-small button-danger-outline" type="button" data-action="delete-profile" data-id="${escapeHtml(profile.id)}">${icon("trash", 15)}<span>Excluir perfil</span></button></div>` : ""}
-      <div class="settings-profile-grid">
-        <div class="settings-field">
-          <label for="profile-name">Nome</label>
-          <input id="profile-name" type="text" maxlength="48" value="${escapeHtml(profile.name)}" data-profile-field="name" data-profile-id="${escapeHtml(profile.id)}" ${isDefault ? "disabled" : ""} />
-        </div>
-        <div class="settings-field">
-          <label for="profile-route">Modelo</label>
-          <select id="profile-route" data-profile-field="routeId" data-profile-id="${escapeHtml(profile.id)}" ${isDefault ? "disabled" : ""}>${this.renderRouteOptions(profile.routeId)}</select>
-        </div>
-        <div class="settings-field full-width">
-          <label for="profile-system-prompt">Instruções</label>
-          <textarea class="textarea-large" id="profile-system-prompt" maxlength="10000" ${promptBinding} placeholder="Como o assistente deve responder?">${escapeHtml(systemPrompt)}</textarea>
-        </div>
-        <div class="settings-field full-width">
-          <label for="profile-temperature">Criatividade</label>
-          <div class="settings-range-row"><input id="profile-temperature" type="range" min="0" max="2" step="0.1" value="${formatTemperature(temperature)}" ${temperatureBinding} /><output class="settings-range-value" id="profile-temperature-output">${formatTemperature(temperature)}</output></div>
-        </div>
-        <div class="settings-field">
-          <label for="profile-max-tokens">Limite</label>
-          <input id="profile-max-tokens" type="number" min="128" max="8192" step="128" value="${Number(maxTokens)}" ${maxTokensBinding} />
-        </div>
-      </div>
-    `;
-  }
-
   render() {
     const currentOverlay = this.root.querySelector(".settings-overlay");
     const shouldRemainOpen = Boolean(currentOverlay && !currentOverlay.hidden);
     const settings = this.draftSettings;
-    const profile = currentProfile(settings);
-    const canAddProfile = settings.profiles.length < 13;
+    const temperature = formatTemperature(settings.temperature);
 
     this.root.innerHTML = `
       <div class="settings-overlay" hidden>
@@ -136,35 +51,42 @@ export class SettingsModal {
             <h2 class="settings-heading" id="settings-title">Configurações</h2>
             <button class="icon-button close-button" type="button" data-action="close-settings" aria-label="Fechar configurações">${icon("close", 19)}</button>
           </header>
-          <div class="settings-content" id="settings-content" role="region" aria-label="Configurações do Bloudia">
-            <section class="settings-section" aria-labelledby="gateway-title">
+          <div class="settings-content" id="settings-content" role="region" aria-label="Preferências do Bloudia">
+            <section class="settings-section" aria-labelledby="personality-title">
               <div class="settings-section-intro">
-                <h3 class="settings-section-title" id="gateway-title">Modelos</h3>
-                <p class="settings-section-copy">Rotas disponíveis.</p>
+                <h3 class="settings-section-title" id="personality-title">Personalidade</h3>
+                <p class="settings-section-copy">Dê um tom próprio às conversas.</p>
               </div>
-              <div class="settings-route-list" aria-label="Modelos registrados">${this.renderRouteCards()}</div>
-              <p class="settings-security-callout">Chaves protegidas no servidor.</p>
-              ${this.modelCatalogSupported ? "" : `<p class="settings-security-callout settings-gateway-update-note">Atualize o gateway para ativar as rotas individuais.</p>`}
+              <div class="settings-field">
+                <label for="settings-instructions">Instruções</label>
+                <textarea class="textarea-large" id="settings-instructions" maxlength="10000" data-setting="systemPrompt" placeholder="Ex.: Seja direto, acolhedor e use exemplos simples.">${escapeHtml(settings.systemPrompt)}</textarea>
+              </div>
             </section>
 
-            <section class="settings-section settings-profiles-section" aria-labelledby="profiles-title">
-              <div class="settings-section-heading-row">
-                <div class="settings-section-intro">
-                  <h3 class="settings-section-title" id="profiles-title">Perfis</h3>
-                  <p class="settings-section-copy">Respostas no seu estilo.</p>
-                </div>
-                <button class="button button-small settings-add-profile" type="button" data-action="add-profile" ${canAddProfile ? "" : "disabled"}>${icon("plus", 15)}<span>Novo perfil</span></button>
+            <section class="settings-section" aria-labelledby="creativity-title">
+              <div class="settings-section-intro">
+                <h3 class="settings-section-title" id="creativity-title">Criatividade</h3>
+                <p class="settings-section-copy">Escolha entre respostas mais precisas ou mais imaginativas.</p>
               </div>
-              <div class="settings-profile-picker">
-                <label class="settings-field-label" for="settings-profile-picker">Perfil</label>
-                <select id="settings-profile-picker" data-setting="selectedProfileId">${this.renderProfileOptions()}</select>
+              <div class="settings-range-row settings-creativity-row">
+                <span class="settings-range-caption">Precisa</span>
+                <input id="settings-temperature" type="range" min="0" max="2" step="0.1" value="${temperature}" data-setting="temperature" aria-label="Nível de criatividade" />
+                <output class="settings-range-value" id="settings-temperature-output" for="settings-temperature">${temperature}</output>
+                <span class="settings-range-caption">Criativa</span>
               </div>
-              <div class="settings-profile-editor" aria-live="polite">${this.renderProfileEditor(profile)}</div>
+            </section>
+
+            <section class="settings-section settings-history-section" aria-labelledby="history-title">
+              <div class="settings-history-copy">
+                <h3 class="settings-section-title" id="history-title">Histórico</h3>
+                <p class="settings-section-copy">Apague todas as conversas deste dispositivo.</p>
+              </div>
+              <button class="settings-clear-history" type="button" data-action="clear-history">${icon("trash", 16)}<span>Limpar histórico</span></button>
             </section>
 
             <section class="settings-section settings-appearance-section" aria-labelledby="appearance-title">
               <div class="settings-section-intro">
-                <h3 class="settings-section-title" id="appearance-title">Aparência</h3>
+                <h3 class="settings-section-title" id="appearance-title">Tema</h3>
               </div>
               <div class="theme-options" role="group" aria-label="Tema do aplicativo">
                 <button class="theme-option${settings.theme === "dark" ? " is-selected" : ""}" type="button" data-action="theme-choice" data-theme="dark" aria-pressed="${settings.theme === "dark"}">Escuro</button>
@@ -201,96 +123,33 @@ export class SettingsModal {
       this.saveAll();
       return;
     }
+    if (action === "clear-history") {
+      if (window.confirm("Apagar todas as conversas? Esta ação não pode ser desfeita.")) {
+        this.handlers.onClearHistory?.();
+      }
+      return;
+    }
     if (action === "theme-choice") {
       this.draftSettings.theme = target.dataset.theme === "light" ? "light" : "dark";
       this.handlers.onPreviewTheme?.(this.draftSettings.theme);
       this.render();
       this.root.querySelector(`[data-theme="${this.draftSettings.theme}"]`)?.focus({ preventScroll: true });
-      return;
-    }
-    if (action === "add-profile") {
-      this.addProfile();
-      return;
-    }
-    if (action === "delete-profile") {
-      this.deleteProfile(target.dataset.id);
     }
   }
 
   handleInput(event) {
     const target = event.target;
-    if (target.dataset.setting) {
-      if (target.dataset.setting === "systemPrompt") this.draftSettings.systemPrompt = target.value;
-      if (target.dataset.setting === "temperature") this.draftSettings.temperature = Number(target.value);
-      if (target.dataset.setting === "maxTokens") this.draftSettings.maxTokens = Number(target.value);
+    if (target.dataset.setting === "systemPrompt") {
+      this.draftSettings.systemPrompt = target.value.slice(0, 10000);
     }
-
-    if (target.dataset.profileField) {
-      const profile = this.draftSettings.profiles.find((item) => item.id === target.dataset.profileId);
-      if (profile) this.updateProfileField(profile, target.dataset.profileField, target.value);
-    }
-
-    const output = this.root.querySelector("#profile-temperature-output");
-    if (output && (target.dataset.profileField === "temperature" || target.dataset.setting === "temperature")) {
-      output.value = formatTemperature(target.value);
-      output.textContent = formatTemperature(target.value);
-    }
-  }
-
-  handleChange(event) {
-    const target = event.target;
-    if (target.dataset.setting === "selectedProfileId") {
-      this.draftSettings.selectedProfileId = target.value;
-      this.render();
-      this.root.querySelector("#settings-profile-picker")?.focus({ preventScroll: true });
-      return;
-    }
-    if (target.dataset.profileField) {
-      const profile = this.draftSettings.profiles.find((item) => item.id === target.dataset.profileId);
-      if (profile) this.updateProfileField(profile, target.dataset.profileField, target.value);
-      if (target.dataset.profileField === "routeId") {
-        const profileId = target.dataset.profileId;
-        this.render();
-        this.root.querySelector(`[data-profile-field="routeId"][data-profile-id="${profileId}"]`)?.focus({ preventScroll: true });
+    if (target.dataset.setting === "temperature") {
+      this.draftSettings.temperature = Number(target.value);
+      const output = this.root.querySelector("#settings-temperature-output");
+      if (output) {
+        output.value = formatTemperature(target.value);
+        output.textContent = formatTemperature(target.value);
       }
     }
-  }
-
-  updateProfileField(profile, field, value) {
-    if (field === "name") profile.name = String(value).trimStart().slice(0, 48);
-    if (field === "routeId") profile.routeId = String(value);
-    if (field === "systemPrompt") profile.systemPrompt = String(value).slice(0, 10000);
-    if (field === "temperature") profile.temperature = Number(value);
-    if (field === "maxTokens") profile.maxTokens = Number(value);
-  }
-
-  addProfile() {
-    if (this.draftSettings.profiles.length >= 13) return;
-    const route = this.modelCatalog.find((model) => model.configured && model.id !== "auto")
-      ?? this.modelCatalog.find((model) => model.id === "auto")
-      ?? this.modelCatalog[0];
-    const profile = {
-      id: makeId("profile"),
-      name: "Novo perfil",
-      routeId: route?.id ?? "auto",
-      systemPrompt: "",
-      temperature: this.draftSettings.temperature,
-      maxTokens: this.draftSettings.maxTokens,
-      builtIn: false,
-    };
-    this.draftSettings.profiles = [...this.draftSettings.profiles, profile];
-    this.draftSettings.selectedProfileId = profile.id;
-    this.render();
-    this.root.querySelector("#profile-name")?.focus({ preventScroll: true });
-    this.root.querySelector("#profile-name")?.select();
-  }
-
-  deleteProfile(id) {
-    if (!id || id === DEFAULT_PROFILE_ID) return;
-    this.draftSettings.profiles = this.draftSettings.profiles.filter((profile) => profile.id !== id);
-    this.draftSettings.selectedProfileId = DEFAULT_PROFILE_ID;
-    this.render();
-    this.root.querySelector("#settings-profile-picker")?.focus({ preventScroll: true });
   }
 
   handleKeydown(event) {

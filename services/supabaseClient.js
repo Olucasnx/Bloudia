@@ -1,14 +1,13 @@
 const SUPABASE_URL = "https://xzvuihlchawfpskumukw.supabase.co";
-// Publishable keys are intended for browser use. Provider API keys stay in Edge Function secrets.
+// This key is intended for browser use; the Groq secret remains outside the client.
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_FLq1NnCUGebQpKCH4kylOQ_fwQGXF2v";
 const EDGE_FUNCTION_NAME = "bloudia-ai";
 const SESSION_KEY = "bloudia:supabase-session:v1";
 
-function authErrorMessage(payload, status) {
-  const message = payload?.msg ?? payload?.message ?? payload?.error_description ?? payload?.error;
-  if (typeof message === "string" && message.trim()) return message;
+function authErrorMessage(_payload, status) {
   if (status === 400 || status === 401) return "E-mail ou senha inválidos. Confira os dados e tente novamente.";
-  return `A autenticação falhou (HTTP ${status}). Tente novamente.`;
+  if (status === 429) return "Muitas tentativas. Aguarde um pouco e tente novamente.";
+  return "Não foi possível autenticar. Tente novamente.";
 }
 
 export class SupabaseClient {
@@ -48,7 +47,7 @@ export class SupabaseClient {
         body: JSON.stringify(body),
       });
     } catch {
-      throw new Error("Não foi possível conectar ao Supabase. Verifique sua internet e tente novamente.");
+      throw new Error("Não foi possível conectar. Verifique sua internet e tente novamente.");
     }
 
     let payload = {};
@@ -72,7 +71,7 @@ export class SupabaseClient {
   async signIn(email, password) {
     const payload = await this.authRequest("token?grant_type=password", { email, password });
     const session = this.normalizeSession(payload);
-    if (!session) throw new Error("O Supabase não retornou uma sessão válida.");
+    if (!session) throw new Error("Não foi possível iniciar sua sessão. Tente novamente.");
     this.storeSession(session);
     return session;
   }

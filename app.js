@@ -6,8 +6,6 @@ import { SettingsModal } from "./components/SettingsModal.js";
 import { streamChat } from "./services/aiProvider.js";
 import { SupabaseClient } from "./services/supabaseClient.js";
 import { isAssistantConfigured } from "./services/assistantStatus.js";
-import { getActiveProfile, getAvailableProfiles } from "./services/modelProfiles.js";
-import { getModelById, normalizeModelCatalog } from "./services/modelCatalog.js";
 import {
   clearLegacyRegistry,
   loadChats,
@@ -26,7 +24,7 @@ class BloudiaApp {
     this.chats = loadChats();
     this.supabaseClient = new SupabaseClient();
     this.authSession = null;
-    this.proxyStatus = null;
+    this.assistantStatus = null;
     this.generations = new Map();
     this.pendingStreamUpdates = new Map();
     this.streamRenderScheduled = false;
@@ -54,19 +52,16 @@ class BloudiaApp {
       onToggleDrawer: () => this.setDrawerOpen(!this.drawerOpen),
       onNewChat: () => this.createNewChat(),
       onSuggestion: (prompt) => this.composer?.setDraft(prompt),
-      onSelectProfile: (profileId) => this.selectProfile(profileId),
       onCopyMessage: (id) => this.copyMessage(id),
       onCopyCode: (code, button) => this.copyCode(code, button),
       onRegenerate: (chatId, messageId) => this.regenerateResponse(chatId, messageId),
       onStop: (chatId) => this.stopGeneration(chatId),
       onOpenSettings: () => this.openSettings(),
-      onEnterDemo: () => this.enterDemoMode(),
       onExitDemo: () => this.exitDemoMode(),
     });
 
     this.composer = new Composer(document.getElementById("composer-root"), {
       onSubmit: (text, attachments) => this.submitMessage(text, attachments),
-      onPrompt: (prompt) => this.composer?.setDraft(prompt),
       onStop: () => this.stopGeneration(this.activeChatId),
       onFileError: (message) => this.showToast(message, "error"),
     });
@@ -74,6 +69,7 @@ class BloudiaApp {
     this.settingsModal = new SettingsModal(document.getElementById("settings-root"), {
       onSave: ({ settings }) => this.saveConfiguration(settings),
       onPreviewTheme: (theme) => this.applyTheme(theme),
+      onClearHistory: () => this.clearHistory(),
     });
 
     this.authScreen = new AuthScreen(document.getElementById("auth-root"), {
@@ -111,37 +107,26 @@ class BloudiaApp {
 
   onAuthenticated(session) {
     this.authSession = session;
-    this.proxyStatus = null;
+    this.assistantStatus = null;
     this.sidebar.setAccount(session?.demo ? "Demonstração local" : (session?.user?.email ?? "Conta autenticada"));
     this.authScreen.hide();
     this.renderAll();
-    if (!session?.demo) void this.refreshProxyStatus();
+    if (!session?.demo) void this.refreshAssistantStatus();
   }
 
-  async refreshProxyStatus() {
+  async refreshAssistantStatus() {
     try {
       const response = await this.supabaseClient.invokeFunction({ action: "status" });
       if (!response.ok) {
-        this.proxyStatus = {};
+        this.assistantStatus = {};
       } else {
         const payload = await response.json();
-        const configured = payload?.configured && typeof payload.configured === "object" ? payload.configured : {};
-        const modelCatalogSupported = Array.isArray(payload?.models);
-        this.proxyStatus = {
-          ...configured,
-          modelCatalogSupported,
-          ...(modelCatalogSupported ? { models: payload.models } : {}),
-        };
+        this.assistantStatus = { configured: payload?.configured === true };
       }
     } catch {
-      this.proxyStatus = {};
+      this.assistantStatus = {};
     }
     if (this.authSession && !this.authSession.demo) this.renderAll();
-  }
-
-  enterDemoMode() {
-    for (const chatId of this.generations.keys()) this.stopGeneration(chatId);
-    this.onAuthenticated({ demo: true, user: { email: "Demonstração local" } });
   }
 
   async exitDemoMode() {
@@ -151,7 +136,7 @@ class BloudiaApp {
       return;
     }
     this.authSession = null;
-    this.proxyStatus = null;
+    this.assistantStatus = null;
     this.sidebar.setAccount("");
     this.renderAll();
     this.authScreen.show();
@@ -161,48 +146,22 @@ class BloudiaApp {
     for (const chatId of this.generations.keys()) this.stopGeneration(chatId);
     await this.supabaseClient.signOut();
     this.authSession = null;
-    this.proxyStatus = null;
+    this.assistantStatus = null;
     this.sidebar.setAccount("");
     this.renderAll();
     this.authScreen.show("signin");
   }
 
   hasConfiguredAssistant() {
-    return isAssistantConfigured(this.proxyStatus);
-  }
-
-  getModelCatalog() {
-    if (this.proxyStatus?.modelCatalogSupported === false) {
-      return normalizeModelCatalog([{
-        id: "auto",
-        name: "Bloudia Auto",
-        provider: "Bloudia",
-        modelId: "auto",
-        endpointId: "bloudia-api",
-        endpointLabel: "Gateway próprio",
-        configured: this.hasConfiguredAssistant(),
-      }], this.proxyStatus);
-    }
-    return normalizeModelCatalog(this.proxyStatus?.models, this.proxyStatus ?? {});
-  }
-
-  getProfileCatalog() {
-    return getAvailableProfiles(this.settings.profiles, this.getModelCatalog());
+    return isAssistantConfigured(this.assistantStatus);
   }
 
   renderAll() {
     const chat = this.getActiveChat();
-    const modelCatalog = this.getModelCatalog();
-    const profiles = getAvailableProfiles(this.settings.profiles, modelCatalog);
-    const selectedProfile = profiles.find((profile) => profile.id === this.settings.selectedProfileId)
-      ?? profiles.find((profile) => profile.id === "profile-auto");
     const state = {
       assistantConfigured: this.hasConfiguredAssistant(),
-      proxyStatusReady: this.proxyStatus !== null,
+      statusReady: this.assistantStatus !== null,
       demoMode: Boolean(this.authSession?.demo),
-      modelCatalog,
-      profiles,
-      selectedProfile,
     };
 
     this.sidebar.setOpen(this.drawerOpen);
@@ -211,19 +170,6 @@ class BloudiaApp {
     this.composer.setAssistantStatus(state);
     this.composer.setGenerating(Boolean(chat && this.generations.has(chat.id)));
     this.persistUiState();
-  }
-
-  selectProfile(profileId) {
-    const profile = this.getProfileCatalog().find((item) => item.id === profileId);
-    if (!profile || !profile.available) {
-      this.showToast("Esse perfil depende de uma rota que ainda não está configurada no servidor.", "error");
-      this.renderAll();
-      return;
-    }
-    this.settings.selectedProfileId = profile.id;
-    this.settings = saveSettings(this.settings);
-    this.renderAll();
-    this.showToast(`Perfil ${profile.name} selecionado.`);
   }
 
   scheduleStreamRender(chat, assistantMessage) {
@@ -314,20 +260,25 @@ class BloudiaApp {
     this.renderAll();
   }
 
+  clearHistory() {
+    for (const chatId of [...this.generations.keys()]) this.stopGeneration(chatId);
+    this.chats = [];
+    this.activeChatId = null;
+    this.pendingStreamUpdates.clear();
+    this.persist();
+    this.renderAll();
+    this.showToast("Histórico apagado.");
+  }
+
   submitMessage(text, attachments = []) {
     if (!this.authSession) {
       this.authScreen.show("signin");
       return false;
     }
-    if (!this.authSession.demo && (this.proxyStatus === null || !this.hasConfiguredAssistant())) {
-      this.showToast(this.proxyStatus === null
+    if (!this.authSession.demo && (this.assistantStatus === null || !this.hasConfiguredAssistant())) {
+      this.showToast(this.assistantStatus === null
         ? "Preparando seu assistente. Tente novamente em instantes."
         : "O assistente está indisponível no momento. Tente novamente mais tarde.", "error");
-      return false;
-    }
-    const selectedProfile = getActiveProfile(this.settings);
-    if (!this.authSession.demo && !getModelById(this.getModelCatalog(), selectedProfile.routeId)?.configured) {
-      this.showToast("A rota deste perfil ainda não está configurada. Escolha outro perfil ou configure a rota no servidor.", "error");
       return false;
     }
     let chat = this.getActiveChat();
@@ -372,11 +323,6 @@ class BloudiaApp {
       this.showToast("O assistente está indisponível no momento. Tente novamente mais tarde.", "error");
       return false;
     }
-    const selectedProfile = getActiveProfile(this.settings);
-    if (!this.authSession.demo && !getModelById(this.getModelCatalog(), selectedProfile.routeId)?.configured) {
-      this.showToast("A rota deste perfil ainda não está configurada. Escolha outro perfil ou configure a rota no servidor.", "error");
-      return false;
-    }
     const controller = new AbortController();
     const assistantMessage = {
       id: makeId("message"),
@@ -396,21 +342,14 @@ class BloudiaApp {
 
   async runGeneration(chat, history, assistantMessage, controller) {
     let lastPersistAt = Date.now();
-    const profile = getActiveProfile(this.settings);
-    const systemPrompt = profile.id === "profile-auto"
-      ? this.settings.systemPrompt.trim()
-      : (profile.systemPrompt.trim() || this.settings.systemPrompt.trim());
-    const temperature = profile.id === "profile-auto" ? this.settings.temperature : profile.temperature;
 
     try {
       const result = await streamChat({
         supabaseClient: this.authSession?.demo ? null : this.supabaseClient,
         demoMode: Boolean(this.authSession?.demo),
         messages: history,
-        routeId: profile.routeId,
-        systemPrompt,
-        temperature,
-        maxTokens: profile.id === "profile-auto" ? this.settings.maxTokens : profile.maxTokens,
+        systemPrompt: this.settings.systemPrompt.trim(),
+        temperature: this.settings.temperature,
         signal: controller.signal,
         onDelta: (delta) => {
           assistantMessage.content += delta;
@@ -472,11 +411,7 @@ class BloudiaApp {
 
   openSettings() {
     this.setDrawerOpen(false);
-    this.settingsModal.open({
-      settings: this.settings,
-      modelCatalog: this.getModelCatalog(),
-      modelCatalogSupported: this.proxyStatus?.modelCatalogSupported !== false,
-    });
+    this.settingsModal.open({ settings: this.settings });
   }
 
   saveConfiguration(settings) {
@@ -554,7 +489,7 @@ class BloudiaApp {
     const selectedTheme = theme === "light" ? "light" : "dark";
     document.documentElement.dataset.theme = selectedTheme;
     const themeColor = document.querySelector('meta[name="theme-color"]');
-    if (themeColor) themeColor.content = selectedTheme === "light" ? "#f4f6ed" : "#080a07";
+    if (themeColor) themeColor.content = selectedTheme === "light" ? "#f4f4f5" : "#09090b";
   }
 
   bindGestures() {

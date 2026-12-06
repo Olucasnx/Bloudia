@@ -1,5 +1,3 @@
-import { DEFAULT_PROFILE_ID, normalizeProfiles } from "./modelProfiles.js";
-
 const STORAGE_KEYS = Object.freeze({
   legacyRegistry: "bloudia:registry:v1",
   settings: "bloudia:settings:v1",
@@ -11,9 +9,6 @@ const DEFAULT_SETTINGS = Object.freeze({
   theme: "dark",
   systemPrompt: "",
   temperature: 0.7,
-  maxTokens: 4096,
-  selectedProfileId: DEFAULT_PROFILE_ID,
-  profiles: [],
 });
 
 function readJson(key, fallback) {
@@ -43,50 +38,37 @@ function clampNumber(value, minimum, maximum, fallback) {
   return Math.min(maximum, Math.max(minimum, parsed));
 }
 
+function normalizeSettings(candidate = {}) {
+  const settings = candidate && typeof candidate === "object" ? candidate : {};
+  return {
+    theme: settings.theme === "light" ? "light" : "dark",
+    systemPrompt: String(settings.systemPrompt ?? DEFAULT_SETTINGS.systemPrompt).slice(0, 10000),
+    temperature: Math.round(clampNumber(settings.temperature, 0, 2, DEFAULT_SETTINGS.temperature) * 10) / 10,
+  };
+}
+
 export function clearLegacyRegistry() {
   try {
     window.localStorage.removeItem(STORAGE_KEYS.legacyRegistry);
     return true;
   } catch (error) {
-    console.warn("Não foi possível remover a configuração local antiga de provedores.", error);
+    console.warn("Não foi possível limpar as preferências antigas.", error);
     return false;
   }
 }
 
 export function loadSettings() {
   const stored = readJson(STORAGE_KEYS.settings, {});
-  const settings = stored && typeof stored === "object" ? stored : {};
-  const temperature = clampNumber(settings.temperature, 0, 2, DEFAULT_SETTINGS.temperature);
-  const maxTokens = Math.round(clampNumber(settings.maxTokens, 128, 8192, DEFAULT_SETTINGS.maxTokens));
-  const profiles = normalizeProfiles(settings.profiles, { temperature, maxTokens });
-  const selectedProfileId = profiles.some((profile) => profile.id === settings.selectedProfileId)
-    ? settings.selectedProfileId
-    : DEFAULT_PROFILE_ID;
-  return {
-    theme: settings.theme === "light" ? "light" : "dark",
-    systemPrompt: String(settings.systemPrompt ?? DEFAULT_SETTINGS.systemPrompt).slice(0, 10000),
-    temperature,
-    maxTokens,
-    selectedProfileId,
-    profiles,
-  };
+  const settings = normalizeSettings(stored);
+  const allowedKeys = new Set(["theme", "systemPrompt", "temperature"]);
+  if (stored && typeof stored === "object" && Object.keys(stored).some((key) => !allowedKeys.has(key))) {
+    writeJson(STORAGE_KEYS.settings, settings);
+  }
+  return settings;
 }
 
 export function saveSettings(settings) {
-  const candidate = settings && typeof settings === "object" ? settings : {};
-  const temperature = clampNumber(candidate.temperature, 0, 2, DEFAULT_SETTINGS.temperature);
-  const maxTokens = Math.round(clampNumber(candidate.maxTokens, 128, 8192, DEFAULT_SETTINGS.maxTokens));
-  const profiles = normalizeProfiles(candidate.profiles, { temperature, maxTokens });
-  const normalized = {
-    theme: candidate.theme === "light" ? "light" : "dark",
-    systemPrompt: String(candidate.systemPrompt ?? "").slice(0, 10000),
-    temperature,
-    maxTokens,
-    selectedProfileId: profiles.some((profile) => profile.id === candidate.selectedProfileId)
-      ? candidate.selectedProfileId
-      : DEFAULT_PROFILE_ID,
-    profiles,
-  };
+  const normalized = normalizeSettings(settings);
   writeJson(STORAGE_KEYS.settings, normalized);
   return normalized;
 }

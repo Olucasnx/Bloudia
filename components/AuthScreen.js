@@ -68,8 +68,8 @@ export class AuthScreen {
           <div class="auth-switch-row"><span>${isSignup ? "Já tem uma conta?" : "Primeira vez aqui?"}</span><button type="button" data-auth-mode="${isSignup ? "signin" : "signup"}"${this.pending ? " disabled" : ""}>${isSignup ? "Entrar" : "Criar conta"}</button></div>
           <div class="auth-divider"><span>ou</span></div>
           <button class="button auth-demo-button" type="button" data-auth-demo${this.pending ? " disabled" : ""}>Usar demonstração</button>
-          <p class="auth-demo-copy">Uso local. Sem chamadas de IA.</p>
-          <p class="auth-security-note">Chaves protegidas no servidor.${isSignup ? " Confirme seu e-mail para ativar a conta." : ""}</p>
+          <p class="auth-demo-copy">Respostas de exemplo para conhecer o Bloudia.</p>
+          ${isSignup ? `<p class="auth-security-note">Confirme seu e-mail para ativar a conta.</p>` : ""}
         </div>
       </section>
     `;
@@ -104,7 +104,7 @@ export class AuthScreen {
         this.root.querySelector("input[name='email']")?.focus({ preventScroll: true });
         return;
       }
-      if (!session) throw new Error("O Supabase não retornou uma sessão. Confirme o e-mail e tente entrar novamente.");
+      if (!session) throw new Error("Confirme seu e-mail e tente entrar novamente.");
 
       this.hide();
       this.handlers.onAuthenticated?.(session);
