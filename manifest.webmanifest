@@ -1,0 +1,19 @@
+{
+  "name": "Bloudia — seu espaço de IA",
+  "short_name": "Bloudia",
+  "description": "Converse com diferentes modelos de IA em uma interface simples e privada.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b0d0e",
+  "theme_color": "#0b0d0e",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "./assets/app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
