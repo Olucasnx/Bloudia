@@ -3,16 +3,15 @@ import { Sidebar } from "./components/Sidebar.js";
 import { ChatArea } from "./components/ChatArea.js";
 import { Composer } from "./components/Composer.js";
 import { SettingsModal } from "./components/SettingsModal.js";
-import { streamChat, testConnection } from "./services/aiProvider.js";
+import { streamChat } from "./services/aiProvider.js";
 import { SupabaseClient } from "./services/supabaseClient.js";
-import { getAvailableChatModels, getInitialRegistry } from "./services/modelRegistry.js";
+import { isAssistantConfigured } from "./services/assistantStatus.js";
 import {
+  clearLegacyRegistry,
   loadChats,
-  loadRegistry,
   loadSettings,
   loadUiState,
   saveChats,
-  saveRegistry,
   saveSettings,
   saveUiState,
 } from "./services/storage.js";
@@ -20,7 +19,7 @@ import { icon, makeId } from "./utils/dom.js";
 
 class BloudiaApp {
   constructor() {
-    this.registry = loadRegistry();
+    clearLegacyRegistry();
     this.settings = loadSettings();
     this.chats = loadChats();
     this.supabaseClient = new SupabaseClient();
@@ -33,8 +32,6 @@ class BloudiaApp {
 
     const uiState = loadUiState();
     this.activeChatId = this.chats.some((chat) => chat.id === uiState.activeChatId) ? uiState.activeChatId : null;
-    const activeChat = this.getActiveChat();
-    this.activeModelId = this.resolveEnabledModelId(activeChat?.modelId ?? uiState.activeModelId ?? this.registry.defaultModelId);
     this.drawerOpen = window.matchMedia("(min-width: 761px)").matches;
 
     this.applyTheme(this.settings.theme);
@@ -54,7 +51,6 @@ class BloudiaApp {
       chatRoot: document.getElementById("chat-root"),
       onToggleDrawer: () => this.setDrawerOpen(!this.drawerOpen),
       onNewChat: () => this.createNewChat(),
-      onSelectModel: (id) => this.selectModel(id),
       onSuggestion: (prompt) => this.composer?.setDraft(prompt),
       onCopyMessage: (id) => this.copyMessage(id),
       onCopyCode: (code, button) => this.copyCode(code, button),
@@ -68,13 +64,11 @@ class BloudiaApp {
     this.composer = new Composer(document.getElementById("composer-root"), {
       onSubmit: (text, attachments) => this.submitMessage(text, attachments),
       onStop: () => this.stopGeneration(this.activeChatId),
-      onSelectModel: (id) => this.selectModel(id),
       onFileError: (message) => this.showToast(message, "error"),
     });
 
     this.settingsModal = new SettingsModal(document.getElementById("settings-root"), {
-      onSave: ({ registry, settings }) => this.saveConfiguration(registry, settings),
-      onTestConnection: (request) => this.handleConnectionTest(request),
+      onSave: ({ settings }) => this.saveConfiguration(settings),
       onPreviewTheme: (theme) => this.applyTheme(theme),
     });
 
@@ -147,7 +141,9 @@ class BloudiaApp {
       return;
     }
     this.authSession = null;
+    this.proxyStatus = null;
     this.sidebar.setAccount("");
+    this.renderAll();
     this.authScreen.show();
   }
 
@@ -155,58 +151,28 @@ class BloudiaApp {
     for (const chatId of this.generations.keys()) this.stopGeneration(chatId);
     await this.supabaseClient.signOut();
     this.authSession = null;
+    this.proxyStatus = null;
     this.sidebar.setAccount("");
+    this.renderAll();
     this.authScreen.show("signin");
   }
 
-  getChatModels() {
-    return getAvailableChatModels(this.registry.models, this.proxyStatus);
-  }
-
-  resolveEnabledModelId(requestedId) {
-    const chatModels = this.getChatModels();
-    const requested = chatModels.find((model) => model.id === requestedId);
-    if (requested) return requested.id;
-    const defaultModel = chatModels.find((model) => model.id === this.registry.defaultModelId);
-    return (defaultModel ?? chatModels[0])?.id ?? null;
-  }
-
-  getActiveModel() {
-    const selectedId = this.resolveEnabledModelId(this.activeModelId);
-    return this.getChatModels().find((model) => model.id === selectedId) ?? null;
-  }
-
-  getModelForChat(chat) {
-    const modelId = this.resolveEnabledModelId(chat?.modelId ?? this.activeModelId);
-    return this.getChatModels().find((model) => model.id === modelId) ?? this.getActiveModel();
-  }
-
-  hasApiKeyForModel(model) {
-    if (!this.authSession || this.authSession.demo || !model || !this.proxyStatus) return false;
-    if (model.provider === "groq") return Object.values(this.proxyStatus.groq ?? {}).some(Boolean);
-    return Boolean(this.proxyStatus[model.provider]);
+  hasConfiguredAssistant() {
+    return isAssistantConfigured(this.proxyStatus);
   }
 
   renderAll() {
-    const models = this.getChatModels();
-    this.activeModelId = this.resolveEnabledModelId(this.activeModelId);
     const chat = this.getActiveChat();
-    const model = chat ? this.getModelForChat(chat) : this.getActiveModel();
-    this.activeModelId = model?.id ?? null;
-    if (chat && model && chat.modelId !== model.id) chat.modelId = model.id;
+    const state = {
+      assistantConfigured: this.hasConfiguredAssistant(),
+      proxyStatusReady: this.proxyStatus !== null,
+      demoMode: Boolean(this.authSession?.demo),
+    };
 
     this.sidebar.setOpen(this.drawerOpen);
     this.sidebar.renderChats(this.chats, this.activeChatId);
-    this.chatArea.render({
-      chat,
-      models,
-      modelId: model?.id ?? "",
-      model,
-      keyConfigured: this.hasApiKeyForModel(model),
-      proxyStatusReady: this.proxyStatus !== null,
-      demoMode: Boolean(this.authSession?.demo),
-    });
-    this.composer.setModels(models, model?.id ?? "");
+    this.chatArea.render({ chat, ...state });
+    this.composer.setAssistantStatus(state);
     this.composer.setGenerating(Boolean(chat && this.generations.has(chat.id)));
     this.persistUiState();
   }
@@ -234,7 +200,7 @@ class BloudiaApp {
   }
 
   persistUiState() {
-    saveUiState({ activeChatId: this.activeChatId, activeModelId: this.activeModelId });
+    saveUiState({ activeChatId: this.activeChatId });
   }
 
   setDrawerOpen(open) {
@@ -242,24 +208,17 @@ class BloudiaApp {
     this.sidebar?.setOpen(this.drawerOpen);
   }
 
-  createChat(modelId = this.activeModelId) {
-    const resolvedModelId = this.resolveEnabledModelId(modelId);
-    if (!resolvedModelId) {
-      this.showToast("Nenhum modelo Gemini ou Groq com API configurada está disponível.", "error");
-      return null;
-    }
+  createChat() {
     const chat = {
       id: makeId("chat"),
       title: "Nova conversa",
       createdAt: Date.now(),
       updatedAt: Date.now(),
       pinned: false,
-      modelId: resolvedModelId,
       messages: [],
     };
     this.chats.unshift(chat);
     this.activeChatId = chat.id;
-    this.activeModelId = chat.modelId;
     this.setDrawerOpen(false);
     this.persist();
     this.renderAll();
@@ -268,29 +227,14 @@ class BloudiaApp {
   }
 
   createNewChat() {
-    this.createChat(this.activeModelId);
+    this.createChat();
   }
 
   selectChat(id) {
     const chat = this.chats.find((item) => item.id === id);
     if (!chat) return;
     this.activeChatId = id;
-    this.activeModelId = this.resolveEnabledModelId(chat.modelId || this.activeModelId);
-    chat.modelId = this.activeModelId;
     this.setDrawerOpen(false);
-    this.persist();
-    this.renderAll();
-  }
-
-  selectModel(id) {
-    const model = this.getChatModels().find((item) => item.id === id);
-    if (!model) return;
-    this.activeModelId = model.id;
-    const chat = this.getActiveChat();
-    if (chat) {
-      chat.modelId = model.id;
-      chat.updatedAt = Date.now();
-    }
     this.persist();
     this.renderAll();
   }
@@ -316,11 +260,7 @@ class BloudiaApp {
   deleteChat(id) {
     this.stopGeneration(id);
     this.chats = this.chats.filter((chat) => chat.id !== id);
-    if (this.activeChatId === id) {
-      this.activeChatId = this.chats[0]?.id ?? null;
-      const active = this.getActiveChat();
-      this.activeModelId = this.resolveEnabledModelId(active?.modelId ?? this.registry.defaultModelId);
-    }
+    if (this.activeChatId === id) this.activeChatId = this.chats[0]?.id ?? null;
     this.persist();
     this.renderAll();
   }
@@ -330,12 +270,14 @@ class BloudiaApp {
       this.authScreen.show("signin");
       return false;
     }
-    if (!this.getChatModels().length) {
-      this.showToast("Não há nenhum modelo Gemini ou Groq com API configurada no servidor.", "error");
+    if (!this.authSession.demo && (this.proxyStatus === null || !this.hasConfiguredAssistant())) {
+      this.showToast(this.proxyStatus === null
+        ? "Preparando seu assistente. Tente novamente em instantes."
+        : "O assistente está indisponível no momento. Tente novamente mais tarde.", "error");
       return false;
     }
     let chat = this.getActiveChat();
-    if (!chat) chat = this.createChat(this.activeModelId);
+    if (!chat) chat = this.createChat();
     if (this.generations.has(chat.id)) {
       this.showToast("Esta conversa ainda está gerando uma resposta. Aguarde ou interrompa a geração.", "error");
       return false;
@@ -359,7 +301,6 @@ class BloudiaApp {
     const isFirstMessage = chat.messages.length === 0;
     chat.messages.push(userMessage);
     if (isFirstMessage) chat.title = this.makeConversationTitle(cleanText || safeAttachments[0].name);
-    chat.modelId = this.resolveEnabledModelId(chat.modelId || this.activeModelId);
     chat.updatedAt = Date.now();
 
     return this.beginGeneration(chat, chat.messages.map(({ role, content: messageContent }) => ({ role, content: messageContent })));
@@ -373,9 +314,8 @@ class BloudiaApp {
 
   beginGeneration(chat, history) {
     if (this.generations.has(chat.id)) return false;
-    const model = this.getModelForChat(chat);
-    if (!model) {
-      this.showToast("Nenhum modelo ativo. Ative um modelo em Configurações.", "error");
+    if (!this.authSession || (!this.authSession.demo && !this.hasConfiguredAssistant())) {
+      this.showToast("O assistente está indisponível no momento. Tente novamente mais tarde.", "error");
       return false;
     }
     const controller = new AbortController();
@@ -391,24 +331,23 @@ class BloudiaApp {
     this.generations.set(chat.id, { controller, messageId: assistantMessage.id });
     this.persist();
     this.renderAll();
-    this.runGeneration(chat, model, history, assistantMessage, controller);
+    this.runGeneration(chat, history, assistantMessage, controller);
     return true;
   }
 
-  async runGeneration(chat, model, history, assistantMessage, controller) {
+  async runGeneration(chat, history, assistantMessage, controller) {
     let lastPersistAt = Date.now();
-    const systemPrompt = [this.settings.systemPrompt.trim(), model.systemPrompt.trim()].filter(Boolean).join("\n\n");
-    const temperature = this.settings.useGlobalTemperature ? this.settings.temperature : model.temperature;
+    const systemPrompt = this.settings.systemPrompt.trim();
+    const temperature = this.settings.temperature;
 
     try {
       const result = await streamChat({
-        model,
         supabaseClient: this.authSession?.demo ? null : this.supabaseClient,
         demoMode: Boolean(this.authSession?.demo),
         messages: history,
         systemPrompt,
         temperature,
-        maxTokens: model.maxTokens,
+        maxTokens: 4096,
         signal: controller.signal,
         onDelta: (delta) => {
           assistantMessage.content += delta;
@@ -423,7 +362,7 @@ class BloudiaApp {
       if (!assistantMessage.content && result) assistantMessage.content = result;
       if (!assistantMessage.content) {
         assistantMessage.status = "error";
-        assistantMessage.error = "O provedor respondeu sem conteúdo. Verifique o modelo e tente novamente.";
+        assistantMessage.error = "O assistente não retornou uma resposta. Tente novamente.";
       } else {
         assistantMessage.status = "complete";
       }
@@ -465,36 +404,20 @@ class BloudiaApp {
     chat.messages = chat.messages.slice(0, index);
     chat.updatedAt = Date.now();
     this.activeChatId = chat.id;
-    this.activeModelId = this.resolveEnabledModelId(chat.modelId);
     this.beginGeneration(chat, history);
   }
 
   openSettings() {
     this.setDrawerOpen(false);
-    this.settingsModal.open({ registry: this.registry, settings: this.settings });
+    this.settingsModal.open({ settings: this.settings });
   }
 
-  saveConfiguration(registry, settings) {
-    this.registry = saveRegistry(registry);
+  saveConfiguration(settings) {
     this.settings = saveSettings(settings);
-    this.activeModelId = this.resolveEnabledModelId(this.activeModelId ?? this.registry.defaultModelId);
-    const activeChat = this.getActiveChat();
-    if (activeChat && !this.getChatModels().some((model) => model.id === activeChat.modelId)) {
-      activeChat.modelId = this.resolveEnabledModelId(this.registry.defaultModelId);
-      this.activeModelId = activeChat.modelId;
-    }
     this.applyTheme(this.settings.theme);
     this.persist();
     this.renderAll();
-    this.showToast("Configurações salvas neste dispositivo.");
-  }
-
-  async handleConnectionTest({ provider, model }) {
-    if (!this.authSession || this.authSession.demo) throw new Error("Crie uma conta ou entre para testar um secret do servidor.");
-    const fallbackModel = getInitialRegistry().models.find((item) => item.provider === provider);
-    const selectedModel = model ?? fallbackModel;
-    if (!selectedModel) throw new Error("Cadastre um modelo para este provedor antes de testar.");
-    await testConnection({ model: selectedModel, supabaseClient: this.supabaseClient });
+    this.showToast("Preferências salvas neste dispositivo.");
   }
 
   async copyText(text) {
@@ -564,7 +487,7 @@ class BloudiaApp {
     const selectedTheme = theme === "light" ? "light" : "dark";
     document.documentElement.dataset.theme = selectedTheme;
     const themeColor = document.querySelector('meta[name="theme-color"]');
-    if (themeColor) themeColor.content = selectedTheme === "light" ? "#f6f6f4" : "#0b0d0e";
+    if (themeColor) themeColor.content = selectedTheme === "light" ? "#f7f6fb" : "#0c0d14";
   }
 
   bindGestures() {

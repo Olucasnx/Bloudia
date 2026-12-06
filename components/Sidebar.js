@@ -23,7 +23,7 @@ export class Sidebar {
         <div class="sidebar-header">
           <a class="brand-lockup" href="./" aria-label="Bloudia, início" data-action="home">
             <span class="brand-mark">${icon("spark", 19)}</span>
-            <span><span class="brand-name">Bloudia</span><span class="brand-caption">AI workspace</span></span>
+            <span><span class="brand-name">Bloudia</span><span class="brand-caption">SEU ASSISTENTE</span></span>
           </a>
           <button class="icon-button sidebar-close" type="button" data-action="close-drawer" aria-label="Fechar conversas">${icon("close", 19)}</button>
         </div>

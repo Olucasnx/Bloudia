@@ -1,5 +1,3 @@
-import { PROVIDER_DEFINITIONS } from "./modelRegistry.js";
-
 function createAbortError() {
   if (typeof DOMException !== "undefined") return new DOMException("A geração foi interrompida.", "AbortError");
   const error = new Error("A geração foi interrompida.");
@@ -36,16 +34,15 @@ function normalizedMessages(messages) {
     .map((message) => ({ role: message.role, content: message.content }));
 }
 
-function makeDemoResponse(model, messages) {
-  const provider = PROVIDER_DEFINITIONS[model.provider]?.label ?? model.provider;
+function makeDemoResponse(messages) {
   const lastUserMessage = [...messages].reverse().find((message) => message.role === "user")?.content ?? "";
   const excerpt = lastUserMessage.trim().replace(/\s+/g, " ").slice(0, 150);
   const excerptLine = excerpt ? `\n\n**Sua mensagem:** “${excerpt}${lastUserMessage.length > excerpt.length ? "…" : ""}”` : "";
-  return `**Modo de demonstração local**\n\nNenhum provedor foi chamado. Esta resposta de exemplo é gerada no próprio dispositivo.${excerptLine}\n\nCrie uma conta ou entre no Bloudia e configure o secret do servidor em **Configurações → Chaves protegidas no servidor** para usar ${provider}.`;
+  return `**Modo de demonstração local**\n\nEsta resposta de exemplo foi criada no próprio dispositivo; o assistente conectado não foi chamado.${excerptLine}\n\nCrie uma conta ou entre no Bloudia para conversar com o assistente.`;
 }
 
-async function streamDemo({ model, messages, signal, onDelta }) {
-  const answer = makeDemoResponse(model, messages);
+async function streamDemo({ messages, signal, onDelta }) {
+  const answer = makeDemoResponse(messages);
   const chunks = answer.match(/\S+\s*/g) ?? [answer];
   for (const chunk of chunks) {
     assertNotAborted(signal);
@@ -74,55 +71,38 @@ function proxyHttpError(status, detail = "") {
   const cleanDetail = String(detail ?? "").trim();
   const suffix = cleanDetail ? `\n\nDetalhe: ${cleanDetail.slice(0, 500)}` : "";
   if (status === 401) return new Error(`Sua sessão expirou. Entre novamente no Bloudia.${suffix}`);
-  if (status === 403) return new Error(`A conta ou o provedor recusou esta solicitação.${suffix}`);
+  if (status === 403) return new Error(`A conta ou o proxy recusou esta solicitação.${suffix}`);
   if (status === 429) return new Error(`O limite de uso foi atingido. Aguarde e tente novamente.${suffix}`);
   if (status === 502) {
     const genericMessage = "Não foi possível alcançar o provedor de IA. Verifique a conexão e tente novamente.";
     if (!cleanDetail || cleanDetail === genericMessage) return new Error(genericMessage);
     return new Error(`Não foi possível alcançar o provedor de IA.${suffix}`);
   }
-  if (status === 503) return new Error(`O proxy ou o secret do provedor ainda não está configurado.${suffix}`);
+  if (status === 503) return new Error(`O assistente ainda não está configurado no servidor.${suffix}`);
   return new Error(cleanDetail || `O proxy seguro respondeu com HTTP ${status}.`);
 }
 
-function extractOpenAiText(value) {
+function extractContent(value) {
   if (typeof value === "string") return value;
   if (!Array.isArray(value)) return "";
   return value.map((part) => typeof part === "string" ? part : (part?.text ?? "")).join("");
 }
 
-function extractText(provider, payload, eventName = "") {
+function extractText(payload, eventName = "") {
   if (!payload || typeof payload !== "object") return "";
 
-  if (provider === "anthropic") {
-    if (eventName === "error" || payload.type === "error") {
-      const message = payload.error?.message ?? payload.message ?? "Erro enviado pelo provedor Anthropic.";
-      throw new Error(message);
-    }
-    if (payload.type === "content_block_delta" || eventName === "content_block_delta") {
-      return payload.delta?.type === "text_delta" ? String(payload.delta.text ?? "") : "";
-    }
-    if (Array.isArray(payload.content)) {
-      return payload.content.filter((part) => part.type === "text").map((part) => part.text ?? "").join("");
-    }
-    return "";
-  }
-
-  if (provider === "gemini") {
-    if (payload.error?.message) throw new Error(payload.error.message);
-    const parts = payload.candidates?.[0]?.content?.parts;
-    if (!Array.isArray(parts)) return "";
-    return parts.map((part) => part.text ?? "").join("");
-  }
-
-  if (payload.error) {
-    const message = typeof payload.error === "string" ? payload.error : payload.error.message;
+  if (eventName === "error" || payload.type === "error" || payload.error) {
+    const error = payload.error;
+    const message = typeof error === "string" ? error : error?.message ?? payload.message;
     if (message) throw new Error(message);
   }
-  return extractOpenAiText(payload.choices?.[0]?.delta?.content ?? payload.choices?.[0]?.message?.content);
+
+  const parts = payload.candidates?.[0]?.content?.parts;
+  if (Array.isArray(parts)) return parts.map((part) => part?.text ?? "").join("");
+  return extractContent(payload.choices?.[0]?.delta?.content ?? payload.choices?.[0]?.message?.content);
 }
 
-async function readJsonResponse(response, provider, onDelta, signal) {
+async function readJsonResponse(response, onDelta, signal) {
   let payload;
   try {
     payload = await response.json();
@@ -130,13 +110,13 @@ async function readJsonResponse(response, provider, onDelta, signal) {
     throw new Error("O proxy respondeu em um formato que não pôde ser interpretado como JSON.");
   }
   assertNotAborted(signal);
-  const text = extractText(provider, payload);
+  const text = extractText(payload);
   if (text) onDelta(text);
   return text;
 }
 
-async function readEventStream(response, provider, onDelta, signal) {
-  if (!response.body?.getReader) return readJsonResponse(response, provider, onDelta, signal);
+async function readEventStream(response, onDelta, signal) {
+  if (!response.body?.getReader) return readJsonResponse(response, onDelta, signal);
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
@@ -162,7 +142,7 @@ async function readEventStream(response, provider, onDelta, signal) {
     } catch {
       return;
     }
-    const delta = extractText(provider, payload, currentEvent);
+    const delta = extractText(payload, currentEvent);
     if (delta) {
       completeText += delta;
       onDelta(delta);
@@ -211,30 +191,22 @@ async function invokeProxy(supabaseClient, payload, signal) {
 }
 
 export async function streamChat({
-  model,
   supabaseClient,
   demoMode = false,
   messages,
   systemPrompt = "",
-  temperature = model?.temperature ?? 0.7,
-  maxTokens = model?.maxTokens ?? 4096,
+  temperature = 0.7,
+  maxTokens = 4096,
   signal,
   onDelta = () => {},
 }) {
-  if (!model) throw new Error("Selecione um modelo antes de enviar a mensagem.");
   assertNotAborted(signal);
   const normalized = normalizedMessages(messages);
-  if (demoMode) return streamDemo({ model, messages: normalized, signal, onDelta });
+  if (demoMode) return streamDemo({ messages: normalized, signal, onDelta });
   if (!supabaseClient) throw new Error("O proxy seguro não está disponível. Entre no Bloudia e tente novamente.");
 
   const response = await invokeProxy(supabaseClient, {
     action: "chat",
-    model: {
-      provider: model.provider,
-      modelId: model.modelId,
-      apiKeyRef: model.apiKeyRef,
-      supportsStream: Boolean(model.supportsStream),
-    },
     messages: normalized,
     systemPrompt: String(systemPrompt ?? ""),
     temperature: Math.min(2, Math.max(0, Number(temperature) || 0)),
@@ -243,24 +215,6 @@ export async function streamChat({
 
   if (!response.ok) throw proxyHttpError(response.status, await readErrorDetail(response));
   const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
-  if (model.supportsStream && contentType.includes("text/event-stream")) {
-    return readEventStream(response, model.provider, onDelta, signal);
-  }
-  return readJsonResponse(response, model.provider, onDelta, signal);
-}
-
-export async function testConnection({ model, supabaseClient, signal }) {
-  if (!model) throw new Error("Selecione um modelo para testar a conexão.");
-  if (!supabaseClient) throw new Error("Entre no Bloudia para testar um secret do servidor.");
-  const response = await invokeProxy(supabaseClient, {
-    action: "test",
-    model: {
-      provider: model.provider,
-      modelId: model.modelId,
-      apiKeyRef: model.apiKeyRef,
-      supportsStream: false,
-    },
-  }, signal);
-  if (!response.ok) throw proxyHttpError(response.status, await readErrorDetail(response));
-  return true;
+  if (contentType.includes("text/event-stream")) return readEventStream(response, onDelta, signal);
+  return readJsonResponse(response, onDelta, signal);
 }

@@ -3,6 +3,7 @@ import test from "node:test";
 
 let handler;
 const secrets = new Map([
+  ["BLOUDIA_GROQ_START_SLOT", "3"],
   ["GROQ_API_KEY_1", "test-groq-key-1"],
   ["GROQ_API_KEY_3", "test-groq-key-3"],
   ["GROQ_API_KEY_7", "test-groq-key-7"],
@@ -16,7 +17,7 @@ globalThis.Deno = {
 await import("../supabase/functions/bloudia-ai/index.ts");
 assert.equal(typeof handler, "function", "Edge Function should register a request handler");
 
-function makeAuthorizedRequest(body) {
+function makeAuthorizedRequest(body = { action: "chat", messages: [{ role: "user", content: "hello" }] }) {
   const payload = Buffer.from(JSON.stringify({
     email: "anyone@example.test",
     exp: Math.floor(Date.now() / 1000) + 3600,
@@ -33,36 +34,40 @@ function makeAuthorizedRequest(body) {
   });
 }
 
-function makeRequest(apiKeyRef = "key_groq_3") {
+function makeRequest(extra = {}) {
   return makeAuthorizedRequest({
     action: "chat",
-    model: {
-      provider: "groq",
-      modelId: "llama-3.3-70b-versatile",
-      apiKeyRef,
-      supportsStream: false,
-    },
     messages: [{ role: "user", content: "hello" }],
+    ...extra,
   });
 }
 
-async function invokeWithFetch(mockFetch, apiKeyRef) {
+async function invokeWithFetch(mockFetch, request = makeRequest()) {
   globalThis.fetch = mockFetch;
   try {
-    return await handler(makeRequest(apiKeyRef));
+    return await handler(request);
   } finally {
     globalThis.fetch = originalFetch;
   }
 }
 
-function keyFromRequest(_endpoint, init) {
+function keyFromRequest(endpoint, init) {
+  if (String(endpoint).includes("generativelanguage.googleapis.com")) return init.headers["x-goog-api-key"];
   return init.headers.Authorization.slice("Bearer ".length);
 }
 
-test("public Auth users are not restricted by an email allowlist; the JWT is still required", async () => {
+function groqKey(number) {
+  return `test-groq-key-${number}`;
+}
+
+test("public Auth users are not restricted by an email allowlist; status and chat still require a JWT", async () => {
   const statusResponse = await handler(makeAuthorizedRequest({ action: "status" }));
   assert.equal(statusResponse.status, 200);
-  assert.equal((await statusResponse.json()).configured.groq.key_groq_1, true);
+  const status = await statusResponse.json();
+  assert.equal(status.configured.gemini, false);
+  assert.equal(status.configured.groq.key_groq_1, true);
+  assert.equal(status.configured.openai, undefined);
+  assert.equal(JSON.stringify(status).includes("test-groq-key"), false);
 
   const unauthenticatedResponse = await handler(new Request("https://supabase.test/functions/v1/bloudia-ai", {
     method: "POST",
@@ -70,19 +75,50 @@ test("public Auth users are not restricted by an email allowlist; the JWT is sti
     body: JSON.stringify({ action: "status" }),
   }));
   assert.equal(unauthenticatedResponse.status, 401);
+
+  let providerCalls = 0;
+  const unauthorizedChat = await invokeWithFetch(async () => {
+    providerCalls += 1;
+    return Response.json({ choices: [{ message: { content: "unexpected" } }] });
+  }, new Request("https://supabase.test/functions/v1/bloudia-ai", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "chat", messages: [{ role: "user", content: "hello" }] }),
+  }));
+  assert.equal(unauthorizedChat.status, 401);
+  assert.equal(providerCalls, 0);
 });
 
-test("Groq retries the next configured slot after HTTP 429, starting at the model slot", async () => {
+test("server selects Groq and its model even when the client submits a forged provider and model", async () => {
+  let endpointSeen = "";
+  let upstreamBody;
+  const response = await invokeWithFetch(async (endpoint, init) => {
+    endpointSeen = String(endpoint);
+    upstreamBody = JSON.parse(init.body);
+    assert.equal(keyFromRequest(endpoint, init), groqKey(3));
+    return Response.json({ choices: [{ message: { content: "server route" } }] });
+  }, makeRequest({
+    model: { provider: "openai", modelId: "client-selected-model", apiKeyRef: "key_openai" },
+  }));
+
+  assert.equal(response.status, 200);
+  assert.equal(endpointSeen, "https://api.groq.com/openai/v1/chat/completions");
+  assert.equal(upstreamBody.model, "llama-3.3-70b-versatile");
+  assert.equal(JSON.stringify(upstreamBody).includes("client-selected-model"), false);
+  assert.equal(JSON.stringify(upstreamBody).includes("test-groq-key"), false);
+});
+
+test("Groq retries configured key slots after HTTP 429, starting at the server-configured slot", async () => {
   const attemptedKeys = [];
   const response = await invokeWithFetch(async (endpoint, init) => {
     const key = keyFromRequest(endpoint, init);
     attemptedKeys.push(key);
-    if (key === "test-groq-key-3") return Response.json({ error: { message: "rate limit" } }, { status: 429 });
+    if (key === groqKey(3)) return Response.json({ error: { message: "rate limit" } }, { status: 429 });
     return Response.json({ choices: [{ message: { content: "fallback OK" } }] });
-  }, "key_groq_3");
+  });
 
   assert.equal(response.status, 200);
-  assert.deepEqual(attemptedKeys, ["test-groq-key-3", "test-groq-key-7"]);
+  assert.deepEqual(attemptedKeys, [groqKey(3), groqKey(7)]);
   assert.equal((await response.json()).choices[0].message.content, "fallback OK");
 });
 
@@ -92,57 +128,121 @@ test("Groq walks configured slots circularly at most once and never exposes key 
     const key = keyFromRequest(endpoint, init);
     attemptedKeys.push(key);
     return Response.json({ error: { message: `quota exhausted for ${key}` } }, { status: 429 });
-  }, "key_groq_7");
+  }, makeRequest());
   const error = await response.json();
 
   assert.equal(response.status, 429);
-  assert.deepEqual(attemptedKeys, ["test-groq-key-7", "test-groq-key-1", "test-groq-key-3"]);
+  assert.deepEqual(attemptedKeys, [groqKey(3), groqKey(7), groqKey(1)]);
   assert.equal(new Set(attemptedKeys).size, attemptedKeys.length);
   assert.match(error.error.message, /limite ou a cota/i);
   for (const key of attemptedKeys) assert.equal(error.error.message.includes(key), false);
 });
 
-test("Groq does not rotate on authentication, model, or server errors", async (context) => {
-  for (const status of [401, 403, 400, 500]) {
-    await context.test(`HTTP ${status}`, async () => {
+test("Groq does not rotate keys on provider auth, model, or server errors", async (context) => {
+  for (const upstreamStatus of [401, 403, 400, 500]) {
+    await context.test(`upstream HTTP ${upstreamStatus}`, async () => {
       const attemptedKeys = [];
       const response = await invokeWithFetch(async (endpoint, init) => {
         attemptedKeys.push(keyFromRequest(endpoint, init));
-        return Response.json({ error: { message: "provider error" } }, { status });
-      }, "key_groq_3");
+        return Response.json({ error: { message: "provider error" } }, { status: upstreamStatus });
+      });
 
-      assert.equal(response.status, status);
-      assert.deepEqual(attemptedKeys, ["test-groq-key-3"]);
+      assert.equal(response.status, 502);
+      assert.deepEqual(attemptedKeys, [groqKey(3)]);
     });
   }
 });
 
-test("Groq does not rotate on network errors", async () => {
+test("Groq does not rotate to another key on network errors", async () => {
   let attempts = 0;
   const response = await invokeWithFetch(async () => {
     attempts += 1;
     throw new TypeError("offline");
-  }, "key_groq_3");
+  });
 
   assert.equal(response.status, 502);
   assert.equal(attempts, 1);
 });
 
-test("an unconfigured model slot starts at the next configured Groq key", async () => {
+test("the server start slot advances to the next configured Groq key when its slot is empty", async () => {
+  const previousStartSlot = secrets.get("BLOUDIA_GROQ_START_SLOT");
+  secrets.set("BLOUDIA_GROQ_START_SLOT", "2");
   const attemptedKeys = [];
-  const response = await invokeWithFetch(async (endpoint, init) => {
-    attemptedKeys.push(keyFromRequest(endpoint, init));
-    return Response.json({ choices: [{ message: { content: "next configured key" } }] });
-  }, "key_groq_2");
 
-  assert.equal(response.status, 200);
-  assert.deepEqual(attemptedKeys, ["test-groq-key-3"]);
+  try {
+    const response = await invokeWithFetch(async (endpoint, init) => {
+      attemptedKeys.push(keyFromRequest(endpoint, init));
+      return Response.json({ choices: [{ message: { content: "next configured key" } }] });
+    });
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(attemptedKeys, [groqKey(3)]);
+  } finally {
+    secrets.set("BLOUDIA_GROQ_START_SLOT", previousStartSlot);
+  }
 });
 
-test("legacy GROQ_API_KEY remains available as slot 1 and appears configured", async () => {
+test("the Edge Function tries Groq automatically after Gemini fails before streaming begins", async () => {
+  secrets.set("GEMINI_API_KEY", "test-gemini-key");
+  secrets.set("BLOUDIA_GEMINI_MODEL", "server-gemini-model");
+  const attemptedProviders = [];
+  const attemptedModels = [];
+
+  try {
+    const response = await invokeWithFetch(async (endpoint, init) => {
+      const url = String(endpoint);
+      if (url.includes("generativelanguage.googleapis.com")) {
+        attemptedProviders.push("gemini");
+        assert.equal(keyFromRequest(endpoint, init), "test-gemini-key");
+        assert.match(url, /server-gemini-model/);
+        return Response.json({ error: { message: "upstream unavailable" } }, { status: 502 });
+      }
+      attemptedProviders.push("groq");
+      attemptedModels.push(JSON.parse(init.body).model);
+      assert.equal(keyFromRequest(endpoint, init), groqKey(3));
+      return Response.json({ choices: [{ message: { content: "automatic fallback" } }] });
+    }, makeRequest({ model: { provider: "openai", modelId: "forged" } }));
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(attemptedProviders, ["gemini", "groq"]);
+    assert.deepEqual(attemptedModels, ["llama-3.3-70b-versatile"]);
+    assert.equal((await response.json()).choices[0].message.content, "automatic fallback");
+  } finally {
+    secrets.delete("GEMINI_API_KEY");
+    secrets.delete("BLOUDIA_GEMINI_MODEL");
+  }
+});
+
+test("a Gemini network exception falls back to Groq before any response is returned", async () => {
+  secrets.set("GEMINI_API_KEY", "test-gemini-key");
+  const attemptedProviders = [];
+
+  try {
+    const response = await invokeWithFetch(async (endpoint, init) => {
+      const url = String(endpoint);
+      if (url.includes("generativelanguage.googleapis.com")) {
+        attemptedProviders.push("gemini");
+        throw new TypeError("simulated provider network failure");
+      }
+      attemptedProviders.push("groq");
+      assert.equal(keyFromRequest(endpoint, init), groqKey(3));
+      return Response.json({ choices: [{ message: { content: "network fallback" } }] });
+    });
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(attemptedProviders, ["gemini", "groq"]);
+    assert.equal((await response.json()).choices[0].message.content, "network fallback");
+  } finally {
+    secrets.delete("GEMINI_API_KEY");
+  }
+});
+
+test("legacy GROQ_API_KEY remains available as server slot 1 and appears configured", async () => {
   const legacyKey = "test-groq-key-legacy";
+  const slotOne = secrets.get("GROQ_API_KEY_1");
   secrets.delete("GROQ_API_KEY_1");
   secrets.set("GROQ_API_KEY", legacyKey);
+  secrets.set("BLOUDIA_GROQ_START_SLOT", "1");
 
   try {
     const status = await handler(makeAuthorizedRequest({ action: "status" }));
@@ -153,11 +253,27 @@ test("legacy GROQ_API_KEY remains available as slot 1 and appears configured", a
     const response = await invokeWithFetch(async (endpoint, init) => {
       attemptedKeys.push(keyFromRequest(endpoint, init));
       return Response.json({ choices: [{ message: { content: "legacy slot works" } }] });
-    }, "key_groq_1");
+    });
     assert.equal(response.status, 200);
     assert.deepEqual(attemptedKeys, [legacyKey]);
   } finally {
     secrets.delete("GROQ_API_KEY");
+    secrets.set("GROQ_API_KEY_1", slotOne);
+    secrets.set("BLOUDIA_GROQ_START_SLOT", "3");
+  }
+});
+
+test("no configured Gemini or Groq secret returns an unavailable response", async () => {
+  for (const [name, value] of [...secrets.entries()]) {
+    if (name.startsWith("GROQ_API_KEY") || name === "GEMINI_API_KEY") secrets.delete(name);
+  }
+  try {
+    const response = await handler(makeRequest());
+    assert.equal(response.status, 503);
+  } finally {
     secrets.set("GROQ_API_KEY_1", "test-groq-key-1");
+    secrets.set("GROQ_API_KEY_3", "test-groq-key-3");
+    secrets.set("GROQ_API_KEY_7", "test-groq-key-7");
+    secrets.set("BLOUDIA_GROQ_START_SLOT", "3");
   }
 });

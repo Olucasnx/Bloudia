@@ -1,4 +1,3 @@
-import { PROVIDER_DEFINITIONS } from "../services/modelRegistry.js";
 import { escapeHtml, icon, makeId } from "../utils/dom.js";
 
 const MAX_FILE_BYTES = 80 * 1024;
@@ -9,19 +8,13 @@ function isTextFile(file) {
   return file.type.startsWith("text/") || file.type === "application/json" || file.type === "application/xml" || TEXT_FILE_EXTENSIONS.has(extension);
 }
 
-function modelLabel(model) {
-  const provider = PROVIDER_DEFINITIONS[model.provider]?.label ?? model.provider;
-  return `${model.name} · ${provider}`;
-}
-
 export class Composer {
-  constructor(root, { onSubmit, onStop, onSelectModel, onFileError }) {
+  constructor(root, { onSubmit, onStop, onFileError }) {
     this.root = root;
-    this.handlers = { onSubmit, onStop, onSelectModel, onFileError };
+    this.handlers = { onSubmit, onStop, onFileError };
     this.attachments = [];
     this.isGenerating = false;
-    this.models = [];
-    this.modelId = "";
+    this.canChat = false;
 
     this.root.innerHTML = `
       <div class="composer-shell">
@@ -33,11 +26,11 @@ export class Composer {
             <div class="composer-toolbar">
               <input class="file-input-hidden" id="context-file-input" type="file" accept=".txt,.md,.markdown,.csv,.json,.log,.xml,.yaml,.yml,.ini,.js,.ts,.css,.html,.py,.java,.sql,text/*,application/json" multiple />
               <button class="composer-tool-button" type="button" data-action="attach-file" aria-label="Anexar arquivo de texto" title="Anexar contexto">${icon("paperclip", 18)}<span class="attach-label">Anexar</span></button>
-              <label class="composer-model">
-                ${icon("spark", 15)}
-                <span class="visually-hidden">Modelo para esta mensagem</span>
-                <select data-model-select="composer" aria-label="Selecionar modelo de IA"></select>
-              </label>
+              <div class="composer-assistant" aria-label="O Bloudia escolhe a conexão automaticamente">
+                <span class="composer-assistant-mark">${icon("spark", 16)}</span>
+                <span class="composer-assistant-copy"><strong>Bloudia</strong><small>Assistente automático</small></span>
+                <span class="composer-assistant-status" id="composer-assistant-status">Conectando</span>
+              </div>
               <button class="composer-submit" type="submit" id="composer-submit" aria-label="Enviar mensagem" title="Enviar mensagem">${icon("send", 18)}</button>
             </div>
           </form>
@@ -51,7 +44,7 @@ export class Composer {
     this.submitButton = this.root.querySelector("#composer-submit");
     this.fileInput = this.root.querySelector("#context-file-input");
     this.attachmentsRoot = this.root.querySelector("#composer-attachments");
-    this.modelSelect = this.root.querySelector('[data-model-select="composer"]');
+    this.assistantStatus = this.root.querySelector("#composer-assistant-status");
 
     this.form.addEventListener("submit", (event) => {
       event.preventDefault();
@@ -68,24 +61,31 @@ export class Composer {
       }
     });
     this.fileInput.addEventListener("change", () => this.handleFiles(this.fileInput.files));
-    this.modelSelect.addEventListener("change", () => this.handlers.onSelectModel?.(this.modelSelect.value));
     this.root.addEventListener("click", (event) => this.handleClick(event));
     this.updateSubmitButton();
   }
 
-  setModels(models, selectedId) {
-    this.models = Array.isArray(models) ? models.filter((model) => model.enabled) : [];
-    this.modelId = this.models.some((model) => model.id === selectedId) ? selectedId : (this.models[0]?.id ?? "");
-    this.modelSelect.innerHTML = this.models.length
-      ? this.models.map((model) => `
-          <option value="${escapeHtml(model.id)}"${model.id === this.modelId ? " selected" : ""}>${escapeHtml(modelLabel(model))}</option>
-        `).join("")
-      : `<option value="">Nenhuma API Gemini ou Groq conectada</option>`;
-    this.modelSelect.disabled = this.models.length < 2;
+  setAssistantStatus({ assistantConfigured = false, proxyStatusReady = false, demoMode = false } = {}) {
+    this.canChat = Boolean(demoMode || (proxyStatusReady && assistantConfigured));
+    const isConfigured = proxyStatusReady && assistantConfigured && !demoMode;
+    this.assistantStatus.textContent = demoMode
+      ? "Demonstração"
+      : !proxyStatusReady
+        ? "Conectando"
+        : assistantConfigured
+          ? "Configurado"
+          : "Indisponível";
+    this.assistantStatus.classList.toggle("is-configured", isConfigured);
     const hint = this.root.querySelector("#composer-hint");
-    if (hint) hint.textContent = this.models.length
-      ? "Enter para enviar · Shift + Enter para nova linha"
-      : "Configure uma chave Gemini ou Groq no servidor para iniciar o chat.";
+    if (hint) {
+      hint.textContent = demoMode
+        ? "Demonstração local · Enter para enviar · Shift + Enter para nova linha"
+        : !proxyStatusReady
+          ? "Preparando seu assistente…"
+          : assistantConfigured
+            ? "Enter para enviar · Shift + Enter para nova linha"
+            : "O assistente está indisponível no momento. Tente novamente mais tarde.";
+    }
     this.updateSubmitButton();
   }
 
@@ -154,7 +154,7 @@ export class Composer {
       return;
     }
     const hasContent = Boolean(this.textarea?.value.trim() || this.attachments.length);
-    this.submitButton.disabled = !hasContent || this.models.length === 0;
+    this.submitButton.disabled = !hasContent || !this.canChat;
     this.submitButton.classList.remove("is-stop");
     this.submitButton.setAttribute("aria-label", "Enviar mensagem");
     this.submitButton.setAttribute("title", "Enviar mensagem");

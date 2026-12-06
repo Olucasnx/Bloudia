@@ -1,4 +1,4 @@
-# Bloudia — chat público multi-modelo de IA
+# Bloudia — assistente de IA integrado
 
 Aplicação mobile-first em JavaScript nativo, preparada para navegador, Android WebView e instalação como PWA. Qualquer pessoa pode criar uma conta Supabase; o proxy exige uma sessão JWT válida e mantém as chaves dos provedores exclusivamente no servidor.
 
@@ -14,11 +14,11 @@ Aplicação mobile-first em JavaScript nativo, preparada para navegador, Android
 ├── supabase/
 │   ├── config.toml             # verify_jwt habilitado para a Edge Function
 │   └── functions/bloudia-ai/
-│       └── index.ts             # proxy autenticado e failover Groq
+│       └── index.ts             # proxy autenticado e roteamento Gemini/Groq
 ├── assets/                      # ícone do aplicativo
 ├── styles/                      # temas dark/light e layout responsivo
-├── services/                    # Supabase, armazenamento, catálogo e adapters
-├── components/                  # autenticação, chat, histórico e configurações
+├── services/                    # Supabase, armazenamento e fluxo de conversa
+├── components/                  # autenticação, chat, histórico e preferências
 ├── utils/                       # DOM seguro e renderização Markdown
 └── tests/                       # testes do proxy, cadastro e failover
 ```
@@ -45,20 +45,23 @@ O cadastro de e-mail está aberto no Supabase, mas a confirmação de e-mail con
 
 O app está publicado em `https://bloudia.vercel.app`. O `Site URL` do Supabase aponta para essa origem e a allowlist de redirects também aceita `http://localhost:4173` para desenvolvimento. O cadastro redireciona para a origem atual do app após a confirmação. A confirmação por e-mail permanece obrigatória; para uso público contínuo, configure um SMTP de envio confiável no Supabase.
 
-O seletor do chat mostra somente modelos Gemini e Groq cujo secret esteja detectado pela Edge Function; modelos de outros provedores permanecem fora do chat. A seleção padrão é Gemini, e o catálogo alterna automaticamente para Groq se apenas a chave Groq estiver configurada.
+O chat oferece um único assistente, sem seletor de API ou modelo. O navegador envia apenas a conversa e as preferências; a Edge Function escolhe Gemini como rota principal e tenta Groq automaticamente se houver uma falha recuperável antes do início da resposta. Se só Groq estiver configurado, ele assume a rota. Depois que o streaming começa, a geração não é repetida em outro provedor.
 
-## Secrets dos provedores
+## Secrets e modelos do servidor
 
-No painel Supabase, cadastre os valores diretamente em **Edge Functions → Secrets** — nunca no chat, no navegador ou no repositório:
+Cadastre os valores das chaves diretamente em **Supabase → Edge Functions → Secrets** — nunca no chat, no navegador ou no repositório:
 
-- `GROQ_API_KEY_1` a `GROQ_API_KEY_10`: um secret para cada chave Groq. O `apiKeyRef` do modelo é o slot inicial; em HTTP 429 por limite/cota, o proxy tenta os outros slots configurados em ordem circular, no máximo uma vez cada. `GROQ_API_KEY` sem número é aceito como alias legado do slot 1; `GROQ_API_KEY_1` tem prioridade se ambos existirem.
-- `GEMINI_API_KEY`.
-- Opcionalmente, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` e `OPENROUTER_API_KEY`.
+- `GEMINI_API_KEY` para Gemini.
+- `GROQ_API_KEY_1` a `GROQ_API_KEY_10`, um secret por chave Groq. `GROQ_API_KEY` sem número continua aceito como alias legado do slot 1; `GROQ_API_KEY_1` tem prioridade se ambos existirem.
 
-O failover só acontece em HTTP 429; erros de autenticação, modelo, servidor ou rede não provocam rotação. **Testar conexão** pode consumir tokens. Como o cadastro é público, configure limites e alertas de uso nos provedores e monitore a cota; contas abertas não tornam ilimitado o saldo das chaves.
+A rotação de chaves Groq acontece **somente** em HTTP 429: o servidor começa em `BLOUDIA_GROQ_START_SLOT` (padrão `1`), percorre os slots configurados em ordem circular e tenta cada chave no máximo uma vez. Essa rotação é diferente do failover entre Gemini e Groq.
+
+Os IDs de modelo também são definidos no servidor. Os padrões atuais são `gemini-4-carbon` e `llama-3.3-70b-versatile`; se necessário, podem ser substituídos por `BLOUDIA_GEMINI_MODEL` e `BLOUDIA_GROQ_MODEL` nos secrets da Edge Function. Usuários não precisam fornecer chaves nem escolher provedores ou modelos.
+
+As chamadas consomem tokens. Como o cadastro é público, configure limites e alertas de uso nos provedores e monitore a cota.
 
 ## Dados e segurança
 
-As chaves de provedor são lidas apenas pela Edge Function e não são enviadas pelo cliente. O navegador mantém a sessão Supabase em `sessionStorage`, o catálogo e preferências em `localStorage` e o histórico de conversa neste dispositivo. A migração elimina valores de chaves que tenham sido salvos em versões antigas.
+As chaves de provedor são lidas apenas pela Edge Function e nunca são enviadas pelo cliente. O navegador mantém a sessão Supabase em `sessionStorage`, as preferências em `localStorage` e o histórico de conversa neste dispositivo. A inicialização remove o catálogo local antigo, incluindo quaisquer valores de chaves que tenham sido salvos por versões anteriores.
 
 Anexos aceitos são arquivos de texto/código de até 80 KB cada, limitados a cinco por mensagem.

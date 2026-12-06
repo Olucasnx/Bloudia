@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Chat multi-modelo de IA mobile-first, sem dependências de runtime.",
+  "description": "Assistente de IA integrado mobile-first, sem dependências de runtime.",
   "scripts": {
     "start": "python3 -m http.server 4173 --bind 0.0.0.0",
     "test": "node --test tests/*.test.js"

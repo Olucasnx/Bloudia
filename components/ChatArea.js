@@ -1,26 +1,12 @@
-import { PROVIDER_DEFINITIONS } from "../services/modelRegistry.js";
 import { escapeHtml, icon } from "../utils/dom.js";
 import { renderMarkdown } from "../utils/markdown.js";
 
 const SUGGESTIONS = [
-  { icon: "spark", text: "Explique um conceito difícil com clareza" },
-  { icon: "edit", text: "Escreva ou refine um texto" },
-  { icon: "clock", text: "Crie um plano passo a passo" },
-  { icon: "file", text: "Ajude-me a depurar um código" },
+  { icon: "spark", label: "Aprender", text: "Explique um tema difícil de um jeito simples" },
+  { icon: "edit", label: "Escrever", text: "Ajude-me a começar ou revisar um texto" },
+  { icon: "clock", label: "Planejar", text: "Monte um plano prático para esta semana" },
+  { icon: "file", label: "Resolver", text: "Ajude-me a entender este código" },
 ];
-
-function providerLabel(provider) {
-  return PROVIDER_DEFINITIONS[provider]?.label ?? provider;
-}
-
-function modelOptions(models, selectedId) {
-  if (!models.length) return `<option value="">Nenhuma API Gemini ou Groq conectada</option>`;
-  return models.map((model) => `
-    <option value="${escapeHtml(model.id)}"${model.id === selectedId ? " selected" : ""}>
-      ${escapeHtml(model.name)} · ${escapeHtml(providerLabel(model.provider))}
-    </option>
-  `).join("");
-}
 
 function formatStatus(message) {
   if (message.status === "streaming") return `<span class="message-status">${icon("clock", 13)} Gerando</span>`;
@@ -72,28 +58,28 @@ function renderAssistantMessage(message, chatId) {
   `;
 }
 
-function renderWelcome(model, keyConfigured, demoMode, proxyStatusReady) {
-  const provider = model ? providerLabel(model.provider) : "modelo de IA";
+function renderWelcome(assistantConfigured, proxyStatusReady, demoMode) {
   const demoNotice = demoMode
-    ? `<div class="demo-notice">${icon("info", 16)}<span>Modo de demonstração local. As respostas são exemplos; nenhuma mensagem é enviada a um provedor. <button type="button" data-action="exit-demo">Criar conta ou entrar</button></span></div>`
-    : !model
-      ? `<div class="demo-notice" role="status">${icon("info", 16)}<span>Nenhuma API Gemini ou Groq configurada foi detectada. Verifique os secrets da Edge Function e teste a conexão em <button type="button" data-action="open-settings">Configurações</button>; depois atualize a página.</span></div>`
-      : !keyConfigured && !proxyStatusReady
-        ? `<div class="demo-notice" role="status">${icon("info", 16)}<span>Verificando as APIs configuradas no servidor…</span></div>`
-        : model && !keyConfigured
-          ? `<div class="demo-notice">${icon("info", 16)}<span>O proxy ou secret do servidor para ${escapeHtml(provider)} ainda não está disponível. Confira em <button type="button" data-action="open-settings">Configurações</button> ou use uma demonstração local.</span><button class="button button-small demo-mode-button" type="button" data-action="enter-demo">Usar demo</button></div>`
-          : "";
+    ? `<div class="demo-notice">${icon("info", 16)}<span>Você está no modo de demonstração. As respostas são exemplos e não chamam a IA. <button type="button" data-action="exit-demo">Entrar na conta</button></span></div>`
+    : !proxyStatusReady
+      ? `<div class="demo-notice" role="status">${icon("info", 16)}<span>Preparando seu assistente…</span></div>`
+      : !assistantConfigured
+        ? `<div class="demo-notice" role="status">${icon("info", 16)}<span>O assistente está temporariamente indisponível. Tente novamente mais tarde.</span></div>`
+        : "";
 
   return `
     <section class="welcome-panel" aria-label="Boas-vindas">
       ${demoNotice}
-      <p class="welcome-eyebrow"><span class="welcome-eyebrow-mark">${icon("spark", 16)}</span>Um espaço para pensar</p>
-      <h1 class="welcome-title">Em que posso ajudar?</h1>
-      <p class="welcome-copy">Escreva uma pergunta, explore uma ideia ou escolha um ponto de partida. Você pode trocar de modelo a qualquer momento.</p>
+      <div class="welcome-brand-chip"><span class="welcome-eyebrow-mark">${icon("spark", 16)}</span><span>SEU ESPAÇO DE IDEIAS</span></div>
+      <h1 class="welcome-title">O que vamos criar hoje?</h1>
+      <p class="welcome-copy">Converse com o Bloudia. Escreva o que precisa e deixe o assistente cuidar do resto.</p>
+      <div class="welcome-suggestions-heading"><span>Comece por aqui</span><span>ou escreva sua própria ideia</span></div>
       <div class="suggestion-grid">
         ${SUGGESTIONS.map((suggestion) => `
           <button class="suggestion-card" type="button" data-action="suggestion" data-prompt="${escapeHtml(suggestion.text)}">
-            <span class="suggestion-icon">${icon(suggestion.icon, 16)}</span><span class="suggestion-text">${escapeHtml(suggestion.text)}</span>
+            <span class="suggestion-icon">${icon(suggestion.icon, 16)}</span>
+            <span class="suggestion-copy"><span class="suggestion-label">${escapeHtml(suggestion.label)}</span><span class="suggestion-text">${escapeHtml(suggestion.text)}</span></span>
+            <span class="suggestion-arrow" aria-hidden="true">${icon("arrow", 14)}</span>
           </button>
         `).join("")}
       </div>
@@ -102,43 +88,45 @@ function renderWelcome(model, keyConfigured, demoMode, proxyStatusReady) {
 }
 
 export class ChatArea {
-  constructor({ headerRoot, chatRoot, onToggleDrawer, onNewChat, onSelectModel, onSuggestion, onCopyMessage, onCopyCode, onRegenerate, onStop, onOpenSettings, onEnterDemo, onExitDemo }) {
+  constructor({ headerRoot, chatRoot, onToggleDrawer, onNewChat, onSuggestion, onCopyMessage, onCopyCode, onRegenerate, onStop, onOpenSettings, onEnterDemo, onExitDemo }) {
     this.headerRoot = headerRoot;
     this.chatRoot = chatRoot;
-    this.handlers = { onToggleDrawer, onNewChat, onSelectModel, onSuggestion, onCopyMessage, onCopyCode, onRegenerate, onStop, onOpenSettings, onEnterDemo, onExitDemo };
+    this.handlers = { onToggleDrawer, onNewChat, onSuggestion, onCopyMessage, onCopyCode, onRegenerate, onStop, onOpenSettings, onEnterDemo, onExitDemo };
 
     this.headerRoot.addEventListener("click", (event) => this.handleHeaderClick(event));
-    this.headerRoot.addEventListener("change", (event) => this.handleModelChange(event));
     this.chatRoot.addEventListener("click", (event) => this.handleChatClick(event));
   }
 
-  renderHeader({ models, modelId, model }) {
-    const enabledModels = models.filter((candidate) => candidate.enabled);
-    const options = modelOptions(enabledModels, modelId);
+  renderHeader({ assistantConfigured, proxyStatusReady, demoMode }) {
+    const status = demoMode
+      ? "Demonstração"
+      : !proxyStatusReady
+        ? "Conectando"
+        : assistantConfigured
+          ? "Assistente configurado"
+          : "Indisponível";
+    const statusClass = assistantConfigured && proxyStatusReady ? " is-configured" : "";
     this.headerRoot.innerHTML = `
       <div class="topbar">
         <button class="icon-button topbar-menu" type="button" data-action="toggle-drawer" aria-label="Abrir conversas">${icon("menu", 20)}</button>
-        <label class="model-picker">
-          <span class="model-picker-icon">${icon("spark", 16)}</span>
-          <span class="model-picker-copy"><span class="model-picker-label">Modelo ativo</span>
-            <select aria-label="Selecionar modelo de IA" data-model-select="header"${enabledModels.length < 2 ? " disabled" : ""}>${options}</select>
-          </span>
-          <span class="model-picker-badge">${escapeHtml(model?.badge || "IA")}</span>
-          <span class="model-picker-chevron">${icon("chevron", 16)}</span>
-        </label>
+        <div class="topbar-brand" aria-label="Bloudia">
+          <span class="topbar-brand-mark">${icon("spark", 18)}</span>
+          <span class="topbar-brand-copy"><strong>Bloudia</strong><small>Seu assistente pessoal</small></span>
+        </div>
+        <span class="topbar-status${statusClass}" role="status"><span class="topbar-status-dot"></span><span>${status}</span></span>
         <span class="topbar-spacer"></span>
-        <button class="button topbar-new-chat" type="button" data-action="new-chat" aria-label="Iniciar novo chat" title="Novo chat">${icon("plus", 17)}<span class="topbar-new-label">Novo chat</span></button>
+        <button class="button topbar-new-chat" type="button" data-action="new-chat" aria-label="Iniciar novo chat" title="Novo chat">${icon("plus", 17)}<span class="topbar-new-label">Nova conversa</span></button>
       </div>
     `;
   }
 
-  renderMessages({ chat, model, keyConfigured, proxyStatusReady = false, demoMode = false }) {
+  renderMessages({ chat, assistantConfigured = false, proxyStatusReady = false, demoMode = false }) {
     const scroll = this.chatRoot.querySelector(".message-scroll");
     const wasNearBottom = !scroll || scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 150;
     const messages = chat?.messages ?? [];
     const isWelcome = messages.length === 0;
     const body = isWelcome
-      ? renderWelcome(model, keyConfigured, demoMode, proxyStatusReady)
+      ? renderWelcome(assistantConfigured, proxyStatusReady, demoMode)
       : messages.map((message) => message.role === "user" ? renderUserMessage(message) : renderAssistantMessage(message, chat.id)).join("");
 
     this.chatRoot.innerHTML = `
@@ -182,11 +170,6 @@ export class ChatArea {
     if (!target) return;
     if (target.dataset.action === "toggle-drawer") this.handlers.onToggleDrawer?.();
     if (target.dataset.action === "new-chat") this.handlers.onNewChat?.();
-  }
-
-  handleModelChange(event) {
-    const select = event.target.closest("[data-model-select]");
-    if (select?.value) this.handlers.onSelectModel?.(select.value);
   }
 
   handleChatClick(event) {

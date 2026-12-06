@@ -1,7 +1,5 @@
-import { CHAT_PROVIDER_IDS, getInitialRegistry, GROQ_KEY_REFS, PROVIDER_DEFINITIONS } from "./modelRegistry.js";
-
 const STORAGE_KEYS = Object.freeze({
-  registry: "bloudia:registry:v1",
+  legacyRegistry: "bloudia:registry:v1",
   settings: "bloudia:settings:v1",
   chats: "bloudia:chats:v1",
   ui: "bloudia:ui:v1",
@@ -11,7 +9,6 @@ const DEFAULT_SETTINGS = Object.freeze({
   theme: "dark",
   systemPrompt: "",
   temperature: 0.7,
-  useGlobalTemperature: false,
 });
 
 function readJson(key, fallback) {
@@ -41,86 +38,14 @@ function clampNumber(value, minimum, maximum, fallback) {
   return Math.min(maximum, Math.max(minimum, parsed));
 }
 
-function normalizeModel(model) {
-  if (!model || typeof model !== "object") return null;
-  const provider = Object.prototype.hasOwnProperty.call(PROVIDER_DEFINITIONS, model.provider) ? model.provider : null;
-  if (!provider) return null;
-
-  const id = String(model.id ?? "").trim();
-  const name = String(model.name ?? "").trim();
-  const modelId = String(model.modelId ?? "").trim();
-  const endpoint = String(model.endpoint ?? "").trim();
-  const apiKeyRef = String(model.apiKeyRef ?? "").trim();
-  if (!id || !name || !modelId || !endpoint || !apiKeyRef) return null;
-
-  return {
-    id,
-    name,
-    provider,
-    modelId,
-    endpoint,
-    apiKeyRef,
-    badge: String(model.badge ?? "").trim(),
-    systemPrompt: String(model.systemPrompt ?? ""),
-    temperature: clampNumber(model.temperature, 0, 2, 0.7),
-    maxTokens: Math.round(clampNumber(model.maxTokens, 1, 32000, 4096)),
-    supportsStream: Boolean(model.supportsStream),
-    enabled: model.enabled !== false,
-  };
-}
-
-function normalizeRegistry(registry) {
-  const defaults = getInitialRegistry();
-  const candidate = registry && typeof registry === "object" ? registry : {};
-  const suppliedKeys = candidate.providerKeys && typeof candidate.providerKeys === "object"
-    ? candidate.providerKeys
-    : {};
-  // Provider secrets nunca são carregados nem persistidos no navegador.
-  const providerKeys = {
-    key_openai: "",
-    key_gemini: "",
-    key_anthropic: "",
-    key_openrouter: "",
-    ...Object.fromEntries(GROQ_KEY_REFS.map((keyRef) => [keyRef, ""])),
-  };
-
-  const models = Array.isArray(candidate.models)
-    ? candidate.models.map(normalizeModel).filter(Boolean)
-    : defaults.models.map(normalizeModel).filter(Boolean);
-  const hasGroqKeySlot = Object.prototype.hasOwnProperty.call(suppliedKeys, GROQ_KEY_REFS[0]);
-  if (Array.isArray(candidate.models) && !hasGroqKeySlot && !models.some((model) => model.provider === "groq")) {
-    const initialGroqModel = defaults.models.find((model) => model.provider === "groq");
-    if (initialGroqModel) models.push(normalizeModel(initialGroqModel));
+export function clearLegacyRegistry() {
+  try {
+    window.localStorage.removeItem(STORAGE_KEYS.legacyRegistry);
+    return true;
+  } catch (error) {
+    console.warn("Não foi possível remover a configuração local antiga de provedores.", error);
+    return false;
   }
-  const safeModels = models.length > 0 ? models : defaults.models.map(normalizeModel).filter(Boolean);
-  const requestedDefault = String(candidate.defaultModelId ?? defaults.defaultModelId);
-  const isChatModel = (model) => model.enabled && CHAT_PROVIDER_IDS.includes(model.provider);
-  const defaultModel = safeModels.find((model) => model.id === requestedDefault && isChatModel(model))
-    ?? safeModels.find(isChatModel)
-    ?? safeModels.find((model) => model.enabled)
-    ?? safeModels[0];
-
-  // A configuração persistida tem somente os três campos definidos pelo contrato.
-  return {
-    providerKeys,
-    defaultModelId: defaultModel.id,
-    models: safeModels,
-  };
-}
-
-export function loadRegistry() {
-  const stored = readJson(STORAGE_KEYS.registry, null);
-  const normalized = normalizeRegistry(stored ?? getInitialRegistry());
-  if (stored === null || JSON.stringify(stored) !== JSON.stringify(normalized)) {
-    writeJson(STORAGE_KEYS.registry, normalized);
-  }
-  return normalized;
-}
-
-export function saveRegistry(registry) {
-  const normalized = normalizeRegistry(registry);
-  writeJson(STORAGE_KEYS.registry, normalized);
-  return normalized;
 }
 
 export function loadSettings() {
@@ -130,7 +55,6 @@ export function loadSettings() {
     theme: settings.theme === "light" ? "light" : "dark",
     systemPrompt: String(settings.systemPrompt ?? DEFAULT_SETTINGS.systemPrompt),
     temperature: clampNumber(settings.temperature, 0, 2, DEFAULT_SETTINGS.temperature),
-    useGlobalTemperature: Boolean(settings.useGlobalTemperature),
   };
 }
 
@@ -140,7 +64,6 @@ export function saveSettings(settings) {
     theme: candidate.theme === "light" ? "light" : "dark",
     systemPrompt: String(candidate.systemPrompt ?? ""),
     temperature: clampNumber(candidate.temperature, 0, 2, DEFAULT_SETTINGS.temperature),
-    useGlobalTemperature: Boolean(candidate.useGlobalTemperature),
   };
   writeJson(STORAGE_KEYS.settings, normalized);
   return normalized;
@@ -185,7 +108,6 @@ function normalizeChat(chat) {
     createdAt: Number(chat.createdAt) || Date.now(),
     updatedAt: Number(chat.updatedAt) || Number(chat.createdAt) || Date.now(),
     pinned: Boolean(chat.pinned),
-    modelId: String(chat.modelId ?? ""),
     messages,
   };
 }
@@ -206,13 +128,11 @@ export function loadUiState() {
   const state = stored && typeof stored === "object" ? stored : {};
   return {
     activeChatId: state.activeChatId ? String(state.activeChatId) : null,
-    activeModelId: state.activeModelId ? String(state.activeModelId) : null,
   };
 }
 
 export function saveUiState(state) {
   return writeJson(STORAGE_KEYS.ui, {
     activeChatId: state?.activeChatId ? String(state.activeChatId) : null,
-    activeModelId: state?.activeModelId ? String(state.activeModelId) : null,
   });
 }
