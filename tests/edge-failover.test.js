@@ -103,9 +103,32 @@ test("server selects Groq and its model even when the client submits a forged pr
 
   assert.equal(response.status, 200);
   assert.equal(endpointSeen, "https://api.groq.com/openai/v1/chat/completions");
-  assert.equal(upstreamBody.model, "llama-3.3-70b-versatile");
+  assert.equal(upstreamBody.model, "openai/gpt-oss-120b");
+  assert.equal(upstreamBody.max_completion_tokens, 4096);
+  assert.equal(upstreamBody.max_tokens, undefined);
   assert.equal(JSON.stringify(upstreamBody).includes("client-selected-model"), false);
   assert.equal(JSON.stringify(upstreamBody).includes("test-groq-key"), false);
+});
+
+test("Gemini uses the stable free-tier model by default when no server override is set", async () => {
+  secrets.set("GEMINI_API_KEY", "test-gemini-key");
+  secrets.delete("BLOUDIA_GEMINI_MODEL");
+  const attemptedEndpoints = [];
+
+  try {
+    const response = await invokeWithFetch(async (endpoint, init) => {
+      const url = String(endpoint);
+      attemptedEndpoints.push(url);
+      assert.match(url, /models\/gemini-3\.5-flash-lite:streamGenerateContent/);
+      assert.equal(init.headers["x-goog-api-key"], "test-gemini-key");
+      return Response.json({ candidates: [{ content: { parts: [{ text: "default model works" }] } }] });
+    });
+
+    assert.equal(response.status, 200);
+    assert.equal(attemptedEndpoints.length, 1);
+  } finally {
+    secrets.delete("GEMINI_API_KEY");
+  }
 });
 
 test("Groq retries configured key slots after HTTP 429, starting at the server-configured slot", async () => {
@@ -205,7 +228,7 @@ test("the Edge Function tries Groq automatically after Gemini fails before strea
 
     assert.equal(response.status, 200);
     assert.deepEqual(attemptedProviders, ["gemini", "groq"]);
-    assert.deepEqual(attemptedModels, ["llama-3.3-70b-versatile"]);
+    assert.deepEqual(attemptedModels, ["openai/gpt-oss-120b"]);
     assert.equal((await response.json()).choices[0].message.content, "automatic fallback");
   } finally {
     secrets.delete("GEMINI_API_KEY");

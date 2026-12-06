@@ -8,8 +8,8 @@ const CORS_HEADERS = {
 const GROQ_SLOT_COUNT = 10;
 const DEFAULT_GROQ_START_SLOT = 1;
 const DEFAULT_MODELS = {
-  gemini: "gemini-4-carbon",
-  groq: "llama-3.3-70b-versatile",
+  gemini: "gemini-3.5-flash-lite",
+  groq: "openai/gpt-oss-120b",
 };
 const ALTERNATE_PROVIDER_STATUSES = new Set([400, 401, 403, 404, 408, 409, 422, 429, 500, 502, 503, 504]);
 
@@ -184,7 +184,7 @@ function buildProviderRequest(
         ...messages,
       ],
       temperature,
-      max_tokens: maxTokens,
+      max_completion_tokens: maxTokens,
       stream: streaming,
     };
   }

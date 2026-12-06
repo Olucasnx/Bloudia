@@ -56,7 +56,7 @@ Cadastre os valores das chaves diretamente em **Supabase → Edge Functions → 
 
 A rotação de chaves Groq acontece **somente** em HTTP 429: o servidor começa em `BLOUDIA_GROQ_START_SLOT` (padrão `1`), percorre os slots configurados em ordem circular e tenta cada chave no máximo uma vez. Essa rotação é diferente do failover entre Gemini e Groq.
 
-Os IDs de modelo também são definidos no servidor. Os padrões atuais são `gemini-4-carbon` e `llama-3.3-70b-versatile`; se necessário, podem ser substituídos por `BLOUDIA_GEMINI_MODEL` e `BLOUDIA_GROQ_MODEL` nos secrets da Edge Function. Usuários não precisam fornecer chaves nem escolher provedores ou modelos.
+Os IDs de modelo também são definidos no servidor. Os padrões são `gemini-3.5-flash-lite` e `openai/gpt-oss-120b`, modelos atualmente disponíveis nos respectivos endpoints. Se necessário, podem ser substituídos por `BLOUDIA_GEMINI_MODEL` e `BLOUDIA_GROQ_MODEL` nos secrets da Edge Function. Usuários não precisam fornecer chaves nem escolher provedores ou modelos.
 
 As chamadas consomem tokens. Como o cadastro é público, configure limites e alertas de uso nos provedores e monitore a cota.
 
