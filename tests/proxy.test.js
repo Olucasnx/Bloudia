@@ -113,6 +113,25 @@ test("local demo never calls Supabase and remains cancellable", async () => {
   );
 });
 
+test("a generic upstream network error is not duplicated in the chat message", async () => {
+  const genericMessage = "Não foi possível alcançar o provedor de IA. Verifique a conexão e tente novamente.";
+  await assert.rejects(
+    streamChat({
+      model: baseModel,
+      supabaseClient: {
+        async invokeFunction() {
+          return Response.json({ error: { message: genericMessage } }, { status: 502 });
+        },
+      },
+      messages: [{ role: "user", content: "teste" }],
+    }),
+    (error) => {
+      assert.equal(error.message, genericMessage);
+      return true;
+    },
+  );
+});
+
 test("provider requests fail closed without a proxy session", async () => {
   await assert.rejects(
     streamChat({ model: baseModel, messages: [{ role: "user", content: "sem sessão" }] }),

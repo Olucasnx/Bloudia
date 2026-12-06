@@ -5,7 +5,7 @@ import { Composer } from "./components/Composer.js";
 import { SettingsModal } from "./components/SettingsModal.js";
 import { streamChat, testConnection } from "./services/aiProvider.js";
 import { SupabaseClient } from "./services/supabaseClient.js";
-import { getInitialRegistry } from "./services/modelRegistry.js";
+import { getAvailableChatModels, getInitialRegistry } from "./services/modelRegistry.js";
 import {
   loadChats,
   loadRegistry,
@@ -159,21 +159,26 @@ class BloudiaApp {
     this.authScreen.show("signin");
   }
 
+  getChatModels() {
+    return getAvailableChatModels(this.registry.models, this.proxyStatus);
+  }
+
   resolveEnabledModelId(requestedId) {
-    const requested = this.registry.models.find((model) => model.id === requestedId && model.enabled);
+    const chatModels = this.getChatModels();
+    const requested = chatModels.find((model) => model.id === requestedId);
     if (requested) return requested.id;
-    const defaultModel = this.registry.models.find((model) => model.id === this.registry.defaultModelId && model.enabled);
-    return (defaultModel ?? this.registry.models.find((model) => model.enabled) ?? this.registry.models[0])?.id ?? null;
+    const defaultModel = chatModels.find((model) => model.id === this.registry.defaultModelId);
+    return (defaultModel ?? chatModels[0])?.id ?? null;
   }
 
   getActiveModel() {
     const selectedId = this.resolveEnabledModelId(this.activeModelId);
-    return this.registry.models.find((model) => model.id === selectedId) ?? null;
+    return this.getChatModels().find((model) => model.id === selectedId) ?? null;
   }
 
   getModelForChat(chat) {
     const modelId = this.resolveEnabledModelId(chat?.modelId ?? this.activeModelId);
-    return this.registry.models.find((model) => model.id === modelId) ?? this.getActiveModel();
+    return this.getChatModels().find((model) => model.id === modelId) ?? this.getActiveModel();
   }
 
   hasApiKeyForModel(model) {
@@ -183,22 +188,25 @@ class BloudiaApp {
   }
 
   renderAll() {
+    const models = this.getChatModels();
     this.activeModelId = this.resolveEnabledModelId(this.activeModelId);
     const chat = this.getActiveChat();
     const model = chat ? this.getModelForChat(chat) : this.getActiveModel();
-    if (chat && model) this.activeModelId = model.id;
+    this.activeModelId = model?.id ?? null;
+    if (chat && model && chat.modelId !== model.id) chat.modelId = model.id;
 
     this.sidebar.setOpen(this.drawerOpen);
     this.sidebar.renderChats(this.chats, this.activeChatId);
     this.chatArea.render({
       chat,
-      models: this.registry.models,
+      models,
       modelId: model?.id ?? "",
       model,
       keyConfigured: this.hasApiKeyForModel(model),
+      proxyStatusReady: this.proxyStatus !== null,
       demoMode: Boolean(this.authSession?.demo),
     });
-    this.composer.setModels(this.registry.models, model?.id ?? "");
+    this.composer.setModels(models, model?.id ?? "");
     this.composer.setGenerating(Boolean(chat && this.generations.has(chat.id)));
     this.persistUiState();
   }
@@ -235,13 +243,18 @@ class BloudiaApp {
   }
 
   createChat(modelId = this.activeModelId) {
+    const resolvedModelId = this.resolveEnabledModelId(modelId);
+    if (!resolvedModelId) {
+      this.showToast("Nenhum modelo Gemini ou Groq com API configurada está disponível.", "error");
+      return null;
+    }
     const chat = {
       id: makeId("chat"),
       title: "Nova conversa",
       createdAt: Date.now(),
       updatedAt: Date.now(),
       pinned: false,
-      modelId: this.resolveEnabledModelId(modelId),
+      modelId: resolvedModelId,
       messages: [],
     };
     this.chats.unshift(chat);
@@ -270,7 +283,7 @@ class BloudiaApp {
   }
 
   selectModel(id) {
-    const model = this.registry.models.find((item) => item.id === id && item.enabled);
+    const model = this.getChatModels().find((item) => item.id === id);
     if (!model) return;
     this.activeModelId = model.id;
     const chat = this.getActiveChat();
@@ -315,6 +328,10 @@ class BloudiaApp {
   submitMessage(text, attachments = []) {
     if (!this.authSession) {
       this.authScreen.show("signin");
+      return false;
+    }
+    if (!this.getChatModels().length) {
+      this.showToast("Não há nenhum modelo Gemini ou Groq com API configurada no servidor.", "error");
       return false;
     }
     let chat = this.getActiveChat();
@@ -462,7 +479,7 @@ class BloudiaApp {
     this.settings = saveSettings(settings);
     this.activeModelId = this.resolveEnabledModelId(this.activeModelId ?? this.registry.defaultModelId);
     const activeChat = this.getActiveChat();
-    if (activeChat && !this.registry.models.some((model) => model.id === activeChat.modelId && model.enabled)) {
+    if (activeChat && !this.getChatModels().some((model) => model.id === activeChat.modelId)) {
       activeChat.modelId = this.resolveEnabledModelId(this.registry.defaultModelId);
       this.activeModelId = activeChat.modelId;
     }

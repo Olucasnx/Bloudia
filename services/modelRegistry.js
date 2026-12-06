@@ -1,4 +1,20 @@
+export const CHAT_PROVIDER_IDS = Object.freeze(["gemini", "groq"]);
 export const GROQ_KEY_REFS = Object.freeze(Array.from({ length: 10 }, (_item, index) => `key_groq_${index + 1}`));
+
+export function getAvailableChatModels(models, configuredProviders = null) {
+  return (Array.isArray(models) ? models : [])
+    .filter((model) => model?.enabled && CHAT_PROVIDER_IDS.includes(model.provider))
+    .filter((model) => {
+      if (configuredProviders === null || configuredProviders === undefined) return true;
+      if (model.provider === "groq") {
+        const groqStatus = configuredProviders.groq;
+        return typeof groqStatus === "object" && groqStatus !== null
+          ? Object.values(groqStatus).some(Boolean)
+          : Boolean(groqStatus);
+      }
+      return Boolean(configuredProviders[model.provider]);
+    });
+}
 
 export const PROVIDER_DEFINITIONS = Object.freeze({
   openai: { label: "OpenAI", keyRef: "key_openai", keyRefs: ["key_openai"], mark: "OAI" },
@@ -27,7 +43,7 @@ export const INITIAL_REGISTRY = {
     key_groq_9: "",
     key_groq_10: "",
   },
-  defaultModelId: "openai-gpt62-sol",
+  defaultModelId: "gemini-4-carbon",
   models: [
     {
       id: "openai-gpt62-sol",

@@ -45,6 +45,8 @@ O cadastro de e-mail está aberto no Supabase, mas a confirmação de e-mail con
 
 O app está publicado em `https://bloudia.vercel.app`. O `Site URL` do Supabase aponta para essa origem e a allowlist de redirects também aceita `http://localhost:4173` para desenvolvimento. O cadastro redireciona para a origem atual do app após a confirmação. A confirmação por e-mail permanece obrigatória; para uso público contínuo, configure um SMTP de envio confiável no Supabase.
 
+O seletor do chat mostra somente modelos Gemini e Groq cujo secret esteja detectado pela Edge Function; modelos de outros provedores permanecem fora do chat. A seleção padrão é Gemini, e o catálogo alterna automaticamente para Groq se apenas a chave Groq estiver configurada.
+
 ## Secrets dos provedores
 
 No painel Supabase, cadastre os valores diretamente em **Edge Functions → Secrets** — nunca no chat, no navegador ou no repositório:

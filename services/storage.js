@@ -1,4 +1,4 @@
-import { getInitialRegistry, GROQ_KEY_REFS, PROVIDER_DEFINITIONS } from "./modelRegistry.js";
+import { CHAT_PROVIDER_IDS, getInitialRegistry, GROQ_KEY_REFS, PROVIDER_DEFINITIONS } from "./modelRegistry.js";
 
 const STORAGE_KEYS = Object.freeze({
   registry: "bloudia:registry:v1",
@@ -94,7 +94,9 @@ function normalizeRegistry(registry) {
   }
   const safeModels = models.length > 0 ? models : defaults.models.map(normalizeModel).filter(Boolean);
   const requestedDefault = String(candidate.defaultModelId ?? defaults.defaultModelId);
-  const defaultModel = safeModels.find((model) => model.id === requestedDefault && model.enabled)
+  const isChatModel = (model) => model.enabled && CHAT_PROVIDER_IDS.includes(model.provider);
+  const defaultModel = safeModels.find((model) => model.id === requestedDefault && isChatModel(model))
+    ?? safeModels.find(isChatModel)
     ?? safeModels.find((model) => model.enabled)
     ?? safeModels[0];
 

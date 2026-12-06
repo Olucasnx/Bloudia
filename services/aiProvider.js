@@ -71,13 +71,18 @@ async function readErrorDetail(response) {
 }
 
 function proxyHttpError(status, detail = "") {
-  const suffix = detail ? `\n\nDetalhe: ${String(detail).slice(0, 500)}` : "";
+  const cleanDetail = String(detail ?? "").trim();
+  const suffix = cleanDetail ? `\n\nDetalhe: ${cleanDetail.slice(0, 500)}` : "";
   if (status === 401) return new Error(`Sua sessão expirou. Entre novamente no Bloudia.${suffix}`);
   if (status === 403) return new Error(`A conta ou o provedor recusou esta solicitação.${suffix}`);
   if (status === 429) return new Error(`O limite de uso foi atingido. Aguarde e tente novamente.${suffix}`);
-  if (status === 502) return new Error(`Não foi possível alcançar o provedor de IA.${suffix}`);
+  if (status === 502) {
+    const genericMessage = "Não foi possível alcançar o provedor de IA. Verifique a conexão e tente novamente.";
+    if (!cleanDetail || cleanDetail === genericMessage) return new Error(genericMessage);
+    return new Error(`Não foi possível alcançar o provedor de IA.${suffix}`);
+  }
   if (status === 503) return new Error(`O proxy ou o secret do provedor ainda não está configurado.${suffix}`);
-  return new Error(detail || `O proxy seguro respondeu com HTTP ${status}.`);
+  return new Error(cleanDetail || `O proxy seguro respondeu com HTTP ${status}.`);
 }
 
 function extractOpenAiText(value) {

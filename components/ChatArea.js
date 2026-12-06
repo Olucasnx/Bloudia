@@ -14,6 +14,7 @@ function providerLabel(provider) {
 }
 
 function modelOptions(models, selectedId) {
+  if (!models.length) return `<option value="">Nenhuma API Gemini ou Groq conectada</option>`;
   return models.map((model) => `
     <option value="${escapeHtml(model.id)}"${model.id === selectedId ? " selected" : ""}>
       ${escapeHtml(model.name)} · ${escapeHtml(providerLabel(model.provider))}
@@ -71,13 +72,17 @@ function renderAssistantMessage(message, chatId) {
   `;
 }
 
-function renderWelcome(model, keyConfigured, demoMode) {
+function renderWelcome(model, keyConfigured, demoMode, proxyStatusReady) {
   const provider = model ? providerLabel(model.provider) : "modelo de IA";
   const demoNotice = demoMode
     ? `<div class="demo-notice">${icon("info", 16)}<span>Modo de demonstração local. As respostas são exemplos; nenhuma mensagem é enviada a um provedor. <button type="button" data-action="exit-demo">Criar conta ou entrar</button></span></div>`
-    : model && !keyConfigured
-      ? `<div class="demo-notice">${icon("info", 16)}<span>O proxy ou secret do servidor para ${escapeHtml(provider)} ainda não está disponível. Confira em <button type="button" data-action="open-settings">Configurações</button> ou use uma demonstração local.</span><button class="button button-small demo-mode-button" type="button" data-action="enter-demo">Usar demo</button></div>`
-      : "";
+    : !model
+      ? `<div class="demo-notice" role="status">${icon("info", 16)}<span>Nenhuma API Gemini ou Groq configurada foi detectada. Verifique os secrets da Edge Function e teste a conexão em <button type="button" data-action="open-settings">Configurações</button>; depois atualize a página.</span></div>`
+      : !keyConfigured && !proxyStatusReady
+        ? `<div class="demo-notice" role="status">${icon("info", 16)}<span>Verificando as APIs configuradas no servidor…</span></div>`
+        : model && !keyConfigured
+          ? `<div class="demo-notice">${icon("info", 16)}<span>O proxy ou secret do servidor para ${escapeHtml(provider)} ainda não está disponível. Confira em <button type="button" data-action="open-settings">Configurações</button> ou use uma demonstração local.</span><button class="button button-small demo-mode-button" type="button" data-action="enter-demo">Usar demo</button></div>`
+          : "";
 
   return `
     <section class="welcome-panel" aria-label="Boas-vindas">
@@ -116,7 +121,7 @@ export class ChatArea {
         <label class="model-picker">
           <span class="model-picker-icon">${icon("spark", 16)}</span>
           <span class="model-picker-copy"><span class="model-picker-label">Modelo ativo</span>
-            <select aria-label="Selecionar modelo de IA" data-model-select="header">${options}</select>
+            <select aria-label="Selecionar modelo de IA" data-model-select="header"${enabledModels.length < 2 ? " disabled" : ""}>${options}</select>
           </span>
           <span class="model-picker-badge">${escapeHtml(model?.badge || "IA")}</span>
           <span class="model-picker-chevron">${icon("chevron", 16)}</span>
@@ -127,13 +132,13 @@ export class ChatArea {
     `;
   }
 
-  renderMessages({ chat, model, keyConfigured, demoMode = false }) {
+  renderMessages({ chat, model, keyConfigured, proxyStatusReady = false, demoMode = false }) {
     const scroll = this.chatRoot.querySelector(".message-scroll");
     const wasNearBottom = !scroll || scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 150;
     const messages = chat?.messages ?? [];
     const isWelcome = messages.length === 0;
     const body = isWelcome
-      ? renderWelcome(model, keyConfigured, demoMode)
+      ? renderWelcome(model, keyConfigured, demoMode, proxyStatusReady)
       : messages.map((message) => message.role === "user" ? renderUserMessage(message) : renderAssistantMessage(message, chat.id)).join("");
 
     this.chatRoot.innerHTML = `

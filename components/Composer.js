@@ -75,10 +75,18 @@ export class Composer {
 
   setModels(models, selectedId) {
     this.models = Array.isArray(models) ? models.filter((model) => model.enabled) : [];
-    this.modelId = selectedId;
-    this.modelSelect.innerHTML = this.models.map((model) => `
-      <option value="${escapeHtml(model.id)}"${model.id === selectedId ? " selected" : ""}>${escapeHtml(modelLabel(model))}</option>
-    `).join("");
+    this.modelId = this.models.some((model) => model.id === selectedId) ? selectedId : (this.models[0]?.id ?? "");
+    this.modelSelect.innerHTML = this.models.length
+      ? this.models.map((model) => `
+          <option value="${escapeHtml(model.id)}"${model.id === this.modelId ? " selected" : ""}>${escapeHtml(modelLabel(model))}</option>
+        `).join("")
+      : `<option value="">Nenhuma API Gemini ou Groq conectada</option>`;
+    this.modelSelect.disabled = this.models.length < 2;
+    const hint = this.root.querySelector("#composer-hint");
+    if (hint) hint.textContent = this.models.length
+      ? "Enter para enviar · Shift + Enter para nova linha"
+      : "Configure uma chave Gemini ou Groq no servidor para iniciar o chat.";
+    this.updateSubmitButton();
   }
 
   setGenerating(isGenerating) {
@@ -146,7 +154,7 @@ export class Composer {
       return;
     }
     const hasContent = Boolean(this.textarea?.value.trim() || this.attachments.length);
-    this.submitButton.disabled = !hasContent;
+    this.submitButton.disabled = !hasContent || this.models.length === 0;
     this.submitButton.classList.remove("is-stop");
     this.submitButton.setAttribute("aria-label", "Enviar mensagem");
     this.submitButton.setAttribute("title", "Enviar mensagem");
