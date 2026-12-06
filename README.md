@@ -43,7 +43,7 @@ O app shell pode ser instalado como PWA e aberto em Android WebView com uma orig
 
 O cadastro de e-mail está aberto no Supabase, mas a confirmação de e-mail continua habilitada. A Edge Function `bloudia-ai` mantém `verify_jwt=true`: qualquer pessoa pode criar uma conta e usar o proxy depois de confirmar e entrar. **Não é necessário configurar `BLOUDIA_ALLOWED_EMAILS`**; o proxy não usa lista privada de e-mails.
 
-A configuração atual de Auth aceita `http://localhost:4173`. Antes de publicar em outro host, ajuste **Supabase → Authentication → URL Configuration**: defina `Site URL` como a URL HTTPS pública e inclua essa mesma URL em `Redirect URLs`. O cadastro redireciona para a origem atual do app após a confirmação. A aplicação ainda não tem domínio de produção configurado.
+O app está publicado em `https://bloudia.vercel.app`. O `Site URL` do Supabase aponta para essa origem e a allowlist de redirects também aceita `http://localhost:4173` para desenvolvimento. O cadastro redireciona para a origem atual do app após a confirmação. A confirmação por e-mail permanece obrigatória; para uso público contínuo, configure um SMTP de envio confiável no Supabase.
 
 ## Secrets dos provedores
 
