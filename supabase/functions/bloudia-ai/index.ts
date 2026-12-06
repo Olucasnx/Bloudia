@@ -37,8 +37,6 @@ const GROQ_MODELS: Record<string, GroqModelConfig> = Object.freeze({
   },
 });
 
-const PRODUCTION_MODEL_IDS = Object.keys(GROQ_MODELS).filter((modelId) => !GROQ_MODELS[modelId].preview);
-
 function jsonResponse(payload: unknown, status = 200): Response {
   return new Response(JSON.stringify(payload), {
     status,
@@ -184,28 +182,35 @@ async function getModelStatus(apiKey: string, request: Request, requestId: strin
       requestId,
       cause: (error as Error)?.name ?? "UnknownError",
     });
-    return { configured: true, modelIds: PRODUCTION_MODEL_IDS };
-  }
-
-  if (response.status === 401 || response.status === 403) {
-    const summary = await readGroqError(response);
-    logGroqFailure("models", requestId, response, summary);
     return { configured: false, modelIds: [] };
   }
+
   if (!response.ok) {
     const summary = await readGroqError(response);
     logGroqFailure("models", requestId, response, summary);
-    return { configured: true, modelIds: PRODUCTION_MODEL_IDS };
+    return { configured: false, modelIds: [] };
   }
 
   let payload: unknown;
   try {
     payload = await response.json();
-  } catch {
-    return { configured: true, modelIds: PRODUCTION_MODEL_IDS };
+  } catch (error) {
+    console.error("[bloudia-ai] Groq model check returned invalid data", {
+      operation: "models",
+      requestId,
+      status: response.status,
+      cause: (error as Error)?.name ?? "UnknownError",
+    });
+    return { configured: false, modelIds: [] };
   }
   if (!payload || typeof payload !== "object" || !Array.isArray((payload as Record<string, unknown>).data)) {
-    return { configured: true, modelIds: PRODUCTION_MODEL_IDS };
+    console.error("[bloudia-ai] Groq model check returned invalid data", {
+      operation: "models",
+      requestId,
+      status: response.status,
+      cause: "InvalidModelList",
+    });
+    return { configured: false, modelIds: [] };
   }
 
   const activeModelIds = new Set(

@@ -81,6 +81,27 @@ test("status marks an invalid Groq credential unavailable without exposing its r
   assert.deepEqual(await response.json(), { configured: false, modelIds: [] });
 });
 
+test("status fails closed when model availability cannot be verified", async (context) => {
+  await context.test("network error", async () => {
+    const response = await invokeWithFetch(async () => {
+      throw new TypeError("private network detail");
+    }, makeAuthorizedRequest({ action: "status" }));
+    assert.deepEqual(await response.json(), { configured: false, modelIds: [] });
+  });
+
+  await context.test("upstream server error", async () => {
+    const response = await invokeWithFetch(async () => Response.json({
+      error: { message: `private ${serverKey}` },
+    }, { status: 503 }), makeAuthorizedRequest({ action: "status" }));
+    assert.deepEqual(await response.json(), { configured: false, modelIds: [] });
+  });
+
+  await context.test("malformed successful response", async () => {
+    const response = await invokeWithFetch(async () => new Response("not json", { status: 200 }), makeAuthorizedRequest({ action: "status" }));
+    assert.deepEqual(await response.json(), { configured: false, modelIds: [] });
+  });
+});
+
 test("status and chat both require an authenticated request", async () => {
   let upstreamCalls = 0;
   const request = new Request("https://supabase.test/functions/v1/bloudia-ai", {
