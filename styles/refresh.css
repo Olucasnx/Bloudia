@@ -763,7 +763,22 @@ h4,
 
 .model-picker-options {
   display: grid;
+  gap: 12px;
+}
+
+.model-picker-provider-group,
+.model-picker-provider-options {
+  display: grid;
   gap: 7px;
+}
+
+.model-picker-provider-title {
+  margin: 0 2px 1px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 680;
+  letter-spacing: .06em;
+  text-transform: uppercase;
 }
 
 .model-picker-option {

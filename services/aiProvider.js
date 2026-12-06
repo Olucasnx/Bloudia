@@ -1,4 +1,4 @@
-import { DEFAULT_GROQ_MODEL_ID, normalizeGroqModelId } from "./groqModels.js";
+import { DEFAULT_MODEL_ID, normalizeModelId } from "./groqModels.js";
 
 function createAbortError() {
   if (typeof DOMException !== "undefined") return new DOMException("A geração foi interrompida.", "AbortError");
@@ -185,7 +185,7 @@ export async function streamChat({
   supabaseClient,
   demoMode = false,
   messages,
-  modelId = DEFAULT_GROQ_MODEL_ID,
+  modelId = DEFAULT_MODEL_ID,
   systemPrompt = "",
   temperature = 0.7,
   signal,
@@ -199,7 +199,7 @@ export async function streamChat({
   const parsedTemperature = Number(temperature);
   const response = await sendChatRequest(supabaseClient, {
     action: "chat",
-    modelId: normalizeGroqModelId(modelId),
+    modelId: normalizeModelId(modelId),
     messages: normalized,
     systemPrompt: String(systemPrompt ?? "").slice(0, 10000),
     temperature: Number.isFinite(parsedTemperature) ? Math.min(2, Math.max(0, parsedTemperature)) : 0.7,

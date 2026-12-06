@@ -1,4 +1,4 @@
-import { isGroqModelId } from "./groqModels.js";
+import { isSupportedModelId } from "./groqModels.js";
 
 export function isAssistantConfigured(status) {
   if (typeof status === "boolean") return status;
@@ -15,7 +15,7 @@ export function shouldDisableModelPicker({ demoMode = false, canAttemptChat: can
 
 export function normalizeAssistantStatus(responseOk, payload) {
   const modelIds = Array.isArray(payload?.modelIds)
-    ? [...new Set(payload.modelIds.filter(isGroqModelId))]
+    ? [...new Set(payload.modelIds.filter(isSupportedModelId))]
     : [];
   const configured = Boolean(responseOk && payload?.configured === true && modelIds.length > 0);
 

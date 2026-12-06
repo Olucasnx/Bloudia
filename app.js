@@ -6,7 +6,7 @@ import { SettingsModal } from "./components/SettingsModal.js";
 import { streamChat } from "./services/aiProvider.js";
 import { SupabaseClient } from "./services/supabaseClient.js";
 import { canAttemptChat, isAssistantConfigured, normalizeAssistantStatus } from "./services/assistantStatus.js";
-import { DEFAULT_GROQ_MODEL_ID, isGroqModelId } from "./services/groqModels.js";
+import { DEFAULT_GROQ_MODEL_ID, isSupportedModelId } from "./services/groqModels.js";
 import {
   clearLegacyRegistry,
   loadChats,
@@ -319,7 +319,7 @@ class BloudiaApp {
     return this.beginGeneration(
       chat,
       chat.messages.map(({ role, content: messageContent }) => ({ role, content: messageContent })),
-      isGroqModelId(modelId) ? modelId : this.settings.modelId,
+      isSupportedModelId(modelId) ? modelId : this.settings.modelId,
     );
   }
 
@@ -345,7 +345,7 @@ class BloudiaApp {
     };
     chat.messages.push(assistantMessage);
     chat.updatedAt = Date.now();
-    const selectedModelId = isGroqModelId(modelId) ? modelId : DEFAULT_GROQ_MODEL_ID;
+    const selectedModelId = isSupportedModelId(modelId) ? modelId : DEFAULT_GROQ_MODEL_ID;
     this.generations.set(chat.id, { controller, messageId: assistantMessage.id, modelId: selectedModelId });
     this.persist();
     this.renderAll();
@@ -424,7 +424,7 @@ class BloudiaApp {
   }
 
   selectModel(modelId) {
-    if (!isGroqModelId(modelId)) return false;
+    if (!isSupportedModelId(modelId)) return false;
     if (this.composer?.availableModels?.length && !this.composer.availableModels.some(({ id }) => id === modelId)) return false;
     this.settings = saveSettings({ ...this.settings, modelId });
     this.composer?.setSelectedModelId(this.settings.modelId);

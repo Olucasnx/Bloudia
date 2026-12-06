@@ -1,22 +1,65 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DEFAULT_GROQ_MODEL_ID, GROQ_MODELS, getGroqModel, isGroqModelId, normalizeGroqModelId } from "../services/groqModels.js";
+import {
+  DEFAULT_GROQ_MODEL_ID,
+  GEMINI_MODELS,
+  GROQ_MODELS,
+  LOCAL_MODELS,
+  MODEL_PROVIDERS,
+  getGroqModel,
+  getModel,
+  getSelectableModels,
+  groupModelsByProvider,
+  isGroqModelId,
+  isSupportedModelId,
+  normalizeGroqModelId,
+  normalizeModelId,
+} from "../services/groqModels.js";
 
-test("the client only exposes the current Groq model IDs approved by the server", () => {
-  assert.deepEqual(GROQ_MODELS.map(({ id }) => id), [
-    "openai/gpt-oss-120b",
-    "openai/gpt-oss-20b",
-    "qwen/qwen3.8-27b",
-  ]);
+const SERVER_ALLOWED_MODEL_IDS = [
+  "openai/gpt-oss-120b",
+  "openai/gpt-oss-20b",
+  "qwen/qwen3.8-27b",
+];
+
+test("the local catalog mirrors the Edge Function allowlist and keeps Gemini hidden until server support exists", () => {
+  assert.deepEqual(MODEL_PROVIDERS.map(({ id }) => id), ["groq", "gemini"]);
+  assert.deepEqual(GROQ_MODELS.map(({ id }) => id), SERVER_ALLOWED_MODEL_IDS);
+  assert.deepEqual(LOCAL_MODELS.map(({ id }) => id), SERVER_ALLOWED_MODEL_IDS);
+  assert.deepEqual(GEMINI_MODELS, []);
+  assert.deepEqual(groupModelsByProvider(LOCAL_MODELS).map(({ id }) => id), ["groq"]);
+  assert.equal(isSupportedModelId("gemini-2.5-flash"), false);
   assert.equal(isGroqModelId("llama-3.3-70b-versatile"), false);
   assert.equal(isGroqModelId("meta-llama/llama-4-scout-17b-16e-instruct"), false);
   assert.equal(GROQ_MODELS.find(({ id }) => id === "qwen/qwen3.8-27b").preview, true);
 });
 
-test("model selection normalizes unknown IDs to the default and resolves labels safely", () => {
+test("failed preflight falls back to the grouped local allowlist while a successful lookup can narrow it", () => {
+  const fallbackModels = getSelectableModels(null);
+  assert.deepEqual(fallbackModels.map(({ id }) => id), SERVER_ALLOWED_MODEL_IDS);
+  assert.deepEqual(groupModelsByProvider(fallbackModels).map(({ id, models }) => [id, models.map(({ id: modelId }) => modelId)]), [
+    ["groq", SERVER_ALLOWED_MODEL_IDS],
+  ]);
+
+  const activeModels = getSelectableModels([
+    "openai/gpt-oss-20b",
+    "gemini-2.5-flash",
+    "not-allowlisted",
+    "openai/gpt-oss-20b",
+  ]);
+  assert.deepEqual(activeModels.map(({ id }) => id), ["openai/gpt-oss-20b"]);
+  assert.deepEqual(groupModelsByProvider(activeModels).map(({ id }) => id), ["groq"]);
+  assert.deepEqual(getSelectableModels([]), []);
+});
+
+test("model selection preserves allowed IDs exactly and safely defaults unknown IDs", () => {
   assert.equal(DEFAULT_GROQ_MODEL_ID, "openai/gpt-oss-120b");
   assert.equal(normalizeGroqModelId("openai/gpt-oss-20b"), "openai/gpt-oss-20b");
+  assert.equal(normalizeModelId("qwen/qwen3.8-27b"), "qwen/qwen3.8-27b");
   assert.equal(normalizeGroqModelId("client-controlled-model"), DEFAULT_GROQ_MODEL_ID);
+  assert.equal(normalizeModelId("gemini-2.5-flash"), DEFAULT_GROQ_MODEL_ID);
   assert.equal(getGroqModel("openai/gpt-oss-20b").label, "GPT-OSS 20B");
   assert.equal(getGroqModel("unknown").id, DEFAULT_GROQ_MODEL_ID);
+  assert.equal(getModel("qwen/qwen3.8-27b").id, "qwen/qwen3.8-27b");
+  assert.equal(getModel("unknown").id, DEFAULT_GROQ_MODEL_ID);
 });

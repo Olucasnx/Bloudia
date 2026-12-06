@@ -1,4 +1,4 @@
-import { DEFAULT_GROQ_MODEL_ID, isGroqModelId } from "./groqModels.js";
+import { DEFAULT_MODEL_ID, isSupportedModelId } from "./groqModels.js";
 
 const STORAGE_KEYS = Object.freeze({
   legacyRegistry: "bloudia:registry:v1",
@@ -11,7 +11,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   theme: "dark",
   systemPrompt: "",
   temperature: 0.7,
-  modelId: DEFAULT_GROQ_MODEL_ID,
+  modelId: DEFAULT_MODEL_ID,
 });
 
 function readJson(key, fallback) {
@@ -47,7 +47,7 @@ function normalizeSettings(candidate = {}) {
     theme: settings.theme === "light" ? "light" : "dark",
     systemPrompt: String(settings.systemPrompt ?? DEFAULT_SETTINGS.systemPrompt).slice(0, 10000),
     temperature: Math.round(clampNumber(settings.temperature, 0, 2, DEFAULT_SETTINGS.temperature) * 10) / 10,
-    modelId: isGroqModelId(settings.modelId) ? settings.modelId : DEFAULT_SETTINGS.modelId,
+    modelId: isSupportedModelId(settings.modelId) ? settings.modelId : DEFAULT_SETTINGS.modelId,
   };
 }
 

@@ -1,4 +1,4 @@
-import { DEFAULT_GROQ_MODEL_ID, GROQ_MODELS, getGroqModel, normalizeGroqModelId } from "../services/groqModels.js";
+import { DEFAULT_MODEL_ID, LOCAL_MODELS, getModel, getSelectableModels, groupModelsByProvider, normalizeModelId } from "../services/groqModels.js";
 import { shouldDisableModelPicker } from "../services/assistantStatus.js";
 import { escapeHtml, icon, makeId } from "../utils/dom.js";
 
@@ -11,7 +11,7 @@ function isTextFile(file) {
 }
 
 export class Composer {
-  constructor(root, { onSubmit, onStop, onFileError, onModelChange, selectedModelId = DEFAULT_GROQ_MODEL_ID }) {
+  constructor(root, { onSubmit, onStop, onFileError, onModelChange, selectedModelId = DEFAULT_MODEL_ID }) {
     this.root = root;
     this.handlers = { onSubmit, onStop, onFileError, onModelChange };
     this.attachments = [];
@@ -21,8 +21,8 @@ export class Composer {
     this.demoMode = false;
     this.statusReady = false;
     this.assistantConfigured = false;
-    this.availableModels = [...GROQ_MODELS];
-    this.selectedModelId = normalizeGroqModelId(selectedModelId);
+    this.availableModels = [...LOCAL_MODELS];
+    this.selectedModelId = normalizeModelId(selectedModelId);
 
     this.root.innerHTML = `
       <div class="composer-shell">
@@ -35,7 +35,7 @@ export class Composer {
               <input class="file-input-hidden" id="context-file-input" type="file" accept=".txt,.md,.markdown,.csv,.json,.log,.xml,.yaml,.yml,.ini,.js,.ts,.css,.html,.py,.java,.sql,text/*,application/json" multiple />
               <button class="composer-tool-button" type="button" data-action="attach-file" aria-label="Anexar arquivo de texto" title="Anexar arquivo">${icon("paperclip", 18)}<span class="attach-label">Anexar</span></button>
               <button class="composer-model-selector" type="button" data-action="open-model-picker" id="composer-model-selector" aria-haspopup="dialog" aria-expanded="false" aria-controls="model-picker-overlay">
-                <span class="composer-model-label" id="composer-model-label">${escapeHtml(getGroqModel(this.selectedModelId).label)}</span>
+                <span class="composer-model-label" id="composer-model-label">${escapeHtml(getModel(this.selectedModelId).label)}</span>
                 ${icon("chevron", 14, "composer-model-chevron")}
               </button>
               <span class="composer-assistant-status" id="composer-assistant-status">Preparando</span>
@@ -128,15 +128,10 @@ export class Composer {
   }
 
   setAvailableModels(modelIds) {
-    if (Array.isArray(modelIds)) {
-      const availableIds = new Set(modelIds);
-      this.availableModels = GROQ_MODELS.filter(({ id }) => availableIds.has(id));
-    } else {
-      this.availableModels = [...GROQ_MODELS];
-    }
+    this.availableModels = getSelectableModels(modelIds);
 
     if (!this.availableModels.some(({ id }) => id === this.selectedModelId)) {
-      this.selectedModelId = this.availableModels[0]?.id ?? DEFAULT_GROQ_MODEL_ID;
+      this.selectedModelId = this.availableModels[0]?.id ?? DEFAULT_MODEL_ID;
     }
     this.renderModelOptions();
     this.updateModelLabel();
@@ -145,7 +140,7 @@ export class Composer {
   }
 
   setSelectedModelId(modelId) {
-    const normalizedModelId = normalizeGroqModelId(modelId);
+    const normalizedModelId = normalizeModelId(modelId);
     const availableModel = this.availableModels.find(({ id }) => id === normalizedModelId)
       ?? this.availableModels[0];
     this.selectedModelId = availableModel?.id ?? normalizedModelId;
@@ -155,7 +150,7 @@ export class Composer {
   }
 
   updateModelLabel() {
-    const model = this.availableModels.find(({ id }) => id === this.selectedModelId) ?? getGroqModel(this.selectedModelId);
+    const model = this.availableModels.find(({ id }) => id === this.selectedModelId) ?? getModel(this.selectedModelId);
     const label = this.demoMode ? "Modo demo" : model.label;
     this.modelLabel.textContent = label;
     this.modelSelector.setAttribute("aria-label", this.demoMode ? "Seletor de modelos indisponível na demonstração" : `Modelo atual: ${label}. Alterar modelo`);
@@ -177,14 +172,21 @@ export class Composer {
       this.modelOptions.innerHTML = '<p class="model-picker-empty">Nenhum modelo está disponível agora.</p>';
       return;
     }
-    this.modelOptions.innerHTML = this.availableModels.map((model) => `
-      <button class="model-picker-option${model.id === this.selectedModelId ? " is-selected" : ""}" type="button" data-action="select-model" data-model-id="${escapeHtml(model.id)}" aria-pressed="${model.id === this.selectedModelId}">
-        <span class="model-picker-option-copy">
-          <span class="model-picker-option-title">${escapeHtml(model.label)}${model.preview ? '<span class="model-picker-badge">Prévia</span>' : ""}</span>
-          <span class="model-picker-option-description">${escapeHtml(model.description)}</span>
-        </span>
-        <span class="model-picker-option-check">${icon("check", 16)}</span>
-      </button>
+    this.modelOptions.innerHTML = groupModelsByProvider(this.availableModels).map((provider) => `
+      <section class="model-picker-provider-group" aria-label="${escapeHtml(provider.label)}">
+        <h3 class="model-picker-provider-title">${escapeHtml(provider.label)}</h3>
+        <div class="model-picker-provider-options">
+          ${provider.models.map((model) => `
+            <button class="model-picker-option${model.id === this.selectedModelId ? " is-selected" : ""}" type="button" data-action="select-model" data-model-id="${escapeHtml(model.id)}" aria-pressed="${model.id === this.selectedModelId}">
+              <span class="model-picker-option-copy">
+                <span class="model-picker-option-title">${escapeHtml(model.label)}${model.preview ? '<span class="model-picker-badge">Prévia</span>' : ""}</span>
+                <span class="model-picker-option-description">${escapeHtml(model.description)}</span>
+              </span>
+              <span class="model-picker-option-check">${icon("check", 16)}</span>
+            </button>
+          `).join("")}
+        </div>
+      </section>
     `).join("");
   }
 
