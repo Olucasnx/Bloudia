@@ -20,7 +20,7 @@ npm test
 
 ## Configuração
 
-O chat usa exclusivamente modelos Groq permitidos pela Edge Function. O seletor oferece `openai/gpt-oss-120b` e `openai/gpt-oss-20b`, além de `qwen/qwen3.8-27b` quando ele aparece na lista ativa da conta (modelo em prévia). Para ativar o chat, defina `GROQ_API_KEY` entre as secrets do projeto Supabase. Secrets antigas `GROQ_API_KEY_1` a `GROQ_API_KEY_10` também são aceitas, usando apenas a primeira chave disponível. A chave é validada no servidor e nunca deve ser colocada no navegador, no `localStorage` ou no repositório.
+O chat usa exclusivamente modelos Groq permitidos pela Edge Function. A pré-consulta limita o seletor aos modelos ativos retornados pela conta; se ela falhar, o app mantém a allowlist fixa (GPT-OSS 120B, padrão; GPT-OSS 20B; e Qwen 3.8 27B, em prévia) para permitir que o usuário tente enviar. A disponibilidade é então confirmada no envio, com erros de autenticação, configuração, modelo ou limite exibidos no chat. Para ativar o chat, defina `GROQ_API_KEY` entre as secrets do projeto Supabase. Secrets antigas `GROQ_API_KEY_1` a `GROQ_API_KEY_10` também são aceitas, usando apenas a primeira chave disponível. A chave é validada no servidor e nunca deve ser colocada no navegador, no `localStorage` ou no repositório.
 
 Como o cadastro é aberto, configure limites e alertas de uso nas contas Supabase e Groq.
 

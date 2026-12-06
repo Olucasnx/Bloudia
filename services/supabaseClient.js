@@ -4,6 +4,12 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_FLq1NnCUGebQpKCH4kylOQ_fwQGXF2v
 const EDGE_FUNCTION_NAME = "bloudia-ai";
 const SESSION_KEY = "bloudia:supabase-session:v1";
 
+function sessionExpiredError() {
+  const error = new Error("Sua sessão expirou. Entre novamente no Bloudia.");
+  error.code = "SESSION_EXPIRED";
+  return error;
+}
+
 function authErrorMessage(_payload, status) {
   if (status === 400 || status === 401) return "E-mail ou senha inválidos. Confira os dados e tente novamente.";
   if (status === 429) return "Muitas tentativas. Aguarde um pouco e tente novamente.";
@@ -108,10 +114,10 @@ export class SupabaseClient {
 
   async getAccessToken() {
     if (!this.session) await this.restoreSession();
-    if (!this.session) throw new Error("Sua sessão expirou. Entre novamente no Bloudia.");
+    if (!this.session) throw sessionExpiredError();
     if (Number(this.session.expires_at) <= Date.now() + 60000) {
       const refreshed = await this.refreshSession(this.session);
-      if (!refreshed) throw new Error("Sua sessão expirou. Entre novamente no Bloudia.");
+      if (!refreshed) throw sessionExpiredError();
     }
     return this.session.access_token;
   }

@@ -102,6 +102,17 @@ test("status fails closed when model availability cannot be verified", async (co
   });
 });
 
+test("CORS preflight is handled before the user authorization check", async () => {
+  const response = await handler(new Request("https://supabase.test/functions/v1/bloudia-ai", {
+    method: "OPTIONS",
+    headers: { Origin: "https://app.test", "Access-Control-Request-Headers": "authorization, apikey, content-type" },
+  }));
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("access-control-allow-origin"), "*");
+  assert.match(response.headers.get("access-control-allow-headers"), /authorization/i);
+  assert.match(response.headers.get("access-control-allow-headers"), /apikey/i);
+});
+
 test("status and chat both require an authenticated request", async () => {
   let upstreamCalls = 0;
   const request = new Request("https://supabase.test/functions/v1/bloudia-ai", {
@@ -279,6 +290,7 @@ test("missing credentials and invalid messages fail closed", async () => {
       throw new Error("The configured key must not be used");
     });
     assert.equal(unavailable.status, 503);
+    assert.equal((await unavailable.json()).error.code, "ASSISTANT_UNAVAILABLE");
 
     secrets.set("GROQ_API_KEY", serverKey);
     const invalid = await handler(makeAuthorizedRequest({ action: "chat", messages: [] }));

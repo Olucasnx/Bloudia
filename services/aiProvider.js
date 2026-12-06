@@ -55,13 +55,15 @@ async function streamDemo({ messages, signal, onDelta }) {
 }
 
 function responseError(status, code = "") {
-  if (status === 401) return new Error("Sua sessão expirou. Entre novamente no Bloudia.");
-  if (status === 403) return new Error("Não foi possível autorizar esta solicitação.");
+  if (status === 401 || code === "AUTH_REQUIRED") return new Error("Sua sessão expirou. Entre novamente no Bloudia.");
+  if (status === 403) return new Error("Não foi possível autorizar esta solicitação. Entre novamente e tente outra vez.");
   if (status === 413) return new Error("A mensagem é muito grande. Tente enviar menos conteúdo.");
   if (status === 429 || code === "RATE_LIMITED") return new Error("O assistente está ocupado. Aguarde um pouco e tente novamente.");
   if (code === "MODEL_UNAVAILABLE" || code === "MODEL_NOT_ALLOWED") return new Error("Este modelo não está disponível agora. Escolha outro modelo e tente novamente.");
   if (code === "MODEL_REQUEST_REJECTED") return new Error("Este modelo não conseguiu processar a solicitação. Tente outro modelo.");
-  if (status === 503 || code === "PROVIDER_AUTH_ERROR") return new Error("O assistente está indisponível no momento. Tente novamente mais tarde.");
+  if (code === "ASSISTANT_UNAVAILABLE") return new Error("O assistente não está configurado no servidor no momento.");
+  if (code === "PROVIDER_AUTH_ERROR") return new Error("A autenticação do assistente falhou. Tente novamente mais tarde.");
+  if (status === 503) return new Error("O assistente está indisponível no momento. Tente novamente mais tarde.");
   return new Error("Não foi possível gerar uma resposta agora. Tente novamente.");
 }
 
@@ -171,6 +173,7 @@ async function sendChatRequest(supabaseClient, payload, signal) {
     return await supabaseClient.invokeFunction(payload, signal);
   } catch (error) {
     if (signal?.aborted || error?.name === "AbortError") throw createAbortError();
+    if (error?.code === "SESSION_EXPIRED" || error?.code === "AUTH_REQUIRED") throw error;
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
       throw new Error("Sem conexão com a internet. Verifique sua rede e tente novamente.");
     }

@@ -58,14 +58,16 @@ function renderAssistantMessage(message, chatId) {
   `;
 }
 
-function renderWelcome(assistantConfigured, statusReady, demoMode) {
+function renderWelcome(assistantConfigured, statusReady, canAttemptChat, demoMode) {
   const notice = demoMode
     ? `<div class="demo-notice"><span>Demonstração local · respostas de exemplo.</span><button type="button" data-action="exit-demo">Entrar</button></div>`
-    : !statusReady
-      ? `<div class="demo-notice" role="status">Preparando seu espaço…</div>`
-      : !assistantConfigured
-        ? `<div class="demo-notice" role="status">O assistente está indisponível agora.</div>`
-        : "";
+    : !canAttemptChat
+      ? `<div class="demo-notice" role="status">Entre para começar uma conversa.</div>`
+      : !statusReady
+        ? `<div class="demo-notice" role="status">Verificando disponibilidade. Você já pode enviar uma mensagem.</div>`
+        : !assistantConfigured
+          ? `<div class="demo-notice" role="status">Não foi possível confirmar a disponibilidade. Você ainda pode tentar enviar.</div>`
+          : "";
 
   return `
     <section class="welcome-panel" aria-label="Boas-vindas">
@@ -95,14 +97,16 @@ export class ChatArea {
     this.chatRoot.addEventListener("click", (event) => this.handleChatClick(event));
   }
 
-  renderHeader({ assistantConfigured, statusReady, demoMode }) {
+  renderHeader({ assistantConfigured, statusReady, canAttemptChat, demoMode }) {
     const status = demoMode
       ? "Demo"
-      : !statusReady
-        ? "Preparando"
-        : assistantConfigured
-          ? "Pronto"
-          : "Indisponível";
+      : !canAttemptChat
+        ? "Entrar"
+        : !statusReady
+          ? "Verificando"
+          : assistantConfigured
+            ? "Pronto"
+            : "Tentar";
     const statusClass = assistantConfigured && statusReady ? " is-configured" : "";
     this.headerRoot.innerHTML = `
       <div class="topbar">
@@ -119,13 +123,13 @@ export class ChatArea {
     `;
   }
 
-  renderMessages({ chat, assistantConfigured = false, statusReady = false, demoMode = false }) {
+  renderMessages({ chat, assistantConfigured = false, statusReady = false, canAttemptChat = false, demoMode = false }) {
     const scroll = this.chatRoot.querySelector(".message-scroll");
     const wasNearBottom = !scroll || scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 150;
     const messages = chat?.messages ?? [];
     const isWelcome = messages.length === 0;
     const body = isWelcome
-      ? renderWelcome(assistantConfigured, statusReady, demoMode)
+      ? renderWelcome(assistantConfigured, statusReady, canAttemptChat, demoMode)
       : messages.map((message) => message.role === "user" ? renderUserMessage(message) : renderAssistantMessage(message, chat.id)).join("");
 
     this.chatRoot.innerHTML = `

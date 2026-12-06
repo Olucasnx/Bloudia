@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isAssistantConfigured } from "../services/assistantStatus.js";
+import {
+  canAttemptChat,
+  isAssistantConfigured,
+  normalizeAssistantStatus,
+  shouldDisableModelPicker,
+} from "../services/assistantStatus.js";
 import { clearLegacyRegistry } from "../services/storage.js";
 
 test("assistant availability uses the single configured status flag", () => {
@@ -9,6 +14,44 @@ test("assistant availability uses the single configured status flag", () => {
   assert.equal(isAssistantConfigured({ configured: false }), false);
   assert.equal(isAssistantConfigured({ key_groq_1: true }), false);
   assert.equal(isAssistantConfigured(null), false);
+});
+
+test("failed model preflight falls back to the allowlist without blocking authenticated use", () => {
+  assert.deepEqual(normalizeAssistantStatus(false, null), {
+    configured: false,
+    checked: true,
+    modelIds: null,
+  });
+  assert.deepEqual(normalizeAssistantStatus(true, { configured: false, modelIds: [] }), {
+    configured: false,
+    checked: true,
+    modelIds: null,
+  });
+  assert.deepEqual(normalizeAssistantStatus(true, {
+    configured: true,
+    modelIds: ["openai/gpt-oss-20b", "not-allowlisted", "openai/gpt-oss-20b"],
+  }), {
+    configured: true,
+    checked: true,
+    modelIds: ["openai/gpt-oss-20b"],
+  });
+
+  const session = { user: { id: "signed-in" } };
+  assert.equal(canAttemptChat(session), true);
+  assert.equal(shouldDisableModelPicker({
+    canAttemptChat: canAttemptChat(session),
+    assistantConfigured: false,
+    statusReady: true,
+    availableModelCount: 3,
+  }), false);
+  assert.equal(shouldDisableModelPicker({
+    canAttemptChat: canAttemptChat(session),
+    assistantConfigured: false,
+    statusReady: false,
+    availableModelCount: 3,
+  }), false);
+  assert.equal(shouldDisableModelPicker({ canAttemptChat: false, availableModelCount: 3 }), true);
+  assert.equal(shouldDisableModelPicker({ canAttemptChat: true, isGenerating: true, availableModelCount: 3 }), true);
 });
 
 test("legacy browser-side configuration is removed during app startup", () => {

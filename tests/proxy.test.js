@@ -133,6 +133,7 @@ test("local demo never calls Supabase and remains cancellable", async () => {
 
 test("upstream failures are translated into short, non-technical messages", async (context) => {
   for (const [status, expected] of [
+    [401, /sessão expirou/i],
     [429, /ocupado/i],
     [502, /não foi possível gerar/i],
     [503, /indisponível/i],
@@ -195,6 +196,24 @@ test("server-side model diagnostics become safe, useful client messages", async 
     );
   });
 
+  await context.test("missing server-side configuration", async () => {
+    await assert.rejects(
+      streamChat({
+        supabaseClient: {
+          async invokeFunction() {
+            return Response.json({ error: { code: "ASSISTANT_UNAVAILABLE", message: "private config detail" } }, { status: 503 });
+          },
+        },
+        messages: [{ role: "user", content: "teste" }],
+      }),
+      (error) => {
+        assert.match(error.message, /não está configurado no servidor/i);
+        assert.equal(error.message.includes("private config detail"), false);
+        return true;
+      },
+    );
+  });
+
   await context.test("invalid server-side credential", async () => {
     await assert.rejects(
       streamChat({
@@ -206,12 +225,39 @@ test("server-side model diagnostics become safe, useful client messages", async 
         messages: [{ role: "user", content: "teste" }],
       }),
       (error) => {
-        assert.match(error.message, /assistente está indisponível/i);
+        assert.match(error.message, /autenticação do assistente falhou/i);
         assert.equal(error.message.includes("private auth detail"), false);
         return true;
       },
     );
   });
+});
+
+test("session refresh failures keep an actionable login error instead of becoming a network error", async () => {
+  const sessionError = new Error("Sua sessão expirou. Entre novamente no Bloudia.");
+  sessionError.code = "SESSION_EXPIRED";
+  await assert.rejects(
+    streamChat({
+      supabaseClient: {
+        async invokeFunction() { throw sessionError; },
+      },
+      messages: [{ role: "user", content: "teste" }],
+    }),
+    (error) => {
+      assert.equal(error.code, "SESSION_EXPIRED");
+      assert.match(error.message, /sessão expirou/i);
+      assert.equal(/conectar|internet/i.test(error.message), false);
+      return true;
+    },
+  );
+});
+
+test("missing Supabase access token is identified as an expired session", async () => {
+  const client = new SupabaseClient();
+  await assert.rejects(
+    client.getAccessToken(),
+    (error) => error?.code === "SESSION_EXPIRED" && /sessão expirou/i.test(error.message),
+  );
 });
 
 test("chat stays unavailable without an authenticated client", async () => {

@@ -1,4 +1,5 @@
 import { DEFAULT_GROQ_MODEL_ID, GROQ_MODELS, getGroqModel, normalizeGroqModelId } from "../services/groqModels.js";
+import { shouldDisableModelPicker } from "../services/assistantStatus.js";
 import { escapeHtml, icon, makeId } from "../utils/dom.js";
 
 const MAX_FILE_BYTES = 80 * 1024;
@@ -16,6 +17,7 @@ export class Composer {
     this.attachments = [];
     this.isGenerating = false;
     this.canChat = false;
+    this.canAttemptChat = false;
     this.demoMode = false;
     this.statusReady = false;
     this.assistantConfigured = false;
@@ -92,28 +94,33 @@ export class Composer {
     this.updateModelSelectorState();
   }
 
-  setAssistantStatus({ assistantConfigured = false, statusReady = false, demoMode = false } = {}) {
-    this.canChat = Boolean(demoMode || (statusReady && assistantConfigured));
+  setAssistantStatus({ assistantConfigured = false, statusReady = false, canAttemptChat = false, demoMode = false } = {}) {
+    this.canAttemptChat = Boolean(canAttemptChat || demoMode);
+    this.canChat = this.canAttemptChat;
     this.demoMode = Boolean(demoMode);
     this.statusReady = Boolean(statusReady);
     this.assistantConfigured = Boolean(assistantConfigured);
     this.assistantStatus.textContent = demoMode
       ? "Demo"
-      : !statusReady
-        ? "Preparando"
-        : assistantConfigured
-          ? "Pronto"
-          : "Indisponível";
+      : !this.canAttemptChat
+        ? "Entre"
+        : !statusReady
+          ? "Verificando"
+          : assistantConfigured
+            ? "Pronto"
+            : "Tentar";
     this.assistantStatus.classList.toggle("is-configured", statusReady && assistantConfigured && !demoMode);
     const hint = this.root.querySelector("#composer-hint");
     if (hint) {
       hint.textContent = demoMode
         ? "Demonstração local."
-        : !statusReady
-          ? "Preparando seu espaço…"
-          : !assistantConfigured
-            ? "Tente novamente mais tarde."
-            : "Enter envia · Shift + Enter quebra linha";
+        : !this.canAttemptChat
+          ? "Entre para enviar mensagens."
+          : !statusReady
+            ? "Você já pode enviar enquanto verificamos a disponibilidade."
+            : !assistantConfigured
+              ? "Não foi possível confirmar agora. Você ainda pode tentar enviar."
+              : "Enter envia · Shift + Enter quebra linha";
     }
     this.updateModelLabel();
     this.updateModelSelectorState();
@@ -156,11 +163,12 @@ export class Composer {
 
   updateModelSelectorState() {
     if (!this.modelSelector) return;
-    this.modelSelector.disabled = this.demoMode
-      || !this.statusReady
-      || !this.assistantConfigured
-      || this.isGenerating
-      || this.availableModels.length < 2;
+    this.modelSelector.disabled = shouldDisableModelPicker({
+      demoMode: this.demoMode,
+      canAttemptChat: this.canAttemptChat,
+      isGenerating: this.isGenerating,
+      availableModelCount: this.availableModels.length,
+    });
   }
 
   renderModelOptions() {

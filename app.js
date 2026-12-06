@@ -5,7 +5,7 @@ import { Composer } from "./components/Composer.js";
 import { SettingsModal } from "./components/SettingsModal.js";
 import { streamChat } from "./services/aiProvider.js";
 import { SupabaseClient } from "./services/supabaseClient.js";
-import { isAssistantConfigured } from "./services/assistantStatus.js";
+import { canAttemptChat, isAssistantConfigured, normalizeAssistantStatus } from "./services/assistantStatus.js";
 import { DEFAULT_GROQ_MODEL_ID, isGroqModelId } from "./services/groqModels.js";
 import {
   clearLegacyRegistry,
@@ -110,7 +110,8 @@ class BloudiaApp {
 
   onAuthenticated(session) {
     this.authSession = session;
-    this.assistantStatus = null;
+    this.assistantStatus = { configured: false, checked: false };
+    this.composer.setAvailableModels(null);
     this.sidebar.setAccount(session?.demo ? "Demonstração local" : (session?.user?.email ?? "Conta autenticada"));
     this.authScreen.hide();
     this.renderAll();
@@ -118,31 +119,26 @@ class BloudiaApp {
   }
 
   async refreshAssistantStatus() {
+    const authenticatedSession = this.authSession;
+    if (!authenticatedSession || authenticatedSession.demo) return;
+
     try {
       const response = await this.supabaseClient.invokeFunction({ action: "status" });
-      if (!response.ok) {
-        this.assistantStatus = {};
-        this.composer.setAvailableModels(null);
-      } else {
-        const payload = await response.json();
-        const modelIds = Array.isArray(payload?.modelIds)
-          ? payload.modelIds.filter(isGroqModelId)
-          : null;
-        if (modelIds !== null) {
-          const selectedModelId = this.composer.setAvailableModels(modelIds);
-          if (modelIds.length && selectedModelId !== this.settings.modelId) this.selectModel(selectedModelId);
-        } else {
-          this.composer.setAvailableModels(null);
-        }
-        this.assistantStatus = {
-          configured: payload?.configured === true && (modelIds === null || modelIds.length > 0),
-        };
+      const payload = response.ok ? await response.json() : null;
+      if (this.authSession !== authenticatedSession) return;
+
+      this.assistantStatus = normalizeAssistantStatus(response.ok, payload);
+      const selectedModelId = this.composer.setAvailableModels(this.assistantStatus.modelIds);
+      if (this.assistantStatus.configured && selectedModelId !== this.settings.modelId) {
+        this.selectModel(selectedModelId);
       }
     } catch {
-      this.assistantStatus = {};
+      if (this.authSession !== authenticatedSession) return;
+      this.assistantStatus = normalizeAssistantStatus(false, null);
       this.composer.setAvailableModels(null);
     }
-    if (this.authSession && !this.authSession.demo) this.renderAll();
+
+    if (this.authSession === authenticatedSession) this.renderAll();
   }
 
   async exitDemoMode() {
@@ -176,7 +172,8 @@ class BloudiaApp {
     const chat = this.getActiveChat();
     const state = {
       assistantConfigured: this.hasConfiguredAssistant(),
-      statusReady: this.assistantStatus !== null,
+      statusReady: this.assistantStatus?.checked === true,
+      canAttemptChat: canAttemptChat(this.authSession),
       demoMode: Boolean(this.authSession?.demo),
     };
 
@@ -288,14 +285,8 @@ class BloudiaApp {
   }
 
   submitMessage(text, attachments = [], modelId = this.settings.modelId) {
-    if (!this.authSession) {
+    if (!canAttemptChat(this.authSession)) {
       this.authScreen.show("signin");
-      return false;
-    }
-    if (!this.authSession.demo && (this.assistantStatus === null || !this.hasConfiguredAssistant())) {
-      this.showToast(this.assistantStatus === null
-        ? "Preparando seu assistente. Tente novamente em instantes."
-        : "O assistente está indisponível no momento. Tente novamente mais tarde.", "error");
       return false;
     }
     let chat = this.getActiveChat();
@@ -340,8 +331,8 @@ class BloudiaApp {
 
   beginGeneration(chat, history, modelId = this.settings.modelId) {
     if (this.generations.has(chat.id)) return false;
-    if (!this.authSession || (!this.authSession.demo && !this.hasConfiguredAssistant())) {
-      this.showToast("O assistente está indisponível no momento. Tente novamente mais tarde.", "error");
+    if (!canAttemptChat(this.authSession)) {
+      this.authScreen.show("signin");
       return false;
     }
     const controller = new AbortController();
