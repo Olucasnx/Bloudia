@@ -1,32 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
   <title id="title">Bloudia</title>
-  <defs>
-    <linearGradient id="tile" x1="96" y1="42" x2="424" y2="486" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#1c1e22" />
-      <stop offset=".55" stop-color="#111317" />
-      <stop offset="1" stop-color="#0a0b0d" />
-    </linearGradient>
-    <radialGradient id="tileGlow" cx=".2" cy=".06" r=".85">
-      <stop stop-color="#d4ff4f" stop-opacity=".16" />
-      <stop offset="1" stop-color="#d4ff4f" stop-opacity="0" />
-    </radialGradient>
-    <linearGradient id="mark" x1="164" y1="112" x2="352" y2="404" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#eaffb0" />
-      <stop offset=".45" stop-color="#d4ff4f" />
-      <stop offset="1" stop-color="#a9dd1f" />
-    </linearGradient>
-    <clipPath id="tileMask">
-      <rect width="512" height="512" rx="118" />
-    </clipPath>
-  </defs>
-  <g clip-path="url(#tileMask)">
-    <rect width="512" height="512" fill="url(#tile)" />
-    <rect width="512" height="512" fill="url(#tileGlow)" />
-    <rect x="1.5" y="1.5" width="509" height="509" rx="116.5" fill="none" stroke="#fff" stroke-opacity=".08" stroke-width="3" />
-  </g>
-  <g fill="none" stroke="url(#mark)" stroke-width="54" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M180 120v272" />
-    <path d="M180 120h86a68 68 0 0 1 0 136h-86" />
-    <path d="M180 256h86a68 68 0 0 1 0 136h-86" />
-  </g>
+  <rect width="512" height="512" rx="116" fill="#d4ff4f" />
+  <path
+    d="M174 100V412M174 124H284a54 54 0 0 1 0 108H174M174 280H284a54 54 0 0 1 0 108H174"
+    fill="none"
+    stroke="#0b0d06"
+    stroke-width="48"
+    stroke-linecap="butt"
+    stroke-linejoin="round"
+  />
 </svg>
