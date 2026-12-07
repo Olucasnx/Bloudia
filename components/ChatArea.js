@@ -69,19 +69,40 @@ function renderWelcome(assistantConfigured, statusReady, canAttemptChat, demoMod
           ? `<div class="demo-notice" role="status">Não foi possível confirmar a disponibilidade. Você ainda pode tentar enviar.</div>`
           : "";
 
+  const tickerWords = ["Pensar", "Escrever", "Revisar", "Programar", "Resumir", "Planejar"];
+
   return `
     <section class="welcome-panel" aria-label="Boas-vindas">
-      ${notice}
-      <p class="welcome-brand-chip">UM ESPAÇO PARA IDEIAS</p>
-      <h1 class="welcome-title">O que vamos criar hoje?</h1>
-      <p class="welcome-copy">Seu espaço para pensar, criar e resolver.</p>
-      <div class="welcome-suggestions-heading"><span>Comece por aqui</span></div>
-      <div class="suggestion-grid">
-        ${SUGGESTIONS.map((suggestion) => `
-          <button class="suggestion-card" type="button" data-action="suggestion" data-prompt="${escapeHtml(suggestion.text)}" aria-label="${escapeHtml(suggestion.text)}">
-            <span class="suggestion-label">${escapeHtml(suggestion.label)}</span>
-          </button>
-        `).join("")}
+      <div class="welcome-hero">
+        <div class="welcome-hero-top">
+          <span class="welcome-kicker"><span class="welcome-pulse" aria-hidden="true"></span>Agente Bloudia</span>
+          <span class="welcome-edition">Ed. 01 — Studio</span>
+        </div>
+        <h1 class="welcome-title">O que vamos<br /><em>criar</em> hoje?</h1>
+        <p class="welcome-copy">Diga o que precisa. O Bloudia pensa junto, escreve, revisa e programa — do rascunho à entrega.</p>
+        ${notice}
+        <div class="welcome-meta">
+          <span class="welcome-meta-item"><strong>Texto</strong> · Código · Arquivos</span>
+          <span class="welcome-meta-sep" aria-hidden="true"></span>
+          <span class="welcome-meta-item">resposta em tempo real</span>
+        </div>
+      </div>
+      <div class="welcome-board">
+        <div class="welcome-suggestions-heading"><span>Comece por aqui</span><span class="welcome-suggestions-rule" aria-hidden="true"></span></div>
+        <div class="suggestion-grid">
+          ${SUGGESTIONS.map((suggestion, index) => `
+            <button class="suggestion-card" type="button" data-action="suggestion" data-prompt="${escapeHtml(suggestion.text)}" aria-label="${escapeHtml(suggestion.text)}">
+              <span class="suggestion-index">${String(index + 1).padStart(2, "0")}</span>
+              <span class="suggestion-label">${escapeHtml(suggestion.label)}</span>
+              <span class="suggestion-arrow" aria-hidden="true">${icon("arrow", 13)}</span>
+            </button>
+          `).join("")}
+        </div>
+        <div class="welcome-ticker" aria-hidden="true">
+          <div class="welcome-ticker-track">
+            ${[...tickerWords, ...tickerWords].map((word) => `<span>${word}</span>`).join("")}
+          </div>
+        </div>
       </div>
     </section>
   `;
@@ -140,7 +161,7 @@ export class ChatArea {
     if (wasNearBottom || isWelcome) {
       requestAnimationFrame(() => {
         const nextScroll = this.chatRoot.querySelector(".message-scroll");
-        if (nextScroll) nextScroll.scrollTop = nextScroll.scrollHeight;
+        if (nextScroll) nextScroll.scrollTop = isWelcome ? 0 : nextScroll.scrollHeight;
       });
     }
   }

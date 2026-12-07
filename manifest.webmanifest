@@ -1,12 +1,12 @@
 {
   "name": "Bloudia — seu espaço de ideias",
   "short_name": "Bloudia",
-  "description": "Um espaço para pensar, criar e resolver com IA.",
+  "description": "Agente de IA para pensar, escrever, revisar e programar com você.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#09090b",
-  "theme_color": "#09090b",
+  "background_color": "#0a0a0c",
+  "theme_color": "#0a0a0c",
   "orientation": "portrait",
   "icons": [
     {
