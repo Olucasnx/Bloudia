@@ -227,8 +227,8 @@ button { background: none; border: 0; cursor: pointer; }
   width: 16px;
   height: 16px;
   background: currentColor;
-  -webkit-mask: url("../assets/brand-mark.svg?v=4") center / contain no-repeat;
-  mask: url("../assets/brand-mark.svg?v=4") center / contain no-repeat;
+  -webkit-mask: url("../assets/brand-mark.svg?v=5") center / contain no-repeat;
+  mask: url("../assets/brand-mark.svg?v=5") center / contain no-repeat;
 }
 
 .brand-copy { display: flex; flex-direction: column; min-width: 0; }
@@ -544,8 +544,8 @@ button { background: none; border: 0; cursor: pointer; }
   margin-bottom: 20px;
   background: var(--text);
   opacity: .92;
-  -webkit-mask: url("../assets/brand-mark.svg?v=4") center / contain no-repeat;
-  mask: url("../assets/brand-mark.svg?v=4") center / contain no-repeat;
+  -webkit-mask: url("../assets/brand-mark.svg?v=5") center / contain no-repeat;
+  mask: url("../assets/brand-mark.svg?v=5") center / contain no-repeat;
 }
 
 .welcome-title {
@@ -1522,8 +1522,8 @@ button { background: none; border: 0; cursor: pointer; }
   height: 26px;
   flex: none;
   color: var(--text);
-  -webkit-mask: url("../assets/brand-mark.svg?v=4") center / contain no-repeat;
-  mask: url("../assets/brand-mark.svg?v=4") center / contain no-repeat;
+  -webkit-mask: url("../assets/brand-mark.svg?v=5") center / contain no-repeat;
+  mask: url("../assets/brand-mark.svg?v=5") center / contain no-repeat;
   background: currentColor;
 }
 
