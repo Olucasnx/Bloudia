@@ -1,6 +1,29 @@
 import { escapeHtml, icon } from "../utils/dom.js";
 import { renderMarkdown } from "../utils/markdown.js";
 
+const FIGURE = `<svg viewBox="0 0 120 120" fill="none" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="figure-fill" x1="60" y1="16" x2="60" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#5c8cff" />
+      <stop offset="1" stop-color="#2459e0" />
+    </linearGradient>
+  </defs>
+  <ellipse class="fig-ground" cx="60" cy="108" rx="19" ry="3.4" fill="rgb(47 107 255 / 18%)" />
+  <g class="fig-bob" stroke="url(#figure-fill)" stroke-width="9" stroke-linecap="round">
+    <g class="fig-leg fig-leg-left"><path d="M56 68 L52 96" /></g>
+    <g class="fig-leg fig-leg-right"><path d="M64 68 L68 96" /></g>
+    <path class="fig-torso" d="M60 48 L60 68" />
+    <g class="fig-arm fig-arm-left"><path d="M54 52 L43 66" /></g>
+    <g class="fig-arm fig-arm-right"><path d="M66 52 L77 66" /></g>
+    <g class="fig-head">
+      <circle cx="60" cy="31" r="13" fill="url(#figure-fill)" stroke="none" />
+      <circle cx="55.6" cy="30.2" r="1.9" fill="#fff" stroke="none" />
+      <circle cx="64.4" cy="30.2" r="1.9" fill="#fff" stroke="none" />
+      <path d="M56.2 35.2 Q60 38.6 63.8 35.2" stroke="#fff" stroke-width="2.2" opacity=".8" />
+    </g>
+  </g>
+</svg>`;
+
 const SUGGESTIONS = [
   { label: "Explique um assunto", text: "Explique um assunto difícil em palavras simples." },
   { label: "Revise um texto", text: "Revise este texto e deixe-o mais claro." },
@@ -74,7 +97,7 @@ function renderWelcome(assistantConfigured, statusReady, canAttemptChat, demoMod
 
   return `
     <section class="welcome-panel" aria-label="Boas-vindas">
-      <span class="welcome-badge" aria-hidden="true"><span class="welcome-tile"><span class="welcome-mark"></span></span><span class="welcome-shadow"></span></span>
+      <span class="welcome-figure">${FIGURE}</span>
       <h1 class="welcome-title">${greeting}</h1>
       <p class="welcome-copy">Como posso ajudar você hoje?</p>
       ${notice}

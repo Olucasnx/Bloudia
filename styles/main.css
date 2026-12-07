@@ -116,21 +116,24 @@ button { background: none; border: 0; cursor: pointer; }
   letter-spacing: -.01em;
   text-decoration: none;
   white-space: nowrap;
-  transition: background var(--motion-fast), color var(--motion-fast), border-color var(--motion-fast);
+  box-shadow: var(--gloss), var(--edge);
+  transition: background var(--motion-fast), color var(--motion-fast), border-color var(--motion-fast), transform var(--motion-fast), box-shadow var(--motion-fast);
 }
 
 .button:hover { background: var(--surface-2); border-color: var(--line-strong); }
 
+.button:active { transform: translateY(2px); box-shadow: none; }
+
 .button-primary {
   background: var(--accent-fill);
   border-color: rgb(20 46 120 / 16%);
-  box-shadow: var(--accent-shadow);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 24%), var(--edge-accent);
   color: var(--action-ink);
   font-weight: 600;
 }
 
 .button-primary:hover { background: var(--accent-fill-hover); border-color: rgb(20 46 120 / 20%); }
-.button-primary:active { transform: translateY(1px); box-shadow: inset 0 2px 4px rgb(10 24 70 / 24%); }
+.button-primary:active { transform: translateY(2px); box-shadow: var(--edge-press); }
 
 .button-small { min-height: 30px; padding: 0 11px; font-size: 12.5px; }
 
@@ -253,14 +256,14 @@ button { background: none; border: 0; cursor: pointer; }
   border-radius: var(--radius-sm);
   background: var(--accent-fill);
   border-color: rgb(20 46 120 / 16%);
-  box-shadow: var(--accent-shadow);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 24%), var(--edge-accent);
   color: var(--action-ink);
   font-size: 13px;
   font-weight: 500;
 }
 
 .sidebar-primary .button:hover { background: var(--accent-fill-hover); border-color: rgb(20 46 120 / 20%); }
-.sidebar-primary .button:active { transform: translateY(1px); box-shadow: inset 0 2px 4px rgb(10 24 70 / 24%); }
+.sidebar-primary .button:active { transform: translateY(2px); box-shadow: var(--edge-press); }
 .sidebar-primary .button span { flex: 1; text-align: left; }
 .sidebar-primary .button svg { flex: none; color: currentColor; }
 
@@ -536,68 +539,63 @@ button { background: none; border: 0; cursor: pointer; }
   padding: 8px 0;
 }
 
-.welcome-badge {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 84px;
-  height: 88px;
-  margin-bottom: 14px;
-  isolation: isolate;
-}
-
-.welcome-badge::before {
-  content: "";
-  position: absolute;
-  inset: -34px -40px;
-  z-index: -1;
-  border-radius: 50%;
-  background: radial-gradient(50% 50% at 50% 50%, rgb(47 107 255 / 22%), rgb(47 107 255 / 0%) 72%);
-  pointer-events: none;
-}
-
-.welcome-tile {
-  display: grid;
-  place-items: center;
-  width: 68px;
-  height: 68px;
-  border-radius: 19px;
-  border: 1px solid var(--chip-line);
-  background: var(--chip-fill);
-  box-shadow: var(--gloss), var(--chip-shadow);
-  animation: mark-float 7s ease-in-out infinite;
-}
-
-.welcome-shadow {
-  position: absolute;
-  bottom: 0;
-  left: 50%;
-  width: 54px;
-  height: 11px;
-  transform: translateX(-50%);
-  border-radius: 50%;
-  background: radial-gradient(50% 50% at 50% 50%, rgb(24 40 90 / 32%), rgb(24 40 90 / 0%) 72%);
-  filter: blur(2px);
-  animation: mark-shadow 7s ease-in-out infinite;
-}
-
-@keyframes mark-float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-6px); }
-}
-
-@keyframes mark-shadow {
-  0%, 100% { transform: translateX(-50%) scale(1); opacity: .9; }
-  50% { transform: translateX(-50%) scale(.82); opacity: .55; }
-}
-
-.welcome-mark {
+/* Boneco fazendo polichinelos: o único movimento da capa */
+.welcome-figure {
   display: block;
-  width: 31px;
-  height: 31px;
-  background: linear-gradient(180deg, #4380ff 0%, #1d4fd8 100%);
-  -webkit-mask: url("../assets/brand-mark.svg?v=7") center / contain no-repeat;
-  mask: url("../assets/brand-mark.svg?v=7") center / contain no-repeat;
+  width: 108px;
+  height: 108px;
+  margin-bottom: 6px;
+  overflow: visible;
+}
+
+.welcome-figure svg { display: block; width: 100%; height: 100%; overflow: visible; }
+
+.fig-bob,
+.fig-arm,
+.fig-leg,
+.fig-ground {
+  transform-box: view-box;
+  animation-duration: 1.6s;
+  animation-timing-function: cubic-bezier(.45, 0, .25, 1);
+  animation-iteration-count: infinite;
+}
+
+.fig-bob { animation-name: fig-bob; }
+.fig-ground { transform-origin: 60px 108px; animation-name: fig-ground; }
+
+.fig-arm-left { transform-origin: 54px 52px; animation-name: fig-arm-left; }
+.fig-arm-right { transform-origin: 66px 52px; animation-name: fig-arm-right; }
+.fig-leg-left { transform-origin: 56px 68px; animation-name: fig-leg-left; }
+.fig-leg-right { transform-origin: 64px 68px; animation-name: fig-leg-right; }
+
+@keyframes fig-bob {
+  0%, 100% { transform: translateY(0); }
+  45%, 55% { transform: translateY(-4px); }
+}
+
+@keyframes fig-arm-left {
+  0%, 100% { transform: rotate(0deg); }
+  45%, 55% { transform: rotate(108deg); }
+}
+
+@keyframes fig-arm-right {
+  0%, 100% { transform: rotate(0deg); }
+  45%, 55% { transform: rotate(-108deg); }
+}
+
+@keyframes fig-leg-left {
+  0%, 100% { transform: rotate(0deg); }
+  45%, 55% { transform: rotate(22deg); }
+}
+
+@keyframes fig-leg-right {
+  0%, 100% { transform: rotate(0deg); }
+  45%, 55% { transform: rotate(-22deg); }
+}
+
+@keyframes fig-ground {
+  0%, 100% { transform: scaleX(1); opacity: .55; }
+  45%, 55% { transform: scaleX(.78); opacity: .3; }
 }
 
 .welcome-title,
@@ -678,7 +676,7 @@ button { background: none; border: 0; cursor: pointer; }
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--card-fill);
-  box-shadow: var(--gloss-line), var(--lift-1);
+  box-shadow: var(--gloss), var(--edge);
   color: var(--text-soft);
   font-size: 13px;
   letter-spacing: -.005em;
@@ -687,15 +685,15 @@ button { background: none; border: 0; cursor: pointer; }
 }
 
 .suggestion-card:hover {
-  transform: translateY(-2px);
+  transform: translateY(-1px);
   border-color: var(--line-strong);
-  box-shadow: var(--gloss-line), var(--lift-2);
+  box-shadow: var(--gloss), var(--edge-strong);
   color: var(--text);
 }
 
 .suggestion-card:active {
-  transform: translateY(0);
-  box-shadow: var(--gloss-line), var(--lift-1);
+  transform: translateY(2px);
+  box-shadow: none;
   background: var(--surface-2);
 }
 
@@ -743,7 +741,7 @@ button { background: none; border: 0; cursor: pointer; }
   flex: none;
   border-radius: 5px;
   background: var(--surface-2);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 55%), 0 1px 1px rgb(16 24 40 / 6%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 55%);
   color: var(--text-soft);
 }
 
@@ -766,7 +764,7 @@ button { background: none; border: 0; cursor: pointer; }
   padding: 9px 13px;
   border-radius: 12px 12px 4px 12px;
   background: var(--paper);
-  box-shadow: var(--gloss), 0 1px 1px rgb(16 24 40 / 6%);
+  box-shadow: var(--gloss);
   color: var(--paper-ink);
   font-size: 14.5px;
   line-height: 1.55;
@@ -1017,13 +1015,13 @@ button { background: none; border: 0; cursor: pointer; }
   border: 1px solid var(--line);
   border-radius: 14px;
   background: var(--card-fill-strong);
-  box-shadow: var(--gloss-line), var(--lift-2);
+  box-shadow: var(--gloss), var(--edge-strong);
   transition: border-color var(--motion), box-shadow var(--motion), transform var(--motion);
 }
 
 .composer-card:focus-within {
   border-color: var(--accent-line);
-  box-shadow: var(--gloss-line), var(--lift-3), 0 0 0 3px var(--accent-soft);
+  box-shadow: var(--gloss), var(--edge-strong), 0 0 0 3px var(--accent-soft);
 }
 
 .composer-attachments {
@@ -1165,13 +1163,13 @@ button { background: none; border: 0; cursor: pointer; }
   margin-left: 2px;
   border-radius: 9px;
   background: var(--accent-fill);
-  box-shadow: var(--accent-shadow);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 24%), var(--edge-accent);
   color: var(--action-ink);
-  transition: background var(--motion), color var(--motion), opacity var(--motion), box-shadow var(--motion);
+  transition: background var(--motion), color var(--motion), opacity var(--motion), box-shadow var(--motion), transform var(--motion-fast);
 }
 
 .composer-submit:hover:not(:disabled) { background: var(--accent-fill-hover); }
-.composer-submit:active:not(:disabled) { transform: scale(.96); }
+.composer-submit:active:not(:disabled) { transform: translateY(2px); box-shadow: var(--edge-press); }
 
 .composer-submit:disabled {
   background: var(--surface-3);
@@ -1590,7 +1588,7 @@ button { background: none; border: 0; cursor: pointer; }
   border: 1px solid var(--line);
   border-radius: 14px;
   background: var(--card-fill);
-  box-shadow: var(--gloss-line), var(--lift-3);
+  box-shadow: var(--gloss), var(--edge-strong);
   animation: card-rise var(--motion-slow) both;
 }
 
@@ -1610,7 +1608,7 @@ button { background: none; border: 0; cursor: pointer; }
   border-radius: 9px;
   border: 1px solid var(--chip-line);
   background: var(--chip-fill);
-  box-shadow: var(--gloss), var(--chip-shadow);
+  box-shadow: var(--gloss), var(--edge);
 }
 
 .auth-brand-mark {
@@ -1814,7 +1812,7 @@ button { background: none; border: 0; cursor: pointer; }
   .message-column.is-welcome { padding-inline: 22px; }
   .welcome-panel { max-width: 520px; }
   .suggestion-card { font-size: 13.5px; }
-  .welcome-mark { width: 28px; height: 28px; }
+  .welcome-figure { width: 122px; height: 122px; }
 }
 
 /* ------------------------------------------------------------ 700+ ---- */
@@ -1923,10 +1921,7 @@ button { background: none; border: 0; cursor: pointer; }
   }
 
   .welcome-panel { margin: 0 auto; padding: 0; }
-  .welcome-badge { width: 64px; height: 66px; margin-bottom: 8px; }
-  .welcome-tile { width: 48px; height: 48px; border-radius: 14px; }
-  .welcome-mark { width: 22px; height: 22px; }
-  .welcome-shadow { width: 40px; }
+  .welcome-figure { width: 82px; height: 82px; margin-bottom: 2px; }
   .welcome-title { font-size: 1.45rem; }
   .welcome-copy { margin-top: 2px; }
   .demo-notice { margin-top: 10px; }
