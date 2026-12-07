@@ -217,6 +217,10 @@ class BloudiaApp {
     this.sidebar?.setOpen(this.drawerOpen);
   }
 
+  closeDrawerOnMobile() {
+    if (!window.matchMedia("(min-width: 761px)").matches) this.setDrawerOpen(false);
+  }
+
   createChat() {
     const chat = {
       id: makeId("chat"),
@@ -228,7 +232,7 @@ class BloudiaApp {
     };
     this.chats.unshift(chat);
     this.activeChatId = chat.id;
-    this.setDrawerOpen(false);
+    this.closeDrawerOnMobile();
     this.persist();
     this.renderAll();
     requestAnimationFrame(() => this.composer.textarea.focus({ preventScroll: true }));
@@ -243,7 +247,7 @@ class BloudiaApp {
     const chat = this.chats.find((item) => item.id === id);
     if (!chat) return;
     this.activeChatId = id;
-    this.setDrawerOpen(false);
+    this.closeDrawerOnMobile();
     this.persist();
     this.renderAll();
   }
@@ -432,7 +436,7 @@ class BloudiaApp {
   }
 
   openSettings() {
-    this.setDrawerOpen(false);
+    this.closeDrawerOnMobile();
     this.settingsModal.open({ settings: this.settings });
   }
 
@@ -508,10 +512,10 @@ class BloudiaApp {
   }
 
   applyTheme(theme) {
-    const selectedTheme = theme === "light" ? "light" : "dark";
+    const selectedTheme = theme === "dark" ? "dark" : "light";
     document.documentElement.dataset.theme = selectedTheme;
     const themeColor = document.querySelector('meta[name="theme-color"]');
-    if (themeColor) themeColor.content = selectedTheme === "light" ? "#f4f4f5" : "#09090b";
+    if (themeColor) themeColor.content = selectedTheme === "light" ? "#fafbfc" : "#0c0e12";
   }
 
   bindGestures() {
