@@ -2,22 +2,22 @@ import { escapeHtml, icon } from "../utils/dom.js";
 import { renderMarkdown } from "../utils/markdown.js";
 
 const FIGURE = `<svg viewBox="0 0 120 120" fill="none" aria-hidden="true" focusable="false">
-  <ellipse class="mascot-shadow" cx="60" cy="112" rx="16" ry="3" fill="#0b1f4b" />
+  <ellipse class="mascot-shadow" cx="60" cy="112" rx="18" ry="3" fill="#0b1f4b" />
   <g class="mascot-float">
     <g class="mascot-antenna" stroke-linecap="round">
-      <path d="M60 34V22" stroke="#0b1f4b" stroke-width="6" />
-      <circle cx="60" cy="15" r="7" fill="#7ea6ff" stroke="#0b1f4b" stroke-width="5" />
+      <path d="M60 22V10" stroke="#0b1f4b" stroke-width="6" />
+      <circle cx="60" cy="4" r="7" fill="#7ea6ff" stroke="#0b1f4b" stroke-width="5" />
     </g>
-    <rect x="34" y="30" width="52" height="74" rx="26" fill="#2f6bff" stroke="#0b1f4b" stroke-width="6" />
+    <path d="M36 46 C36 22, 46 14, 60 14 C74 14, 84 22, 84 46 L84 80 C84 90, 78 92, 74 84 C70 76, 66 92, 60 84 C54 76, 50 92, 46 84 C42 76, 36 92, 36 80 Z" fill="#2f6bff" stroke="#0b1f4b" stroke-width="6" stroke-linejoin="round" />
     <g class="mascot-eyes">
-      <ellipse cx="48" cy="56" rx="6" ry="7.5" fill="#fff" />
-      <ellipse cx="72" cy="56" rx="6" ry="7.5" fill="#fff" />
-      <circle cx="50" cy="57" r="3.2" fill="#0b1f4b" />
-      <circle cx="74" cy="57" r="3.2" fill="#0b1f4b" />
-      <circle cx="48.8" cy="54.5" r="1.3" fill="#fff" />
-      <circle cx="72.8" cy="54.5" r="1.3" fill="#fff" />
+      <ellipse cx="50" cy="46" rx="6.5" ry="8" fill="#fff" />
+      <ellipse cx="70" cy="46" rx="6.5" ry="8" fill="#fff" />
+      <circle cx="52" cy="47" r="3.4" fill="#0b1f4b" />
+      <circle cx="72" cy="47" r="3.4" fill="#0b1f4b" />
+      <circle cx="50.8" cy="44.5" r="1.4" fill="#fff" />
+      <circle cx="70.8" cy="44.5" r="1.4" fill="#fff" />
     </g>
-    <path d="M54 74q6 6 12 0" stroke="#0b1f4b" stroke-width="4" stroke-linecap="round" />
+    <path d="M54 64q6 6 12 0" stroke="#0b1f4b" stroke-width="4" stroke-linecap="round" />
   </g>
 </svg>`;
 
