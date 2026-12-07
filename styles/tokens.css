@@ -1,6 +1,6 @@
 /* Bloudia — tokens
-   Produto claro e calmo: papel frio, superfícies brancas, hierarquia por
-   peso e espaço e um único azul de marca para chamar atenção. */
+   Produto claro e direto: fundo neutro, superfícies planas, traços finos e
+   um único azul de marca. */
 
 :root {
   color-scheme: light;
@@ -18,49 +18,49 @@
   --text-xl: 20px;
   --text-2xl: 24px;
   --text-3xl: 30px;
-  --text-display: clamp(1.85rem, 6.4vw, 2.25rem);
+  --text-display: clamp(1.6rem, 5.6vw, 1.95rem);
 
   /* Planos */
-  --bg: #f7f8fb;
-  --bg-deep: #eff2f8;
-  --bg-glow: radial-gradient(80% 52% at 50% -12%, rgb(47 107 255 / 7%), transparent 70%);
+  --bg: #fafbfc;
+  --bg-deep: #f1f3f6;
+  --bg-glow: none;
   --surface-1: #ffffff;
-  --surface-2: #f2f4f9;
-  --surface-3: #e7ebf3;
-  --surface-hover: #eef1f7;
-  --surface-sunken: #fbfcfe;
+  --surface-2: #f4f5f7;
+  --surface-3: #e9ebef;
+  --surface-hover: #eef0f3;
+  --surface-sunken: #fafbfc;
 
-  /* Bloco de contraste (usado só no balão do usuário) */
-  --paper: #e9efff;
-  --paper-soft: #f2f5ff;
-  --paper-ink: #17243d;
-  --paper-muted: #5b6a86;
+  /* Bloco neutro (balão do usuário) */
+  --paper: #f1f3f6;
+  --paper-soft: #f5f6f8;
+  --paper-ink: #16181d;
+  --paper-muted: #5f6672;
 
   /* Traços */
-  --line: rgb(17 24 39 / 8%);
-  --line-strong: rgb(17 24 39 / 14%);
-  --line-soft: rgb(17 24 39 / 5%);
+  --line: rgb(16 24 40 / 9%);
+  --line-strong: rgb(16 24 40 / 15%);
+  --line-soft: rgb(16 24 40 / 5%);
 
   /* Texto */
-  --text: #151a23;
-  --text-soft: #333c4b;
-  --muted: #626c7c;
-  --subtle: #858e9d;
+  --text: #16181d;
+  --text-soft: #30353d;
+  --muted: #5f6672;
+  --subtle: #8b919c;
 
   /* Azul de marca */
   --accent: #2f6bff;
   --accent-hover: #1f57e6;
   --accent-ink: #ffffff;
-  --accent-soft: rgb(47 107 255 / 9%);
-  --accent-line: rgb(47 107 255 / 32%);
+  --accent-soft: rgb(47 107 255 / 8%);
+  --accent-line: rgb(47 107 255 / 28%);
   --accent-text: #2156d4;
 
   --live: #1a9a60;
 
-  /* Marca — tile claro com o monograma azul */
-  --brand-tile: #e8eeff;
+  /* Marca — só o monograma, sem caixa */
+  --brand-tile: transparent;
   --brand-ink: #2f6bff;
-  --brand-ring: rgb(47 107 255 / 26%);
+  --brand-ring: transparent;
 
   /* Ação principal */
   --action-bg: #2f6bff;
@@ -68,13 +68,13 @@
   --action-hover: #1f57e6;
 
   --danger: #d92d20;
-  --danger-soft: rgb(217 45 32 / 8%);
+  --danger-soft: rgb(217 45 32 / 7%);
   --danger-ink: #ffffff;
   --success: #1a9a60;
 
   /* Camadas */
-  --scrim: rgb(15 21 34 / 42%);
-  --card-highlight: rgb(255 255 255 / 70%);
+  --scrim: rgb(15 21 34 / 38%);
+  --card-highlight: transparent;
 
   /* Espaço */
   --space-1: 4px;
@@ -89,30 +89,30 @@
   --space-10: 76px;
 
   /* Raios */
-  --radius-xs: 7px;
-  --radius-sm: 11px;
-  --radius-md: 16px;
-  --radius-lg: 22px;
-  --radius-xl: 28px;
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
   --radius-full: 999px;
 
-  /* Profundidade */
-  --shadow-xs: 0 1px 2px rgb(16 24 40 / 6%);
-  --shadow-sm: 0 2px 10px -4px rgb(16 24 40 / 10%), 0 1px 2px rgb(16 24 40 / 4%);
-  --shadow-md: 0 18px 44px -26px rgb(16 24 40 / 26%), 0 2px 8px rgb(16 24 40 / 5%);
-  --shadow-lg: 0 34px 80px -40px rgb(16 24 40 / 32%), 0 2px 10px rgb(16 24 40 / 6%);
+  /* Profundidade — só o necessário para separar camadas */
+  --shadow-xs: 0 1px 1px rgb(16 24 40 / 4%);
+  --shadow-sm: 0 1px 2px rgb(16 24 40 / 5%);
+  --shadow-md: 0 10px 28px -20px rgb(16 24 40 / 22%);
+  --shadow-lg: 0 20px 48px -32px rgb(16 24 40 / 26%);
 
   /* Movimento */
   --ease: cubic-bezier(.2, .7, .3, 1);
   --ease-out: cubic-bezier(.22, 1, .36, 1);
-  --motion-fast: 150ms var(--ease);
-  --motion: 220ms var(--ease);
-  --motion-slow: 400ms var(--ease-out);
+  --motion-fast: 130ms var(--ease);
+  --motion: 180ms var(--ease);
+  --motion-slow: 260ms var(--ease-out);
 
   /* Medidas */
-  --sidebar-w: 276px;
-  --content-max: 704px;
-  --header-h: 56px;
+  --sidebar-w: 264px;
+  --content-max: 700px;
+  --header-h: 54px;
 
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -125,58 +125,58 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --bg: #0b0e14;
-  --bg-deep: #0f131b;
-  --bg-glow: radial-gradient(90% 55% at 50% -10%, rgb(96 140 255 / 10%), transparent 72%);
-  --surface-1: #141922;
-  --surface-2: #1b212b;
-  --surface-3: #232b37;
-  --surface-hover: #1e242f;
-  --surface-sunken: #0a0d12;
+  --bg: #0c0e12;
+  --bg-deep: #11141a;
+  --bg-glow: none;
+  --surface-1: #15181e;
+  --surface-2: #1b1f26;
+  --surface-3: #232830;
+  --surface-hover: #1e222a;
+  --surface-sunken: #0a0c10;
 
-  --paper: #21304c;
-  --paper-soft: #2a3a5c;
-  --paper-ink: #eaf0ff;
-  --paper-muted: #a9b6cf;
+  --paper: #1e232b;
+  --paper-soft: #232933;
+  --paper-ink: #e9edf4;
+  --paper-muted: #a3abb8;
 
-  --line: rgb(255 255 255 / 7%);
-  --line-strong: rgb(255 255 255 / 13%);
-  --line-soft: rgb(255 255 255 / 4%);
+  --line: rgb(255 255 255 / 9%);
+  --line-strong: rgb(255 255 255 / 15%);
+  --line-soft: rgb(255 255 255 / 5%);
 
-  --text: #e9edf6;
-  --text-soft: #c9d0dd;
-  --muted: #98a1b2;
-  --subtle: #7b8496;
+  --text: #e9edf4;
+  --text-soft: #c6ccd6;
+  --muted: #969eab;
+  --subtle: #78808d;
 
   --accent: #6f9bff;
   --accent-hover: #8ab0ff;
   --accent-ink: #08101f;
   --accent-soft: rgb(111 155 255 / 12%);
-  --accent-line: rgb(111 155 255 / 36%);
+  --accent-line: rgb(111 155 255 / 34%);
   --accent-text: #9db8ff;
 
   --live: #5fd39b;
 
-  --brand-tile: #e8eeff;
-  --brand-ink: #2f6bff;
-  --brand-ring: rgb(47 107 255 / 22%);
+  --brand-tile: transparent;
+  --brand-ink: #6f9bff;
+  --brand-ring: transparent;
 
   --action-bg: #4a80ff;
   --action-ink: #ffffff;
   --action-hover: #6493ff;
 
   --danger: #ff8f7d;
-  --danger-soft: rgb(255 143 125 / 12%);
+  --danger-soft: rgb(255 143 125 / 11%);
   --danger-ink: #1b0d0a;
   --success: #5fd39b;
 
-  --scrim: rgb(3 6 12 / 62%);
-  --card-highlight: rgb(255 255 255 / 4%);
+  --scrim: rgb(3 6 12 / 60%);
+  --card-highlight: transparent;
 
-  --shadow-xs: 0 1px 2px rgb(0 0 0 / 32%);
-  --shadow-sm: 0 8px 24px -18px rgb(0 0 0 / 55%);
-  --shadow-md: 0 24px 60px -34px rgb(0 0 0 / 62%);
-  --shadow-lg: 0 40px 100px -44px rgb(0 0 0 / 70%);
+  --shadow-xs: 0 1px 1px rgb(0 0 0 / 30%);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 34%);
+  --shadow-md: 0 14px 32px -22px rgb(0 0 0 / 60%);
+  --shadow-lg: 0 24px 56px -34px rgb(0 0 0 / 66%);
 
   --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent-line);
 }
