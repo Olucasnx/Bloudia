@@ -74,7 +74,7 @@ function renderWelcome(assistantConfigured, statusReady, canAttemptChat, demoMod
 
   return `
     <section class="welcome-panel" aria-label="Boas-vindas">
-      <span class="welcome-tile" aria-hidden="true"><span class="welcome-mark"></span></span>
+      <span class="welcome-badge" aria-hidden="true"><span class="welcome-tile"><span class="welcome-mark"></span></span><span class="welcome-shadow"></span></span>
       <h1 class="welcome-title">${greeting}</h1>
       <p class="welcome-copy">Como posso ajudar você hoje?</p>
       ${notice}
