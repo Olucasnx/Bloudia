@@ -2,26 +2,26 @@ import { escapeHtml, icon } from "../utils/dom.js";
 import { renderMarkdown } from "../utils/markdown.js";
 
 const FIGURE = `<svg viewBox="0 0 120 120" fill="none" aria-hidden="true" focusable="false">
-  <ellipse class="mascot-shadow" cx="60" cy="108" rx="20" ry="3.5" fill="#0b1f4b" />
+  <ellipse class="mascot-shadow" cx="60" cy="110" rx="18" ry="3.5" fill="#0b1f4b" />
   <g class="mascot-float">
     <g class="mascot-antenna" stroke-linecap="round">
-      <path d="M60 40V25" stroke="#0b1f4b" stroke-width="6" />
+      <path d="M60 36V24" stroke="#0b1f4b" stroke-width="6" />
       <circle cx="60" cy="17" r="7" fill="#7ea6ff" stroke="#0b1f4b" stroke-width="5" />
     </g>
-    <rect x="41" y="86" width="17" height="16" rx="8" fill="#2f6bff" stroke="#0b1f4b" stroke-width="5" />
-    <rect x="62" y="86" width="17" height="16" rx="8" fill="#2f6bff" stroke="#0b1f4b" stroke-width="5" />
-    <rect x="9" y="53" width="26" height="16" rx="8" fill="#2f6bff" stroke="#0b1f4b" stroke-width="5" />
-    <rect x="85" y="53" width="26" height="16" rx="8" fill="#2f6bff" stroke="#0b1f4b" stroke-width="5" />
-    <rect x="30" y="37" width="60" height="59" rx="29.5" fill="#2f6bff" stroke="#0b1f4b" stroke-width="6" />
+    <rect x="41" y="88" width="17" height="16" rx="8" fill="#2f6bff" stroke="#0b1f4b" stroke-width="5" />
+    <rect x="62" y="88" width="17" height="16" rx="8" fill="#2f6bff" stroke="#0b1f4b" stroke-width="5" />
+    <rect x="14" y="59" width="24" height="15" rx="7.5" fill="#2f6bff" stroke="#0b1f4b" stroke-width="5" />
+    <rect x="82" y="59" width="24" height="15" rx="7.5" fill="#2f6bff" stroke="#0b1f4b" stroke-width="5" />
+    <rect x="34" y="33" width="52" height="66" rx="26" fill="#2f6bff" stroke="#0b1f4b" stroke-width="6" />
     <g class="mascot-eyes">
-      <ellipse cx="47" cy="60" rx="4.4" ry="5.6" fill="#0b1f4b" />
-      <ellipse cx="73" cy="60" rx="4.4" ry="5.6" fill="#0b1f4b" />
-      <circle cx="45.4" cy="57.8" r="1.5" fill="#fff" />
-      <circle cx="71.4" cy="57.8" r="1.5" fill="#fff" />
+      <ellipse cx="50" cy="58" rx="4.2" ry="5.4" fill="#0b1f4b" />
+      <ellipse cx="70" cy="58" rx="4.2" ry="5.4" fill="#0b1f4b" />
+      <circle cx="48.5" cy="55.9" r="1.4" fill="#fff" />
+      <circle cx="68.5" cy="55.9" r="1.4" fill="#fff" />
     </g>
-    <path d="M53 71q7 6.5 14 0" stroke="#0b1f4b" stroke-width="4" stroke-linecap="round" />
-    <circle cx="37" cy="72" r="3.6" fill="#7ea6ff" />
-    <circle cx="83" cy="72" r="3.6" fill="#7ea6ff" />
+    <path d="M55 68q5 5 10 0" stroke="#0b1f4b" stroke-width="3.8" stroke-linecap="round" />
+    <circle cx="42" cy="70" r="3.2" fill="#7ea6ff" />
+    <circle cx="78" cy="70" r="3.2" fill="#7ea6ff" />
   </g>
 </svg>`;
 
