@@ -1,6 +1,6 @@
 /* Bloudia — interface
-   Produto calmo: carvão neutro, hierarquia por peso e espaço,
-   um destaque discreto. Mobile-first. */
+   Produto claro e calmo: papel frio, superfícies brancas, hierarquia
+   por peso e espaço e um único azul de marca. Mobile-first. */
 
 /* ---------------------------------------------------------------- base -- */
 
@@ -164,7 +164,7 @@ button { background: none; border: 0; cursor: pointer; }
   position: fixed;
   inset: 0;
   z-index: 35;
-  background: rgb(0 0 0 / 58%);
+  background: var(--scrim);
   opacity: 0;
   visibility: hidden;
   transition: opacity var(--motion), visibility var(--motion);
@@ -228,8 +228,8 @@ button { background: none; border: 0; cursor: pointer; }
   width: 16px;
   height: 16px;
   background: currentColor;
-  -webkit-mask: url("../assets/brand-mark.svg?v=6") center / contain no-repeat;
-  mask: url("../assets/brand-mark.svg?v=6") center / contain no-repeat;
+  -webkit-mask: url("../assets/brand-mark.svg?v=7") center / contain no-repeat;
+  mask: url("../assets/brand-mark.svg?v=7") center / contain no-repeat;
 }
 
 .brand-copy { display: flex; flex-direction: column; min-width: 0; }
@@ -257,15 +257,17 @@ button { background: none; border: 0; cursor: pointer; }
   min-height: 42px;
   padding: 0 12px;
   border-radius: var(--radius-sm);
-  background: var(--surface-2);
+  background: var(--action-bg);
   border-color: transparent;
+  color: var(--action-ink);
   font-size: 13px;
   font-weight: 500;
+  box-shadow: var(--shadow-xs);
 }
 
-.sidebar-primary .button:hover { background: var(--surface-3); border-color: transparent; }
+.sidebar-primary .button:hover { background: var(--action-hover); border-color: transparent; }
 .sidebar-primary .button span { flex: 1; text-align: left; }
-.sidebar-primary .button svg { flex: none; color: var(--muted); }
+.sidebar-primary .button svg { flex: none; color: currentColor; }
 
 .sidebar-search {
   display: flex;
@@ -275,12 +277,12 @@ button { background: none; border: 0; cursor: pointer; }
   padding: 0 10px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
-  background: transparent;
+  background: var(--surface-1);
   color: var(--subtle);
   transition: border-color var(--motion-fast), background var(--motion-fast);
 }
 
-.sidebar-search:focus-within { border-color: var(--line-strong); background: var(--surface-1); }
+.sidebar-search:focus-within { border-color: var(--accent-line); background: var(--surface-1); }
 
 .sidebar-search input {
   flex: 1;
@@ -331,7 +333,8 @@ button { background: none; border: 0; cursor: pointer; }
 }
 
 .conversation-item:hover { background: var(--surface-1); color: var(--text); }
-.conversation-item.is-active { background: var(--surface-2); color: var(--text); }
+.conversation-item.is-active { background: var(--accent-soft); color: var(--text); }
+.conversation-item.is-active .conversation-pin { color: var(--accent-text); }
 
 .conversation-open {
   display: flex;
@@ -477,6 +480,8 @@ button { background: none; border: 0; cursor: pointer; }
   padding: 0 11px;
   border: 1px solid var(--line);
   border-radius: var(--radius-full);
+  background: var(--surface-1);
+  box-shadow: var(--shadow-xs);
   font-size: 12px;
   font-weight: 450;
   letter-spacing: -.005em;
@@ -538,15 +543,24 @@ button { background: none; border: 0; cursor: pointer; }
   padding: 8px 0;
 }
 
+.welcome-tile {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  margin-bottom: 20px;
+  border-radius: 18px;
+  background: var(--brand-tile);
+  box-shadow: inset 0 0 0 1px var(--brand-ring), var(--shadow-sm);
+}
+
 .welcome-mark {
   display: block;
-  width: 42px;
-  height: 42px;
-  margin-bottom: 20px;
-  background: var(--text);
-  opacity: .92;
-  -webkit-mask: url("../assets/brand-mark.svg?v=6") center / contain no-repeat;
-  mask: url("../assets/brand-mark.svg?v=6") center / contain no-repeat;
+  width: 28px;
+  height: 28px;
+  background: var(--brand-ink);
+  -webkit-mask: url("../assets/brand-mark.svg?v=7") center / contain no-repeat;
+  mask: url("../assets/brand-mark.svg?v=7") center / contain no-repeat;
 }
 
 .welcome-title {
@@ -611,15 +625,16 @@ button { background: none; border: 0; cursor: pointer; }
   padding: 0 13px 0 15px;
   border: 1px solid var(--line);
   border-radius: var(--radius-full);
-  background: color-mix(in srgb, var(--text) 3%, transparent);
+  background: var(--surface-1);
   color: var(--text-soft);
+  box-shadow: var(--shadow-xs);
   font-size: 13px;
   letter-spacing: -.005em;
   text-align: left;
   transition: background var(--motion-fast), border-color var(--motion-fast), color var(--motion-fast);
 }
 
-.suggestion-card:hover { background: var(--surface-1); border-color: var(--line-strong); color: var(--text); }
+.suggestion-card:hover { background: var(--surface-1); border-color: var(--accent-line); color: var(--text); box-shadow: var(--shadow-sm); }
 .suggestion-card:active { background: var(--surface-2); }
 
 .suggestion-label { white-space: nowrap; }
@@ -938,11 +953,11 @@ button { background: none; border: 0; cursor: pointer; }
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   background: var(--surface-1);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 3.5%), var(--shadow-sm);
+  box-shadow: inset 0 1px 0 var(--card-highlight), var(--shadow-sm);
   transition: border-color var(--motion), box-shadow var(--motion);
 }
 
-.composer-card:focus-within { border-color: var(--line-strong); box-shadow: inset 0 1px 0 rgb(255 255 255 / 5%), var(--shadow-md); }
+  .composer-card:focus-within { border-color: var(--accent-line); box-shadow: inset 0 1px 0 var(--card-highlight), var(--shadow-md); }
 
 .composer-attachments {
   display: flex;
@@ -1114,7 +1129,7 @@ button { background: none; border: 0; cursor: pointer; }
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgb(0 0 0 / 56%);
+  background: var(--scrim);
 }
 
 .model-picker-dialog {
@@ -1266,7 +1281,7 @@ button { background: none; border: 0; cursor: pointer; }
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgb(0 0 0 / 56%);
+  background: var(--scrim);
 }
 
 .settings-dialog {
@@ -1517,15 +1532,25 @@ button { background: none; border: 0; cursor: pointer; }
 
 .auth-brand { display: flex; align-items: center; gap: 9px; }
 
+.auth-brand-tile {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 11px;
+  background: var(--brand-tile);
+  box-shadow: inset 0 0 0 1px var(--brand-ring), var(--shadow-xs);
+}
+
 .auth-brand-mark {
   display: block;
-  width: 26px;
-  height: 26px;
+  width: 18px;
+  height: 18px;
   flex: none;
-  color: var(--text);
-  -webkit-mask: url("../assets/brand-mark.svg?v=6") center / contain no-repeat;
-  mask: url("../assets/brand-mark.svg?v=6") center / contain no-repeat;
-  background: currentColor;
+  background: var(--brand-ink);
+  -webkit-mask: url("../assets/brand-mark.svg?v=7") center / contain no-repeat;
+  mask: url("../assets/brand-mark.svg?v=7") center / contain no-repeat;
 }
 
 .auth-brand strong {
@@ -1544,14 +1569,20 @@ button { background: none; border: 0; cursor: pointer; }
 }
 
 .auth-eyebrow {
+  display: inline-flex;
+  align-self: flex-start;
   margin-top: 24px;
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  background: var(--accent-soft);
   font-size: 11.5px;
+  font-weight: 500;
   color: var(--accent-text);
 }
 
 .auth-title {
-  margin-top: 6px;
-  font-size: 23px;
+  margin-top: 8px;
+  font-size: 25px;
   font-weight: 600;
   line-height: 1.18;
   letter-spacing: -.03em;
@@ -1685,7 +1716,7 @@ button { background: none; border: 0; cursor: pointer; }
 }
 
 .toast svg { flex: none; }
-.toast.is-error { background: var(--danger); color: #1b0d0a; }
+.toast.is-error { background: var(--danger); color: var(--danger-ink); }
 
 /* ----------------------------------------------------------- scrollbar -- */
 
@@ -1824,7 +1855,8 @@ button { background: none; border: 0; cursor: pointer; }
   }
 
   .welcome-panel { margin: 0 auto; padding: 0; }
-  .welcome-mark { width: 30px; height: 30px; margin-bottom: 10px; }
+  .welcome-tile { width: 40px; height: 40px; margin-bottom: 10px; border-radius: 13px; }
+  .welcome-mark { width: 19px; height: 19px; }
   .welcome-title { font-size: 1.55rem; }
   .welcome-copy { margin-top: 2px; }
   .demo-notice { margin-top: 10px; }

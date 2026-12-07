@@ -5,12 +5,12 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#101012",
-  "theme_color": "#101012",
+  "background_color": "#f7f8fb",
+  "theme_color": "#f7f8fb",
   "orientation": "portrait",
   "icons": [
     {
-      "src": "./assets/app-icon.svg?v=3",
+      "src": "./assets/app-icon.svg?v=4",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
