@@ -354,7 +354,6 @@ button { background: none; border: 0; cursor: pointer; }
 }
 
 .conversation-item:hover .conversation-actions,
-.conversation-item.is-active .conversation-actions,
 .conversation-item:focus-within .conversation-actions { opacity: 1; }
 
 .conversation-action {
