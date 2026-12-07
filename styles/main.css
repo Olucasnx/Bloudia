@@ -539,7 +539,7 @@ button { background: none; border: 0; cursor: pointer; }
   padding: 8px 0;
 }
 
-/* Boneco fazendo polichinelos: o único movimento da capa */
+/* Mascote da capa: cápsula com anteninha, flat e com contorno navy */
 .welcome-figure {
   display: block;
   width: 108px;
@@ -550,52 +550,43 @@ button { background: none; border: 0; cursor: pointer; }
 
 .welcome-figure svg { display: block; width: 100%; height: 100%; overflow: visible; }
 
-.fig-bob,
-.fig-arm,
-.fig-leg,
-.fig-ground {
+.mascot-float,
+.mascot-antenna,
+.mascot-shadow {
   transform-box: view-box;
-  animation-duration: 1.6s;
-  animation-timing-function: cubic-bezier(.45, 0, .25, 1);
+  animation-duration: 3.2s;
+  animation-timing-function: ease-in-out;
   animation-iteration-count: infinite;
 }
 
-.fig-bob { animation-name: fig-bob; }
-.fig-ground { transform-origin: 60px 108px; animation-name: fig-ground; }
+.mascot-float { animation-name: mascot-float; }
+.mascot-antenna { transform-origin: 60px 38px; animation-name: mascot-sway; }
+.mascot-shadow { transform-origin: 60px 108px; animation-name: mascot-shadow; }
 
-.fig-arm-left { transform-origin: 54px 52px; animation-name: fig-arm-left; }
-.fig-arm-right { transform-origin: 66px 52px; animation-name: fig-arm-right; }
-.fig-leg-left { transform-origin: 56px 68px; animation-name: fig-leg-left; }
-.fig-leg-right { transform-origin: 64px 68px; animation-name: fig-leg-right; }
+.mascot-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mascot-blink 4.8s infinite;
+}
 
-@keyframes fig-bob {
+@keyframes mascot-float {
   0%, 100% { transform: translateY(0); }
-  45%, 55% { transform: translateY(-4px); }
+  50% { transform: translateY(-5px); }
 }
 
-@keyframes fig-arm-left {
-  0%, 100% { transform: rotate(0deg); }
-  45%, 55% { transform: rotate(108deg); }
+@keyframes mascot-sway {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(4deg); }
 }
 
-@keyframes fig-arm-right {
-  0%, 100% { transform: rotate(0deg); }
-  45%, 55% { transform: rotate(-108deg); }
+@keyframes mascot-shadow {
+  0%, 100% { transform: scaleX(1); opacity: .14; }
+  50% { transform: scaleX(.82); opacity: .09; }
 }
 
-@keyframes fig-leg-left {
-  0%, 100% { transform: rotate(0deg); }
-  45%, 55% { transform: rotate(22deg); }
-}
-
-@keyframes fig-leg-right {
-  0%, 100% { transform: rotate(0deg); }
-  45%, 55% { transform: rotate(-22deg); }
-}
-
-@keyframes fig-ground {
-  0%, 100% { transform: scaleX(1); opacity: .55; }
-  45%, 55% { transform: scaleX(.78); opacity: .3; }
+@keyframes mascot-blink {
+  0%, 90%, 96%, 100% { transform: scaleY(1); }
+  93% { transform: scaleY(.12); }
 }
 
 .welcome-title,
