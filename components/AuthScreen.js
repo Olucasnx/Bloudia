@@ -1,4 +1,5 @@
 import { escapeHtml, icon } from "../utils/dom.js";
+import { mascotMarkup } from "./Mascot.js";
 
 export class AuthScreen {
   constructor(root, { onAuthenticate, onAuthenticated }) {
@@ -54,7 +55,9 @@ export class AuthScreen {
 
     this.root.innerHTML = `
       <section class="auth-overlay" hidden aria-label="Acesso público ao Bloudia">
-        <div class="auth-card">
+        <div class="auth-stage">
+          <div class="auth-hero">${mascotMarkup({ className: "auth-mascot", decorative: true })}</div>
+          <div class="auth-card">
           <div class="auth-brand"><span class="auth-brand-mark" aria-hidden="true"></span><span><strong>Bloudia</strong><small>seu espaço de ideias</small></span></div>
           <p class="auth-eyebrow">Seu espaço de IA</p>
           <h1 class="auth-title">${isSignup ? "Crie sua conta" : "Entre no Bloudia"}</h1>
@@ -70,6 +73,7 @@ export class AuthScreen {
           <button class="button auth-demo-button" type="button" data-auth-demo${this.pending ? " disabled" : ""}>Usar demonstração</button>
           <p class="auth-demo-copy">Respostas de exemplo para conhecer o Bloudia.</p>
           ${isSignup ? `<p class="auth-security-note">Confirme seu e-mail para ativar a conta.</p>` : ""}
+          </div>
         </div>
       </section>
     `;

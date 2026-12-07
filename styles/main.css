@@ -679,19 +679,145 @@ h4 {
 
 /* --------------------------------------------------------- welcome */
 
+.chat-area.is-welcome {
+  background:
+    radial-gradient(54% 36% at 50% 22%, rgb(46 123 219 / 14%), transparent 72%),
+    #1a1a1a;
+}
+
+:root[data-theme="light"] .chat-area.is-welcome {
+  background:
+    radial-gradient(54% 36% at 50% 22%, rgb(46 123 219 / 10%), transparent 72%),
+    var(--bg);
+}
+
 .welcome-panel {
   display: flex;
   width: 100%;
   max-width: 632px;
   flex-direction: column;
-  align-items: stretch;
+  align-items: center;
   margin: 0 auto;
+  text-align: center;
+}
+
+/* ---------------------------------------------------------- mascot */
+
+.mascot {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.mascot-figure {
+  animation: mascot-float 4.8s ease-in-out infinite;
+}
+
+.mascot-arm {
+  transform-box: fill-box;
+  animation: mascot-sway-left 4.8s ease-in-out infinite;
+}
+
+.mascot-arm--left {
+  transform-origin: 88% 4%;
+}
+
+.mascot-arm--right {
+  transform-origin: 12% 4%;
+  animation-name: mascot-sway-right;
+}
+
+.mascot-eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mascot-blink 5.6s ease-in-out infinite;
+}
+
+.mascot-eye--right {
+  animation-delay: 0.04s;
+}
+
+@keyframes mascot-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-9px);
+  }
+}
+
+@keyframes mascot-sway-left {
+  0%,
+  100% {
+    transform: rotate(3deg);
+  }
+
+  50% {
+    transform: rotate(-3deg);
+  }
+}
+
+@keyframes mascot-sway-right {
+  0%,
+  100% {
+    transform: rotate(-3deg);
+  }
+
+  50% {
+    transform: rotate(3deg);
+  }
+}
+
+@keyframes mascot-blink {
+  0%,
+  90%,
+  100% {
+    transform: scaleY(1);
+  }
+
+  93%,
+  96% {
+    transform: scaleY(0.1);
+  }
+}
+
+.welcome-mascot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(104px, 20vh, 152px);
+  margin: 0 auto clamp(8px, 1.6vh, 16px);
+}
+
+.welcome-mascot::before {
+  content: "";
+  position: absolute;
+  width: 230%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(46 123 219 / 22%), transparent 65%);
+  pointer-events: none;
+}
+
+.welcome-mascot-svg {
+  position: relative;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mascot-figure,
+  .mascot-arm,
+  .mascot-eye {
+    animation: none;
+  }
 }
 
 .demo-notice {
   display: inline-flex;
   align-items: center;
-  align-self: flex-start;
+  align-self: center;
   gap: 8px;
   margin-bottom: 22px;
   padding: 7px 12px;
@@ -718,7 +844,7 @@ h4 {
 .welcome-brand-chip {
   display: inline-flex;
   align-items: center;
-  align-self: flex-start;
+  align-self: center;
   gap: 8px;
   margin-bottom: 18px;
   color: var(--muted);
@@ -747,7 +873,7 @@ h4 {
 
 .welcome-copy {
   max-width: 42ch;
-  margin-top: 14px;
+  margin: 14px auto 0;
   color: var(--muted);
   font-size: var(--text-md);
   line-height: 1.6;
@@ -1896,7 +2022,42 @@ h4 {
   place-items: center;
   padding: 20px;
   overflow-y: auto;
-  background: var(--bg-glow), var(--bg);
+  background:
+    radial-gradient(58% 44% at 50% 30%, rgb(46 123 219 / 20%), transparent 70%),
+    #1a1a1a;
+  place-items: safe center;
+}
+
+.auth-stage {
+  display: flex;
+  width: 100%;
+  max-width: 404px;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.auth-hero {
+  position: relative;
+  display: grid;
+  width: 100%;
+  place-items: center;
+}
+
+.auth-hero::before {
+  content: "";
+  position: absolute;
+  width: min(300px, 68vw);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(46 123 219 / 26%), transparent 64%);
+  pointer-events: none;
+}
+
+.auth-mascot {
+  position: relative;
+  width: clamp(104px, 22vh, 172px);
+  height: auto;
 }
 
 .auth-card {

@@ -1,5 +1,6 @@
 import { escapeHtml, icon } from "../utils/dom.js";
 import { renderMarkdown } from "../utils/markdown.js";
+import { mascotMarkup } from "./Mascot.js";
 
 const SUGGESTIONS = [
   { label: "Explique um assunto", text: "Explique um assunto difícil em palavras simples." },
@@ -72,6 +73,7 @@ function renderWelcome(assistantConfigured, statusReady, canAttemptChat, demoMod
   return `
     <section class="welcome-panel" aria-label="Boas-vindas">
       ${notice}
+      <div class="welcome-mascot">${mascotMarkup({ className: "welcome-mascot-svg", label: "Mascote do Bloudia" })}</div>
       <p class="welcome-brand-chip">UM ESPAÇO PARA IDEIAS</p>
       <h1 class="welcome-title">O que vamos criar hoje?</h1>
       <p class="welcome-copy">Seu espaço para pensar, criar e resolver.</p>
@@ -128,6 +130,7 @@ export class ChatArea {
     const wasNearBottom = !scroll || scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 150;
     const messages = chat?.messages ?? [];
     const isWelcome = messages.length === 0;
+    this.chatRoot.classList.toggle("is-welcome", isWelcome);
     const body = isWelcome
       ? renderWelcome(assistantConfigured, statusReady, canAttemptChat, demoMode)
       : messages.map((message) => message.role === "user" ? renderUserMessage(message) : renderAssistantMessage(message, chat.id)).join("");
