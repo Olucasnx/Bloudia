@@ -540,28 +540,28 @@ button { background: none; border: 0; cursor: pointer; }
   position: relative;
   display: grid;
   place-items: center;
-  width: 72px;
-  height: 76px;
-  margin-bottom: 16px;
+  width: 84px;
+  height: 88px;
+  margin-bottom: 14px;
   isolation: isolate;
 }
 
 .welcome-badge::before {
   content: "";
   position: absolute;
-  inset: -26px -30px;
+  inset: -34px -40px;
   z-index: -1;
   border-radius: 50%;
-  background: radial-gradient(50% 50% at 50% 50%, rgb(47 107 255 / 16%), rgb(47 107 255 / 0%) 72%);
+  background: radial-gradient(50% 50% at 50% 50%, rgb(47 107 255 / 22%), rgb(47 107 255 / 0%) 72%);
   pointer-events: none;
 }
 
 .welcome-tile {
   display: grid;
   place-items: center;
-  width: 58px;
-  height: 58px;
-  border-radius: 16px;
+  width: 68px;
+  height: 68px;
+  border-radius: 19px;
   border: 1px solid var(--chip-line);
   background: var(--chip-fill);
   box-shadow: var(--gloss), var(--chip-shadow);
@@ -572,11 +572,11 @@ button { background: none; border: 0; cursor: pointer; }
   position: absolute;
   bottom: 0;
   left: 50%;
-  width: 46px;
-  height: 10px;
+  width: 54px;
+  height: 11px;
   transform: translateX(-50%);
   border-radius: 50%;
-  background: radial-gradient(50% 50% at 50% 50%, rgb(24 40 90 / 28%), rgb(24 40 90 / 0%) 72%);
+  background: radial-gradient(50% 50% at 50% 50%, rgb(24 40 90 / 32%), rgb(24 40 90 / 0%) 72%);
   filter: blur(2px);
   animation: mark-shadow 7s ease-in-out infinite;
 }
@@ -593,8 +593,8 @@ button { background: none; border: 0; cursor: pointer; }
 
 .welcome-mark {
   display: block;
-  width: 26px;
-  height: 26px;
+  width: 31px;
+  height: 31px;
   background: linear-gradient(180deg, #4380ff 0%, #1d4fd8 100%);
   -webkit-mask: url("../assets/brand-mark.svg?v=7") center / contain no-repeat;
   mask: url("../assets/brand-mark.svg?v=7") center / contain no-repeat;
@@ -1923,10 +1923,10 @@ button { background: none; border: 0; cursor: pointer; }
   }
 
   .welcome-panel { margin: 0 auto; padding: 0; }
-  .welcome-badge { width: 60px; height: 62px; margin-bottom: 8px; }
-  .welcome-tile { width: 46px; height: 46px; border-radius: 13px; }
-  .welcome-mark { width: 21px; height: 21px; }
-  .welcome-shadow { width: 38px; }
+  .welcome-badge { width: 64px; height: 66px; margin-bottom: 8px; }
+  .welcome-tile { width: 48px; height: 48px; border-radius: 14px; }
+  .welcome-mark { width: 22px; height: 22px; }
+  .welcome-shadow { width: 40px; }
   .welcome-title { font-size: 1.45rem; }
   .welcome-copy { margin-top: 2px; }
   .demo-notice { margin-top: 10px; }
