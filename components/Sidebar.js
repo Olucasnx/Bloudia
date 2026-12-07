@@ -22,7 +22,7 @@ export class Sidebar {
       <aside class="sidebar" aria-label="Navegação e histórico de conversas">
         <div class="sidebar-header">
           <a class="brand-lockup" href="./" aria-label="Bloudia, início" data-action="home">
-            <span class="brand-mark"><img src="./assets/app-icon.svg" alt="" width="36" height="36" /></span>
+            <span class="brand-mark" aria-hidden="true"></span>
             <span class="brand-name">Bloudia</span>
           </a>
           <button class="icon-button sidebar-close" type="button" data-action="close-drawer" aria-label="Fechar conversas">${icon("close", 19)}</button>

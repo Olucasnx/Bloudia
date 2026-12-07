@@ -112,7 +112,7 @@ export class ChatArea {
       <div class="topbar">
         <button class="icon-button topbar-menu" type="button" data-action="toggle-drawer" aria-label="Abrir conversas">${icon("menu", 20)}</button>
         <div class="topbar-brand" aria-label="Bloudia">
-          <img class="topbar-brand-mark" src="./assets/app-icon.svg" alt="" width="38" height="38" />
+          <span class="topbar-brand-mark" aria-hidden="true"></span>
           <span class="topbar-brand-copy"><strong>Bloudia</strong></span>
         </div>
         <button class="icon-button topbar-settings" type="button" data-action="open-settings" aria-label="Configurações" title="Configurações">${icon("settings", 18)}</button>

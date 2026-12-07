@@ -55,7 +55,7 @@ export class AuthScreen {
     this.root.innerHTML = `
       <section class="auth-overlay" hidden aria-label="Acesso público ao Bloudia">
         <div class="auth-card">
-          <div class="auth-brand"><span class="auth-brand-mark"><img src="./assets/app-icon.svg" alt="" width="38" height="38" /></span><span><strong>Bloudia</strong><small>seu espaço de ideias</small></span></div>
+          <div class="auth-brand"><span class="auth-brand-mark" aria-hidden="true"></span><span><strong>Bloudia</strong><small>seu espaço de ideias</small></span></div>
           <p class="auth-eyebrow">Seu espaço de IA</p>
           <h1 class="auth-title">${isSignup ? "Crie sua conta" : "Entre no Bloudia"}</h1>
           <p class="auth-copy">${isSignup ? "Crie sua conta e comece." : "Acesse seu espaço de ideias."}</p>

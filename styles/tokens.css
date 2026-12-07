@@ -1,53 +1,138 @@
+/* Bloudia — design tokens
+   Base única de cor, tipografia, espaço, raio e movimento.
+   Tudo no app deriva daqui: nenhum valor solto nos componentes. */
+
 :root {
   color-scheme: dark;
+
+  /* Tipografia */
+  --font-sans: "Inter", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+
+  --text-2xs: 10.5px;
+  --text-xs: 11.5px;
+  --text-sm: 12.5px;
+  --text-base: 14.5px;
+  --text-md: 15.5px;
+  --text-lg: 17px;
+  --text-xl: 21px;
+  --text-2xl: 26px;
+  --text-3xl: 34px;
+  --text-display: clamp(2.1rem, 7.4vw, 3.4rem);
+
+  /* Planos de fundo */
   --bg: #09090b;
-  --surface-1: #131316;
-  --surface-2: #1a1a1f;
-  --surface-3: #242429;
-  --surface-hover: #1d1d22;
-  --border: rgb(255 255 255 / 6%);
-  --border-strong: rgb(255 255 255 / 10%);
-  --text: #ffffff;
-  --text-soft: #e4e4e7;
-  --muted: #a1a1aa;
-  --subtle: #71717a;
-  --accent: #d7ff45;
-  --accent-text: #d7ff45;
-  --accent-ink: #09090b;
-  --danger: #ff9387;
-  --success: #a4e187;
-  --overlay: rgb(0 0 0 / 76%);
-  --shadow-soft: 0 18px 48px rgb(0 0 0 / 32%);
-  --shadow-modal: 0 28px 90px rgb(0 0 0 / 56%);
-  --radius-xs: 10px;
-  --radius-sm: 16px;
-  --radius-md: 20px;
-  --radius-lg: 24px;
-  --focus-ring: 0 0 0 3px rgb(215 255 69 / 34%);
-  --motion-fast: 150ms cubic-bezier(.2,.75,.25,1);
-  --motion-medium: 240ms cubic-bezier(.2,.75,.25,1);
+  --bg-glow: radial-gradient(60% 42% at 50% -8%, rgb(255 255 255 / 5%), transparent 70%);
+  --surface-1: #101013;
+  --surface-2: #16161a;
+  --surface-3: #1d1d22;
+  --surface-hover: #18181d;
+  --surface-sunken: #060608;
+
+  /* Traços */
+  --border: rgb(255 255 255 / 7%);
+  --border-strong: rgb(255 255 255 / 13%);
+  --border-focus: rgb(255 255 255 / 24%);
+
+  /* Texto */
+  --text: #f6f6f7;
+  --text-soft: #d8d8de;
+  --muted: #9898a3;
+  --subtle: #6a6a75;
+
+  /* Destaque — usado com parcimônia: estados ativos, foco e detalhes */
+  --accent: #d3f96f;
+  --accent-ink: #0a0b06;
+  --accent-soft: rgb(211 249 111 / 12%);
+  --accent-line: rgb(211 249 111 / 26%);
+  --accent-text: #d3f96f;
+
+  /* Ação de maior contraste */
+  --action-bg: #f6f6f7;
+  --action-ink: #0a0a0c;
+  --action-hover: #ffffff;
+
+  --danger: #ff9083;
+  --danger-soft: rgb(255 144 131 / 12%);
+  --success: #86dfa2;
+
+  /* Espaço */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 40px;
+  --space-9: 56px;
+  --space-10: 72px;
+
+  /* Raios */
+  --radius-xs: 8px;
+  --radius-sm: 11px;
+  --radius-md: 15px;
+  --radius-lg: 20px;
+  --radius-xl: 26px;
+  --radius-full: 999px;
+
+  /* Profundidade */
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / 45%);
+  --shadow-sm: 0 4px 14px -6px rgb(0 0 0 / 55%);
+  --shadow-md: 0 16px 40px -18px rgb(0 0 0 / 70%);
+  --shadow-lg: 0 32px 80px -24px rgb(0 0 0 / 80%);
+
+  /* Movimento */
+  --ease: cubic-bezier(.2, .7, .25, 1);
+  --motion-fast: 130ms var(--ease);
+  --motion: 220ms var(--ease);
+
+  /* Medidas de layout */
+  --sidebar-w: 284px;
+  --content-max: 748px;
+  --header-h: 60px;
+
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px rgb(211 249 111 / 45%);
 }
 
 :root[data-theme="light"] {
   color-scheme: light;
+
   --bg: #f4f4f5;
+  --bg-glow: radial-gradient(60% 42% at 50% -8%, rgb(9 9 11 / 4%), transparent 70%);
   --surface-1: #ffffff;
-  --surface-2: #eeeeef;
-  --surface-3: #e4e4e7;
-  --surface-hover: #e7e7eb;
-  --border: rgb(9 9 11 / 7%);
-  --border-strong: rgb(9 9 11 / 11%);
-  --text: #09090b;
-  --text-soft: #27272a;
-  --muted: #71717a;
-  --subtle: #a1a1aa;
-  --accent: #d7ff45;
-  --accent-text: #52600a;
-  --accent-ink: #09090b;
-  --danger: #b45349;
-  --success: #398a50;
-  --overlay: rgb(9 9 11 / 48%);
-  --shadow-soft: 0 18px 48px rgb(42 42 52 / 12%);
-  --shadow-modal: 0 28px 90px rgb(28 28 36 / 24%);
-  --focus-ring: 0 0 0 3px rgb(114 145 28 / 22%);
+  --surface-2: #f1f1f3;
+  --surface-3: #e6e6e9;
+  --surface-hover: #ededf0;
+  --surface-sunken: #ebebee;
+
+  --border: rgb(9 9 11 / 8%);
+  --border-strong: rgb(9 9 11 / 14%);
+  --border-focus: rgb(9 9 11 / 28%);
+
+  --text: #0b0b0e;
+  --text-soft: #2a2a31;
+  --muted: #6b6b76;
+  --subtle: #8f8f9a;
+
+  --accent: #6f8f00;
+  --accent-ink: #f7ffe4;
+  --accent-soft: rgb(111 143 0 / 10%);
+  --accent-line: rgb(111 143 0 / 22%);
+  --accent-text: #4f6a00;
+
+  --action-bg: #0b0b0e;
+  --action-ink: #ffffff;
+  --action-hover: #1d1d24;
+
+  --danger: #b4453a;
+  --danger-soft: rgb(180 69 58 / 10%);
+  --success: #2f7d4a;
+
+  --shadow-xs: 0 1px 2px rgb(16 16 20 / 8%);
+  --shadow-sm: 0 4px 14px -8px rgb(16 16 20 / 18%);
+  --shadow-md: 0 16px 40px -20px rgb(16 16 20 / 24%);
+  --shadow-lg: 0 32px 80px -28px rgb(16 16 20 / 30%);
+
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px rgb(9 9 11 / 32%);
 }
