@@ -69,40 +69,22 @@ function renderWelcome(assistantConfigured, statusReady, canAttemptChat, demoMod
           ? `<div class="demo-notice" role="status">Não foi possível confirmar a disponibilidade. Você ainda pode tentar enviar.</div>`
           : "";
 
-  const tickerWords = ["Pensar", "Escrever", "Revisar", "Programar", "Resumir", "Planejar"];
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
 
   return `
     <section class="welcome-panel" aria-label="Boas-vindas">
-      <div class="welcome-hero">
-        <div class="welcome-hero-top">
-          <span class="welcome-kicker"><span class="welcome-pulse" aria-hidden="true"></span>Agente Bloudia</span>
-          <span class="welcome-edition">Ed. 01 — Studio</span>
-        </div>
-        <h1 class="welcome-title">O que vamos<br /><em>criar</em> hoje?</h1>
-        <p class="welcome-copy">Diga o que precisa. O Bloudia pensa junto, escreve, revisa e programa — do rascunho à entrega.</p>
-        ${notice}
-        <div class="welcome-meta">
-          <span class="welcome-meta-item"><strong>Texto</strong> · Código · Arquivos</span>
-          <span class="welcome-meta-sep" aria-hidden="true"></span>
-          <span class="welcome-meta-item">resposta em tempo real</span>
-        </div>
-      </div>
-      <div class="welcome-board">
-        <div class="welcome-suggestions-heading"><span>Comece por aqui</span><span class="welcome-suggestions-rule" aria-hidden="true"></span></div>
-        <div class="suggestion-grid">
-          ${SUGGESTIONS.map((suggestion, index) => `
-            <button class="suggestion-card" type="button" data-action="suggestion" data-prompt="${escapeHtml(suggestion.text)}" aria-label="${escapeHtml(suggestion.text)}">
-              <span class="suggestion-index">${String(index + 1).padStart(2, "0")}</span>
-              <span class="suggestion-label">${escapeHtml(suggestion.label)}</span>
-              <span class="suggestion-arrow" aria-hidden="true">${icon("arrow", 13)}</span>
-            </button>
-          `).join("")}
-        </div>
-        <div class="welcome-ticker" aria-hidden="true">
-          <div class="welcome-ticker-track">
-            ${[...tickerWords, ...tickerWords].map((word) => `<span>${word}</span>`).join("")}
-          </div>
-        </div>
+      <span class="welcome-mark" aria-hidden="true"></span>
+      <h1 class="welcome-title">${greeting}</h1>
+      <p class="welcome-copy">Como posso ajudar você hoje?</p>
+      ${notice}
+      <div class="suggestion-grid">
+        ${SUGGESTIONS.map((suggestion) => `
+          <button class="suggestion-card" type="button" data-action="suggestion" data-prompt="${escapeHtml(suggestion.text)}" aria-label="${escapeHtml(suggestion.text)}">
+            <span class="suggestion-label">${escapeHtml(suggestion.label)}</span>
+            <span class="suggestion-arrow" aria-hidden="true">${icon("arrow", 12)}</span>
+          </button>
+        `).join("")}
       </div>
     </section>
   `;
@@ -119,27 +101,14 @@ export class ChatArea {
   }
 
   renderHeader({ assistantConfigured, statusReady, canAttemptChat, demoMode }) {
-    const status = demoMode
-      ? "Demo"
-      : !canAttemptChat
-        ? "Entrar"
-        : !statusReady
-          ? "Verificando"
-          : assistantConfigured
-            ? "Pronto"
-            : "Tentar";
-    const statusClass = assistantConfigured && statusReady ? " is-configured" : "";
+    const plan = demoMode ? "Demonstração" : "Plano gratuito";
     this.headerRoot.innerHTML = `
       <div class="topbar">
         <button class="icon-button topbar-menu" type="button" data-action="toggle-drawer" aria-label="Abrir conversas">${icon("menu", 20)}</button>
-        <div class="topbar-brand" aria-label="Bloudia">
-          <span class="topbar-brand-mark" aria-hidden="true"></span>
-          <span class="topbar-brand-copy"><strong>Bloudia</strong></span>
-        </div>
-        <button class="icon-button topbar-settings" type="button" data-action="open-settings" aria-label="Configurações" title="Configurações">${icon("settings", 18)}</button>
-        <span class="topbar-status${statusClass}" role="status" aria-label="${escapeHtml(status)}"><span class="topbar-status-dot"></span><span>${escapeHtml(status)}</span></span>
+        <span class="topbar-plan">${escapeHtml(plan)}</span>
         <span class="topbar-spacer"></span>
-        <button class="button topbar-new-chat" type="button" data-action="new-chat" aria-label="Iniciar novo chat" title="Novo chat">${icon("plus", 17)}<span class="topbar-new-label">Nova conversa</span></button>
+        <button class="icon-button topbar-new-chat" type="button" data-action="new-chat" aria-label="Iniciar novo chat" title="Novo chat">${icon("edit", 18)}</button>
+        <button class="icon-button topbar-settings" type="button" data-action="open-settings" aria-label="Configurações" title="Configurações">${icon("settings", 18)}</button>
       </div>
     `;
   }
