@@ -50,7 +50,7 @@ function renderAssistantMessage(message, chatId) {
   return `
     <article class="message message-assistant" data-message-id="${escapeHtml(message.id)}">
       <div class="message-head">
-        <span class="message-avatar">${icon("spark", 13)}</span><span>Bloudia</span>${formatStatus(message)}
+        <span class="message-avatar">${icon("chat", 13)}</span><span>Bloudia</span>${formatStatus(message)}
       </div>
       <div class="assistant-message-body">${body}${streamingIndicator}${error}</div>
       <div class="message-actions">${actions}</div>
@@ -100,7 +100,7 @@ export class ChatArea {
     this.chatRoot.addEventListener("click", (event) => this.handleChatClick(event));
   }
 
-  renderHeader({ assistantConfigured, statusReady, canAttemptChat, demoMode }) {
+  renderHeader({ demoMode }) {
     const plan = demoMode ? "Demonstração" : "Plano gratuito";
     this.headerRoot.innerHTML = `
       <div class="topbar">

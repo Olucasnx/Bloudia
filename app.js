@@ -515,7 +515,7 @@ class BloudiaApp {
     const selectedTheme = theme === "light" ? "light" : "dark";
     document.documentElement.dataset.theme = selectedTheme;
     const themeColor = document.querySelector('meta[name="theme-color"]');
-    if (themeColor) themeColor.content = selectedTheme === "light" ? "#f6f6f7" : "#0e0e10";
+    if (themeColor) themeColor.content = selectedTheme === "light" ? "#f6f6f7" : "#101012";
   }
 
   bindGestures() {

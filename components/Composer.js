@@ -115,7 +115,7 @@ export class Composer {
     const hint = this.root.querySelector("#composer-hint");
     if (hint) {
       hint.textContent = demoMode
-        ? "Demonstração local."
+        ? "Enter envia · Shift + Enter quebra linha"
         : !this.canAttemptChat
           ? "Entre para enviar mensagens."
           : !statusReady

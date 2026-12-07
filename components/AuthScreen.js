@@ -53,7 +53,7 @@ export class AuthScreen {
         : "";
 
     this.root.innerHTML = `
-      <section class="auth-overlay" hidden aria-label="Acesso público ao Bloudia">
+      <section class="auth-overlay" hidden aria-label="Acesso ao Bloudia">
         <div class="auth-card">
           <div class="auth-brand"><span class="auth-brand-mark" aria-hidden="true"></span><span><strong>Bloudia</strong><small>agente de ideias</small></span></div>
           <p class="auth-eyebrow">Acesso ao seu espaço</p>
