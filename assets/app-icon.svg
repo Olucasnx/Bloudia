@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
   <title id="title">Bloudia</title>
-  <rect width="512" height="512" rx="116" fill="#121316" />
-  <g fill="#f2f2f5">
+  <rect width="512" height="512" rx="116" fill="#f7ffef" />
+  <g fill="#3a4c2f">
     <rect x="108" y="96" width="72" height="320" rx="22" />
     <path fill-rule="evenodd" d="M280 168A124 124 0 1 1 279.9 168ZM280 232A60 60 0 1 0 280.1 232Z" />
   </g>

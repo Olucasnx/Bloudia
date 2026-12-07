@@ -57,6 +57,11 @@
 
   --live: #86d6a8;
 
+  /* Marca — par claro/oliva que dá o único ponto de cor do produto */
+  --brand-tile: #f7ffef;
+  --brand-ink: #3a4c2f;
+  --brand-ring: rgb(58 76 47 / 0%);
+
   /* Ação principal */
   --action-bg: #e6e6ea;
   --action-ink: #14151a;
@@ -146,6 +151,10 @@
   --accent-text: #3c3ccb;
 
   --live: #2f7d4f;
+
+  --brand-tile: #f7ffef;
+  --brand-ink: #3a4c2f;
+  --brand-ring: rgb(58 76 47 / 16%);
 
   --action-bg: #1b1c20;
   --action-ink: #ffffff;
