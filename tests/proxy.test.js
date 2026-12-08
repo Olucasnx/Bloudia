@@ -233,6 +233,31 @@ test("server-side model diagnostics become safe, useful client messages", async 
     );
   });
 
+  await context.test("malformed server-side credential", async () => {
+    await assert.rejects(
+      streamChat({
+        supabaseClient: {
+          async invokeFunction() {
+            return Response.json({
+              error: {
+                code: "ASSISTANT_CONFIGURATION_ERROR",
+                message: "private header detail",
+                requestId: "req-invalid-credential-123",
+              },
+            }, { status: 503 });
+          },
+        },
+        messages: [{ role: "user", content: "teste" }],
+      }),
+      (error) => {
+        assert.match(error.message, /credencial do assistente está malformada no servidor/i);
+        assert.match(error.message, /req-invalid-credential-123/);
+        assert.equal(error.message.includes("private header detail"), false);
+        return true;
+      },
+    );
+  });
+
   await context.test("invalid server-side credential", async () => {
     await assert.rejects(
       streamChat({

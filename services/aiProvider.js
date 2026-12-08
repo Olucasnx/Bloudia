@@ -103,6 +103,7 @@ function responseError(status, details = {}) {
   if (code === "MODEL_UNAVAILABLE" || code === "MODEL_NOT_ALLOWED") return new Error(`Este modelo não está disponível agora. Escolha outro modelo e tente novamente.${diagnostic}${reference}`);
   if (code === "MODEL_REQUEST_REJECTED") return new Error(`Este modelo não conseguiu processar a solicitação. Tente outro modelo.${diagnostic}${reference}`);
   if (code === "ASSISTANT_UNAVAILABLE") return new Error(`O assistente não está configurado no servidor no momento.${reference}`);
+  if (code === "ASSISTANT_CONFIGURATION_ERROR") return new Error(`A credencial do assistente está malformada no servidor. Corrija a configuração e tente novamente.${reference}`);
   if (code === "PROVIDER_AUTH_ERROR") return new Error(`A autenticação do assistente falhou${providerDiagnostic}. Verifique a credencial nas configurações do servidor.${reference}`);
   if (code === "PROVIDER_UNAVAILABLE") {
     const reason = details.failureStage === "upstream_network"

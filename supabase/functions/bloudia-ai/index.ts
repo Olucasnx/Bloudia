@@ -81,14 +81,25 @@ function makeRequestId(): string {
   }
 }
 
-function getGroqApiKey(): string {
-  const primary = Deno.env.get("GROQ_API_KEY")?.trim();
-  if (primary) return primary;
+type GroqCredential = { apiKey: string; invalid: boolean };
+
+function normalizeGroqCredential(value: string | undefined): GroqCredential {
+  // Secrets are entered as plain values, but copied .env strings can contain
+  // whitespace or line breaks that make the Authorization header invalid.
+  const apiKey = (value ?? "").replace(/\s+/g, "");
+  if (!apiKey) return { apiKey: "", invalid: false };
+  if (!/^[\x21-\x7E]+$/.test(apiKey)) return { apiKey: "", invalid: true };
+  return { apiKey, invalid: false };
+}
+
+function getGroqCredential(): GroqCredential {
+  const primary = normalizeGroqCredential(Deno.env.get("GROQ_API_KEY"));
+  if (primary.apiKey || primary.invalid) return primary;
   for (let slot = 1; slot <= 10; slot += 1) {
-    const key = Deno.env.get(`GROQ_API_KEY_${slot}`)?.trim();
-    if (key) return key;
+    const credential = normalizeGroqCredential(Deno.env.get(`GROQ_API_KEY_${slot}`));
+    if (credential.apiKey || credential.invalid) return credential;
   }
-  return "";
+  return { apiKey: "", invalid: false };
 }
 
 function clampNumber(value: unknown, minimum: number, maximum: number, fallback: number): number {
@@ -303,9 +314,13 @@ Deno.serve(async (request: Request): Promise<Response> => {
     return errorResponse("INVALID_REQUEST", "Não foi possível ler a mensagem.", 400, requestId);
   }
   const input = parsedInput as Record<string, unknown>;
-  const apiKey = getGroqApiKey();
+  const credential = getGroqCredential();
+  const apiKey = credential.apiKey;
 
   if (input.action === "status") {
+    if (credential.invalid) {
+      console.error("[bloudia-ai] Groq credential has invalid header characters", { operation: "models", requestId });
+    }
     return jsonResponse(await getModelStatus(apiKey, request, requestId));
   }
   if (input.action !== "chat") {
@@ -319,6 +334,10 @@ Deno.serve(async (request: Request): Promise<Response> => {
   const modelConfig = GROQ_MODELS[requestedModelId];
   const messages = validateMessages(input.messages);
   if (!messages) return errorResponse("INVALID_MESSAGES", "A mensagem está vazia ou é grande demais.", 400, requestId);
+  if (credential.invalid) {
+    console.error("[bloudia-ai] Groq credential has invalid header characters", { operation: "chat", requestId });
+    return errorResponse("ASSISTANT_CONFIGURATION_ERROR", "A credencial do assistente contém caracteres inválidos no servidor.", 503, requestId, { failureStage: "configuration" });
+  }
   if (!apiKey) return errorResponse("ASSISTANT_UNAVAILABLE", "O assistente está indisponível agora.", 503, requestId, { failureStage: "configuration" });
 
   const systemPrompt = typeof input.systemPrompt === "string" ? input.systemPrompt.slice(0, 10000).trim() : "";

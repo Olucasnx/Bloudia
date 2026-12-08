@@ -81,6 +81,44 @@ test("status marks an invalid Groq credential unavailable without exposing its r
   assert.deepEqual(await response.json(), { configured: false, modelIds: [] });
 });
 
+test("server credential whitespace is removed before building the Authorization header", async () => {
+  const originalKey = secrets.get("GROQ_API_KEY_1");
+  secrets.set("GROQ_API_KEY_1", ` ${serverKey.slice(0, 8)}\r\n${serverKey.slice(8)} `);
+  let authorization = "";
+  try {
+    const response = await invokeWithFetch(async (_url, init) => {
+      authorization = getAuthorization(init);
+      return new Response("data: [DONE]\\n\\n", { status: 200, headers: { "content-type": "text/event-stream" } });
+    });
+    assert.equal(response.status, 200);
+    assert.equal(authorization, `Bearer ${serverKey}`);
+  } finally {
+    if (originalKey === undefined) secrets.delete("GROQ_API_KEY_1");
+    else secrets.set("GROQ_API_KEY_1", originalKey);
+  }
+});
+
+test("credential characters that cannot appear in an HTTP header fail closed before upstream fetch", async () => {
+  const originalKey = secrets.get("GROQ_API_KEY_1");
+  secrets.set("GROQ_API_KEY_1", `bad\u0000${serverKey}`);
+  let upstreamCalls = 0;
+  try {
+    const response = await invokeWithFetch(async () => {
+      upstreamCalls += 1;
+      return Response.json({});
+    });
+    const payload = await response.json();
+    assert.equal(response.status, 503);
+    assert.equal(payload.error.code, "ASSISTANT_CONFIGURATION_ERROR");
+    assert.equal(payload.error.failureStage, "configuration");
+    assert.equal(upstreamCalls, 0);
+    assert.equal(JSON.stringify(payload).includes(serverKey), false);
+  } finally {
+    if (originalKey === undefined) secrets.delete("GROQ_API_KEY_1");
+    else secrets.set("GROQ_API_KEY_1", originalKey);
+  }
+});
+
 test("status fails closed when model availability cannot be verified", async (context) => {
   await context.test("network error", async () => {
     const response = await invokeWithFetch(async () => {
