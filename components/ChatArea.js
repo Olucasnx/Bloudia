@@ -1,6 +1,6 @@
 import { escapeHtml, icon } from "../utils/dom.js";
 import { renderMarkdown } from "../utils/markdown.js";
-import { mascotMarkup } from "./Mascot.js";
+import { brandMarkMarkup } from "./BrandMark.js";
 
 const SUGGESTIONS = [
   { label: "Explique um assunto", text: "Explique um assunto difícil em palavras simples." },
@@ -75,7 +75,7 @@ function renderWelcome(assistantConfigured, statusReady, canAttemptChat, demoMod
 
   return `
     <section class="welcome-panel" aria-label="Boas-vindas">
-      <div class="welcome-mascot">${mascotMarkup({ className: "welcome-mascot-svg", label: "Mascote do Bloudia" })}</div>
+      <div class="welcome-mark">${brandMarkMarkup({ decorative: true })}</div>
       <h1 class="welcome-title">${greeting}</h1>
       <p class="welcome-copy">Como posso ajudar você hoje?</p>
       ${notice}

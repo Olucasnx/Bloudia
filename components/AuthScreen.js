@@ -1,5 +1,5 @@
 import { escapeHtml, icon } from "../utils/dom.js";
-import { mascotMarkup } from "./Mascot.js";
+import { brandMarkMarkup } from "./BrandMark.js";
 
 export class AuthScreen {
   constructor(root, { onAuthenticate, onAuthenticated }) {
@@ -56,7 +56,7 @@ export class AuthScreen {
     this.root.innerHTML = `
       <section class="auth-overlay" hidden aria-label="Acesso ao Bloudia">
         <div class="auth-stage">
-          <div class="auth-hero">${mascotMarkup({ className: "auth-mascot", decorative: true })}</div>
+          <div class="auth-hero">${brandMarkMarkup({ className: "auth-mark", decorative: true })}</div>
           <div class="auth-card">
           <div class="auth-brand"><span class="auth-brand-tile" aria-hidden="true"><span class="auth-brand-mark"></span></span><span><strong>Bloudia</strong><small>agente de ideias</small></span></div>
           <p class="auth-eyebrow">Acesso ao seu espaço</p>
