@@ -65,28 +65,39 @@ function errorReference(details) {
   return references.length ? ` Identificador: ${references.join(" · ")}.` : "";
 }
 
+function upstreamDiagnostic(details) {
+  const status = Number(details.upstreamStatus);
+  const hasStatus = Number.isInteger(status) && status >= 100 && status <= 599;
+  const providerCode = safeDiagnostic(details.providerCode);
+  const facts = [];
+  if (hasStatus) facts.push(`HTTP ${status}`);
+  if (providerCode) facts.push(`código Groq ${providerCode}`);
+  return facts.length ? ` (${facts.join("; ")})` : "";
+}
+
 function responseError(status, details = {}) {
   const { code = "" } = details;
   const upstreamStatus = details.upstreamStatus ?? status;
   const reference = errorReference(details);
-  const upstreamCode = details.providerCode ? ` (${details.providerCode})` : "";
+  const diagnostic = upstreamDiagnostic(details);
+  const providerDiagnostic = diagnostic || ` (HTTP ${upstreamStatus})`;
   if (status === 401 || code === "AUTH_REQUIRED") return new Error(`Sua sessão expirou. Entre novamente no Bloudia.${reference}`);
   if (status === 403) return new Error(`Não foi possível autorizar esta solicitação. Entre novamente e tente outra vez.${reference}`);
   if (status === 413) return new Error(`A mensagem é muito grande. Tente enviar menos conteúdo.${reference}`);
-  if (status === 429 || code === "RATE_LIMITED") return new Error(`O assistente está ocupado. Aguarde um pouco e tente novamente.${reference}`);
-  if (code === "MODEL_UNAVAILABLE" || code === "MODEL_NOT_ALLOWED") return new Error(`Este modelo não está disponível agora. Escolha outro modelo e tente novamente.${reference}`);
-  if (code === "MODEL_REQUEST_REJECTED") return new Error(`Este modelo não conseguiu processar a solicitação. Tente outro modelo.${reference}`);
+  if (status === 429 || code === "RATE_LIMITED") return new Error(`O assistente está ocupado. Aguarde um pouco e tente novamente.${diagnostic}${reference}`);
+  if (code === "MODEL_UNAVAILABLE" || code === "MODEL_NOT_ALLOWED") return new Error(`Este modelo não está disponível agora. Escolha outro modelo e tente novamente.${diagnostic}${reference}`);
+  if (code === "MODEL_REQUEST_REJECTED") return new Error(`Este modelo não conseguiu processar a solicitação. Tente outro modelo.${diagnostic}${reference}`);
   if (code === "ASSISTANT_UNAVAILABLE") return new Error(`O assistente não está configurado no servidor no momento.${reference}`);
-  if (code === "PROVIDER_AUTH_ERROR") return new Error(`A autenticação do assistente falhou (HTTP ${upstreamStatus}${upstreamCode}). Verifique a credencial nas configurações do servidor.${reference}`);
+  if (code === "PROVIDER_AUTH_ERROR") return new Error(`A autenticação do assistente falhou${providerDiagnostic}. Verifique a credencial nas configurações do servidor.${reference}`);
   if (code === "PROVIDER_UNAVAILABLE") {
     const reason = details.failureStage === "upstream_network"
       ? "Não foi possível conectar ao Groq"
       : "O Groq não conseguiu concluir a solicitação";
-    return new Error(`${reason} (HTTP ${upstreamStatus}${upstreamCode}). Tente novamente.${reference}`);
+    return new Error(`${reason}${providerDiagnostic}. Tente novamente.${reference}`);
   }
-  if (status === 503) return new Error(`O assistente está indisponível no momento. Tente novamente mais tarde.${reference}`);
-  if (status >= 500) return new Error(`O serviço do assistente falhou (HTTP ${status}). Tente novamente.${reference}`);
-  return new Error(`Não foi possível gerar uma resposta (HTTP ${status}). Tente novamente.${reference}`);
+  if (status === 503) return new Error(`O assistente está indisponível no momento. Tente novamente mais tarde.${diagnostic}${reference}`);
+  if (status >= 500) return new Error(`O serviço do assistente falhou${diagnostic || ` (HTTP ${status})`}. Tente novamente.${reference}`);
+  return new Error(`Não foi possível gerar uma resposta${diagnostic || ` (HTTP ${status})`}. Tente novamente.${reference}`);
 }
 
 async function getResponseErrorDetails(response) {

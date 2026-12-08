@@ -164,13 +164,25 @@ test("server-side model diagnostics become safe, useful client messages", async 
       streamChat({
         supabaseClient: {
           async invokeFunction() {
-            return Response.json({ error: { code: "MODEL_UNAVAILABLE", message: "private upstream model detail" } }, { status: 422 });
+            return Response.json({
+              error: {
+                code: "MODEL_UNAVAILABLE",
+                message: "private upstream model detail",
+                upstreamStatus: 404,
+                providerCode: "model_not_found",
+                requestId: "req-model-not-found-123",
+                providerRequestId: "groq-model-err-456",
+              },
+            }, { status: 422 });
           },
         },
         messages: [{ role: "user", content: "teste" }],
       }),
       (error) => {
         assert.match(error.message, /este modelo não está disponível/i);
+        assert.match(error.message, /HTTP 404; código Groq model_not_found/);
+        assert.match(error.message, /req-model-not-found-123/);
+        assert.match(error.message, /groq-model-err-456/);
         assert.equal(error.message.includes("private upstream model detail"), false);
         return true;
       },
@@ -182,13 +194,21 @@ test("server-side model diagnostics become safe, useful client messages", async 
       streamChat({
         supabaseClient: {
           async invokeFunction() {
-            return Response.json({ error: { code: "MODEL_REQUEST_REJECTED", message: "private upstream detail" } }, { status: 422 });
+            return Response.json({
+              error: {
+                code: "MODEL_REQUEST_REJECTED",
+                message: "private upstream detail",
+                upstreamStatus: 400,
+                providerCode: "invalid_parameter",
+              },
+            }, { status: 422 });
           },
         },
         messages: [{ role: "user", content: "teste" }],
       }),
       (error) => {
         assert.match(error.message, /não conseguiu processar/i);
+        assert.match(error.message, /HTTP 400; código Groq invalid_parameter/);
         assert.equal(error.message.includes("private upstream detail"), false);
         return true;
       },
@@ -281,7 +301,7 @@ test("provider failures include safe HTTP details and request references", async
       }),
       (error) => {
         assert.match(error.message, /Groq não conseguiu concluir/i);
-        assert.match(error.message, /HTTP 500 \(server_error\)/);
+        assert.match(error.message, /HTTP 500; código Groq server_error/);
         assert.match(error.message, /req-20261206-def456/);
         assert.match(error.message, /groq-request-789/);
         assert.equal(error.message.includes("private provider detail"), false);
