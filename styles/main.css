@@ -2080,14 +2080,51 @@ body { background: var(--bg); }
 .demo-notice,
 .demo-notice button { border-radius: 999px; }
 .sidebar-search { border-radius: 999px; }
+/* composer: caixa com contorno visível, "+" na esquerda e enviar verde */
 .composer-card {
-  border-radius: 26px;
-  background: var(--surface-1);
+  padding: 10px 10px 9px;
+  border: 1px solid rgb(255 255 255 / 22%);
+  border-radius: 16px;
+  background: var(--surface-2);
   box-shadow: none;
 }
-.composer-card:focus-within { border-color: var(--line-strong); box-shadow: none; }
-.composer-submit { border-radius: 999px; box-shadow: none; }
-.composer-submit:active:not(:disabled) { transform: none; }
+:root[data-theme="light"] .composer-card { border-color: rgb(0 0 0 / 16%); }
+.composer-card:focus-within { border-color: rgb(255 255 255 / 34%); box-shadow: none; }
+:root[data-theme="light"] .composer-card:focus-within { border-color: rgb(0 0 0 / 28%); }
+.composer-textarea { padding: 6px 8px 4px; font-size: 15.5px; }
+.composer-toolbar { gap: 2px; margin-top: 2px; }
+.composer-tool-button {
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 10px;
+  color: var(--muted);
+}
+.composer-tool-button:hover { background: var(--surface-3); color: var(--text); }
+.composer-model-selector {
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.composer-model-selector:hover:not(:disabled) { background: var(--surface-3); border-color: transparent; color: var(--text); }
+.composer-model-selector[aria-expanded="true"] { background: var(--surface-3); }
+.composer-submit {
+  width: 38px;
+  height: 38px;
+  margin-left: 4px;
+  border-radius: 11px;
+  background: var(--brand-ink);
+  box-shadow: none;
+  color: #ffffff;
+}
+.composer-submit:hover:not(:disabled) { background: var(--brand-ink); filter: brightness(1.07); }
+.composer-submit:active:not(:disabled) { transform: scale(.96); }
+.composer-submit:disabled { background: var(--surface-3); color: var(--subtle); }
+.composer-submit.is-stop { background: var(--surface-3); color: var(--text); }
 .user-bubble { border-radius: 18px; }
 .code-block { border-radius: 12px; }
 .auth-card { border-radius: 20px; box-shadow: none; }

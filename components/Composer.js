@@ -33,14 +33,14 @@ export class Composer {
             <textarea class="composer-textarea" id="message-input" rows="1" maxlength="30000" placeholder="Escreva sua mensagem..." enterkeyhint="send" autocapitalize="sentences" spellcheck="true"></textarea>
             <div class="composer-toolbar">
               <input class="file-input-hidden" id="context-file-input" type="file" accept=".txt,.md,.markdown,.csv,.json,.log,.xml,.yaml,.yml,.ini,.js,.ts,.css,.html,.py,.java,.sql,text/*,application/json" multiple />
-              <button class="composer-tool-button" type="button" data-action="attach-file" aria-label="Anexar arquivo de texto" title="Anexar arquivo">${icon("paperclip", 18)}<span class="attach-label">Anexar</span></button>
+              <button class="composer-tool-button" type="button" data-action="attach-file" aria-label="Anexar arquivo de texto" title="Anexar arquivo">${icon("plus", 20)}<span class="attach-label">Anexar</span></button>
               <button class="composer-model-selector" type="button" data-action="open-model-picker" id="composer-model-selector" aria-haspopup="dialog" aria-expanded="false" aria-controls="model-picker-overlay">
                 <img class="composer-model-provider-icon" id="composer-model-provider-icon" src="${escapeHtml(getProvider(getModel(this.selectedModelId).provider).logo)}" alt="" width="16" height="16" />
                 <span class="composer-model-label" id="composer-model-label">${escapeHtml(getModel(this.selectedModelId).label)}</span>
                 ${icon("chevron", 14, "composer-model-chevron")}
               </button>
               <span class="composer-assistant-status" id="composer-assistant-status">Preparando</span>
-              <button class="composer-submit" type="submit" id="composer-submit" aria-label="Enviar mensagem" title="Enviar mensagem">${icon("send", 18)}</button>
+              <button class="composer-submit" type="submit" id="composer-submit" aria-label="Enviar mensagem" title="Enviar mensagem">${icon("arrowUp", 20)}</button>
             </div>
           </form>
           <div class="composer-hint" id="composer-hint">Enter para enviar · Shift + Enter para nova linha</div>
@@ -289,7 +289,7 @@ export class Composer {
     this.submitButton.classList.remove("is-stop");
     this.submitButton.setAttribute("aria-label", "Enviar mensagem");
     this.submitButton.setAttribute("title", "Enviar mensagem");
-    this.submitButton.innerHTML = icon("send", 18);
+    this.submitButton.innerHTML = icon("arrowUp", 20);
   }
 
   submit() {
