@@ -2091,7 +2091,8 @@ body { background: var(--bg); }
 :root[data-theme="light"] .composer-card { border-color: rgb(0 0 0 / 16%); }
 .composer-card:focus-within { border-color: rgb(255 255 255 / 34%); box-shadow: none; }
 :root[data-theme="light"] .composer-card:focus-within { border-color: rgb(0 0 0 / 28%); }
-.composer-textarea { padding: 6px 8px 4px; font-size: 15.5px; }
+.composer-textarea { padding: 6px 8px 4px; font-size: 15.5px; overflow-y: hidden; }
+.composer-textarea.is-scrollable { overflow-y: auto; }
 .composer-toolbar { gap: 2px; margin-top: 2px; }
 .composer-tool-button {
   justify-content: center;
@@ -2152,3 +2153,78 @@ body { background: var(--bg); }
 .auth-brand-mark { width: 20px; height: 20px; background: var(--brand-ink); }
 .brand-tile { width: 22px; height: 22px; }
 .brand-mark { width: 19px; height: 19px; }
+
+/* ------------------------------------------------- acabamento chapado -- */
+/* Tudo o que ainda parecia "produto de IA": relevo, brilho, setas e
+   entrada animada sai; fica só chapa lisa, texto e um traço quando precisa. */
+.button,
+.button-primary,
+.sidebar-primary .button,
+.auth-brand-tile,
+.message-avatar,
+.user-bubble,
+.suggestion-card,
+.demo-notice,
+.topbar-plan,
+.icon-button,
+.toast { box-shadow: none; }
+
+/* novo chat: linha discreta, não um bloco branco no meio da sidebar */
+.sidebar-primary .button {
+  justify-content: flex-start;
+  min-height: 38px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-1);
+  color: var(--text);
+  font-weight: 450;
+}
+.sidebar-primary .button:hover { background: var(--surface-2); border-color: var(--line-strong); }
+.sidebar-primary .button:active { transform: none; box-shadow: none; }
+
+/* atalhos da capa: só texto, sem seta e sem caixa */
+.suggestion-arrow { display: none; }
+.suggestion-card {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  padding: 0 12px;
+}
+.suggestion-card:hover { background: var(--surface-1); border-color: transparent; color: var(--text); }
+.suggestion-card:active { background: var(--surface-2); }
+
+/* anexo é um "+" só, sem rótulo */
+.attach-label { display: none; }
+
+.topbar-plan {
+  border: 0;
+  padding: 0 4px;
+  color: var(--subtle);
+  font-weight: 400;
+}
+
+/* mensagens: rótulo discreto no lugar do avatar em caixinha */
+.message-avatar { display: none; }
+.message-head { font-size: 11.5px; color: var(--subtle); }
+.message-column { gap: 22px; }
+
+/* capa mais contida */
+.welcome-mark { margin-bottom: 16px; }
+.app-mark { --mark-size: clamp(72px, 13vh, 96px); animation: none; }
+.welcome-title { font-size: clamp(1.6rem, 5.6vw, 1.9rem); letter-spacing: -.03em; }
+.welcome-copy { margin-top: 6px; }
+
+/* entrada sem animação decorativa */
+.welcome-title,
+.welcome-copy,
+.demo-notice,
+.suggestion-grid,
+.message,
+.auth-card { animation: none; }
+
+/* entrada: menos enfeite, mesma função */
+.auth-eyebrow { display: none; }
+.auth-title { margin-top: 22px; font-size: 21px; }
+.auth-mark { --mark-size: clamp(64px, 12vh, 84px); }
+.auth-card { border-radius: 16px; background: var(--surface-1); }
+.auth-submit { border-radius: 999px; }

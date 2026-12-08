@@ -273,6 +273,7 @@ export class Composer {
   resizeTextarea() {
     this.textarea.style.height = "auto";
     this.textarea.style.height = `${Math.min(this.textarea.scrollHeight, 168)}px`;
+    this.textarea.classList.toggle("is-scrollable", this.textarea.scrollHeight > 168);
   }
 
   updateSubmitButton() {
