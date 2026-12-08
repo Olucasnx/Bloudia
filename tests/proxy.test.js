@@ -642,3 +642,98 @@ test("public signup uses the current origin for the confirmation redirect withou
     else globalThis.window = priorWindow;
   }
 });
+
+test("Google OAuth uses PKCE and exchanges the callback code for a Supabase session", async () => {
+  const priorWindow = globalThis.window;
+  const priorFetch = globalThis.fetch;
+  const origin = "https://bloudia.example.test";
+  const values = new Map();
+  let authorizationUrl = "";
+  let exchangeBody = null;
+  let cleanedUrl = "";
+  const location = {
+    origin,
+    pathname: "/",
+    href: `${origin}/`,
+    assign(url) { authorizationUrl = String(url); },
+  };
+  globalThis.window = {
+    location,
+    sessionStorage: {
+      getItem(key) { return values.get(key) ?? null; },
+      setItem(key, value) { values.set(key, value); },
+      removeItem(key) { values.delete(key); },
+    },
+    history: {
+      state: null,
+      replaceState(_state, _title, url) {
+        cleanedUrl = String(url);
+        location.href = new URL(cleanedUrl, origin).href;
+      },
+    },
+  };
+  globalThis.fetch = async (url, init = {}) => {
+    const parsedUrl = new URL(String(url));
+    if (parsedUrl.pathname === "/auth/v1/settings") return Response.json({ external: { google: true } });
+    if (parsedUrl.pathname === "/auth/v1/token" && parsedUrl.searchParams.get("grant_type") === "pkce") {
+      exchangeBody = JSON.parse(init.body);
+      return Response.json({
+        access_token: "google-access-token",
+        refresh_token: "google-refresh-token",
+        expires_in: 3600,
+        user: { email: "google@example.test" },
+      });
+    }
+    throw new Error(`Unexpected request to ${parsedUrl.pathname}`);
+  };
+
+  try {
+    const client = new SupabaseClient();
+    await client.signInWithGoogle();
+    const authorize = new URL(authorizationUrl);
+    const verifier = values.get("bloudia:supabase-session:v1:pkce-verifier");
+    const digest = await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+    const expectedChallenge = Buffer.from(digest).toString("base64url");
+    assert.equal(authorize.pathname, "/auth/v1/authorize");
+    assert.equal(authorize.searchParams.get("provider"), "google");
+    assert.equal(authorize.searchParams.get("redirect_to"), origin);
+    assert.equal(authorize.searchParams.get("code_challenge_method"), "s256");
+    assert.equal(authorize.searchParams.get("code_challenge"), expectedChallenge);
+
+    location.href = `${origin}/?code=google-auth-code&state=oauth-state`;
+    const session = await client.restoreSession();
+    assert.equal(session.access_token, "google-access-token");
+    assert.deepEqual(exchangeBody, { auth_code: "google-auth-code", code_verifier: verifier });
+    assert.equal(cleanedUrl, "/");
+    assert.equal(values.has("bloudia:supabase-session:v1:pkce-verifier"), false);
+    assert.equal(JSON.parse(values.get("bloudia:supabase-session:v1")).user.email, "google@example.test");
+  } finally {
+    globalThis.fetch = priorFetch;
+    if (priorWindow === undefined) delete globalThis.window;
+    else globalThis.window = priorWindow;
+  }
+});
+
+test("Google login explains when its Supabase provider is still disabled", async () => {
+  const priorWindow = globalThis.window;
+  const priorFetch = globalThis.fetch;
+  const origin = "https://bloudia.example.test";
+  let authorizationUrl = "";
+  globalThis.window = {
+    location: { origin, assign(url) { authorizationUrl = String(url); } },
+    sessionStorage: { setItem() { assert.fail("must not store a PKCE verifier when Google is disabled"); } },
+  };
+  globalThis.fetch = async () => Response.json({ external: { google: false } });
+
+  try {
+    await assert.rejects(
+      new SupabaseClient().signInWithGoogle(),
+      /Google ainda não foi ativado nas configurações do Supabase/i,
+    );
+    assert.equal(authorizationUrl, "");
+  } finally {
+    globalThis.fetch = priorFetch;
+    if (priorWindow === undefined) delete globalThis.window;
+    else globalThis.window = priorWindow;
+  }
+});

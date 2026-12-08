@@ -1740,7 +1740,21 @@ button { background: none; border: 0; cursor: pointer; }
 .auth-divider::before,
 .auth-divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 
-.auth-demo-button { width: 100%; min-height: 40px; background: transparent; border-radius: var(--radius-sm); }
+.auth-google-button {
+  width: 100%;
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-1);
+  color: var(--text);
+}
+.auth-google-button:hover { background: var(--surface-2); border-color: var(--line-strong); }
+.auth-google-mark { font-family: Arial, sans-serif; font-size: 18px; font-weight: 700; color: #4285f4; }
+.auth-demo-button { width: 100%; min-height: 40px; margin-top: 8px; background: transparent; border-radius: var(--radius-sm); }
 .auth-demo-button:hover { background: var(--surface-2); }
 
 .auth-demo-copy { margin-top: 8px; font-size: 11px; text-align: center; color: var(--subtle); }

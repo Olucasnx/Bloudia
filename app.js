@@ -78,6 +78,7 @@ class BloudiaApp {
     this.authScreen = new AuthScreen(document.getElementById("auth-root"), {
       onAuthenticate: (request) => this.authenticate(request),
       onAuthenticated: (session) => this.onAuthenticated(session),
+      onGoogleSignIn: () => this.supabaseClient.signInWithGoogle(),
     });
 
     this.bindGestures();
@@ -100,6 +101,7 @@ class BloudiaApp {
       if (session) this.onAuthenticated(session);
     } catch (error) {
       console.warn("Não foi possível restaurar a sessão do Supabase.", error);
+      this.authScreen.setError(error?.message ?? "Não foi possível concluir o login. Tente novamente.");
     }
   }
 

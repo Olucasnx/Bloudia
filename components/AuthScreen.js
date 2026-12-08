@@ -2,10 +2,10 @@ import { escapeHtml, icon } from "../utils/dom.js";
 import { brandMarkMarkup } from "./BrandMark.js";
 
 export class AuthScreen {
-  constructor(root, { onAuthenticate, onAuthenticated }) {
+  constructor(root, { onAuthenticate, onAuthenticated, onGoogleSignIn }) {
     this.root = root;
     this.root.className = "auth-root";
-    this.handlers = { onAuthenticate, onAuthenticated };
+    this.handlers = { onAuthenticate, onAuthenticated, onGoogleSignIn };
     this.pending = false;
     this.mode = "signin";
     this.error = "";
@@ -20,6 +20,12 @@ export class AuthScreen {
         this.success = "";
         this.render();
         this.root.querySelector("input[name='email']")?.focus({ preventScroll: true });
+        return;
+      }
+
+      const googleButton = event.target.closest("[data-auth-google]");
+      if (googleButton && !this.pending) {
+        void this.handleGoogleSignIn();
         return;
       }
 
@@ -43,6 +49,25 @@ export class AuthScreen {
   hide() {
     const overlay = this.root.querySelector(".auth-overlay");
     if (overlay) overlay.hidden = true;
+  }
+
+  setError(message) {
+    this.pending = false;
+    this.error = message;
+    this.success = "";
+    this.render();
+  }
+
+  async handleGoogleSignIn() {
+    this.pending = true;
+    this.error = "";
+    this.success = "";
+    this.render();
+    try {
+      await this.handlers.onGoogleSignIn?.();
+    } catch (error) {
+      this.setError(error?.message ?? "Não foi possível entrar com Google. Tente novamente.");
+    }
   }
 
   render() {
@@ -70,6 +95,7 @@ export class AuthScreen {
           </form>
           <div class="auth-switch-row"><span>${isSignup ? "Já tem uma conta?" : "Primeira vez aqui?"}</span><button type="button" data-auth-mode="${isSignup ? "signin" : "signup"}"${this.pending ? " disabled" : ""}>${isSignup ? "Entrar" : "Criar conta"}</button></div>
           <div class="auth-divider"><span>ou</span></div>
+          <button class="button auth-google-button" type="button" data-auth-google${this.pending ? " disabled" : ""}><span class="auth-google-mark" aria-hidden="true">G</span>Continuar com Google</button>
           <button class="button auth-demo-button" type="button" data-auth-demo${this.pending ? " disabled" : ""}>Usar demonstração</button>
           <p class="auth-demo-copy">Respostas de exemplo para conhecer o Bloudia.</p>
           ${isSignup ? `<p class="auth-security-note">Confirme seu e-mail para ativar a conta.</p>` : ""}

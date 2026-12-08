@@ -1,8 +1,25 @@
 const SUPABASE_URL = "https://xzvuihlchawfpskumukw.supabase.co";
-// This key is intended for browser use; the Groq secret remains outside the client.
+// This publishable key is for browser use; provider secrets remain server-side.
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_FLq1NnCUGebQpKCH4kylOQ_fwQGXF2v";
 const EDGE_FUNCTION_NAME = "bloudia-ai";
 const SESSION_KEY = "bloudia:supabase-session:v1";
+const PKCE_VERIFIER_KEY = `${SESSION_KEY}:pkce-verifier`;
+
+function base64UrlEncode(bytes) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+async function createPkcePair() {
+  if (!globalThis.crypto?.getRandomValues || !globalThis.crypto?.subtle) {
+    throw new Error("O login com Google exige um navegador atualizado em uma conexão segura.");
+  }
+  const random = globalThis.crypto.getRandomValues(new Uint8Array(32));
+  const verifier = base64UrlEncode(random);
+  const digest = await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+  return { verifier, challenge: base64UrlEncode(new Uint8Array(digest)) };
+}
 
 function sessionExpiredError() {
   const error = new Error("Sua sessão expirou. Entre novamente no Bloudia.");
@@ -38,6 +55,89 @@ export class SupabaseClient {
     } catch {
       // A sessão permanece em memória durante a navegação atual.
     }
+  }
+
+  async googleProviderEnabled() {
+    try {
+      const response = await fetch(`${SUPABASE_URL}/auth/v1/settings`, {
+        headers: { apikey: SUPABASE_PUBLISHABLE_KEY },
+      });
+      if (!response.ok) return null;
+      const settings = await response.json();
+      return typeof settings?.external?.google === "boolean" ? settings.external.google : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async signInWithGoogle() {
+    if (typeof window === "undefined" || !window.location?.origin) {
+      throw new Error("Não foi possível iniciar o login com Google neste navegador.");
+    }
+
+    const providerEnabled = await this.googleProviderEnabled();
+    if (providerEnabled === false) {
+      throw new Error("O login com Google ainda não foi ativado nas configurações do Supabase.");
+    }
+
+    const { verifier, challenge } = await createPkcePair();
+    try {
+      window.sessionStorage.setItem(PKCE_VERIFIER_KEY, verifier);
+    } catch {
+      throw new Error("Não foi possível iniciar o login com Google neste navegador. Verifique as permissões de armazenamento.");
+    }
+
+    const authorizationUrl = new URL(`${SUPABASE_URL}/auth/v1/authorize`);
+    authorizationUrl.searchParams.set("provider", "google");
+    authorizationUrl.searchParams.set("redirect_to", window.location.origin);
+    authorizationUrl.searchParams.set("code_challenge", challenge);
+    authorizationUrl.searchParams.set("code_challenge_method", "s256");
+    window.location.assign(authorizationUrl.toString());
+  }
+
+  clearOAuthCallback(url) {
+    for (const key of ["code", "error", "error_code", "error_description", "state"]) {
+      url.searchParams.delete(key);
+    }
+    try {
+      window.history?.replaceState?.(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+    } catch {
+      // A autenticação pode continuar mesmo se a URL não puder ser limpa.
+    }
+  }
+
+  async completeOAuthCallback() {
+    if (typeof window === "undefined" || typeof window.location?.href !== "string") return null;
+    const url = new URL(window.location.href);
+    const code = url.searchParams.get("code");
+    const error = url.searchParams.get("error");
+    const errorDescription = url.searchParams.get("error_description");
+    if (!code && !error && !errorDescription) return null;
+
+    let verifier = "";
+    try { verifier = window.sessionStorage.getItem(PKCE_VERIFIER_KEY) ?? ""; } catch { /* tratamento abaixo */ }
+    try { window.sessionStorage.removeItem(PKCE_VERIFIER_KEY); } catch { /* armazenamento indisponível */ }
+    this.clearOAuthCallback(url);
+
+    if (error || errorDescription) {
+      throw new Error(error === "access_denied"
+        ? "O acesso com Google foi cancelado."
+        : "Não foi possível entrar com Google. Verifique a configuração do provedor no Supabase e tente novamente.");
+    }
+    if (!verifier) {
+      throw new Error("Não foi possível concluir o login com Google. Tente iniciar o acesso novamente.");
+    }
+
+    let payload;
+    try {
+      payload = await this.authRequest("token?grant_type=pkce", { auth_code: code, code_verifier: verifier });
+    } catch {
+      throw new Error("Não foi possível concluir o login com Google. Tente iniciar o acesso novamente.");
+    }
+    const session = this.normalizeSession(payload);
+    if (!session) throw new Error("O Google não retornou uma sessão válida. Tente entrar novamente.");
+    this.storeSession(session);
+    return session;
   }
 
   async authRequest(path, body, accessToken = "") {
@@ -105,6 +205,9 @@ export class SupabaseClient {
   }
 
   async restoreSession() {
+    const oauthSession = await this.completeOAuthCallback();
+    if (oauthSession) return oauthSession;
+
     const stored = this.readStoredSession();
     if (!stored?.access_token) return null;
     this.session = stored;
@@ -138,6 +241,7 @@ export class SupabaseClient {
       }
     }
     this.storeSession(null);
+    try { window.sessionStorage.removeItem(PKCE_VERIFIER_KEY); } catch { /* armazenamento indisponível */ }
   }
 
   async invokeFunction(payload, signal) {
