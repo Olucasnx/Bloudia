@@ -1950,3 +1950,168 @@ button { background: none; border: 0; cursor: pointer; }
     scroll-behavior: auto !important;
   }
 }
+
+/* ---------------------------------------------------------- freebuff ----- */
+/* Camada final de estilo: monocromático, plano e silencioso — sem gradientes,
+   sem relevo, sem azul. Uma única cor de marca (o verde do símbolo).         */
+
+:root {
+  color-scheme: light;
+  --bg: #fbfbfb;
+  --bg-deep: #fbfbfb;
+  --bg-image: none;
+  --bg-glow: none;
+  --surface-1: #ffffff;
+  --surface-2: #f3f3f3;
+  --surface-3: #eaeaea;
+  --surface-hover: #f1f1f1;
+  --surface-sunken: #f7f7f7;
+  --card-fill: #ffffff;
+  --card-fill-strong: #ffffff;
+  --chip-fill: #f2f2f2;
+  --chip-line: rgb(0 0 0 / 10%);
+  --paper: #f0f0f0;
+  --paper-soft: #f5f5f5;
+  --paper-ink: #141414;
+  --paper-muted: #6b6b6b;
+  --line: rgb(0 0 0 / 10%);
+  --line-strong: rgb(0 0 0 / 18%);
+  --line-soft: rgb(0 0 0 / 5%);
+  --text: #141414;
+  --text-soft: #2e2e2e;
+  --muted: #6b6b6b;
+  --subtle: #8f8f8f;
+  --accent: #141414;
+  --accent-hover: #000000;
+  --accent-ink: #ffffff;
+  --accent-soft: rgb(0 0 0 / 6%);
+  --accent-line: rgb(0 0 0 / 22%);
+  --accent-text: #141414;
+  --accent-fill: #141414;
+  --accent-fill-hover: #000000;
+  --action-bg: #141414;
+  --action-ink: #ffffff;
+  --action-hover: #000000;
+  --brand-ink: #31a24c;
+  --live: #31a24c;
+  --success: #31a24c;
+  --shadow-xs: 0 0 0 0 transparent;
+  --shadow-sm: 0 0 0 0 transparent;
+  --shadow-md: 0 0 0 0 transparent;
+  --shadow-lg: 0 0 0 0 transparent;
+  --edge: 0 0 0 0 transparent;
+  --edge-strong: 0 0 0 0 transparent;
+  --edge-accent: 0 0 0 0 transparent;
+  --edge-press: 0 0 0 0 transparent;
+  --gloss: 0 0 0 0 transparent;
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px rgb(0 0 0 / 30%);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #1a1a1a;
+  --bg-deep: #1a1a1a;
+  --bg-image: none;
+  --bg-glow: none;
+  --surface-1: #1f1f1f;
+  --surface-2: #262626;
+  --surface-3: #2e2e2e;
+  --surface-hover: #232323;
+  --surface-sunken: #171717;
+  --card-fill: #1f1f1f;
+  --card-fill-strong: #1f1f1f;
+  --chip-fill: #262626;
+  --chip-line: rgb(255 255 255 / 10%);
+  --paper: #262626;
+  --paper-soft: #2c2c2c;
+  --paper-ink: #ededed;
+  --paper-muted: #a0a0a0;
+  --line: rgb(255 255 255 / 10%);
+  --line-strong: rgb(255 255 255 / 20%);
+  --line-soft: rgb(255 255 255 / 6%);
+  --text: #ededed;
+  --text-soft: #c9c9c9;
+  --muted: #9a9a9a;
+  --subtle: #767676;
+  --accent: #ededed;
+  --accent-hover: #ffffff;
+  --accent-ink: #141414;
+  --accent-soft: rgb(255 255 255 / 8%);
+  --accent-line: rgb(255 255 255 / 24%);
+  --accent-text: #ededed;
+  --accent-fill: #ededed;
+  --accent-fill-hover: #ffffff;
+  --action-bg: #ededed;
+  --action-ink: #141414;
+  --action-hover: #ffffff;
+  --brand-ink: #7ac96e;
+  --live: #7ac96e;
+  --success: #7ac96e;
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px rgb(255 255 255 / 30%);
+  --scrim: rgb(0 0 0 / 55%);
+}
+
+body { background: var(--bg); }
+
+/* pílulas em vez de retângulos com relevo */
+.button { border-radius: 999px; box-shadow: none; }
+.button:hover,
+.button:active { transform: none; box-shadow: none; }
+.button-primary,
+.button-primary:hover { border-color: transparent; box-shadow: none; }
+.button-primary:active { box-shadow: none; }
+.icon-button { border-radius: 999px; }
+.topbar-plan { border-radius: 999px; }
+.suggestion-card {
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+  font-weight: 400;
+}
+.suggestion-card:hover {
+  transform: none;
+  background: var(--surface-1);
+  box-shadow: none;
+}
+.suggestion-card:active { transform: none; background: var(--surface-2); }
+.demo-notice,
+.demo-notice button { border-radius: 999px; }
+.sidebar-search { border-radius: 999px; }
+.composer-card {
+  border-radius: 26px;
+  background: var(--surface-1);
+  box-shadow: none;
+}
+.composer-card:focus-within { border-color: var(--line-strong); box-shadow: none; }
+.composer-submit { border-radius: 999px; box-shadow: none; }
+.composer-submit:active:not(:disabled) { transform: none; }
+.user-bubble { border-radius: 18px; }
+.code-block { border-radius: 12px; }
+.auth-card { border-radius: 20px; box-shadow: none; }
+.auth-field input { border-radius: 12px; }
+
+/* fundo chapado, sem brilho radial */
+.sidebar { background: var(--bg); }
+.chat-area.is-welcome { background: var(--bg); }
+:root[data-theme="light"] .chat-area.is-welcome { background: var(--bg); }
+.auth-overlay { background: var(--bg); }
+.auth-overlay::before { display: none; }
+
+.welcome-title { font-size: clamp(1.7rem, 6vw, 2.05rem); font-weight: 500; }
+.welcome-copy { color: var(--muted); }
+
+/* marca pequena: sem caixa, na cor do símbolo */
+.auth-brand-tile {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.auth-brand-mark { width: 20px; height: 20px; background: var(--brand-ink); }
+.brand-tile { width: 22px; height: 22px; }
+.brand-mark { width: 19px; height: 19px; }

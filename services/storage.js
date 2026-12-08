@@ -8,7 +8,7 @@ const STORAGE_KEYS = Object.freeze({
 });
 
 const DEFAULT_SETTINGS = Object.freeze({
-  theme: "light",
+  theme: "dark",
   systemPrompt: "",
   temperature: 0.7,
   modelId: DEFAULT_MODEL_ID,
@@ -44,7 +44,7 @@ function clampNumber(value, minimum, maximum, fallback) {
 function normalizeSettings(candidate = {}) {
   const settings = candidate && typeof candidate === "object" ? candidate : {};
   return {
-    theme: settings.theme === "dark" ? "dark" : "light",
+    theme: settings.theme === "light" || settings.theme === "dark" ? settings.theme : DEFAULT_SETTINGS.theme,
     systemPrompt: String(settings.systemPrompt ?? DEFAULT_SETTINGS.systemPrompt).slice(0, 10000),
     temperature: Math.round(clampNumber(settings.temperature, 0, 2, DEFAULT_SETTINGS.temperature) * 10) / 10,
     modelId: isSupportedModelId(settings.modelId) ? settings.modelId : DEFAULT_SETTINGS.modelId,
