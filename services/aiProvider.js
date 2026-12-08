@@ -54,26 +54,57 @@ async function streamDemo({ messages, signal, onDelta }) {
   return answer;
 }
 
-function responseError(status, code = "") {
-  if (status === 401 || code === "AUTH_REQUIRED") return new Error("Sua sessão expirou. Entre novamente no Bloudia.");
-  if (status === 403) return new Error("Não foi possível autorizar esta solicitação. Entre novamente e tente outra vez.");
-  if (status === 413) return new Error("A mensagem é muito grande. Tente enviar menos conteúdo.");
-  if (status === 429 || code === "RATE_LIMITED") return new Error("O assistente está ocupado. Aguarde um pouco e tente novamente.");
-  if (code === "MODEL_UNAVAILABLE" || code === "MODEL_NOT_ALLOWED") return new Error("Este modelo não está disponível agora. Escolha outro modelo e tente novamente.");
-  if (code === "MODEL_REQUEST_REJECTED") return new Error("Este modelo não conseguiu processar a solicitação. Tente outro modelo.");
-  if (code === "ASSISTANT_UNAVAILABLE") return new Error("O assistente não está configurado no servidor no momento.");
-  if (code === "PROVIDER_AUTH_ERROR") return new Error("A autenticação do assistente falhou. Tente novamente mais tarde.");
-  if (status === 503) return new Error("O assistente está indisponível no momento. Tente novamente mais tarde.");
-  return new Error("Não foi possível gerar uma resposta agora. Tente novamente.");
+function safeDiagnostic(value) {
+  return typeof value === "string" && /^[a-zA-Z0-9_.:-]{1,80}$/.test(value) ? value : "";
 }
 
-async function getResponseErrorCode(response) {
+function errorReference(details) {
+  const references = [];
+  if (details.requestId) references.push(`referência ${details.requestId}`);
+  if (details.providerRequestId) references.push(`Groq ${details.providerRequestId}`);
+  return references.length ? ` Identificador: ${references.join(" · ")}.` : "";
+}
+
+function responseError(status, details = {}) {
+  const { code = "" } = details;
+  const upstreamStatus = details.upstreamStatus ?? status;
+  const reference = errorReference(details);
+  const upstreamCode = details.providerCode ? ` (${details.providerCode})` : "";
+  if (status === 401 || code === "AUTH_REQUIRED") return new Error(`Sua sessão expirou. Entre novamente no Bloudia.${reference}`);
+  if (status === 403) return new Error(`Não foi possível autorizar esta solicitação. Entre novamente e tente outra vez.${reference}`);
+  if (status === 413) return new Error(`A mensagem é muito grande. Tente enviar menos conteúdo.${reference}`);
+  if (status === 429 || code === "RATE_LIMITED") return new Error(`O assistente está ocupado. Aguarde um pouco e tente novamente.${reference}`);
+  if (code === "MODEL_UNAVAILABLE" || code === "MODEL_NOT_ALLOWED") return new Error(`Este modelo não está disponível agora. Escolha outro modelo e tente novamente.${reference}`);
+  if (code === "MODEL_REQUEST_REJECTED") return new Error(`Este modelo não conseguiu processar a solicitação. Tente outro modelo.${reference}`);
+  if (code === "ASSISTANT_UNAVAILABLE") return new Error(`O assistente não está configurado no servidor no momento.${reference}`);
+  if (code === "PROVIDER_AUTH_ERROR") return new Error(`A autenticação do assistente falhou (HTTP ${upstreamStatus}${upstreamCode}). Verifique a credencial nas configurações do servidor.${reference}`);
+  if (code === "PROVIDER_UNAVAILABLE") {
+    const reason = details.failureStage === "upstream_network"
+      ? "Não foi possível conectar ao Groq"
+      : "O Groq não conseguiu concluir a solicitação";
+    return new Error(`${reason} (HTTP ${upstreamStatus}${upstreamCode}). Tente novamente.${reference}`);
+  }
+  if (status === 503) return new Error(`O assistente está indisponível no momento. Tente novamente mais tarde.${reference}`);
+  if (status >= 500) return new Error(`O serviço do assistente falhou (HTTP ${status}). Tente novamente.${reference}`);
+  return new Error(`Não foi possível gerar uma resposta (HTTP ${status}). Tente novamente.${reference}`);
+}
+
+async function getResponseErrorDetails(response) {
   try {
     const payload = await response.json();
-    const code = payload?.error?.code;
-    return typeof code === "string" ? code : "";
+    const error = payload?.error;
+    if (!error || typeof error !== "object" || Array.isArray(error)) return {};
+    const upstreamStatus = Number(error.upstreamStatus);
+    return {
+      code: safeDiagnostic(error.code),
+      requestId: safeDiagnostic(error.requestId),
+      upstreamStatus: Number.isInteger(upstreamStatus) && upstreamStatus >= 100 && upstreamStatus <= 599 ? upstreamStatus : null,
+      providerCode: safeDiagnostic(error.providerCode),
+      providerRequestId: safeDiagnostic(error.providerRequestId),
+      failureStage: safeDiagnostic(error.failureStage),
+    };
   } catch {
-    return "";
+    return {};
   }
 }
 
@@ -205,7 +236,7 @@ export async function streamChat({
     temperature: Number.isFinite(parsedTemperature) ? Math.min(2, Math.max(0, parsedTemperature)) : 0.7,
   }, signal);
 
-  if (!response.ok) throw responseError(response.status, await getResponseErrorCode(response));
+  if (!response.ok) throw responseError(response.status, await getResponseErrorDetails(response));
   const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
   if (contentType.includes("text/event-stream")) return readEventStream(response, onDelta, signal);
   return readJsonResponse(response, onDelta, signal);

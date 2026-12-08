@@ -237,6 +237,8 @@ test("upstream auth and retired-model failures get safe, distinct diagnostics", 
     assert.equal(payload.error.code, "PROVIDER_AUTH_ERROR");
     assert.equal(payload.error.message.includes("private detail"), false);
     assert.equal(payload.error.requestId.length > 0, true);
+    assert.equal(payload.error.upstreamStatus, 401);
+    assert.equal(payload.error.providerCode, "invalid_api_key");
   });
 
   await context.test("model no longer available upstream", async () => {
@@ -247,6 +249,8 @@ test("upstream auth and retired-model failures get safe, distinct diagnostics", 
     assert.equal(response.status, 422);
     assert.equal(payload.error.code, "MODEL_UNAVAILABLE");
     assert.equal(payload.error.message.includes("private model detail"), false);
+    assert.equal(payload.error.upstreamStatus, 404);
+    assert.equal(payload.error.providerCode, "model_not_found");
   });
 });
 
@@ -261,6 +265,7 @@ test("network and upstream errors do not trigger route or key failover", async (
     assert.equal(response.status, 502);
     assert.equal(attempts, 1);
     assert.match(payload.error.message, /não foi possível gerar/i);
+    assert.equal(payload.error.failureStage, "upstream_network");
     assert.equal(payload.error.message.includes(serverKey), false);
   });
 
@@ -274,6 +279,7 @@ test("network and upstream errors do not trigger route or key failover", async (
     assert.equal(response.status, 502);
     assert.equal(attempts, 1);
     assert.match(payload.error.message, /não foi possível gerar/i);
+    assert.equal(payload.error.upstreamStatus, 500);
     assert.equal(payload.error.message.includes("private upstream detail"), false);
   });
 });

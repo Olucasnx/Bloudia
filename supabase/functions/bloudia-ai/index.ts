@@ -48,8 +48,21 @@ function jsonResponse(payload: unknown, status = 200): Response {
   });
 }
 
-function errorResponse(code: string, message: string, status: number, requestId?: string): Response {
-  return jsonResponse({ error: { code, message, ...(requestId ? { requestId } : {}) } }, status);
+function errorResponse(
+  code: string,
+  message: string,
+  status: number,
+  requestId?: string,
+  diagnostics: Record<string, string | number> = {},
+): Response {
+  return jsonResponse({
+    error: {
+      ...diagnostics,
+      code,
+      message,
+      ...(requestId ? { requestId } : {}),
+    },
+  }, status);
 }
 
 function makeRequestId(): string {
@@ -287,7 +300,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
   const modelConfig = GROQ_MODELS[requestedModelId];
   const messages = validateMessages(input.messages);
   if (!messages) return errorResponse("INVALID_MESSAGES", "A mensagem está vazia ou é grande demais.", 400, requestId);
-  if (!apiKey) return errorResponse("ASSISTANT_UNAVAILABLE", "O assistente está indisponível agora.", 503, requestId);
+  if (!apiKey) return errorResponse("ASSISTANT_UNAVAILABLE", "O assistente está indisponível agora.", 503, requestId, { failureStage: "configuration" });
 
   const systemPrompt = typeof input.systemPrompt === "string" ? input.systemPrompt.slice(0, 10000).trim() : "";
   const temperature = clampNumber(input.temperature, 0, 2, 0.7);
@@ -323,14 +336,20 @@ Deno.serve(async (request: Request): Promise<Response> => {
       modelId: requestedModelId,
       cause: (error as Error)?.name ?? "UnknownError",
     });
-    return errorResponse("PROVIDER_UNAVAILABLE", "Não foi possível gerar uma resposta agora.", 502, requestId);
+    return errorResponse("PROVIDER_UNAVAILABLE", "Não foi possível gerar uma resposta agora.", 502, requestId, { failureStage: "upstream_network" });
   }
 
   if (!upstream.ok) {
     const summary = await readGroqError(upstream);
     logGroqFailure("chat", requestId, upstream, summary, requestedModelId);
     const failure = translateGroqFailure(upstream.status, summary);
-    return errorResponse(failure.code, failure.message, failure.status, requestId);
+    return errorResponse(failure.code, failure.message, failure.status, requestId, {
+      upstreamStatus: upstream.status,
+      providerCode: summary.code,
+      providerType: summary.type,
+      providerParam: summary.param,
+      providerRequestId: safeProviderField(upstream.headers.get("x-request-id")),
+    });
   }
 
   const headers = new Headers(CORS_HEADERS);

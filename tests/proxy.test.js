@@ -135,7 +135,7 @@ test("upstream failures are translated into short, non-technical messages", asyn
   for (const [status, expected] of [
     [401, /sessão expirou/i],
     [429, /ocupado/i],
-    [502, /não foi possível gerar/i],
+    [502, /HTTP 502/i],
     [503, /indisponível/i],
   ]) {
     await context.test(`HTTP ${status}`, async () => {
@@ -151,7 +151,6 @@ test("upstream failures are translated into short, non-technical messages", asyn
         (error) => {
           assert.match(error.message, expected);
           assert.equal(error.message.includes("provider-internal-secret-detail"), false);
-          assert.equal(/proxy|servidor|provedor/i.test(error.message), false);
           return true;
         },
       );
@@ -227,6 +226,65 @@ test("server-side model diagnostics become safe, useful client messages", async 
       (error) => {
         assert.match(error.message, /autenticação do assistente falhou/i);
         assert.equal(error.message.includes("private auth detail"), false);
+        return true;
+      },
+    );
+  });
+});
+
+test("provider failures include safe HTTP details and request references", async (context) => {
+  await context.test("upstream network failure", async () => {
+    await assert.rejects(
+      streamChat({
+        supabaseClient: {
+          async invokeFunction() {
+            return Response.json({
+              error: {
+                code: "PROVIDER_UNAVAILABLE",
+                message: "private provider detail",
+                requestId: "req-20261206-abc123",
+                failureStage: "upstream_network",
+              },
+            }, { status: 502 });
+          },
+        },
+        messages: [{ role: "user", content: "teste" }],
+      }),
+      (error) => {
+        assert.match(error.message, /conectar ao Groq/i);
+        assert.match(error.message, /HTTP 502/);
+        assert.match(error.message, /req-20261206-abc123/);
+        assert.equal(error.message.includes("private provider detail"), false);
+        return true;
+      },
+    );
+  });
+
+  await context.test("upstream HTTP failure", async () => {
+    await assert.rejects(
+      streamChat({
+        supabaseClient: {
+          async invokeFunction() {
+            return Response.json({
+              error: {
+                code: "PROVIDER_UNAVAILABLE",
+                message: "private provider detail",
+                requestId: "req-20261206-def456",
+                upstreamStatus: 500,
+                providerCode: "server_error",
+                providerRequestId: "groq-request-789",
+              },
+            }, { status: 502 });
+          },
+        },
+        messages: [{ role: "user", content: "teste" }],
+      }),
+      (error) => {
+        assert.match(error.message, /Groq não conseguiu concluir/i);
+        assert.match(error.message, /HTTP 500 \(server_error\)/);
+        assert.match(error.message, /req-20261206-def456/);
+        assert.match(error.message, /groq-request-789/);
+        assert.equal(error.message.includes("private provider detail"), false);
         return true;
       },
     );
