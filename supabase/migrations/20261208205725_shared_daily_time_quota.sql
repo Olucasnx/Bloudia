@@ -99,7 +99,7 @@ BEGIN
 
   INSERT INTO public.bloudia_daily_chat_quota_usage (user_id, usage_day, used_minutes)
   VALUES (p_user_id, v_usage_day, 0)
-  ON CONFLICT (user_id, usage_day) DO NOTHING;
+  ON CONFLICT ON CONSTRAINT bloudia_daily_chat_quota_usage_pkey DO NOTHING;
 
   UPDATE public.bloudia_daily_chat_quota_reservations AS reservation
   SET state = 'released', updated_at = now()
@@ -174,7 +174,7 @@ BEGIN
 
   INSERT INTO public.bloudia_daily_chat_quota_usage (user_id, usage_day, used_minutes)
   VALUES (p_user_id, v_usage_day, 0)
-  ON CONFLICT (user_id, usage_day) DO NOTHING;
+  ON CONFLICT ON CONSTRAINT bloudia_daily_chat_quota_usage_pkey DO NOTHING;
 
   -- Serialize reservations for one user and UTC day before checking their shared balance.
   SELECT usage.used_minutes INTO v_used
