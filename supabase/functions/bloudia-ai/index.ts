@@ -3,6 +3,7 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Max-Age": "86400",
+  "Access-Control-Expose-Headers": "X-Chat-Quota-Model, X-Chat-Quota-Limit, X-Chat-Quota-Used, X-Chat-Quota-Remaining, X-Chat-Quota-Reset, X-Chat-Quota-Day",
 };
 
 const GROQ_CHAT_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
@@ -26,6 +27,15 @@ type NetworkFailureCode =
   | "connection_reset"
   | "request_configuration"
   | "network_error";
+type ChatQuota = {
+  modelId: string;
+  dailyLimit: number;
+  used: number;
+  remaining: number;
+  resetAt: string;
+  usageDay: string;
+};
+type QuotaReservation = { allowed: boolean; quota: ChatQuota };
 
 const GROQ_MODELS: Record<string, GroqModelConfig> = Object.freeze({
   "openai/gpt-oss-120b": {
@@ -100,6 +110,139 @@ function getGroqCredential(): GroqCredential {
     if (credential.apiKey || credential.invalid) return credential;
   }
   return { apiKey: "", invalid: false };
+}
+
+const USER_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+// Supabase's gateway verifies the JWT signature before invoking this function (verify_jwt=true).
+// Read only the verified user subject here; never accept a user ID from the request body.
+function getAuthenticatedUserId(request: Request): string | null {
+  const authorization = request.headers.get("Authorization") ?? "";
+  const token = authorization.match(/^Bearer\s+(.+)$/i)?.[1];
+  const payloadSegment = token?.split(".")[1];
+  if (!payloadSegment) return null;
+  try {
+    const base64 = payloadSegment.replace(/-/g, "+").replace(/_/g, "/");
+    const binary = atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, "="));
+    const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+    const payload = JSON.parse(new TextDecoder().decode(bytes));
+    return typeof payload?.sub === "string" && USER_ID_PATTERN.test(payload.sub) ? payload.sub : null;
+  } catch {
+    return null;
+  }
+}
+
+function quotaRpcUrl(request: Request, functionName: string): string {
+  const baseUrl = (Deno.env.get("SUPABASE_URL") || new URL(request.url).origin).replace(/\/+$/, "");
+  return `${baseUrl}/rest/v1/rpc/${functionName}`;
+}
+
+async function callQuotaRpc(
+  request: Request,
+  functionName: string,
+  payload: Record<string, unknown>,
+  signal: AbortSignal | null = null,
+): Promise<unknown> {
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim();
+  if (!serviceRoleKey) throw new Error("quota_service_configuration_missing");
+
+  let response: Response;
+  try {
+    response = await fetch(quotaRpcUrl(request, functionName), {
+      method: "POST",
+      headers: {
+        apikey: serviceRoleKey,
+        Authorization: `Bearer ${serviceRoleKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+      ...(signal ? { signal } : {}),
+    });
+  } catch {
+    throw new Error("quota_service_request_failed");
+  }
+  if (!response.ok) {
+    try { await response.body?.cancel(); } catch { /* resposta já encerrada */ }
+    throw new Error(`quota_service_http_${response.status}`);
+  }
+  try {
+    return await response.json();
+  } catch {
+    throw new Error("quota_service_invalid_response");
+  }
+}
+
+function quotaRows(value: unknown): unknown[] {
+  if (Array.isArray(value)) return value;
+  return value && typeof value === "object" ? [value] : [];
+}
+
+function parseQuotaRow(value: unknown, fallbackModelId = ""): ChatQuota | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const row = value as Record<string, unknown>;
+  const modelId = typeof row.model_id === "string" ? row.model_id : fallbackModelId;
+  const dailyLimit = Number(row.daily_limit);
+  const used = Number(row.used);
+  const remaining = Number(row.remaining);
+  const resetAt = typeof row.reset_at === "string" ? row.reset_at : "";
+  const usageDay = typeof row.usage_day === "string" ? row.usage_day : "";
+  if (!Object.hasOwn(GROQ_MODELS, modelId)
+    || !Number.isInteger(dailyLimit) || dailyLimit < 1
+    || !Number.isInteger(used) || used < 0 || used > dailyLimit
+    || !Number.isInteger(remaining) || remaining < 0 || remaining > dailyLimit
+    || used + remaining !== dailyLimit
+    || !Number.isFinite(Date.parse(resetAt))
+    || !/^\d{4}-\d{2}-\d{2}$/.test(usageDay)) return null;
+  return { modelId, dailyLimit, used, remaining, resetAt, usageDay };
+}
+
+async function getChatQuotaStatuses(request: Request, userId: string): Promise<ChatQuota[]> {
+  const result = await callQuotaRpc(request, "bloudia_get_chat_quota_status", { p_user_id: userId }, request.signal);
+  return quotaRows(result).map((row) => parseQuotaRow(row)).filter((quota): quota is ChatQuota => quota !== null);
+}
+
+async function reserveChatQuota(request: Request, userId: string, modelId: string, requestId: string): Promise<QuotaReservation> {
+  const result = await callQuotaRpc(request, "bloudia_reserve_chat_quota", {
+    p_user_id: userId,
+    p_model_id: modelId,
+    p_request_id: requestId,
+  }, request.signal);
+  const row = quotaRows(result)[0] as Record<string, unknown> | undefined;
+  const quota = parseQuotaRow(row, modelId);
+  if (!quota || typeof row?.allowed !== "boolean") throw new Error("quota_service_invalid_reservation");
+  return { allowed: row.allowed, quota };
+}
+
+async function completeChatQuota(request: Request, userId: string, requestId: string): Promise<void> {
+  await callQuotaRpc(request, "bloudia_complete_chat_quota", {
+    p_user_id: userId,
+    p_request_id: requestId,
+  });
+}
+
+async function releaseChatQuota(request: Request, userId: string, modelId: string, requestId: string): Promise<ChatQuota | null> {
+  try {
+    const result = await callQuotaRpc(request, "bloudia_release_chat_quota", {
+      p_user_id: userId,
+      p_model_id: modelId,
+      p_request_id: requestId,
+    });
+    return parseQuotaRow(quotaRows(result)[0], modelId);
+  } catch (error) {
+    console.error("[bloudia-ai] Chat quota release failed", {
+      requestId,
+      cause: error instanceof Error ? error.message : "UnknownError",
+    });
+    return null;
+  }
+}
+
+function logQuotaFailure(operation: string, requestId: string, error: unknown): void {
+  const message = error instanceof Error ? error.message : "UnknownError";
+  const safeCause = /^quota_service_(configuration_missing|request_failed|invalid_response|invalid_reservation|http_\d{3})$/.test(message)
+    ? message
+    : "quota_service_error";
+  console.error("[bloudia-ai] Chat quota service failed", { operation, requestId, cause: safeCause });
 }
 
 function clampNumber(value: unknown, minimum: number, maximum: number, fallback: number): number {
@@ -266,6 +409,26 @@ async function getModelStatus(apiKey: string, request: Request, requestId: strin
   return { configured: modelIds.length > 0, modelIds };
 }
 
+function quotaDiagnostics(quota: ChatQuota): Record<string, string | number> {
+  return {
+    modelId: quota.modelId,
+    dailyLimit: quota.dailyLimit,
+    used: quota.used,
+    remaining: quota.remaining,
+    resetAt: quota.resetAt,
+    usageDay: quota.usageDay,
+  };
+}
+
+function setQuotaHeaders(headers: Headers, quota: ChatQuota): void {
+  headers.set("X-Chat-Quota-Model", quota.modelId);
+  headers.set("X-Chat-Quota-Limit", String(quota.dailyLimit));
+  headers.set("X-Chat-Quota-Used", String(quota.used));
+  headers.set("X-Chat-Quota-Remaining", String(quota.remaining));
+  headers.set("X-Chat-Quota-Reset", quota.resetAt);
+  headers.set("X-Chat-Quota-Day", quota.usageDay);
+}
+
 function translateGroqFailure(status: number, summary: GroqErrorSummary): { status: number; code: string; message: string } {
   if (status === 429) {
     return { status: 429, code: "RATE_LIMITED", message: "O assistente está ocupado. Aguarde um pouco e tente novamente." };
@@ -291,6 +454,9 @@ Deno.serve(async (request: Request): Promise<Response> => {
   }
 
   const requestId = makeRequestId();
+  const userId = getAuthenticatedUserId(request);
+  if (!userId) return errorResponse("AUTH_REQUIRED", "Entre ou crie uma conta para conversar.", 401, requestId);
+
   const contentLength = Number(request.headers.get("content-length") ?? 0);
   if (contentLength > MAX_REQUEST_BYTES) {
     return errorResponse("REQUEST_TOO_LARGE", "A mensagem é muito grande.", 413, requestId);
@@ -321,7 +487,14 @@ Deno.serve(async (request: Request): Promise<Response> => {
     if (credential.invalid) {
       console.error("[bloudia-ai] Groq credential has invalid header characters", { operation: "models", requestId });
     }
-    return jsonResponse(await getModelStatus(apiKey, request, requestId));
+    const [status, quotas] = await Promise.all([
+      getModelStatus(apiKey, request, requestId),
+      getChatQuotaStatuses(request, userId).catch((error) => {
+        logQuotaFailure("status", requestId, error);
+        return [] as ChatQuota[];
+      }),
+    ]);
+    return jsonResponse({ ...status, quotas });
   }
   if (input.action !== "chat") {
     return errorResponse("UNKNOWN_ACTION", "A solicitação não foi reconhecida.", 400, requestId);
@@ -339,6 +512,29 @@ Deno.serve(async (request: Request): Promise<Response> => {
     return errorResponse("ASSISTANT_CONFIGURATION_ERROR", "A credencial do assistente contém caracteres inválidos no servidor.", 503, requestId, { failureStage: "configuration" });
   }
   if (!apiKey) return errorResponse("ASSISTANT_UNAVAILABLE", "O assistente está indisponível agora.", 503, requestId, { failureStage: "configuration" });
+
+  let reservation: QuotaReservation;
+  try {
+    reservation = await reserveChatQuota(request, userId, requestedModelId, requestId);
+  } catch (error) {
+    // A timed-out RPC may have committed before its response was lost. Releasing by
+    // the same request ID is idempotent and prevents that ambiguous reservation charging the user.
+    const releasedQuota = await releaseChatQuota(request, userId, requestedModelId, requestId);
+    logQuotaFailure("reserve", requestId, error);
+    return errorResponse("QUOTA_SERVICE_UNAVAILABLE", "Não foi possível verificar seu limite diário. Tente novamente.", 503, requestId, {
+      failureStage: "quota",
+      ...(releasedQuota ? quotaDiagnostics(releasedQuota) : {}),
+    });
+  }
+  if (!reservation.allowed) {
+    return errorResponse(
+      "MODEL_QUOTA_EXCEEDED",
+      `Você atingiu o limite diário de ${reservation.quota.dailyLimit} mensagens deste modelo. Escolha outro modelo ou tente após a renovação.`,
+      429,
+      requestId,
+      quotaDiagnostics(reservation.quota),
+    );
+  }
 
   const systemPrompt = typeof input.systemPrompt === "string" ? input.systemPrompt.slice(0, 10000).trim() : "";
   const temperature = clampNumber(input.temperature, 0, 2, 0.7);
@@ -367,6 +563,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
       signal: request.signal,
     });
   } catch (error) {
+    const releasedQuota = await releaseChatQuota(request, userId, requestedModelId, requestId);
     if (request.signal.aborted || (error as Error)?.name === "AbortError") throw error;
     const networkCode = classifyNetworkFailure(error);
     console.error("[bloudia-ai] Groq request failed", {
@@ -379,6 +576,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     return errorResponse("PROVIDER_UNAVAILABLE", "Não foi possível gerar uma resposta agora.", 502, requestId, {
       failureStage: "upstream_network",
       networkCode,
+      ...quotaDiagnostics(releasedQuota ?? reservation.quota),
     });
   }
 
@@ -386,18 +584,26 @@ Deno.serve(async (request: Request): Promise<Response> => {
     const summary = await readGroqError(upstream);
     logGroqFailure("chat", requestId, upstream, summary, requestedModelId);
     const failure = translateGroqFailure(upstream.status, summary);
+    const releasedQuota = await releaseChatQuota(request, userId, requestedModelId, requestId);
     return errorResponse(failure.code, failure.message, failure.status, requestId, {
       upstreamStatus: upstream.status,
       providerCode: summary.code,
       providerType: summary.type,
       providerParam: summary.param,
       providerRequestId: safeProviderField(upstream.headers.get("x-request-id")),
+      ...quotaDiagnostics(releasedQuota ?? reservation.quota),
     });
   }
 
+  try {
+    await completeChatQuota(request, userId, requestId);
+  } catch (error) {
+    logQuotaFailure("complete", requestId, error);
+  }
   const headers = new Headers(CORS_HEADERS);
   headers.set("Cache-Control", "no-store");
   headers.set("Content-Type", upstream.headers.get("content-type") ?? "text/event-stream; charset=utf-8");
   headers.set("X-Request-Id", requestId);
+  setQuotaHeaders(headers, reservation.quota);
   return new Response(upstream.body, { status: upstream.status, headers });
 });

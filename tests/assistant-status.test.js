@@ -21,11 +21,13 @@ test("failed model preflight falls back to the allowlist without blocking authen
     configured: false,
     checked: true,
     modelIds: null,
+    quotas: [],
   });
   assert.deepEqual(normalizeAssistantStatus(true, { configured: false, modelIds: [] }), {
     configured: false,
     checked: true,
     modelIds: null,
+    quotas: [],
   });
   assert.deepEqual(normalizeAssistantStatus(true, {
     configured: true,
@@ -34,6 +36,7 @@ test("failed model preflight falls back to the allowlist without blocking authen
     configured: true,
     checked: true,
     modelIds: ["openai/gpt-oss-20b"],
+    quotas: [],
   });
   assert.deepEqual(normalizeAssistantStatus(true, {
     configured: true,
@@ -42,6 +45,7 @@ test("failed model preflight falls back to the allowlist without blocking authen
     configured: false,
     checked: true,
     modelIds: null,
+    quotas: [],
   });
 
   const session = { user: { id: "signed-in" } };
@@ -60,6 +64,30 @@ test("failed model preflight falls back to the allowlist without blocking authen
   }), false);
   assert.equal(shouldDisableModelPicker({ canAttemptChat: false, availableModelCount: 3 }), true);
   assert.equal(shouldDisableModelPicker({ canAttemptChat: true, isGenerating: true, availableModelCount: 3 }), true);
+});
+
+test("assistant status exposes only validated per-model quota snapshots", () => {
+  const validQuota = {
+    modelId: "openai/gpt-oss-120b",
+    dailyLimit: 5,
+    used: 2,
+    remaining: 3,
+    resetAt: "2026-12-07T00:00:00.000Z",
+    usageDay: "2026-12-06",
+  };
+  const status = normalizeAssistantStatus(true, {
+    configured: true,
+    modelIds: ["openai/gpt-oss-120b"],
+    quotas: [
+      validQuota,
+      { ...validQuota, modelId: "unapproved/model" },
+      { ...validQuota, used: 6, remaining: 0 },
+      { ...validQuota, resetAt: "invalid" },
+      validQuota,
+    ],
+  });
+  assert.deepEqual(status.quotas, [validQuota]);
+  assert.equal(normalizeAssistantStatus(false, null).quotas.length, 0);
 });
 
 test("legacy browser-side configuration is removed during app startup", () => {

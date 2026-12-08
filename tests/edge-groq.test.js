@@ -3,7 +3,13 @@ import test from "node:test";
 
 let handler;
 const serverKey = "test-groq-key-server-only";
-const secrets = new Map([["GROQ_API_KEY_1", serverKey]]);
+const serviceRoleKey = "test-service-role-server-only";
+const testUserId = "6f9619ff-8b86-4d11-b42d-00c04fc964ff";
+const secrets = new Map([
+  ["GROQ_API_KEY_1", serverKey],
+  ["SUPABASE_URL", "https://supabase.test"],
+  ["SUPABASE_SERVICE_ROLE_KEY", serviceRoleKey],
+]);
 const originalFetch = globalThis.fetch;
 
 globalThis.Deno = {
@@ -13,8 +19,58 @@ globalThis.Deno = {
 await import("../supabase/functions/bloudia-ai/index.ts");
 assert.equal(typeof handler, "function", "the chat handler should be registered");
 
-function makeAuthorizedRequest(body = { action: "chat", messages: [{ role: "user", content: "hello" }] }) {
+const quotaLimits = {
+  "openai/gpt-oss-120b": 5,
+  "openai/gpt-oss-20b": 20,
+  "qwen/qwen3.8-27b": 10,
+};
+const quotaResetAt = "2026-12-07T00:00:00.000Z";
+const quotaUsageDay = "2026-12-06";
+
+function makeQuotaRow(modelId, used = 0) {
+  const dailyLimit = quotaLimits[modelId];
+  return {
+    model_id: modelId,
+    daily_limit: dailyLimit,
+    used,
+    remaining: Math.max(dailyLimit - used, 0),
+    reset_at: quotaResetAt,
+    usage_day: quotaUsageDay,
+  };
+}
+
+function makeQuotaStatus(modelId, used = 0) {
+  const row = makeQuotaRow(modelId, used);
+  return {
+    modelId: row.model_id,
+    dailyLimit: row.daily_limit,
+    used: row.used,
+    remaining: row.remaining,
+    resetAt: row.reset_at,
+    usageDay: row.usage_day,
+  };
+}
+
+function defaultQuotaRpc(functionName, payload, init) {
+  assert.equal(new Headers(init.headers).get("authorization"), `Bearer ${serviceRoleKey}`);
+  assert.equal(new Headers(init.headers).get("apikey"), serviceRoleKey);
+  if (functionName === "bloudia_get_chat_quota_status") {
+    return Response.json(Object.keys(quotaLimits).map((modelId) => makeQuotaRow(modelId)));
+  }
+  if (functionName === "bloudia_reserve_chat_quota") {
+    const modelId = payload.p_model_id;
+    return Response.json([{ allowed: true, ...makeQuotaRow(modelId, 1) }]);
+  }
+  if (functionName === "bloudia_release_chat_quota") {
+    return Response.json([makeQuotaRow(payload.p_model_id)]);
+  }
+  if (functionName === "bloudia_complete_chat_quota") return Response.json(true);
+  return Response.json({ message: "unknown quota RPC" }, { status: 404 });
+}
+
+function makeAuthorizedRequest(body = { action: "chat", messages: [{ role: "user", content: "hello" }] }, userId = testUserId) {
   const payload = Buffer.from(JSON.stringify({
+    sub: userId,
     email: "anyone@example.test",
     exp: Math.floor(Date.now() / 1000) + 3600,
   })).toString("base64url");
@@ -30,16 +86,23 @@ function makeAuthorizedRequest(body = { action: "chat", messages: [{ role: "user
   });
 }
 
-function makeRequest(extra = {}) {
+function makeRequest(extra = {}, userId = testUserId) {
   return makeAuthorizedRequest({
     action: "chat",
     messages: [{ role: "user", content: "hello" }],
     ...extra,
-  });
+  }, userId);
 }
 
-async function invokeWithFetch(mockFetch, request = makeRequest()) {
-  globalThis.fetch = mockFetch;
+async function invokeWithFetch(mockFetch, request = makeRequest(), quotaRpc = defaultQuotaRpc) {
+  globalThis.fetch = async (url, init) => {
+    const functionName = String(url).match(/\/rest\/v1\/rpc\/([^/?]+)$/)?.[1];
+    if (functionName) {
+      const payload = init?.body ? JSON.parse(init.body) : {};
+      return quotaRpc(functionName, payload, init);
+    }
+    return mockFetch(url, init);
+  };
   try {
     return await handler(request);
   } finally {
@@ -70,6 +133,7 @@ test("status validates the server credential and returns only allowlisted active
   assert.deepEqual(status, {
     configured: true,
     modelIds: ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"],
+    quotas: Object.keys(quotaLimits).map((modelId) => makeQuotaStatus(modelId)),
   });
   assert.equal(JSON.stringify(status).includes(serverKey), false);
 });
@@ -78,7 +142,11 @@ test("status marks an invalid Groq credential unavailable without exposing its r
   const response = await invokeWithFetch(async () => Response.json({
     error: { code: "invalid_api_key", message: `private ${serverKey}` },
   }, { status: 401 }), makeAuthorizedRequest({ action: "status" }));
-  assert.deepEqual(await response.json(), { configured: false, modelIds: [] });
+  assert.deepEqual(await response.json(), {
+    configured: false,
+    modelIds: [],
+    quotas: Object.keys(quotaLimits).map((modelId) => makeQuotaStatus(modelId)),
+  });
 });
 
 test("server credential whitespace is removed before building the Authorization header", async () => {
@@ -119,24 +187,50 @@ test("credential characters that cannot appear in an HTTP header fail closed bef
   }
 });
 
+test("quota status failure does not block the model preflight", async () => {
+  const response = await invokeWithFetch(async () => Response.json({
+    data: [{ id: "openai/gpt-oss-120b" }, { id: "openai/gpt-oss-20b" }],
+  }), makeAuthorizedRequest({ action: "status" }), async (functionName) => {
+    assert.equal(functionName, "bloudia_get_chat_quota_status");
+    return Response.json({ message: "private database detail" }, { status: 503 });
+  });
+  assert.deepEqual(await response.json(), {
+    configured: true,
+    modelIds: ["openai/gpt-oss-120b", "openai/gpt-oss-20b"],
+    quotas: [],
+  });
+});
+
 test("status fails closed when model availability cannot be verified", async (context) => {
   await context.test("network error", async () => {
     const response = await invokeWithFetch(async () => {
       throw new TypeError("private network detail");
     }, makeAuthorizedRequest({ action: "status" }));
-    assert.deepEqual(await response.json(), { configured: false, modelIds: [] });
+    assert.deepEqual(await response.json(), {
+      configured: false,
+      modelIds: [],
+      quotas: Object.keys(quotaLimits).map((modelId) => makeQuotaStatus(modelId)),
+    });
   });
 
   await context.test("upstream server error", async () => {
     const response = await invokeWithFetch(async () => Response.json({
       error: { message: `private ${serverKey}` },
     }, { status: 503 }), makeAuthorizedRequest({ action: "status" }));
-    assert.deepEqual(await response.json(), { configured: false, modelIds: [] });
+    assert.deepEqual(await response.json(), {
+      configured: false,
+      modelIds: [],
+      quotas: Object.keys(quotaLimits).map((modelId) => makeQuotaStatus(modelId)),
+    });
   });
 
   await context.test("malformed successful response", async () => {
     const response = await invokeWithFetch(async () => new Response("not json", { status: 200 }), makeAuthorizedRequest({ action: "status" }));
-    assert.deepEqual(await response.json(), { configured: false, modelIds: [] });
+    assert.deepEqual(await response.json(), {
+      configured: false,
+      modelIds: [],
+      quotas: Object.keys(quotaLimits).map((modelId) => makeQuotaStatus(modelId)),
+    });
   });
 });
 
@@ -149,6 +243,18 @@ test("CORS preflight is handled before the user authorization check", async () =
   assert.equal(response.headers.get("access-control-allow-origin"), "*");
   assert.match(response.headers.get("access-control-allow-headers"), /authorization/i);
   assert.match(response.headers.get("access-control-allow-headers"), /apikey/i);
+});
+
+test("a bearer token without an authenticated user ID is rejected before quota or provider calls", async () => {
+  let upstreamCalls = 0;
+  const request = makeAuthorizedRequest({ action: "chat", messages: [{ role: "user", content: "hello" }] }, null);
+  const response = await invokeWithFetch(async () => {
+    upstreamCalls += 1;
+    return Response.json({});
+  }, request);
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).error.code, "AUTH_REQUIRED");
+  assert.equal(upstreamCalls, 0);
 });
 
 test("status and chat both require an authenticated request", async () => {
@@ -209,6 +315,106 @@ test("chat uses the selected allowlisted Groq model and ignores client route fie
   assert.match(await response.text(), /fixed route/);
 });
 
+test("chat reserves a quota for the authenticated user and completes it after a successful provider response", async () => {
+  const calls = [];
+  const response = await invokeWithFetch(async (_url, init) => {
+    assert.equal(JSON.parse(init.body).model, "openai/gpt-oss-20b");
+    return new Response("data: [DONE]\\n\\n", { status: 200, headers: { "content-type": "text/event-stream" } });
+  }, makeRequest({ modelId: "openai/gpt-oss-20b" }), async (functionName, payload, init) => {
+    calls.push({ functionName, payload });
+    assert.equal(new Headers(init.headers).get("authorization"), `Bearer ${serviceRoleKey}`);
+    if (functionName === "bloudia_reserve_chat_quota") {
+      assert.equal(payload.p_user_id, testUserId);
+      assert.equal(payload.p_model_id, "openai/gpt-oss-20b");
+      assert.match(payload.p_request_id, /^[a-f0-9-]{36}$/i);
+      return Response.json([{ allowed: true, ...makeQuotaRow(payload.p_model_id, 1) }]);
+    }
+    if (functionName === "bloudia_complete_chat_quota") {
+      assert.equal(payload.p_user_id, testUserId);
+      assert.equal(payload.p_request_id, calls[0].payload.p_request_id);
+      return Response.json(true);
+    }
+    return Response.json({ message: "unexpected quota RPC" }, { status: 404 });
+  });
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(calls.map(({ functionName }) => functionName), [
+    "bloudia_reserve_chat_quota",
+    "bloudia_complete_chat_quota",
+  ]);
+  assert.equal(response.headers.get("x-chat-quota-model"), "openai/gpt-oss-20b");
+  assert.equal(response.headers.get("x-chat-quota-limit"), "20");
+  assert.equal(response.headers.get("x-chat-quota-used"), "1");
+  assert.equal(response.headers.get("x-chat-quota-remaining"), "19");
+  assert.equal(response.headers.get("x-chat-quota-reset"), quotaResetAt);
+  assert.equal(response.headers.get("x-chat-quota-day"), quotaUsageDay);
+  assert.match(response.headers.get("access-control-expose-headers"), /x-chat-quota-day/i);
+});
+
+test("exhausted per-model quota rejects before Groq and reports that model's daily limit", async () => {
+  let upstreamCalls = 0;
+  const response = await invokeWithFetch(async () => {
+    upstreamCalls += 1;
+    return Response.json({});
+  }, makeRequest({ modelId: "openai/gpt-oss-120b" }), async (functionName, payload) => {
+    assert.equal(functionName, "bloudia_reserve_chat_quota");
+    assert.equal(payload.p_user_id, testUserId);
+    assert.equal(payload.p_model_id, "openai/gpt-oss-120b");
+    return Response.json([{ allowed: false, ...makeQuotaRow(payload.p_model_id, 5) }]);
+  });
+  const payload = await response.json();
+  assert.equal(response.status, 429);
+  assert.equal(payload.error.code, "MODEL_QUOTA_EXCEEDED");
+  assert.equal(payload.error.modelId, "openai/gpt-oss-120b");
+  assert.equal(payload.error.dailyLimit, 5);
+  assert.equal(payload.error.used, 5);
+  assert.equal(payload.error.remaining, 0);
+  assert.equal(upstreamCalls, 0);
+});
+
+test("quota verification failure fails closed without calling Groq", async () => {
+  let upstreamCalls = 0;
+  const response = await invokeWithFetch(async () => {
+    upstreamCalls += 1;
+    return Response.json({});
+  }, makeRequest(), async () => Response.json({ message: "private database detail" }, { status: 503 }));
+  const payload = await response.json();
+  assert.equal(response.status, 503);
+  assert.equal(payload.error.code, "QUOTA_SERVICE_UNAVAILABLE");
+  assert.equal(payload.error.failureStage, "quota");
+  assert.equal(JSON.stringify(payload).includes("private database detail"), false);
+  assert.equal(upstreamCalls, 0);
+});
+
+test("an ambiguous reservation failure attempts an idempotent release by request ID", async () => {
+  const calls = [];
+  let upstreamCalls = 0;
+  const response = await invokeWithFetch(async () => {
+    upstreamCalls += 1;
+    return Response.json({});
+  }, makeRequest(), async (functionName, payload) => {
+    calls.push({ functionName, payload });
+    if (functionName === "bloudia_reserve_chat_quota") {
+      return Response.json({ message: "RPC response lost after commit" }, { status: 503 });
+    }
+    if (functionName === "bloudia_release_chat_quota") {
+      assert.equal(payload.p_user_id, testUserId);
+      assert.equal(payload.p_request_id, calls[0].payload.p_request_id);
+      return Response.json([makeQuotaRow(payload.p_model_id)]);
+    }
+    return Response.json({ message: "unexpected quota RPC" }, { status: 404 });
+  });
+  const payload = await response.json();
+  assert.equal(response.status, 503);
+  assert.equal(payload.error.code, "QUOTA_SERVICE_UNAVAILABLE");
+  assert.equal(payload.error.remaining, 5);
+  assert.deepEqual(calls.map(({ functionName }) => functionName), [
+    "bloudia_reserve_chat_quota",
+    "bloudia_release_chat_quota",
+  ]);
+  assert.equal(upstreamCalls, 0);
+});
+
 test("legacy clients default to GPT-OSS 120B using a low-reasoning response budget", async () => {
   let upstreamBody;
   const response = await invokeWithFetch(async (_url, init) => {
@@ -243,6 +449,28 @@ test("unapproved model IDs are rejected without making an upstream request", asy
   assert.equal(response.status, 400);
   assert.deepEqual((await response.json()).error.code, "MODEL_NOT_ALLOWED");
   assert.equal(upstreamCalls, 0);
+});
+
+test("provider failures release the reservation so unsuccessful sends do not consume quota", async () => {
+  const calls = [];
+  const response = await invokeWithFetch(async () => Response.json({ error: { message: "private provider detail" } }, { status: 500 }), makeRequest(), async (functionName, payload) => {
+    calls.push({ functionName, payload });
+    if (functionName === "bloudia_reserve_chat_quota") {
+      return Response.json([{ allowed: true, ...makeQuotaRow(payload.p_model_id, 1) }]);
+    }
+    if (functionName === "bloudia_release_chat_quota") {
+      assert.equal(payload.p_user_id, testUserId);
+      assert.equal(payload.p_request_id, calls[0].payload.p_request_id);
+      return Response.json([makeQuotaRow(payload.p_model_id, 0)]);
+    }
+    return Response.json({ message: "unexpected quota RPC" }, { status: 404 });
+  });
+  assert.equal(response.status, 502);
+  assert.deepEqual(calls.map(({ functionName }) => functionName), [
+    "bloudia_reserve_chat_quota",
+    "bloudia_release_chat_quota",
+  ]);
+  assert.equal((await response.json()).error.remaining, 5);
 });
 
 test("a rate limit returns one friendly error without retrying another configured key", async () => {
@@ -341,7 +569,7 @@ test("missing credentials and invalid messages fail closed", async () => {
       if (name.startsWith("GROQ_API_KEY")) secrets.delete(name);
     }
     const status = await handler(makeAuthorizedRequest({ action: "status" }));
-    assert.deepEqual(await status.json(), { configured: false, modelIds: [] });
+    assert.deepEqual(await status.json(), { configured: false, modelIds: [], quotas: [] });
     const unavailable = await invokeWithFetch(async () => {
       throw new Error("The configured key must not be used");
     });

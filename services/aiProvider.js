@@ -1,4 +1,5 @@
 import { DEFAULT_MODEL_ID, normalizeModelId } from "./groqModels.js";
+import { normalizeChatQuota } from "./assistantStatus.js";
 
 function createAbortError() {
   if (typeof DOMException !== "undefined") return new DOMException("A geração foi interrompida.", "AbortError");
@@ -72,6 +73,13 @@ function safeNetworkCode(value) {
   return typeof value === "string" && Object.hasOwn(NETWORK_FAILURE_MESSAGES, value) ? value : "";
 }
 
+function quotaRenewalText(quota) {
+  if (!quota) return "";
+  const date = new Date(quota.resetAt);
+  if (!Number.isFinite(date.getTime())) return "";
+  return new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" }).format(date);
+}
+
 function errorReference(details) {
   const references = [];
   if (details.requestId) references.push(`referência ${details.requestId}`);
@@ -99,6 +107,14 @@ function responseError(status, details = {}) {
   if (status === 401 || code === "AUTH_REQUIRED") return new Error(`Sua sessão expirou. Entre novamente no Bloudia.${reference}`);
   if (status === 403) return new Error(`Não foi possível autorizar esta solicitação. Entre novamente e tente outra vez.${reference}`);
   if (status === 413) return new Error(`A mensagem é muito grande. Tente enviar menos conteúdo.${reference}`);
+  if (code === "MODEL_QUOTA_EXCEEDED") {
+    const quota = details.quota;
+    const dailyLimit = Number.isInteger(quota?.dailyLimit) ? ` (${quota.dailyLimit} mensagens por dia)` : "";
+    const resetTime = quotaRenewalText(quota);
+    const reset = resetTime ? ` O limite renova às ${resetTime} no seu horário local.` : " Tente novamente após a renovação diária.";
+    return new Error(`Você atingiu o limite diário deste modelo${dailyLimit}.${reset} Você pode escolher outro modelo.${reference}`);
+  }
+  if (code === "QUOTA_SERVICE_UNAVAILABLE") return new Error(`Não foi possível verificar seu limite diário. Tente novamente em instantes.${reference}`);
   if (status === 429 || code === "RATE_LIMITED") return new Error(`O assistente está ocupado. Aguarde um pouco e tente novamente.${diagnostic}${reference}`);
   if (code === "MODEL_UNAVAILABLE" || code === "MODEL_NOT_ALLOWED") return new Error(`Este modelo não está disponível agora. Escolha outro modelo e tente novamente.${diagnostic}${reference}`);
   if (code === "MODEL_REQUEST_REJECTED") return new Error(`Este modelo não conseguiu processar a solicitação. Tente outro modelo.${diagnostic}${reference}`);
@@ -130,10 +146,22 @@ async function getResponseErrorDetails(response) {
       providerRequestId: safeDiagnostic(error.providerRequestId),
       failureStage: safeDiagnostic(error.failureStage),
       networkCode: safeNetworkCode(error.networkCode),
+      quota: normalizeChatQuota(error),
     };
   } catch {
     return {};
   }
+}
+
+function quotaFromResponseHeaders(headers) {
+  return normalizeChatQuota({
+    modelId: headers.get("X-Chat-Quota-Model"),
+    dailyLimit: Number(headers.get("X-Chat-Quota-Limit")),
+    used: Number(headers.get("X-Chat-Quota-Used")),
+    remaining: Number(headers.get("X-Chat-Quota-Remaining")),
+    resetAt: headers.get("X-Chat-Quota-Reset"),
+    usageDay: headers.get("X-Chat-Quota-Day"),
+  });
 }
 
 function extractContent(value) {
@@ -249,6 +277,7 @@ export async function streamChat({
   temperature = 0.7,
   signal,
   onDelta = () => {},
+  onQuota = () => {},
 }) {
   assertNotAborted(signal);
   const normalized = normalizedMessages(messages);
@@ -264,7 +293,13 @@ export async function streamChat({
     temperature: Number.isFinite(parsedTemperature) ? Math.min(2, Math.max(0, parsedTemperature)) : 0.7,
   }, signal);
 
-  if (!response.ok) throw responseError(response.status, await getResponseErrorDetails(response));
+  const headerQuota = quotaFromResponseHeaders(response.headers);
+  if (headerQuota) onQuota(headerQuota);
+  if (!response.ok) {
+    const details = await getResponseErrorDetails(response);
+    if (details.quota) onQuota(details.quota);
+    throw responseError(response.status, details);
+  }
   const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
   if (contentType.includes("text/event-stream")) return readEventStream(response, onDelta, signal);
   return readJsonResponse(response, onDelta, signal);

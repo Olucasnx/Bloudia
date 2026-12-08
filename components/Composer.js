@@ -1,5 +1,5 @@
 import { DEFAULT_MODEL_ID, LOCAL_MODELS, getModel, getProvider, getSelectableModels, groupModelsByProvider, normalizeModelId } from "../services/groqModels.js";
-import { shouldDisableModelPicker } from "../services/assistantStatus.js";
+import { normalizeChatQuota, shouldDisableModelPicker } from "../services/assistantStatus.js";
 import { escapeHtml, icon, makeId } from "../utils/dom.js";
 
 const MAX_FILE_BYTES = 80 * 1024;
@@ -8,6 +8,12 @@ const TEXT_FILE_EXTENSIONS = new Set(["txt", "md", "markdown", "csv", "json", "l
 function isTextFile(file) {
   const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
   return file.type.startsWith("text/") || file.type === "application/json" || file.type === "application/xml" || TEXT_FILE_EXTENSIONS.has(extension);
+}
+
+function formatQuotaResetTime(value) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "";
+  return new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" }).format(date);
 }
 
 export class Composer {
@@ -22,6 +28,7 @@ export class Composer {
     this.statusReady = false;
     this.assistantConfigured = false;
     this.availableModels = [...LOCAL_MODELS];
+    this.dailyQuotas = new Map();
     this.selectedModelId = normalizeModelId(selectedModelId);
 
     this.root.innerHTML = `
@@ -141,6 +148,12 @@ export class Composer {
     return this.selectedModelId;
   }
 
+  setDailyQuotas(quotas) {
+    const validQuotas = Array.isArray(quotas) ? quotas.map(normalizeChatQuota).filter(Boolean) : [];
+    this.dailyQuotas = new Map(validQuotas.map((quota) => [quota.modelId, quota]));
+    this.renderModelOptions();
+  }
+
   setSelectedModelId(modelId) {
     const normalizedModelId = normalizeModelId(modelId);
     const availableModel = this.availableModels.find(({ id }) => id === normalizedModelId)
@@ -187,15 +200,23 @@ export class Composer {
           <span>${escapeHtml(provider.label)}</span>
         </h3>
         <div class="model-picker-provider-options">
-          ${provider.models.map((model) => `
-            <button class="model-picker-option${model.id === this.selectedModelId ? " is-selected" : ""}" type="button" data-action="select-model" data-model-id="${escapeHtml(model.id)}" aria-pressed="${model.id === this.selectedModelId}">
-              <span class="model-picker-option-copy">
-                <span class="model-picker-option-title">${escapeHtml(model.label)}${model.preview ? '<span class="model-picker-badge">Prévia</span>' : ""}</span>
-                <span class="model-picker-option-description">${escapeHtml(model.description)}</span>
-              </span>
-              <span class="model-picker-option-check">${icon("check", 16)}</span>
-            </button>
-          `).join("")}
+          ${provider.models.map((model) => {
+            const quota = this.dailyQuotas.get(model.id);
+            const resetTime = quota ? formatQuotaResetTime(quota.resetAt) : "";
+            const quotaMessage = quota
+              ? `${quota.remaining} de ${quota.dailyLimit} mensagens restantes${resetTime ? ` · renova às ${resetTime}` : ""}`
+              : "";
+            return `
+              <button class="model-picker-option${model.id === this.selectedModelId ? " is-selected" : ""}" type="button" data-action="select-model" data-model-id="${escapeHtml(model.id)}" aria-pressed="${model.id === this.selectedModelId}">
+                <span class="model-picker-option-copy">
+                  <span class="model-picker-option-title">${escapeHtml(model.label)}${model.preview ? '<span class="model-picker-badge">Prévia</span>' : ""}</span>
+                  <span class="model-picker-option-description">${escapeHtml(model.description)}</span>
+                  ${quota ? `<span class="model-picker-option-quota${quota.remaining === 0 ? " is-exhausted" : ""}">${escapeHtml(quotaMessage)}</span>` : ""}
+                </span>
+                <span class="model-picker-option-check">${icon("check", 16)}</span>
+              </button>
+            `;
+          }).join("")}
         </div>
       </section>
     `).join("");

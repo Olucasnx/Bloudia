@@ -96,6 +96,82 @@ test("streaming updates parse completion events and ignore upstream error detail
   assert.equal(streamedText, result);
 });
 
+test("successful chat responses expose the selected model's updated quota to the client", async () => {
+  let quotaSnapshot;
+  const response = await streamChat({
+    supabaseClient: {
+      async invokeFunction() {
+        return new Response("data: [DONE]\\n\\n", {
+          status: 200,
+          headers: {
+            "content-type": "text/event-stream",
+            "x-chat-quota-model": "openai/gpt-oss-20b",
+            "x-chat-quota-limit": "20",
+            "x-chat-quota-used": "1",
+            "x-chat-quota-remaining": "19",
+            "x-chat-quota-reset": "2026-12-07T00:00:00.000Z",
+            "x-chat-quota-day": "2026-12-06",
+          },
+        });
+      },
+    },
+    modelId: "openai/gpt-oss-20b",
+    messages: [{ role: "user", content: "teste" }],
+    onQuota: (quota) => { quotaSnapshot = quota; },
+  });
+  assert.equal(response, "");
+  assert.deepEqual(quotaSnapshot, {
+    modelId: "openai/gpt-oss-20b",
+    dailyLimit: 20,
+    used: 1,
+    remaining: 19,
+    resetAt: "2026-12-07T00:00:00.000Z",
+    usageDay: "2026-12-06",
+  });
+});
+
+test("model quota exhaustion is distinct from provider rate limiting and updates the quota view", async () => {
+  let quotaSnapshot;
+  await assert.rejects(
+    streamChat({
+      supabaseClient: {
+        async invokeFunction() {
+          return Response.json({
+            error: {
+              code: "MODEL_QUOTA_EXCEEDED",
+              message: "private quota detail",
+              modelId: "openai/gpt-oss-120b",
+              dailyLimit: 5,
+              used: 5,
+              remaining: 0,
+              resetAt: "2026-12-07T00:00:00.000Z",
+              usageDay: "2026-12-06",
+            },
+          }, { status: 429 });
+        },
+      },
+      modelId: "openai/gpt-oss-120b",
+      messages: [{ role: "user", content: "teste" }],
+      onQuota: (quota) => { quotaSnapshot = quota; },
+    }),
+    (error) => {
+      assert.match(error.message, /limite diário/i);
+      assert.match(error.message, /5 mensagens por dia/i);
+      assert.match(error.message, /outro modelo/i);
+      assert.equal(error.message.includes("private quota detail"), false);
+      return true;
+    },
+  );
+  assert.deepEqual(quotaSnapshot, {
+    modelId: "openai/gpt-oss-120b",
+    dailyLimit: 5,
+    used: 5,
+    remaining: 0,
+    resetAt: "2026-12-07T00:00:00.000Z",
+    usageDay: "2026-12-06",
+  });
+});
+
 test("local demo never calls Supabase and remains cancellable", async () => {
   let requestCount = 0;
   let demoText = "";
@@ -210,6 +286,24 @@ test("server-side model diagnostics become safe, useful client messages", async 
         assert.match(error.message, /não conseguiu processar/i);
         assert.match(error.message, /HTTP 400; código Groq invalid_parameter/);
         assert.equal(error.message.includes("private upstream detail"), false);
+        return true;
+      },
+    );
+  });
+
+  await context.test("daily quota service unavailable", async () => {
+    await assert.rejects(
+      streamChat({
+        supabaseClient: {
+          async invokeFunction() {
+            return Response.json({ error: { code: "QUOTA_SERVICE_UNAVAILABLE", message: "private database detail" } }, { status: 503 });
+          },
+        },
+        messages: [{ role: "user", content: "teste" }],
+      }),
+      (error) => {
+        assert.match(error.message, /verificar seu limite diário/i);
+        assert.equal(error.message.includes("private database detail"), false);
         return true;
       },
     );

@@ -1302,6 +1302,8 @@ button { background: none; border: 0; cursor: pointer; }
 }
 
 .model-picker-option-description { font-size: 12px; line-height: 1.45; color: var(--muted); }
+.model-picker-option-quota { font-size: 11px; line-height: 1.4; color: var(--accent); }
+.model-picker-option-quota.is-exhausted { color: var(--danger, #c45858); }
 
 .model-picker-badge {
   padding: 2px 5px;
