@@ -266,7 +266,19 @@ test("network and upstream errors do not trigger route or key failover", async (
     assert.equal(attempts, 1);
     assert.match(payload.error.message, /não foi possível gerar/i);
     assert.equal(payload.error.failureStage, "upstream_network");
+    assert.equal(payload.error.networkCode, "network_error");
     assert.equal(payload.error.message.includes(serverKey), false);
+  });
+
+  await context.test("network timeout gets a safe diagnostic category", async () => {
+    const response = await invokeWithFetch(async () => {
+      throw new TypeError("Connection timed out while connecting");
+    });
+    const payload = await response.json();
+    assert.equal(response.status, 502);
+    assert.equal(payload.error.failureStage, "upstream_network");
+    assert.equal(payload.error.networkCode, "timeout");
+    assert.equal(JSON.stringify(payload).includes("Connection timed out"), false);
   });
 
   await context.test("upstream server error", async () => {

@@ -18,6 +18,14 @@ type GroqModelConfig = {
   preview?: boolean;
 };
 type GroqErrorSummary = { code: string; type: string; param: string };
+type NetworkFailureCode =
+  | "timeout"
+  | "dns"
+  | "tls"
+  | "connection_refused"
+  | "connection_reset"
+  | "request_configuration"
+  | "network_error";
 
 const GROQ_MODELS: Record<string, GroqModelConfig> = Object.freeze({
   "openai/gpt-oss-120b": {
@@ -134,6 +142,17 @@ async function readLimitedBody(request: Request): Promise<string | null> {
 function safeProviderField(value: unknown): string {
   if (typeof value !== "string") return "";
   return value.replace(/[^a-zA-Z0-9_.:-]/g, "").slice(0, 80);
+}
+
+function classifyNetworkFailure(error: unknown): NetworkFailureCode {
+  const message = error instanceof Error ? error.message.toLowerCase().slice(0, 500) : "";
+  if (/timed out|timeout|deadline/.test(message)) return "timeout";
+  if (/dns|name resolution|failed to lookup|no such host|could not resolve/.test(message)) return "dns";
+  if (/tls|ssl|certificate/.test(message)) return "tls";
+  if (/connection refused|connect refused/.test(message)) return "connection_refused";
+  if (/connection reset|reset by peer|broken pipe/.test(message)) return "connection_reset";
+  if (/invalid header|header value.*invalid|invalid character.*header/.test(message)) return "request_configuration";
+  return "network_error";
 }
 
 async function readGroqError(response: Response): Promise<GroqErrorSummary> {
@@ -330,13 +349,18 @@ Deno.serve(async (request: Request): Promise<Response> => {
     });
   } catch (error) {
     if (request.signal.aborted || (error as Error)?.name === "AbortError") throw error;
+    const networkCode = classifyNetworkFailure(error);
     console.error("[bloudia-ai] Groq request failed", {
       operation: "chat",
       requestId,
       modelId: requestedModelId,
       cause: (error as Error)?.name ?? "UnknownError",
+      networkCode,
     });
-    return errorResponse("PROVIDER_UNAVAILABLE", "Não foi possível gerar uma resposta agora.", 502, requestId, { failureStage: "upstream_network" });
+    return errorResponse("PROVIDER_UNAVAILABLE", "Não foi possível gerar uma resposta agora.", 502, requestId, {
+      failureStage: "upstream_network",
+      networkCode,
+    });
   }
 
   if (!upstream.ok) {

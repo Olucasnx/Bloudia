@@ -58,6 +58,20 @@ function safeDiagnostic(value) {
   return typeof value === "string" && /^[a-zA-Z0-9_.:-]{1,80}$/.test(value) ? value : "";
 }
 
+const NETWORK_FAILURE_MESSAGES = Object.freeze({
+  timeout: "A conexão com o Groq expirou",
+  dns: "Não foi possível localizar o Groq (DNS)",
+  tls: "A conexão segura com o Groq falhou (TLS)",
+  connection_refused: "A conexão com o Groq foi recusada",
+  connection_reset: "A conexão com o Groq foi interrompida",
+  request_configuration: "A chamada ao Groq não pôde ser configurada no servidor",
+  network_error: "Ocorreu uma falha de transporte ao conectar ao Groq",
+});
+
+function safeNetworkCode(value) {
+  return typeof value === "string" && Object.hasOwn(NETWORK_FAILURE_MESSAGES, value) ? value : "";
+}
+
 function errorReference(details) {
   const references = [];
   if (details.requestId) references.push(`referência ${details.requestId}`);
@@ -80,6 +94,7 @@ function responseError(status, details = {}) {
   const upstreamStatus = details.upstreamStatus ?? status;
   const reference = errorReference(details);
   const diagnostic = upstreamDiagnostic(details);
+  const networkCode = safeNetworkCode(details.networkCode);
   const providerDiagnostic = diagnostic || ` (HTTP ${upstreamStatus})`;
   if (status === 401 || code === "AUTH_REQUIRED") return new Error(`Sua sessão expirou. Entre novamente no Bloudia.${reference}`);
   if (status === 403) return new Error(`Não foi possível autorizar esta solicitação. Entre novamente e tente outra vez.${reference}`);
@@ -91,7 +106,7 @@ function responseError(status, details = {}) {
   if (code === "PROVIDER_AUTH_ERROR") return new Error(`A autenticação do assistente falhou${providerDiagnostic}. Verifique a credencial nas configurações do servidor.${reference}`);
   if (code === "PROVIDER_UNAVAILABLE") {
     const reason = details.failureStage === "upstream_network"
-      ? "Não foi possível conectar ao Groq"
+      ? NETWORK_FAILURE_MESSAGES[networkCode] ?? "Não foi possível conectar ao Groq"
       : "O Groq não conseguiu concluir a solicitação";
     return new Error(`${reason}${providerDiagnostic}. Tente novamente.${reference}`);
   }
@@ -113,6 +128,7 @@ async function getResponseErrorDetails(response) {
       providerCode: safeDiagnostic(error.providerCode),
       providerRequestId: safeDiagnostic(error.providerRequestId),
       failureStage: safeDiagnostic(error.failureStage),
+      networkCode: safeNetworkCode(error.networkCode),
     };
   } catch {
     return {};

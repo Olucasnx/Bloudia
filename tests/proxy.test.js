@@ -264,6 +264,7 @@ test("provider failures include safe HTTP details and request references", async
                 message: "private provider detail",
                 requestId: "req-20261206-abc123",
                 failureStage: "upstream_network",
+                networkCode: "timeout",
               },
             }, { status: 502 });
           },
@@ -271,7 +272,7 @@ test("provider failures include safe HTTP details and request references", async
         messages: [{ role: "user", content: "teste" }],
       }),
       (error) => {
-        assert.match(error.message, /conectar ao Groq/i);
+        assert.match(error.message, /conexão com o Groq expirou/i);
         assert.match(error.message, /HTTP 502/);
         assert.match(error.message, /req-20261206-abc123/);
         assert.equal(error.message.includes("private provider detail"), false);
