@@ -60,17 +60,25 @@ function safeDiagnostic(value) {
 }
 
 const NETWORK_FAILURE_MESSAGES = Object.freeze({
-  timeout: "A conexão com o Groq expirou",
-  dns: "Não foi possível localizar o Groq (DNS)",
-  tls: "A conexão segura com o Groq falhou (TLS)",
-  connection_refused: "A conexão com o Groq foi recusada",
-  connection_reset: "A conexão com o Groq foi interrompida",
-  request_configuration: "A chamada ao Groq não pôde ser configurada no servidor",
-  network_error: "Ocorreu uma falha de transporte ao conectar ao Groq",
+  timeout: (provider) => `A conexão com ${providerWithArticle(provider)} expirou`,
+  dns: (provider) => `Não foi possível localizar ${providerWithArticle(provider)} (DNS)`,
+  tls: (provider) => `A conexão segura com ${providerWithArticle(provider)} falhou (TLS)`,
+  connection_refused: (provider) => `A conexão com ${providerWithArticle(provider)} foi recusada`,
+  connection_reset: (provider) => `A conexão com ${providerWithArticle(provider)} foi interrompida`,
+  request_configuration: (provider) => `A chamada ao ${providerLabel(provider)} não pôde ser configurada no servidor`,
+  network_error: (provider) => `Ocorreu uma falha de transporte ao conectar ao ${providerLabel(provider)}`,
 });
 
 function safeNetworkCode(value) {
   return typeof value === "string" && Object.hasOwn(NETWORK_FAILURE_MESSAGES, value) ? value : "";
+}
+
+function providerLabel(value) {
+  return value === "openrouter" ? "OpenRouter" : "Groq";
+}
+
+function providerWithArticle(value) {
+  return `o ${providerLabel(value)}`;
 }
 
 function quotaRenewalText(quota) {
@@ -83,7 +91,7 @@ function quotaRenewalText(quota) {
 function errorReference(details) {
   const references = [];
   if (details.requestId) references.push(`referência ${details.requestId}`);
-  if (details.providerRequestId) references.push(`Groq ${details.providerRequestId}`);
+  if (details.providerRequestId) references.push(`${providerLabel(details.provider)} ${details.providerRequestId}`);
   return references.length ? ` Identificador: ${references.join(" · ")}.` : "";
 }
 
@@ -91,15 +99,17 @@ function upstreamDiagnostic(details) {
   const status = Number(details.upstreamStatus);
   const hasStatus = Number.isInteger(status) && status >= 100 && status <= 599;
   const providerCode = safeDiagnostic(details.providerCode);
+  const provider = providerLabel(details.provider);
   const facts = [];
   if (hasStatus) facts.push(`HTTP ${status}`);
-  if (providerCode) facts.push(`código Groq ${providerCode}`);
+  if (providerCode) facts.push(`código ${provider} ${providerCode}`);
   return facts.length ? ` (${facts.join("; ")})` : "";
 }
 
 function responseError(status, details = {}) {
   const { code = "" } = details;
   const upstreamStatus = details.upstreamStatus ?? status;
+  const provider = providerLabel(details.provider);
   const reference = errorReference(details);
   const diagnostic = upstreamDiagnostic(details);
   const networkCode = safeNetworkCode(details.networkCode);
@@ -118,13 +128,29 @@ function responseError(status, details = {}) {
   if (status === 429 || code === "RATE_LIMITED") return new Error(`O assistente está ocupado. Aguarde um pouco e tente novamente.${diagnostic}${reference}`);
   if (code === "MODEL_UNAVAILABLE" || code === "MODEL_NOT_ALLOWED") return new Error(`Este modelo não está disponível agora. Escolha outro modelo e tente novamente.${diagnostic}${reference}`);
   if (code === "MODEL_REQUEST_REJECTED") return new Error(`Este modelo não conseguiu processar a solicitação. Tente outro modelo.${diagnostic}${reference}`);
-  if (code === "ASSISTANT_UNAVAILABLE") return new Error(`O assistente não está configurado no servidor no momento.${reference}`);
-  if (code === "ASSISTANT_CONFIGURATION_ERROR") return new Error(`A credencial do assistente está malformada no servidor. Corrija a configuração e tente novamente.${reference}`);
-  if (code === "PROVIDER_AUTH_ERROR") return new Error(`A autenticação do assistente falhou${providerDiagnostic}. Verifique a credencial nas configurações do servidor.${reference}`);
+  if (code === "PROVIDER_PAYMENT_REQUIRED") return new Error(`A conta ${provider} precisa de créditos para concluir esta solicitação.${reference}`);
+  if (code === "ASSISTANT_UNAVAILABLE") {
+    const message = details.provider === "openrouter"
+      ? `OpenRouter não está configurado no servidor. Crie uma chave em https://openrouter.ai/keys e configure OPENROUTER_API_KEY entre as secrets da Edge Function.`
+      : "O assistente não está configurado no servidor no momento.";
+    return new Error(`${message}${reference}`);
+  }
+  if (code === "ASSISTANT_CONFIGURATION_ERROR") {
+    const message = details.provider === "openrouter"
+      ? "A credencial OpenRouter está malformada no servidor. Corrija a configuração e tente novamente."
+      : "A credencial do assistente está malformada no servidor. Corrija a configuração e tente novamente.";
+    return new Error(`${message}${reference}`);
+  }
+  if (code === "PROVIDER_AUTH_ERROR") {
+    const message = details.provider === "openrouter"
+      ? `A autenticação do OpenRouter falhou${providerDiagnostic}. Verifique a credencial nas configurações do servidor.`
+      : `A autenticação do assistente falhou${providerDiagnostic}. Verifique a credencial nas configurações do servidor.`;
+    return new Error(`${message}${reference}`);
+  }
   if (code === "PROVIDER_UNAVAILABLE") {
     const reason = details.failureStage === "upstream_network"
-      ? NETWORK_FAILURE_MESSAGES[networkCode] ?? "Não foi possível conectar ao Groq"
-      : "O Groq não conseguiu concluir a solicitação";
+      ? NETWORK_FAILURE_MESSAGES[networkCode]?.(details.provider) ?? `Não foi possível conectar ao ${provider}`
+      : `${providerWithArticle(details.provider).replace(/^o /, "O ")} não conseguiu concluir a solicitação`;
     return new Error(`${reason}${providerDiagnostic}. Tente novamente.${reference}`);
   }
   if (status === 503) return new Error(`O assistente está indisponível no momento. Tente novamente mais tarde.${diagnostic}${reference}`);
@@ -142,6 +168,7 @@ async function getResponseErrorDetails(response) {
       code: safeDiagnostic(error.code),
       requestId: safeDiagnostic(error.requestId),
       upstreamStatus: Number.isInteger(upstreamStatus) && upstreamStatus >= 100 && upstreamStatus <= 599 ? upstreamStatus : null,
+      provider: safeDiagnostic(error.provider),
       providerCode: safeDiagnostic(error.providerCode),
       providerRequestId: safeDiagnostic(error.providerRequestId),
       failureStage: safeDiagnostic(error.failureStage),

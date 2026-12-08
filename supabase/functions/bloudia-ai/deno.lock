@@ -1,0 +1,23 @@
+{
+  "version": "5",
+  "specifiers": {
+    "npm:@openrouter/sdk@1.5.197": "1.5.197"
+  },
+  "npm": {
+    "@openrouter/sdk@1.5.197": {
+      "integrity": "sha512-UWEmyRE70S+TRi/9Rc/I5tEDGexM+TRsz3CK/vNx5fS8t62n4U5hxUArXWOYo9ZvynWb67umUJp+IpiAYs+pGQ==",
+      "dependencies": [
+        "zod"
+      ],
+      "scripts": true
+    },
+    "zod@4.6.7": {
+      "integrity": "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="
+    }
+  },
+  "workspace": {
+    "dependencies": [
+      "npm:@openrouter/sdk@1.5.197"
+    ]
+  }
+}

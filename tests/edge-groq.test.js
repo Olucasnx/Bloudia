@@ -588,3 +588,174 @@ test("missing credentials and invalid messages fail closed", async () => {
     for (const [name, value] of savedSecrets) secrets.set(name, value);
   }
 });
+
+test("status exposes only active OpenRouter catalog slugs alongside Groq models", async () => {
+  const secretName = "OPENROUTER_API_KEY";
+  const originalSecret = secrets.get(secretName);
+  const openRouterKey = "test-openrouter-key-server-only";
+  secrets.set(secretName, openRouterKey);
+  const modelId = "meta/muse-ember-1.1:free";
+
+  try {
+    const response = await invokeWithFetch(async (input, init) => {
+      const request = input instanceof Request ? input : new Request(String(input), init);
+      const url = new URL(request.url);
+      if (url.hostname === "openrouter.ai") {
+        assert.match(url.pathname, /\/api\/v1\/model\/meta\/muse-ember-1\.1(?:%3A|:)free$/i);
+        assert.equal(request.headers.get("authorization"), `Bearer ${openRouterKey}`);
+        return Response.json({
+          data: {
+            id: modelId,
+            canonical_slug: modelId,
+            name: "Muse Ember 1.1 Free",
+            created: 1765000000,
+            description: "test model",
+            architecture: { modality: "text->text", input_modalities: ["text"], output_modalities: ["text"] },
+            context_length: 65536,
+            default_parameters: null,
+            endpoints: ["/api/v1/chat/completions"],
+            links: { details: "https://openrouter.ai/meta/muse-ember-1.1:free" },
+            per_request_limits: null,
+            pricing: { prompt: "0", completion: "0" },
+            supported_parameters: ["temperature", "max_completion_tokens"],
+            supported_voices: null,
+            top_provider: { is_moderated: false },
+          },
+        });
+      }
+      assert.equal(url.href, "https://api.groq.com/openai/v1/models");
+      return Response.json({ data: [{ id: "openai/gpt-oss-120b" }, { id: "openai/gpt-oss-20b" }] });
+    }, makeAuthorizedRequest({ action: "status" }));
+
+    const status = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(status.configured, true);
+    assert.deepEqual(status.modelIds, ["openai/gpt-oss-120b", "openai/gpt-oss-20b", modelId]);
+    assert.deepEqual(status.quotas.map(({ modelId: quotaModelId }) => quotaModelId), Object.keys(quotaLimits));
+    assert.equal(JSON.stringify(status).includes(openRouterKey), false);
+  } finally {
+    if (originalSecret === undefined) secrets.delete(secretName);
+    else secrets.set(secretName, originalSecret);
+  }
+});
+
+test("OpenRouter chat uses the server secret, catalog slug and SDK stream without consuming Groq quota", async () => {
+  const secretName = "OPENROUTER_API_KEY";
+  const originalSecret = secrets.get(secretName);
+  const openRouterKey = "test-openrouter-key-server-only";
+  secrets.set(secretName, openRouterKey);
+  const calls = [];
+  let requestUrl = "";
+  let requestHeaders;
+  let upstreamBody;
+
+  try {
+    const response = await invokeWithFetch(async (input, init) => {
+      const sdkRequest = input instanceof Request ? input : new Request(String(input), init);
+      requestUrl = sdkRequest.url;
+      requestHeaders = new Headers(sdkRequest.headers);
+      upstreamBody = await sdkRequest.clone().json();
+      return new Response(
+        'data: {"id":"chatcmpl-test","object":"chat.completion.chunk","created":1765000000,"model":"meta/muse-ember-1.1:free","choices":[{"index":0,"finish_reason":null,"delta":{"content":"OpenRouter respondeu."}}]}\n\n' + "data: [DONE]\n\n",
+        { status: 200, headers: { "content-type": "text/event-stream" } },
+      );
+    }, makeRequest({
+      modelId: "meta/muse-ember-1.1:free",
+      systemPrompt: "Seja breve.",
+      temperature: 0.2,
+      provider: "attacker-controlled-provider",
+      endpoint: "https://attacker.example/chat",
+      apiKey: "client-controlled-key",
+    }), async (functionName) => {
+      calls.push(functionName);
+      return Response.json({ message: "Groq quota RPC should not run for OpenRouter" }, { status: 500 });
+    });
+
+    const streamText = await response.text();
+    assert.equal(response.status, 200);
+    assert.equal(requestUrl, "https://openrouter.ai/api/v1/chat/completions");
+    assert.equal(requestHeaders.get("authorization"), `Bearer ${openRouterKey}`);
+    assert.equal(requestHeaders.get("x-openrouter-title"), "Bloudia");
+    assert.deepEqual(upstreamBody, {
+      model: "meta/muse-ember-1.1:free",
+      messages: [
+        { role: "system", content: "Seja breve." },
+        { role: "user", content: "hello" },
+      ],
+      temperature: 0.2,
+      max_completion_tokens: 2048,
+      stream: true,
+    });
+    assert.match(streamText, /OpenRouter respondeu\./);
+    assert.match(streamText, /data: \[DONE\]/);
+    assert.equal(response.headers.get("content-type"), "text/event-stream; charset=utf-8");
+    assert.equal(response.headers.get("x-chat-quota-model"), null);
+    assert.deepEqual(calls, []);
+    assert.equal(streamText.includes(openRouterKey), false);
+    assert.equal(JSON.stringify(upstreamBody).includes("client-controlled-key"), false);
+  } finally {
+    if (originalSecret === undefined) secrets.delete(secretName);
+    else secrets.set(secretName, originalSecret);
+  }
+});
+
+test("OpenRouter provider errors return safe status and request diagnostics without retrying", async () => {
+  const secretName = "OPENROUTER_API_KEY";
+  const originalSecret = secrets.get(secretName);
+  const openRouterKey = "test-openrouter-key-server-only";
+  secrets.set(secretName, openRouterKey);
+  let attempts = 0;
+  const quotaCalls = [];
+
+  try {
+    const response = await invokeWithFetch(async () => {
+      attempts += 1;
+      return Response.json({ error: { code: 429, message: `private provider detail ${openRouterKey}` } }, {
+        status: 429,
+        headers: { "x-openrouter-request-id": "or-request-safe-123" },
+      });
+    }, makeRequest({ modelId: "meta/muse-ember-1.1:free" }), async (functionName) => {
+      quotaCalls.push(functionName);
+      return Response.json({ message: "OpenRouter must not call Groq quota RPC" }, { status: 500 });
+    });
+
+    const payload = await response.json();
+    assert.equal(response.status, 429);
+    assert.equal(payload.error.code, "RATE_LIMITED");
+    assert.equal(payload.error.provider, "openrouter");
+    assert.equal(payload.error.upstreamStatus, 429);
+    assert.equal(payload.error.providerRequestId, "or-request-safe-123");
+    assert.equal(payload.error.message.includes("private provider detail"), false);
+    assert.equal(JSON.stringify(payload).includes(openRouterKey), false);
+    assert.equal(attempts, 1);
+    assert.deepEqual(quotaCalls, []);
+  } finally {
+    if (originalSecret === undefined) secrets.delete(secretName);
+    else secrets.set(secretName, originalSecret);
+  }
+});
+
+test("OpenRouter reports a helpful setup error when its server secret is missing", async () => {
+  const secretName = "OPENROUTER_API_KEY";
+  const originalSecret = secrets.get(secretName);
+  secrets.delete(secretName);
+  let providerCalls = 0;
+  try {
+    const response = await invokeWithFetch(async () => {
+      providerCalls += 1;
+      throw new Error("must not reach OpenRouter without a key");
+    }, makeRequest({ modelId: "meta/muse-ember-1.1:free" }), async (functionName) => {
+      assert.fail(`OpenRouter must not call quota RPC ${functionName}`);
+    });
+    const payload = await response.json();
+    assert.equal(response.status, 503);
+    assert.equal(payload.error.code, "ASSISTANT_UNAVAILABLE");
+    assert.equal(payload.error.provider, "openrouter");
+    assert.match(payload.error.message, /OPENROUTER_API_KEY/);
+    assert.match(payload.error.message, /https:\/\/openrouter\.ai\/keys/);
+    assert.equal(providerCalls, 0);
+  } finally {
+    if (originalSecret === undefined) secrets.delete(secretName);
+    else secrets.set(secretName, originalSecret);
+  }
+});

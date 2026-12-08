@@ -1,0 +1,5 @@
+{
+  "imports": {
+    "@openrouter/sdk": "npm:@openrouter/sdk@1.5.197"
+  }
+}

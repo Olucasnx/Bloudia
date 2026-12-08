@@ -1,4 +1,4 @@
-import { isSupportedModelId } from "./groqModels.js";
+import { isGroqModelId, isSupportedModelId } from "./groqModels.js";
 
 export function isAssistantConfigured(status) {
   if (typeof status === "boolean") return status;
@@ -23,7 +23,7 @@ export function normalizeChatQuota(value) {
   const usageDay = typeof value.usageDay === "string" ? value.usageDay : "";
   const parsedDay = /^\d{4}-\d{2}-\d{2}$/.test(usageDay) ? new Date(`${usageDay}T00:00:00.000Z`) : null;
 
-  if (!isSupportedModelId(modelId)
+  if (!isGroqModelId(modelId)
     || !Number.isInteger(dailyLimit) || dailyLimit < 1
     || !Number.isInteger(used) || used < 0 || used > dailyLimit
     || !Number.isInteger(remaining) || remaining < 0 || remaining > dailyLimit

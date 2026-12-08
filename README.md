@@ -18,11 +18,35 @@ Execute os testes com:
 npm test
 ```
 
+## OpenRouter
+
+O seletor de modelos inclui o slug `meta/muse-ember-1.1:free`, obtido do catálogo OpenRouter. O Bloudia envia as mensagens pela mesma Supabase Edge Function autenticada (`bloudia-ai`), usando o SDK oficial `@openrouter/sdk`; a chave fica somente no servidor. As cotas diárias por usuário/modelo continuam valendo para Groq. O uso de OpenRouter segue os limites e créditos da conta OpenRouter.
+
+Se ainda não tiver uma chave, crie uma em [openrouter.ai/keys](https://openrouter.ai/keys). Configure-a como secret `OPENROUTER_API_KEY` no projeto Supabase (Dashboard → Edge Functions → Secrets). Nunca coloque a chave no navegador, no `.env` versionado, no `localStorage` ou no Git. Depois, com o Supabase CLI autenticado e o projeto linkado, publique a função:
+
+```bash
+supabase functions deploy bloudia-ai
+```
+
+A configuração `supabase/functions/bloudia-ai/deno.json` fixa a versão do SDK utilizada pela Edge Function. Faça login no Bloudia, abra o seletor de modelos, escolha **OpenRouter → Muse Ember 1.1 · Free** e envie uma mensagem. Quando a consulta de status está saudável, o seletor só exibe slugs validados e configurados. Se nenhum provedor puder ser validado, a allowlist local permanece disponível para permitir uma tentativa; sem a secret, a resposta orienta a criar a chave.
+
+Para testar uma chamada diretamente pelo terminal, o script abaixo também usa o SDK e lê a chave do ambiente. Ele não substitui a configuração da secret Supabase necessária para o chat web:
+
+```bash
+npm install
+read -s -p "OpenRouter API key: " OPENROUTER_API_KEY; echo
+export OPENROUTER_API_KEY
+npm run openrouter:chat -- "Responda em português com uma saudação curta."
+unset OPENROUTER_API_KEY
+```
+
+O teste CLI usa `meta/muse-ember-1.1:free` por padrão; `OPENROUTER_MODEL` pode ser definido para testar outro slug de modelo de texto do catálogo OpenRouter.
+
 ## Configuração
 
-O chat usa exclusivamente modelos Groq permitidos pela Edge Function. A pré-consulta limita o seletor aos modelos ativos retornados pela conta; se ela falhar, o app mantém a allowlist fixa (GPT-OSS 120B, padrão; GPT-OSS 20B; e Qwen 3.8 27B, em prévia) para permitir que o usuário tente enviar. A disponibilidade é então confirmada no envio, com erros de autenticação, configuração, modelo ou limite exibidos no chat. Para ativar o chat, defina `GROQ_API_KEY` entre as secrets do projeto Supabase. Secrets antigas `GROQ_API_KEY_1` a `GROQ_API_KEY_10` também são aceitas, usando apenas a primeira chave disponível. A chave é validada no servidor e nunca deve ser colocada no navegador, no `localStorage` ou no repositório.
+O chat oferece modelos Groq e OpenRouter, sempre por meio da Edge Function autenticada. A pré-consulta limita o seletor aos slugs ativos e permitidos no servidor; se ela falhar, o app usa a allowlist local para ainda permitir uma tentativa. Para habilitar Groq, defina `GROQ_API_KEY` entre as secrets Supabase. Secrets antigas `GROQ_API_KEY_1` a `GROQ_API_KEY_10` também são aceitas, usando apenas a primeira chave disponível. As cotas diárias por usuário/modelo aplicam-se aos modelos Groq. As credenciais dos provedores são validadas no servidor e nunca devem ser incluídas no cliente.
 
-Como o cadastro é aberto, configure limites e alertas de uso nas contas Supabase e Groq.
+Como o cadastro é aberto, configure limites e alertas de uso nas contas Supabase, Groq e OpenRouter.
 
 ## Dados e interface
 

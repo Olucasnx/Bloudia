@@ -20,6 +20,15 @@ export const GROQ_MODELS = Object.freeze([
   }),
 ]);
 
+export const OPENROUTER_MODELS = Object.freeze([
+  Object.freeze({
+    id: "meta/muse-ember-1.1:free",
+    provider: "openrouter",
+    label: "Muse Ember 1.1 · Free",
+    description: "Modelo gratuito selecionado do catálogo OpenRouter.",
+  }),
+]);
+
 // Gemini stays empty until the authenticated Edge Function has a matching route
 // and server-side credential; the browser never infers backend support from a key name.
 export const GEMINI_MODELS = Object.freeze([]);
@@ -30,6 +39,12 @@ export const MODEL_PROVIDERS = Object.freeze([
     label: "Groq",
     logo: "./assets/provider-logos/groq.svg",
     models: GROQ_MODELS,
+  }),
+  Object.freeze({
+    id: "openrouter",
+    label: "OpenRouter",
+    logo: "./assets/provider-logos/openrouter.svg",
+    models: OPENROUTER_MODELS,
   }),
   Object.freeze({
     id: "gemini",
@@ -51,6 +66,10 @@ export function isSupportedModelId(modelId) {
 
 export function isGroqModelId(modelId) {
   return MODELS_BY_ID.get(modelId)?.provider === "groq";
+}
+
+export function isOpenRouterModelId(modelId) {
+  return MODELS_BY_ID.get(modelId)?.provider === "openrouter";
 }
 
 export function normalizeModelId(modelId) {

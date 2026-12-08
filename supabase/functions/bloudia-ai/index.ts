@@ -1,3 +1,5 @@
+import { OpenRouter } from "@openrouter/sdk";
+
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
@@ -9,9 +11,11 @@ const CORS_HEADERS = {
 const GROQ_CHAT_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
 const GROQ_MODELS_ENDPOINT = "https://api.groq.com/openai/v1/models";
 const DEFAULT_GROQ_MODEL_ID = "openai/gpt-oss-120b";
+const OPENROUTER_REQUEST_TIMEOUT_MS = 60000;
 const MAX_REQUEST_BYTES = 700000;
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
+type OpenRouterModelConfig = { maxCompletionTokens: number };
 type GroqModelConfig = {
   maxCompletionTokens: number;
   reasoningEffort?: "low" | "none";
@@ -53,6 +57,12 @@ const GROQ_MODELS: Record<string, GroqModelConfig> = Object.freeze({
     reasoningEffort: "none",
     preview: true,
   },
+});
+
+// Keep server routing allowlisted. These are canonical model slugs from the
+// OpenRouter catalog, not provider names supplied by the browser.
+const OPENROUTER_MODELS: Record<string, OpenRouterModelConfig> = Object.freeze({
+  "meta/muse-ember-1.1:free": { maxCompletionTokens: 2048 },
 });
 
 function jsonResponse(payload: unknown, status = 200): Response {
@@ -110,6 +120,28 @@ function getGroqCredential(): GroqCredential {
     if (credential.apiKey || credential.invalid) return credential;
   }
   return { apiKey: "", invalid: false };
+}
+
+type OpenRouterCredential = { apiKey: string; invalid: boolean };
+
+function normalizeOpenRouterCredential(value: string | undefined): OpenRouterCredential {
+  const apiKey = (value ?? "").trim();
+  if (!apiKey) return { apiKey: "", invalid: false };
+  if (!/^[\x21-\x7E]+$/.test(apiKey)) return { apiKey: "", invalid: true };
+  return { apiKey, invalid: false };
+}
+
+function getOpenRouterCredential(): OpenRouterCredential {
+  return normalizeOpenRouterCredential(Deno.env.get("OPENROUTER_API_KEY"));
+}
+
+function createOpenRouterClient(apiKey: string): OpenRouter {
+  return new OpenRouter({
+    apiKey,
+    appTitle: "Bloudia",
+    retryConfig: { strategy: "none" },
+    timeoutMs: OPENROUTER_REQUEST_TIMEOUT_MS,
+  });
 }
 
 const USER_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -409,6 +441,45 @@ async function getModelStatus(apiKey: string, request: Request, requestId: strin
   return { configured: modelIds.length > 0, modelIds };
 }
 
+async function getOpenRouterModelStatus(
+  apiKey: string,
+  request: Request,
+  requestId: string,
+): Promise<{ configured: boolean; modelIds: string[] }> {
+  if (!apiKey) return { configured: false, modelIds: [] };
+
+  const client = createOpenRouterClient(apiKey);
+  const modelIds: string[] = [];
+  for (const modelId of Object.keys(OPENROUTER_MODELS)) {
+    const separator = modelId.indexOf("/");
+    if (separator < 1) continue;
+    try {
+      const result = await client.models.get({
+        author: modelId.slice(0, separator),
+        slug: modelId.slice(separator + 1),
+      }, {
+        signal: request.signal,
+        retries: { strategy: "none" },
+        timeoutMs: OPENROUTER_REQUEST_TIMEOUT_MS,
+      });
+      if (result.data?.id === modelId && result.data.endpoints?.includes("/api/v1/chat/completions")) {
+        modelIds.push(modelId);
+      }
+    } catch (error) {
+      if (request.signal.aborted || (error as Error)?.name === "AbortError") throw error;
+      const status = Number((error as { statusCode?: unknown })?.statusCode);
+      console.error("[bloudia-ai] OpenRouter model check failed", {
+        operation: "models",
+        requestId,
+        modelId,
+        status: Number.isInteger(status) && status >= 100 && status <= 599 ? status : undefined,
+        cause: (error as Error)?.name ?? "UnknownError",
+      });
+    }
+  }
+  return { configured: modelIds.length > 0, modelIds };
+}
+
 function quotaDiagnostics(quota: ChatQuota): Record<string, string | number> {
   return {
     modelId: quota.modelId,
@@ -444,6 +515,153 @@ function translateGroqFailure(status: number, summary: GroqErrorSummary): { stat
     return { status: 422, code: "MODEL_REQUEST_REJECTED", message: "Não foi possível processar a solicitação agora." };
   }
   return { status: 502, code: "PROVIDER_UNAVAILABLE", message: "Não foi possível gerar uma resposta agora." };
+}
+
+function openRouterErrorStatus(error: unknown): number | null {
+  if (!error || typeof error !== "object") return null;
+  const status = Number((error as { statusCode?: unknown }).statusCode);
+  return Number.isInteger(status) && status >= 100 && status <= 599 ? status : null;
+}
+
+function openRouterRequestReference(error: unknown): string {
+  if (!error || typeof error !== "object") return "";
+  const headers = (error as { headers?: Headers }).headers;
+  if (!headers || typeof headers.get !== "function") return "";
+  return safeProviderField(headers.get("x-openrouter-request-id") ?? headers.get("x-request-id"));
+}
+
+function translateOpenRouterFailure(status: number | null): { status: number; code: string; message: string } {
+  if (status === 429) return { status: 429, code: "RATE_LIMITED", message: "O OpenRouter está ocupado. Aguarde um pouco e tente novamente." };
+  if (status === 401 || status === 403) return { status: 503, code: "PROVIDER_AUTH_ERROR", message: "A autenticação do OpenRouter falhou no servidor." };
+  if (status === 402) return { status: 402, code: "PROVIDER_PAYMENT_REQUIRED", message: "A conta OpenRouter precisa de créditos para concluir esta solicitação." };
+  if (status === 404) return { status: 422, code: "MODEL_UNAVAILABLE", message: "Este modelo OpenRouter não está disponível no momento." };
+  if (status === 400 || status === 422) return { status: 422, code: "MODEL_REQUEST_REJECTED", message: "O OpenRouter não aceitou os parâmetros desta solicitação." };
+  return { status: 502, code: "PROVIDER_UNAVAILABLE", message: "Não foi possível gerar uma resposta pelo OpenRouter agora." };
+}
+
+function makeOpenRouterEventStream(source: AsyncIterable<unknown>, request: Request, requestId: string): ReadableStream<Uint8Array> {
+  const encoder = new TextEncoder();
+  let iterator: AsyncIterator<unknown> | undefined;
+  let streamController: ReadableStreamDefaultController<Uint8Array> | undefined;
+  let cancelled = false;
+  const closeOnAbort = () => {
+    cancelled = true;
+    request.signal.removeEventListener("abort", closeOnAbort);
+    try { streamController?.close(); } catch { /* o fluxo já foi cancelado */ }
+    try {
+      const returned = iterator?.return?.();
+      if (returned) void Promise.resolve(returned).catch(() => {});
+    } catch { /* o provedor já encerrou o fluxo */ }
+  };
+
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      streamController = controller;
+      iterator = source[Symbol.asyncIterator]();
+      request.signal.addEventListener("abort", closeOnAbort, { once: true });
+      if (request.signal.aborted) closeOnAbort();
+
+      void (async () => {
+        try {
+          while (!cancelled) {
+            const next = await iterator!.next();
+            if (next.done) break;
+            if (!cancelled) controller.enqueue(encoder.encode(`data: ${JSON.stringify(next.value)}\n\n`));
+          }
+          if (cancelled) return;
+          controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+          controller.close();
+        } catch (error) {
+          if (cancelled || request.signal.aborted) return;
+          console.error("[bloudia-ai] OpenRouter stream failed", {
+            requestId,
+            cause: (error as Error)?.name ?? "UnknownError",
+          });
+          controller.enqueue(encoder.encode('event: error\ndata: {"error":true}\n\n'));
+          controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+          controller.close();
+        } finally {
+          request.signal.removeEventListener("abort", closeOnAbort);
+        }
+      })();
+    },
+    async cancel() {
+      cancelled = true;
+      request.signal.removeEventListener("abort", closeOnAbort);
+      try { await iterator?.return?.(); } catch { /* o provedor já encerrou o fluxo */ }
+    },
+  });
+}
+
+async function sendOpenRouterChat({
+  apiKey,
+  modelId,
+  modelConfig,
+  request,
+  requestId,
+  messages,
+  systemPrompt,
+  temperature,
+}: {
+  apiKey: string;
+  modelId: string;
+  modelConfig: OpenRouterModelConfig;
+  request: Request;
+  requestId: string;
+  messages: ChatMessage[];
+  systemPrompt: string;
+  temperature: number;
+}): Promise<Response> {
+  const client = createOpenRouterClient(apiKey);
+  const sdkMessages = [
+    ...(systemPrompt ? [{ role: "system" as const, content: systemPrompt }] : []),
+    ...messages,
+  ];
+
+  let stream: AsyncIterable<unknown>;
+  try {
+    stream = await client.chat.send({
+      chatRequest: {
+        model: modelId,
+        messages: sdkMessages,
+        temperature,
+        maxCompletionTokens: modelConfig.maxCompletionTokens,
+        stream: true,
+      },
+    }, {
+      signal: request.signal,
+      retries: { strategy: "none" },
+      timeoutMs: OPENROUTER_REQUEST_TIMEOUT_MS,
+    }) as AsyncIterable<unknown>;
+  } catch (error) {
+    if (request.signal.aborted || (error as Error)?.name === "AbortError") throw error;
+    const upstreamStatus = openRouterErrorStatus(error);
+    const failure = translateOpenRouterFailure(upstreamStatus);
+    const reference = openRouterRequestReference(error);
+    console.error("[bloudia-ai] OpenRouter request failed", {
+      operation: "chat",
+      requestId,
+      modelId,
+      status: upstreamStatus ?? undefined,
+      providerRequestId: reference || undefined,
+      cause: (error as Error)?.name ?? "UnknownError",
+    });
+    return errorResponse(failure.code, failure.message, failure.status, requestId, {
+      provider: "openrouter",
+      ...(upstreamStatus ? { upstreamStatus } : { failureStage: "upstream_network", networkCode: classifyNetworkFailure(error) }),
+      ...(reference ? { providerRequestId: reference } : {}),
+    });
+  }
+
+  if (!stream || typeof stream[Symbol.asyncIterator] !== "function") {
+    return errorResponse("PROVIDER_UNAVAILABLE", "O OpenRouter retornou uma resposta inválida.", 502, requestId, { provider: "openrouter" });
+  }
+
+  const headers = new Headers(CORS_HEADERS);
+  headers.set("Cache-Control", "no-store");
+  headers.set("Content-Type", "text/event-stream; charset=utf-8");
+  headers.set("X-Request-Id", requestId);
+  return new Response(makeOpenRouterEventStream(stream, request, requestId), { status: 200, headers });
 }
 
 Deno.serve(async (request: Request): Promise<Response> => {
@@ -482,31 +700,70 @@ Deno.serve(async (request: Request): Promise<Response> => {
   const input = parsedInput as Record<string, unknown>;
   const credential = getGroqCredential();
   const apiKey = credential.apiKey;
+  const openRouterCredential = getOpenRouterCredential();
 
   if (input.action === "status") {
     if (credential.invalid) {
       console.error("[bloudia-ai] Groq credential has invalid header characters", { operation: "models", requestId });
     }
-    const [status, quotas] = await Promise.all([
+    if (openRouterCredential.invalid) {
+      console.error("[bloudia-ai] OpenRouter credential has invalid header characters", { operation: "models", requestId });
+    }
+    const [groqStatus, openRouterStatus, quotas] = await Promise.all([
       getModelStatus(apiKey, request, requestId),
+      getOpenRouterModelStatus(openRouterCredential.apiKey, request, requestId),
       getChatQuotaStatuses(request, userId).catch((error) => {
         logQuotaFailure("status", requestId, error);
         return [] as ChatQuota[];
       }),
     ]);
-    return jsonResponse({ ...status, quotas });
+    const modelIds = [...groqStatus.modelIds, ...openRouterStatus.modelIds];
+    return jsonResponse({ configured: modelIds.length > 0, modelIds, quotas });
   }
   if (input.action !== "chat") {
     return errorResponse("UNKNOWN_ACTION", "A solicitação não foi reconhecida.", 400, requestId);
   }
 
   const requestedModelId = input.modelId === undefined ? DEFAULT_GROQ_MODEL_ID : input.modelId;
-  if (typeof requestedModelId !== "string" || !Object.hasOwn(GROQ_MODELS, requestedModelId)) {
+  if (typeof requestedModelId !== "string"
+    || (!Object.hasOwn(GROQ_MODELS, requestedModelId) && !Object.hasOwn(OPENROUTER_MODELS, requestedModelId))) {
     return errorResponse("MODEL_NOT_ALLOWED", "Este modelo não está disponível. Escolha outro modelo.", 400, requestId);
   }
-  const modelConfig = GROQ_MODELS[requestedModelId];
   const messages = validateMessages(input.messages);
   if (!messages) return errorResponse("INVALID_MESSAGES", "A mensagem está vazia ou é grande demais.", 400, requestId);
+
+  if (Object.hasOwn(OPENROUTER_MODELS, requestedModelId)) {
+    if (openRouterCredential.invalid) {
+      console.error("[bloudia-ai] OpenRouter credential has invalid header characters", { operation: "chat", requestId });
+      return errorResponse("ASSISTANT_CONFIGURATION_ERROR", "A credencial OpenRouter contém caracteres inválidos no servidor.", 503, requestId, {
+        provider: "openrouter",
+        failureStage: "configuration",
+      });
+    }
+    if (!openRouterCredential.apiKey) {
+      return errorResponse(
+        "ASSISTANT_UNAVAILABLE",
+        "OpenRouter não está configurado no servidor. Crie uma chave em https://openrouter.ai/keys e configure OPENROUTER_API_KEY nas secrets da Edge Function.",
+        503,
+        requestId,
+        { provider: "openrouter", failureStage: "configuration" },
+      );
+    }
+    const systemPrompt = typeof input.systemPrompt === "string" ? input.systemPrompt.slice(0, 10000).trim() : "";
+    const temperature = clampNumber(input.temperature, 0, 2, 0.7);
+    return await sendOpenRouterChat({
+      apiKey: openRouterCredential.apiKey,
+      modelId: requestedModelId,
+      modelConfig: OPENROUTER_MODELS[requestedModelId],
+      request,
+      requestId,
+      messages,
+      systemPrompt,
+      temperature,
+    });
+  }
+
+  const modelConfig = GROQ_MODELS[requestedModelId];
   if (credential.invalid) {
     console.error("[bloudia-ai] Groq credential has invalid header characters", { operation: "chat", requestId });
     return errorResponse("ASSISTANT_CONFIGURATION_ERROR", "A credencial do assistente contém caracteres inválidos no servidor.", 503, requestId, { failureStage: "configuration" });

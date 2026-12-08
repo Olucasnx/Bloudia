@@ -31,11 +31,11 @@ test("failed model preflight falls back to the allowlist without blocking authen
   });
   assert.deepEqual(normalizeAssistantStatus(true, {
     configured: true,
-    modelIds: ["openai/gpt-oss-20b", "not-allowlisted", "gemini-2.5-flash", "openai/gpt-oss-20b"],
+    modelIds: ["openai/gpt-oss-20b", "meta/muse-ember-1.1:free", "not-allowlisted", "gemini-2.5-flash", "openai/gpt-oss-20b"],
   }), {
     configured: true,
     checked: true,
-    modelIds: ["openai/gpt-oss-20b"],
+    modelIds: ["openai/gpt-oss-20b", "meta/muse-ember-1.1:free"],
     quotas: [],
   });
   assert.deepEqual(normalizeAssistantStatus(true, {
@@ -81,6 +81,7 @@ test("assistant status exposes only validated per-model quota snapshots", () => 
     quotas: [
       validQuota,
       { ...validQuota, modelId: "unapproved/model" },
+      { ...validQuota, modelId: "meta/muse-ember-1.1:free" },
       { ...validQuota, used: 6, remaining: 0 },
       { ...validQuota, resetAt: "invalid" },
       validQuota,

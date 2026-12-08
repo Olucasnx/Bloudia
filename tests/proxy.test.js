@@ -44,6 +44,35 @@ test("chat sends only the selected model ID and conversation preferences through
   assert.equal(JSON.stringify(requestPayload).includes("attacker.example"), false);
 });
 
+test("OpenRouter model slug streams through the same authenticated client without Groq quota headers", async () => {
+  let requestPayload;
+  let streamedText = "";
+  let quotaUpdates = 0;
+  const modelId = "meta/muse-ember-1.1:free";
+  const response = await streamChat({
+    modelId,
+    supabaseClient: {
+      async invokeFunction(payload) {
+        requestPayload = payload;
+        return new Response(
+          'data: {"choices":[{"delta":{"content":"OpenRouter "}}]}\n\n' +
+            'data: {"choices":[{"delta":{"content":"respondeu"}}]}\n\n' +
+            "data: [DONE]\n\n",
+          { status: 200, headers: { "content-type": "text/event-stream" } },
+        );
+      },
+    },
+    messages: [{ role: "user", content: "teste" }],
+    onDelta: (delta) => { streamedText += delta; },
+    onQuota: () => { quotaUpdates += 1; },
+  });
+
+  assert.equal(response, "OpenRouter respondeu");
+  assert.equal(streamedText, response);
+  assert.equal(requestPayload.modelId, modelId);
+  assert.equal(quotaUpdates, 0);
+});
+
 test("client request falls back to the fixed default for an unrecognized model ID", async () => {
   let requestPayload;
   await streamChat({
@@ -321,6 +350,32 @@ test("server-side model diagnostics become safe, useful client messages", async 
       }),
       (error) => {
         assert.match(error.message, /não está configurado no servidor/i);
+        assert.equal(error.message.includes("private config detail"), false);
+        return true;
+      },
+    );
+  });
+
+  await context.test("missing OpenRouter key gives the correct key setup link", async () => {
+    await assert.rejects(
+      streamChat({
+        modelId: "meta/muse-ember-1.1:free",
+        supabaseClient: {
+          async invokeFunction() {
+            return Response.json({
+              error: {
+                code: "ASSISTANT_UNAVAILABLE",
+                provider: "openrouter",
+                message: "private config detail",
+              },
+            }, { status: 503 });
+          },
+        },
+        messages: [{ role: "user", content: "teste" }],
+      }),
+      (error) => {
+        assert.match(error.message, /https:\/\/openrouter\.ai\/keys/);
+        assert.match(error.message, /OPENROUTER_API_KEY/);
         assert.equal(error.message.includes("private config detail"), false);
         return true;
       },
