@@ -5,7 +5,7 @@ import { Composer } from "./components/Composer.js";
 import { SettingsModal } from "./components/SettingsModal.js";
 import { streamChat } from "./services/aiProvider.js";
 import { SupabaseClient } from "./services/supabaseClient.js";
-import { canAttemptChat, isAssistantConfigured, normalizeAssistantStatus, normalizeChatQuota } from "./services/assistantStatus.js";
+import { canAttemptChat, isAssistantConfigured, normalizeAssistantStatus, normalizeDailyQuota } from "./services/assistantStatus.js";
 import { DEFAULT_GROQ_MODEL_ID, isSupportedModelId } from "./services/groqModels.js";
 import {
   clearLegacyRegistry,
@@ -110,8 +110,8 @@ class BloudiaApp {
 
   onAuthenticated(session) {
     this.authSession = session;
-    this.assistantStatus = { configured: false, checked: false, quotas: [] };
-    this.composer.setDailyQuotas([]);
+    this.assistantStatus = { configured: false, checked: false, dailyQuota: null };
+    this.composer.setDailyQuota(null);
     this.composer.setAvailableModels(null);
     this.sidebar.setAccount(session?.demo ? "Demonstração local" : (session?.user?.email ?? "Conta autenticada"));
     this.authScreen.hide();
@@ -129,7 +129,7 @@ class BloudiaApp {
       if (this.authSession !== authenticatedSession) return;
 
       this.assistantStatus = normalizeAssistantStatus(response.ok, payload);
-      this.composer.setDailyQuotas(this.assistantStatus.quotas);
+      this.composer.setDailyQuota(this.assistantStatus.dailyQuota);
       const selectedModelId = this.composer.setAvailableModels(this.assistantStatus.modelIds);
       if (this.assistantStatus.configured && selectedModelId !== this.settings.modelId) {
         this.selectModel(selectedModelId);
@@ -137,7 +137,7 @@ class BloudiaApp {
     } catch {
       if (this.authSession !== authenticatedSession) return;
       this.assistantStatus = normalizeAssistantStatus(false, null);
-      this.composer.setDailyQuotas([]);
+      this.composer.setDailyQuota(null);
       this.composer.setAvailableModels(null);
     }
 
@@ -152,7 +152,7 @@ class BloudiaApp {
     }
     this.authSession = null;
     this.assistantStatus = null;
-    this.composer.setDailyQuotas([]);
+    this.composer.setDailyQuota(null);
     this.sidebar.setAccount("");
     this.renderAll();
     this.authScreen.show();
@@ -163,7 +163,7 @@ class BloudiaApp {
     await this.supabaseClient.signOut();
     this.authSession = null;
     this.assistantStatus = null;
-    this.composer.setDailyQuotas([]);
+    this.composer.setDailyQuota(null);
     this.sidebar.setAccount("");
     this.renderAll();
     this.authScreen.show("signin");
@@ -173,16 +173,15 @@ class BloudiaApp {
     return isAssistantConfigured(this.assistantStatus);
   }
 
-  updateChatQuota(value) {
+  updateDailyQuota(value) {
     if (!this.authSession || this.authSession.demo) return;
-    const quota = normalizeChatQuota(value);
-    if (!quota) return;
-    const quotas = Array.isArray(this.assistantStatus?.quotas) ? this.assistantStatus.quotas : [];
+    const dailyQuota = normalizeDailyQuota(value);
+    if (!dailyQuota) return;
     this.assistantStatus = {
       ...(this.assistantStatus ?? { configured: false, checked: false, modelIds: null }),
-      quotas: [...quotas.filter((current) => current.modelId !== quota.modelId), quota],
+      dailyQuota,
     };
-    this.composer.setDailyQuotas(this.assistantStatus.quotas);
+    this.composer.setDailyQuota(dailyQuota);
   }
 
   renderAll() {
@@ -386,7 +385,7 @@ class BloudiaApp {
         systemPrompt: this.settings.systemPrompt.trim(),
         temperature: this.settings.temperature,
         signal: controller.signal,
-        onQuota: (quota) => this.updateChatQuota(quota),
+        onQuota: (quota) => this.updateDailyQuota(quota),
         onDelta: (delta) => {
           assistantMessage.content += delta;
           chat.updatedAt = Date.now();

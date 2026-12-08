@@ -4,6 +4,7 @@ import {
   canAttemptChat,
   isAssistantConfigured,
   normalizeAssistantStatus,
+  normalizeDailyQuota,
   shouldDisableModelPicker,
 } from "../services/assistantStatus.js";
 import { clearLegacyRegistry } from "../services/storage.js";
@@ -21,13 +22,13 @@ test("failed model preflight falls back to the allowlist without blocking authen
     configured: false,
     checked: true,
     modelIds: null,
-    quotas: [],
+    dailyQuota: null,
   });
   assert.deepEqual(normalizeAssistantStatus(true, { configured: false, modelIds: [] }), {
     configured: false,
     checked: true,
     modelIds: null,
-    quotas: [],
+    dailyQuota: null,
   });
   assert.deepEqual(normalizeAssistantStatus(true, {
     configured: true,
@@ -36,7 +37,7 @@ test("failed model preflight falls back to the allowlist without blocking authen
     configured: true,
     checked: true,
     modelIds: ["openai/gpt-oss-20b", "meta/muse-ember-1.1:free"],
-    quotas: [],
+    dailyQuota: null,
   });
   assert.deepEqual(normalizeAssistantStatus(true, {
     configured: true,
@@ -45,7 +46,7 @@ test("failed model preflight falls back to the allowlist without blocking authen
     configured: false,
     checked: true,
     modelIds: null,
-    quotas: [],
+    dailyQuota: null,
   });
 
   const session = { user: { id: "signed-in" } };
@@ -66,29 +67,27 @@ test("failed model preflight falls back to the allowlist without blocking authen
   assert.equal(shouldDisableModelPicker({ canAttemptChat: true, isGenerating: true, availableModelCount: 3 }), true);
 });
 
-test("assistant status exposes only validated per-model quota snapshots", () => {
+test("assistant status accepts only a valid shared 300-minute daily quota", () => {
   const validQuota = {
-    modelId: "openai/gpt-oss-120b",
-    dailyLimit: 5,
-    used: 2,
-    remaining: 3,
+    dailyLimitMinutes: 300,
+    usedMinutes: 90,
+    reservedMinutes: 30,
+    remainingMinutes: 180,
+    requestCostMinutes: 30,
     resetAt: "2026-12-07T00:00:00.000Z",
     usageDay: "2026-12-06",
   };
   const status = normalizeAssistantStatus(true, {
     configured: true,
-    modelIds: ["openai/gpt-oss-120b"],
-    quotas: [
-      validQuota,
-      { ...validQuota, modelId: "unapproved/model" },
-      { ...validQuota, modelId: "meta/muse-ember-1.1:free" },
-      { ...validQuota, used: 6, remaining: 0 },
-      { ...validQuota, resetAt: "invalid" },
-      validQuota,
-    ],
+    modelIds: ["openai/gpt-oss-120b", "meta/muse-ember-1.1:free"],
+    dailyQuota: validQuota,
   });
-  assert.deepEqual(status.quotas, [validQuota]);
-  assert.equal(normalizeAssistantStatus(false, null).quotas.length, 0);
+  assert.deepEqual(status.dailyQuota, validQuota);
+  assert.deepEqual(normalizeAssistantStatus(false, null).dailyQuota, null);
+  assert.equal(normalizeDailyQuota({ ...validQuota, dailyLimitMinutes: 5 }), null);
+  assert.equal(normalizeDailyQuota({ ...validQuota, remainingMinutes: 181 }), null);
+  assert.equal(normalizeDailyQuota({ ...validQuota, reservedMinutes: -1 }), null);
+  assert.equal(normalizeDailyQuota({ ...validQuota, resetAt: "invalid" }), null);
 });
 
 test("legacy browser-side configuration is removed during app startup", () => {

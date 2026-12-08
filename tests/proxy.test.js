@@ -44,10 +44,10 @@ test("chat sends only the selected model ID and conversation preferences through
   assert.equal(JSON.stringify(requestPayload).includes("attacker.example"), false);
 });
 
-test("OpenRouter model slug streams through the same authenticated client without Groq quota headers", async () => {
+test("OpenRouter model slug receives and updates the shared daily-minute quota", async () => {
   let requestPayload;
   let streamedText = "";
-  let quotaUpdates = 0;
+  const quotaUpdates = [];
   const modelId = "meta/muse-ember-1.1:free";
   const response = await streamChat({
     modelId,
@@ -55,22 +55,43 @@ test("OpenRouter model slug streams through the same authenticated client withou
       async invokeFunction(payload) {
         requestPayload = payload;
         return new Response(
-          'data: {"choices":[{"delta":{"content":"OpenRouter "}}]}\n\n' +
-            'data: {"choices":[{"delta":{"content":"respondeu"}}]}\n\n' +
+          'data: {"choices":[{"delta":{"content":"OpenRouter respondeu"}}]}\n\n' +
+            'event: quota\ndata: {"dailyQuota":{"dailyLimitMinutes":300,"usedMinutes":15,"reservedMinutes":0,"remainingMinutes":285,"requestCostMinutes":15,"resetAt":"2026-12-07T00:00:00.000Z","usageDay":"2026-12-06"}}\n\n' +
             "data: [DONE]\n\n",
-          { status: 200, headers: { "content-type": "text/event-stream" } },
+          {
+            status: 200,
+            headers: {
+              "content-type": "text/event-stream",
+              "x-chat-quota-limit-minutes": "300",
+              "x-chat-quota-used-minutes": "0",
+              "x-chat-quota-reserved-minutes": "15",
+              "x-chat-quota-remaining-minutes": "285",
+              "x-chat-quota-request-cost-minutes": "15",
+              "x-chat-quota-reset": "2026-12-07T00:00:00.000Z",
+              "x-chat-quota-day": "2026-12-06",
+            },
+          },
         );
       },
     },
     messages: [{ role: "user", content: "teste" }],
     onDelta: (delta) => { streamedText += delta; },
-    onQuota: () => { quotaUpdates += 1; },
+    onQuota: (quota) => { quotaUpdates.push(quota); },
   });
 
   assert.equal(response, "OpenRouter respondeu");
   assert.equal(streamedText, response);
   assert.equal(requestPayload.modelId, modelId);
-  assert.equal(quotaUpdates, 0);
+  assert.equal(quotaUpdates.length, 2);
+  assert.deepEqual(quotaUpdates.at(-1), {
+    dailyLimitMinutes: 300,
+    usedMinutes: 15,
+    reservedMinutes: 0,
+    remainingMinutes: 285,
+    requestCostMinutes: 15,
+    resetAt: "2026-12-07T00:00:00.000Z",
+    usageDay: "2026-12-06",
+  });
 });
 
 test("client request falls back to the fixed default for an unrecognized model ID", async () => {
@@ -125,56 +146,84 @@ test("streaming updates parse completion events and ignore upstream error detail
   assert.equal(streamedText, result);
 });
 
-test("successful chat responses expose the selected model's updated quota to the client", async () => {
-  let quotaSnapshot;
+test("chat streaming also accepts plain text deltas from compatible OpenAI-style providers", async () => {
   const response = await streamChat({
     supabaseClient: {
       async invokeFunction() {
-        return new Response("data: [DONE]\\n\\n", {
-          status: 200,
-          headers: {
-            "content-type": "text/event-stream",
-            "x-chat-quota-model": "openai/gpt-oss-20b",
-            "x-chat-quota-limit": "20",
-            "x-chat-quota-used": "1",
-            "x-chat-quota-remaining": "19",
-            "x-chat-quota-reset": "2026-12-07T00:00:00.000Z",
-            "x-chat-quota-day": "2026-12-06",
+        return new Response(
+          'data: {"choices":[{"delta":{"text":"Compatível"}}]}\n\n' + "data: [DONE]\n\n",
+          { status: 200, headers: { "content-type": "text/event-stream" } },
+        );
+      },
+    },
+    messages: [{ role: "user", content: "teste" }],
+  });
+  assert.equal(response, "Compatível");
+});
+
+test("successful chat responses expose the shared daily-minute quota and update it after completion", async () => {
+  let quotaSnapshot;
+  const initialQuota = {
+    dailyLimitMinutes: 300,
+    usedMinutes: 0,
+    reservedMinutes: 15,
+    remainingMinutes: 285,
+    requestCostMinutes: 15,
+    resetAt: "2026-12-07T00:00:00.000Z",
+    usageDay: "2026-12-06",
+  };
+  const finalQuota = { ...initialQuota, usedMinutes: 15, reservedMinutes: 0 };
+  const response = await streamChat({
+    supabaseClient: {
+      async invokeFunction() {
+        return new Response(
+          'data: {"choices":[{"delta":{"content":"Concluída"}}]}\n\n' +
+            `event: quota\ndata: ${JSON.stringify({ dailyQuota: finalQuota })}\n\n` +
+            "data: [DONE]\n\n",
+          {
+            status: 200,
+            headers: {
+              "content-type": "text/event-stream",
+              "x-chat-quota-limit-minutes": "300",
+              "x-chat-quota-used-minutes": "0",
+              "x-chat-quota-reserved-minutes": "15",
+              "x-chat-quota-remaining-minutes": "285",
+              "x-chat-quota-request-cost-minutes": "15",
+              "x-chat-quota-reset": "2026-12-07T00:00:00.000Z",
+              "x-chat-quota-day": "2026-12-06",
+            },
           },
-        });
+        );
       },
     },
     modelId: "openai/gpt-oss-20b",
     messages: [{ role: "user", content: "teste" }],
     onQuota: (quota) => { quotaSnapshot = quota; },
   });
-  assert.equal(response, "");
-  assert.deepEqual(quotaSnapshot, {
-    modelId: "openai/gpt-oss-20b",
-    dailyLimit: 20,
-    used: 1,
-    remaining: 19,
-    resetAt: "2026-12-07T00:00:00.000Z",
-    usageDay: "2026-12-06",
-  });
+  assert.equal(response, "Concluída");
+  assert.deepEqual(quotaSnapshot, finalQuota);
 });
 
-test("model quota exhaustion is distinct from provider rate limiting and updates the quota view", async () => {
+test("shared quota exhaustion is distinct from provider rate limiting and updates the balance", async () => {
   let quotaSnapshot;
+  const rejectedQuota = {
+    dailyLimitMinutes: 300,
+    usedMinutes: 300,
+    reservedMinutes: 0,
+    remainingMinutes: 0,
+    requestCostMinutes: 60,
+    resetAt: "2026-12-07T00:00:00.000Z",
+    usageDay: "2026-12-06",
+  };
   await assert.rejects(
     streamChat({
       supabaseClient: {
         async invokeFunction() {
           return Response.json({
             error: {
-              code: "MODEL_QUOTA_EXCEEDED",
+              code: "DAILY_QUOTA_EXCEEDED",
               message: "private quota detail",
-              modelId: "openai/gpt-oss-120b",
-              dailyLimit: 5,
-              used: 5,
-              remaining: 0,
-              resetAt: "2026-12-07T00:00:00.000Z",
-              usageDay: "2026-12-06",
+              dailyQuota: rejectedQuota,
             },
           }, { status: 429 });
         },
@@ -184,21 +233,62 @@ test("model quota exhaustion is distinct from provider rate limiting and updates
       onQuota: (quota) => { quotaSnapshot = quota; },
     }),
     (error) => {
-      assert.match(error.message, /limite diário/i);
-      assert.match(error.message, /5 mensagens por dia/i);
-      assert.match(error.message, /outro modelo/i);
+      assert.match(error.message, /orçamento diário compartilhado de 300 minutos/i);
+      assert.match(error.message, /custa 60 minutos por resposta/i);
+      assert.match(error.message, /saldo atual é de 0 minutos/i);
+      assert.match(error.message, /escolha um modelo/i);
       assert.equal(error.message.includes("private quota detail"), false);
       return true;
     },
   );
+  assert.deepEqual(quotaSnapshot, rejectedQuota);
+});
+
+test("stream failure accepts a server refund update and exposes a safe request reference", async () => {
+  let quotaSnapshot;
+  await assert.rejects(
+    streamChat({
+      supabaseClient: {
+        async invokeFunction() {
+          return new Response(
+            'event: quota\ndata: {"dailyQuota":{"dailyLimitMinutes":300,"usedMinutes":30,"reservedMinutes":0,"remainingMinutes":270,"requestCostMinutes":30,"resetAt":"2026-12-07T00:00:00.000Z","usageDay":"2026-12-06"}}\n\n' +
+              'event: error\ndata: {"error":true,"requestId":"req-safe-123"}\n\n',
+            { status: 200, headers: { "content-type": "text/event-stream" } },
+          );
+        },
+      },
+      messages: [{ role: "user", content: "teste" }],
+      onQuota: (quota) => { quotaSnapshot = quota; },
+    }),
+    (error) => {
+      assert.match(error.message, /não concluiu a resposta/i);
+      assert.match(error.message, /req-safe-123/);
+      return true;
+    },
+  );
   assert.deepEqual(quotaSnapshot, {
-    modelId: "openai/gpt-oss-120b",
-    dailyLimit: 5,
-    used: 5,
-    remaining: 0,
+    dailyLimitMinutes: 300,
+    usedMinutes: 30,
+    reservedMinutes: 0,
+    remainingMinutes: 270,
+    requestCostMinutes: 30,
     resetAt: "2026-12-07T00:00:00.000Z",
     usageDay: "2026-12-06",
   });
+});
+
+test("an empty successful HTTP stream is surfaced as an error instead of a blank answer", async () => {
+  await assert.rejects(streamChat({
+    supabaseClient: {
+      async invokeFunction() {
+        return new Response("data: [DONE]\n\n", {
+          status: 200,
+          headers: { "content-type": "text/event-stream" },
+        });
+      },
+    },
+    messages: [{ role: "user", content: "teste" }],
+  }), /sem enviar texto/i);
 });
 
 test("local demo never calls Supabase and remains cancellable", async () => {
@@ -331,7 +421,7 @@ test("server-side model diagnostics become safe, useful client messages", async 
         messages: [{ role: "user", content: "teste" }],
       }),
       (error) => {
-        assert.match(error.message, /verificar seu limite diário/i);
+        assert.match(error.message, /verificar seu orçamento diário compartilhado/i);
         assert.equal(error.message.includes("private database detail"), false);
         return true;
       },

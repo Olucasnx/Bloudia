@@ -34,6 +34,12 @@ test("the local catalog mirrors both Edge Function allowlists and hides unsuppor
   assert.deepEqual(GROQ_MODELS.map(({ id }) => id), SERVER_ALLOWED_MODEL_IDS);
   assert.deepEqual(OPENROUTER_MODELS.map(({ id }) => id), openRouterModelIds);
   assert.deepEqual(LOCAL_MODELS.map(({ id }) => id), [...SERVER_ALLOWED_MODEL_IDS, ...openRouterModelIds]);
+  assert.deepEqual(LOCAL_MODELS.map(({ id, quotaCostMinutes }) => [id, quotaCostMinutes]), [
+    ["openai/gpt-oss-120b", 60],
+    ["openai/gpt-oss-20b", 15],
+    ["qwen/qwen3.8-27b", 30],
+    ["meta/muse-ember-1.1:free", 15],
+  ]);
   assert.deepEqual(GEMINI_MODELS, []);
   assert.deepEqual(groupModelsByProvider(LOCAL_MODELS).map(({ id }) => id), ["groq", "openrouter"]);
   assert.equal(isSupportedModelId("gemini-2.5-flash"), false);

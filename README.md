@@ -20,7 +20,7 @@ npm test
 
 ## OpenRouter
 
-O seletor de modelos inclui o slug `meta/muse-ember-1.1:free`, obtido do catálogo OpenRouter. O Bloudia envia as mensagens pela mesma Supabase Edge Function autenticada (`bloudia-ai`), usando o SDK oficial `@openrouter/sdk`; a chave fica somente no servidor. As cotas diárias por usuário/modelo continuam valendo para Groq. O uso de OpenRouter segue os limites e créditos da conta OpenRouter.
+O seletor de modelos inclui o slug `meta/muse-ember-1.1:free`, obtido do catálogo OpenRouter. O Bloudia envia as mensagens pela mesma Supabase Edge Function autenticada (`bloudia-ai`), usando o SDK oficial `@openrouter/sdk`; a chave fica somente no servidor. Todos os modelos permitidos compartilham um orçamento diário de **300 minutos por usuário**, renovado à meia-noite UTC. O débito fixo acontece somente após um fluxo completo com texto; falhas e fluxos vazios liberam a reserva.
 
 Se ainda não tiver uma chave, crie uma em [openrouter.ai/keys](https://openrouter.ai/keys). Configure-a como secret `OPENROUTER_API_KEY` no projeto Supabase (Dashboard → Edge Functions → Secrets). Nunca coloque a chave no navegador, no `.env` versionado, no `localStorage` ou no Git. Depois, com o Supabase CLI autenticado e o projeto linkado, publique a função:
 
@@ -44,7 +44,18 @@ O teste CLI usa `meta/muse-ember-1.1:free` por padrão; `OPENROUTER_MODEL` pode 
 
 ## Configuração
 
-O chat oferece modelos Groq e OpenRouter, sempre por meio da Edge Function autenticada. A pré-consulta limita o seletor aos slugs ativos e permitidos no servidor; se ela falhar, o app usa a allowlist local para ainda permitir uma tentativa. Para habilitar Groq, defina `GROQ_API_KEY` entre as secrets Supabase. Secrets antigas `GROQ_API_KEY_1` a `GROQ_API_KEY_10` também são aceitas, usando apenas a primeira chave disponível. As cotas diárias por usuário/modelo aplicam-se aos modelos Groq. As credenciais dos provedores são validadas no servidor e nunca devem ser incluídas no cliente.
+O chat oferece modelos Groq e OpenRouter, sempre por meio da Edge Function autenticada. A pré-consulta limita o seletor aos slugs ativos e permitidos no servidor; se ela falhar, o app usa a allowlist local para ainda permitir uma tentativa. Para habilitar Groq, defina `GROQ_API_KEY` entre as secrets Supabase. Secrets antigas `GROQ_API_KEY_1` a `GROQ_API_KEY_10` também são aceitas, usando apenas a primeira chave disponível. As credenciais dos provedores são validadas no servidor e nunca devem ser incluídas no cliente.
+
+O orçamento compartilhado é de **300 minutos por usuário/dia**. O custo debitado por resposta completa é fixo:
+
+| Modelo | Débito |
+| --- | ---: |
+| GPT‑OSS 120B | 60 min |
+| GPT‑OSS 20B | 15 min |
+| Qwen 3.8 27B | 30 min |
+| Muse Ember Free | 15 min |
+
+A validação, reserva, confirmação e devolução do saldo são feitas no servidor. Para publicar uma alteração que inclua a nova migração, aplique primeiro o schema do Supabase e depois publique a Edge Function `bloudia-ai`.
 
 Como o cadastro é aberto, configure limites e alertas de uso nas contas Supabase, Groq e OpenRouter.
 

@@ -1,5 +1,5 @@
 import { DEFAULT_MODEL_ID, normalizeModelId } from "./groqModels.js";
-import { normalizeChatQuota } from "./assistantStatus.js";
+import { normalizeDailyQuota } from "./assistantStatus.js";
 
 function createAbortError() {
   if (typeof DOMException !== "undefined") return new DOMException("A geração foi interrompida.", "AbortError");
@@ -117,14 +117,15 @@ function responseError(status, details = {}) {
   if (status === 401 || code === "AUTH_REQUIRED") return new Error(`Sua sessão expirou. Entre novamente no Bloudia.${reference}`);
   if (status === 403) return new Error(`Não foi possível autorizar esta solicitação. Entre novamente e tente outra vez.${reference}`);
   if (status === 413) return new Error(`A mensagem é muito grande. Tente enviar menos conteúdo.${reference}`);
-  if (code === "MODEL_QUOTA_EXCEEDED") {
-    const quota = details.quota;
-    const dailyLimit = Number.isInteger(quota?.dailyLimit) ? ` (${quota.dailyLimit} mensagens por dia)` : "";
+  if (code === "DAILY_QUOTA_EXCEEDED") {
+    const quota = details.dailyQuota;
+    const cost = Number.isInteger(quota?.requestCostMinutes) ? ` Este modelo custa ${quota.requestCostMinutes} minutos por resposta.` : "";
+    const remaining = Number.isInteger(quota?.remainingMinutes) ? ` Seu saldo atual é de ${quota.remainingMinutes} minutos.` : "";
     const resetTime = quotaRenewalText(quota);
-    const reset = resetTime ? ` O limite renova às ${resetTime} no seu horário local.` : " Tente novamente após a renovação diária.";
-    return new Error(`Você atingiu o limite diário deste modelo${dailyLimit}.${reset} Você pode escolher outro modelo.${reference}`);
+    const reset = resetTime ? ` O orçamento renova às ${resetTime} no seu horário local.` : " O orçamento renova diariamente.";
+    return new Error(`O orçamento diário compartilhado de 300 minutos não tem saldo suficiente.${cost}${remaining}${reset} Escolha um modelo com custo menor ou tente após a renovação.${reference}`);
   }
-  if (code === "QUOTA_SERVICE_UNAVAILABLE") return new Error(`Não foi possível verificar seu limite diário. Tente novamente em instantes.${reference}`);
+  if (code === "QUOTA_SERVICE_UNAVAILABLE") return new Error(`Não foi possível verificar seu orçamento diário compartilhado. Tente novamente em instantes.${reference}`);
   if (status === 429 || code === "RATE_LIMITED") return new Error(`O assistente está ocupado. Aguarde um pouco e tente novamente.${diagnostic}${reference}`);
   if (code === "MODEL_UNAVAILABLE" || code === "MODEL_NOT_ALLOWED") return new Error(`Este modelo não está disponível agora. Escolha outro modelo e tente novamente.${diagnostic}${reference}`);
   if (code === "MODEL_REQUEST_REJECTED") return new Error(`Este modelo não conseguiu processar a solicitação. Tente outro modelo.${diagnostic}${reference}`);
@@ -173,7 +174,7 @@ async function getResponseErrorDetails(response) {
       providerRequestId: safeDiagnostic(error.providerRequestId),
       failureStage: safeDiagnostic(error.failureStage),
       networkCode: safeNetworkCode(error.networkCode),
-      quota: normalizeChatQuota(error),
+      dailyQuota: normalizeDailyQuota(error.dailyQuota),
     };
   } catch {
     return {};
@@ -181,11 +182,12 @@ async function getResponseErrorDetails(response) {
 }
 
 function quotaFromResponseHeaders(headers) {
-  return normalizeChatQuota({
-    modelId: headers.get("X-Chat-Quota-Model"),
-    dailyLimit: Number(headers.get("X-Chat-Quota-Limit")),
-    used: Number(headers.get("X-Chat-Quota-Used")),
-    remaining: Number(headers.get("X-Chat-Quota-Remaining")),
+  return normalizeDailyQuota({
+    dailyLimitMinutes: Number(headers.get("X-Chat-Quota-Limit-Minutes")),
+    usedMinutes: Number(headers.get("X-Chat-Quota-Used-Minutes")),
+    reservedMinutes: Number(headers.get("X-Chat-Quota-Reserved-Minutes")),
+    remainingMinutes: Number(headers.get("X-Chat-Quota-Remaining-Minutes")),
+    requestCostMinutes: Number(headers.get("X-Chat-Quota-Request-Cost-Minutes")),
     resetAt: headers.get("X-Chat-Quota-Reset"),
     usageDay: headers.get("X-Chat-Quota-Day"),
   });
@@ -200,9 +202,11 @@ function extractContent(value) {
 function extractText(payload, eventName = "") {
   if (!payload || typeof payload !== "object") return "";
   if (eventName === "error" || payload.type === "error" || payload.error) {
-    throw new Error("Não foi possível completar a resposta. Tente novamente.");
+    const requestId = safeDiagnostic(payload.requestId);
+    throw new Error(`O provedor não concluiu a resposta. Tente novamente.${requestId ? ` Identificador: ${requestId}.` : ""}`);
   }
-  const content = payload.choices?.[0]?.delta?.content ?? payload.choices?.[0]?.message?.content;
+  const choice = payload.choices?.[0];
+  const content = choice?.delta?.content ?? choice?.delta?.text ?? choice?.message?.content ?? choice?.text;
   return extractContent(content);
 }
 
@@ -219,7 +223,7 @@ async function readJsonResponse(response, onDelta, signal) {
   return text;
 }
 
-async function readEventStream(response, onDelta, signal) {
+async function readEventStream(response, onDelta, onQuota, signal) {
   if (!response.body?.getReader) return readJsonResponse(response, onDelta, signal);
 
   const reader = response.body.getReader();
@@ -244,6 +248,11 @@ async function readEventStream(response, onDelta, signal) {
     try {
       payload = JSON.parse(data);
     } catch {
+      return;
+    }
+    if (currentEvent === "quota") {
+      const quota = normalizeDailyQuota(payload?.dailyQuota);
+      if (quota) onQuota(quota);
       return;
     }
     const delta = extractText(payload, currentEvent);
@@ -324,10 +333,13 @@ export async function streamChat({
   if (headerQuota) onQuota(headerQuota);
   if (!response.ok) {
     const details = await getResponseErrorDetails(response);
-    if (details.quota) onQuota(details.quota);
+    if (details.dailyQuota) onQuota(details.dailyQuota);
     throw responseError(response.status, details);
   }
   const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
-  if (contentType.includes("text/event-stream")) return readEventStream(response, onDelta, signal);
-  return readJsonResponse(response, onDelta, signal);
+  const answer = contentType.includes("text/event-stream")
+    ? await readEventStream(response, onDelta, onQuota, signal)
+    : await readJsonResponse(response, onDelta, signal);
+  if (!answer.trim()) throw new Error("O provedor terminou sem enviar texto. Tente novamente ou escolha outro modelo.");
+  return answer;
 }

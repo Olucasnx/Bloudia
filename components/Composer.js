@@ -1,5 +1,5 @@
 import { DEFAULT_MODEL_ID, LOCAL_MODELS, getModel, getProvider, getSelectableModels, groupModelsByProvider, normalizeModelId } from "../services/groqModels.js";
-import { normalizeChatQuota, shouldDisableModelPicker } from "../services/assistantStatus.js";
+import { normalizeDailyQuota, shouldDisableModelPicker } from "../services/assistantStatus.js";
 import { escapeHtml, icon, makeId } from "../utils/dom.js";
 
 const MAX_FILE_BYTES = 80 * 1024;
@@ -16,6 +16,10 @@ function formatQuotaResetTime(value) {
   return new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" }).format(date);
 }
 
+function formatQuotaMinutes(value) {
+  return `${Math.max(0, Math.ceil(Number(value) || 0))} min`;
+}
+
 export class Composer {
   constructor(root, { onSubmit, onStop, onFileError, onModelChange, selectedModelId = DEFAULT_MODEL_ID }) {
     this.root = root;
@@ -28,7 +32,7 @@ export class Composer {
     this.statusReady = false;
     this.assistantConfigured = false;
     this.availableModels = [...LOCAL_MODELS];
-    this.dailyQuotas = new Map();
+    this.dailyQuota = null;
     this.selectedModelId = normalizeModelId(selectedModelId);
 
     this.root.innerHTML = `
@@ -145,13 +149,14 @@ export class Composer {
     this.renderModelOptions();
     this.updateModelLabel();
     this.updateModelSelectorState();
+    this.updateSubmitButton();
     return this.selectedModelId;
   }
 
-  setDailyQuotas(quotas) {
-    const validQuotas = Array.isArray(quotas) ? quotas.map(normalizeChatQuota).filter(Boolean) : [];
-    this.dailyQuotas = new Map(validQuotas.map((quota) => [quota.modelId, quota]));
+  setDailyQuota(value) {
+    this.dailyQuota = normalizeDailyQuota(value);
     this.renderModelOptions();
+    this.updateSubmitButton();
   }
 
   setSelectedModelId(modelId) {
@@ -161,6 +166,7 @@ export class Composer {
     this.selectedModelId = availableModel?.id ?? normalizedModelId;
     this.updateModelLabel();
     this.renderModelOptions();
+    this.updateSubmitButton();
     return this.selectedModelId;
   }
 
@@ -201,17 +207,19 @@ export class Composer {
         </h3>
         <div class="model-picker-provider-options">
           ${provider.models.map((model) => {
-            const quota = this.dailyQuotas.get(model.id);
-            const resetTime = quota ? formatQuotaResetTime(quota.resetAt) : "";
-            const quotaMessage = quota
-              ? `${quota.remaining} de ${quota.dailyLimit} mensagens restantes${resetTime ? ` · renova às ${resetTime}` : ""}`
-              : "";
+            const cost = Number(model.quotaCostMinutes) || 0;
+            const remaining = this.dailyQuota?.remainingMinutes;
+            const exhausted = Number.isInteger(remaining) && remaining < cost;
+            const resetTime = this.dailyQuota ? formatQuotaResetTime(this.dailyQuota.resetAt) : "";
+            const quotaMessage = this.dailyQuota
+              ? `${formatQuotaMinutes(remaining)} restantes · ${formatQuotaMinutes(cost)} por resposta${resetTime ? ` · renova às ${resetTime}` : ""}`
+              : `${formatQuotaMinutes(cost)} por resposta`;
             return `
               <button class="model-picker-option${model.id === this.selectedModelId ? " is-selected" : ""}" type="button" data-action="select-model" data-model-id="${escapeHtml(model.id)}" aria-pressed="${model.id === this.selectedModelId}">
                 <span class="model-picker-option-copy">
                   <span class="model-picker-option-title">${escapeHtml(model.label)}${model.preview ? '<span class="model-picker-badge">Prévia</span>' : ""}</span>
                   <span class="model-picker-option-description">${escapeHtml(model.description)}</span>
-                  ${quota ? `<span class="model-picker-option-quota${quota.remaining === 0 ? " is-exhausted" : ""}">${escapeHtml(quotaMessage)}</span>` : ""}
+                  <span class="model-picker-option-quota${exhausted ? " is-exhausted" : ""}">${escapeHtml(exhausted ? `Saldo insuficiente · ${quotaMessage}` : quotaMessage)}</span>
                 </span>
                 <span class="model-picker-option-check">${icon("check", 16)}</span>
               </button>
@@ -307,10 +315,13 @@ export class Composer {
       return;
     }
     const hasContent = Boolean(this.textarea?.value.trim() || this.attachments.length);
-    this.submitButton.disabled = !hasContent || !this.canChat;
+    const selectedModel = getModel(this.selectedModelId);
+    const quotaInsufficient = this.dailyQuota
+      && this.dailyQuota.remainingMinutes < (Number(selectedModel.quotaCostMinutes) || 0);
+    this.submitButton.disabled = !hasContent || !this.canChat || Boolean(quotaInsufficient);
     this.submitButton.classList.remove("is-stop");
-    this.submitButton.setAttribute("aria-label", "Enviar mensagem");
-    this.submitButton.setAttribute("title", "Enviar mensagem");
+    this.submitButton.setAttribute("aria-label", quotaInsufficient ? "Saldo diário insuficiente para este modelo" : "Enviar mensagem");
+    this.submitButton.setAttribute("title", quotaInsufficient ? "Saldo diário insuficiente para este modelo" : "Enviar mensagem");
     this.submitButton.innerHTML = icon("arrowUp", 20);
   }
 
@@ -360,6 +371,7 @@ export class Composer {
       this.selectedModelId = selected.id;
       this.updateModelLabel();
       this.renderModelOptions();
+      this.updateSubmitButton();
       this.closeModelPicker({ restoreFocus: true });
       this.handlers.onModelChange?.(selected.id);
     }

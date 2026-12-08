@@ -5,7 +5,7 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Max-Age": "86400",
-  "Access-Control-Expose-Headers": "X-Chat-Quota-Model, X-Chat-Quota-Limit, X-Chat-Quota-Used, X-Chat-Quota-Remaining, X-Chat-Quota-Reset, X-Chat-Quota-Day",
+  "Access-Control-Expose-Headers": "X-Chat-Quota-Limit-Minutes, X-Chat-Quota-Used-Minutes, X-Chat-Quota-Reserved-Minutes, X-Chat-Quota-Remaining-Minutes, X-Chat-Quota-Request-Cost-Minutes, X-Chat-Quota-Reset, X-Chat-Quota-Day",
 };
 
 const GROQ_CHAT_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
@@ -31,15 +31,24 @@ type NetworkFailureCode =
   | "connection_reset"
   | "request_configuration"
   | "network_error";
-type ChatQuota = {
-  modelId: string;
-  dailyLimit: number;
-  used: number;
-  remaining: number;
+type DailyQuota = {
+  dailyLimitMinutes: number;
+  usedMinutes: number;
+  reservedMinutes: number;
+  remainingMinutes: number;
+  requestCostMinutes: number;
   resetAt: string;
   usageDay: string;
 };
-type QuotaReservation = { allowed: boolean; quota: ChatQuota };
+type QuotaReservation = { allowed: boolean; dailyQuota: DailyQuota };
+
+const DAILY_QUOTA_LIMIT_MINUTES = 300;
+const CHAT_MODEL_QUOTA_COSTS: Record<string, number> = Object.freeze({
+  "openai/gpt-oss-120b": 60,
+  "openai/gpt-oss-20b": 15,
+  "qwen/qwen3.8-27b": 30,
+  "meta/muse-ember-1.1:free": 15,
+});
 
 const GROQ_MODELS: Record<string, GroqModelConfig> = Object.freeze({
   "openai/gpt-oss-120b": {
@@ -81,7 +90,7 @@ function errorResponse(
   message: string,
   status: number,
   requestId?: string,
-  diagnostics: Record<string, string | number> = {},
+  diagnostics: Record<string, unknown> = {},
 ): Response {
   return jsonResponse({
     error: {
@@ -209,59 +218,64 @@ function quotaRows(value: unknown): unknown[] {
   return value && typeof value === "object" ? [value] : [];
 }
 
-function parseQuotaRow(value: unknown, fallbackModelId = ""): ChatQuota | null {
+function parseDailyQuota(value: unknown): DailyQuota | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const row = value as Record<string, unknown>;
-  const modelId = typeof row.model_id === "string" ? row.model_id : fallbackModelId;
-  const dailyLimit = Number(row.daily_limit);
-  const used = Number(row.used);
-  const remaining = Number(row.remaining);
-  const resetAt = typeof row.reset_at === "string" ? row.reset_at : "";
-  const usageDay = typeof row.usage_day === "string" ? row.usage_day : "";
-  if (!Object.hasOwn(GROQ_MODELS, modelId)
-    || !Number.isInteger(dailyLimit) || dailyLimit < 1
-    || !Number.isInteger(used) || used < 0 || used > dailyLimit
-    || !Number.isInteger(remaining) || remaining < 0 || remaining > dailyLimit
-    || used + remaining !== dailyLimit
+  const dailyLimitMinutes = Number(row.daily_limit_minutes ?? row.dailyLimitMinutes);
+  const usedMinutes = Number(row.used_minutes ?? row.usedMinutes);
+  const reservedMinutes = Number(row.reserved_minutes ?? row.reservedMinutes);
+  const remainingMinutes = Number(row.remaining_minutes ?? row.remainingMinutes);
+  const requestCostMinutes = Number(row.request_cost_minutes ?? row.requestCostMinutes ?? 0);
+  const resetAt = typeof row.reset_at === "string" ? row.reset_at : typeof row.resetAt === "string" ? row.resetAt : "";
+  const usageDay = typeof row.usage_day === "string" ? row.usage_day : typeof row.usageDay === "string" ? row.usageDay : "";
+  if (dailyLimitMinutes !== DAILY_QUOTA_LIMIT_MINUTES
+    || !Number.isInteger(usedMinutes) || usedMinutes < 0
+    || !Number.isInteger(reservedMinutes) || reservedMinutes < 0
+    || !Number.isInteger(remainingMinutes) || remainingMinutes < 0
+    || usedMinutes + reservedMinutes + remainingMinutes !== dailyLimitMinutes
+    || !Number.isInteger(requestCostMinutes) || requestCostMinutes < 0 || requestCostMinutes > dailyLimitMinutes
     || !Number.isFinite(Date.parse(resetAt))
     || !/^\d{4}-\d{2}-\d{2}$/.test(usageDay)) return null;
-  return { modelId, dailyLimit, used, remaining, resetAt, usageDay };
+  return { dailyLimitMinutes, usedMinutes, reservedMinutes, remainingMinutes, requestCostMinutes, resetAt, usageDay };
 }
 
-async function getChatQuotaStatuses(request: Request, userId: string): Promise<ChatQuota[]> {
-  const result = await callQuotaRpc(request, "bloudia_get_chat_quota_status", { p_user_id: userId }, request.signal);
-  return quotaRows(result).map((row) => parseQuotaRow(row)).filter((quota): quota is ChatQuota => quota !== null);
+async function getDailyQuotaStatus(request: Request, userId: string, signal: AbortSignal | null = request.signal): Promise<DailyQuota> {
+  const result = await callQuotaRpc(request, "bloudia_get_daily_chat_quota_status", { p_user_id: userId }, signal);
+  const quota = parseDailyQuota(quotaRows(result)[0]);
+  if (!quota) throw new Error("quota_service_invalid_status");
+  return quota;
 }
 
-async function reserveChatQuota(request: Request, userId: string, modelId: string, requestId: string): Promise<QuotaReservation> {
-  const result = await callQuotaRpc(request, "bloudia_reserve_chat_quota", {
+async function reserveDailyQuota(request: Request, userId: string, modelId: string, requestId: string): Promise<QuotaReservation> {
+  const result = await callQuotaRpc(request, "bloudia_reserve_daily_chat_quota", {
     p_user_id: userId,
     p_model_id: modelId,
     p_request_id: requestId,
   }, request.signal);
   const row = quotaRows(result)[0] as Record<string, unknown> | undefined;
-  const quota = parseQuotaRow(row, modelId);
-  if (!quota || typeof row?.allowed !== "boolean") throw new Error("quota_service_invalid_reservation");
-  return { allowed: row.allowed, quota };
+  const dailyQuota = parseDailyQuota(row);
+  if (!dailyQuota || typeof row?.allowed !== "boolean") throw new Error("quota_service_invalid_reservation");
+  return { allowed: row.allowed, dailyQuota };
 }
 
-async function completeChatQuota(request: Request, userId: string, requestId: string): Promise<void> {
-  await callQuotaRpc(request, "bloudia_complete_chat_quota", {
+async function completeDailyQuota(request: Request, userId: string, requestId: string): Promise<void> {
+  const result = await callQuotaRpc(request, "bloudia_complete_daily_chat_quota", {
     p_user_id: userId,
     p_request_id: requestId,
   });
+  if (result !== true) throw new Error("quota_service_invalid_completion");
 }
 
-async function releaseChatQuota(request: Request, userId: string, modelId: string, requestId: string): Promise<ChatQuota | null> {
+async function releaseDailyQuota(request: Request, userId: string, modelId: string, requestId: string): Promise<DailyQuota | null> {
   try {
-    const result = await callQuotaRpc(request, "bloudia_release_chat_quota", {
+    const result = await callQuotaRpc(request, "bloudia_release_daily_chat_quota", {
       p_user_id: userId,
       p_model_id: modelId,
       p_request_id: requestId,
     });
-    return parseQuotaRow(quotaRows(result)[0], modelId);
+    return parseDailyQuota(quotaRows(result)[0]);
   } catch (error) {
-    console.error("[bloudia-ai] Chat quota release failed", {
+    console.error("[bloudia-ai] Daily chat quota release failed", {
       requestId,
       cause: error instanceof Error ? error.message : "UnknownError",
     });
@@ -271,10 +285,10 @@ async function releaseChatQuota(request: Request, userId: string, modelId: strin
 
 function logQuotaFailure(operation: string, requestId: string, error: unknown): void {
   const message = error instanceof Error ? error.message : "UnknownError";
-  const safeCause = /^quota_service_(configuration_missing|request_failed|invalid_response|invalid_reservation|http_\d{3})$/.test(message)
+  const safeCause = /^quota_service_(configuration_missing|request_failed|invalid_response|invalid_status|invalid_reservation|invalid_completion|http_\d{3})$/.test(message)
     ? message
     : "quota_service_error";
-  console.error("[bloudia-ai] Chat quota service failed", { operation, requestId, cause: safeCause });
+  console.error("[bloudia-ai] Daily chat quota service failed", { operation, requestId, cause: safeCause });
 }
 
 function clampNumber(value: unknown, minimum: number, maximum: number, fallback: number): number {
@@ -480,24 +494,18 @@ async function getOpenRouterModelStatus(
   return { configured: modelIds.length > 0, modelIds };
 }
 
-function quotaDiagnostics(quota: ChatQuota): Record<string, string | number> {
-  return {
-    modelId: quota.modelId,
-    dailyLimit: quota.dailyLimit,
-    used: quota.used,
-    remaining: quota.remaining,
-    resetAt: quota.resetAt,
-    usageDay: quota.usageDay,
-  };
+function quotaDiagnostics(dailyQuota: DailyQuota): Record<string, unknown> {
+  return { dailyQuota };
 }
 
-function setQuotaHeaders(headers: Headers, quota: ChatQuota): void {
-  headers.set("X-Chat-Quota-Model", quota.modelId);
-  headers.set("X-Chat-Quota-Limit", String(quota.dailyLimit));
-  headers.set("X-Chat-Quota-Used", String(quota.used));
-  headers.set("X-Chat-Quota-Remaining", String(quota.remaining));
-  headers.set("X-Chat-Quota-Reset", quota.resetAt);
-  headers.set("X-Chat-Quota-Day", quota.usageDay);
+function setQuotaHeaders(headers: Headers, dailyQuota: DailyQuota): void {
+  headers.set("X-Chat-Quota-Limit-Minutes", String(dailyQuota.dailyLimitMinutes));
+  headers.set("X-Chat-Quota-Used-Minutes", String(dailyQuota.usedMinutes));
+  headers.set("X-Chat-Quota-Reserved-Minutes", String(dailyQuota.reservedMinutes));
+  headers.set("X-Chat-Quota-Remaining-Minutes", String(dailyQuota.remainingMinutes));
+  headers.set("X-Chat-Quota-Request-Cost-Minutes", String(dailyQuota.requestCostMinutes));
+  headers.set("X-Chat-Quota-Reset", dailyQuota.resetAt);
+  headers.set("X-Chat-Quota-Day", dailyQuota.usageDay);
 }
 
 function translateGroqFailure(status: number, summary: GroqErrorSummary): { status: number; code: string; message: string } {
@@ -539,58 +547,261 @@ function translateOpenRouterFailure(status: number | null): { status: number; co
   return { status: 502, code: "PROVIDER_UNAVAILABLE", message: "Não foi possível gerar uma resposta pelo OpenRouter agora." };
 }
 
-function makeOpenRouterEventStream(source: AsyncIterable<unknown>, request: Request, requestId: string): ReadableStream<Uint8Array> {
+function makeOpenRouterEventStream(source: AsyncIterable<unknown>): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
   let iterator: AsyncIterator<unknown> | undefined;
-  let streamController: ReadableStreamDefaultController<Uint8Array> | undefined;
   let cancelled = false;
-  const closeOnAbort = () => {
-    cancelled = true;
-    request.signal.removeEventListener("abort", closeOnAbort);
-    try { streamController?.close(); } catch { /* o fluxo já foi cancelado */ }
+  return new ReadableStream<Uint8Array>({
+    start() {
+      iterator = source[Symbol.asyncIterator]();
+    },
+    async pull(controller) {
+      if (cancelled) return;
+      try {
+        const next = await iterator!.next();
+        if (next.done) {
+          controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+          controller.close();
+        } else {
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify(next.value)}\n\n`));
+        }
+      } catch (error) {
+        controller.error(error);
+      }
+    },
+    async cancel(reason) {
+      cancelled = true;
+      try { await iterator?.return?.(reason); } catch { /* o provedor já encerrou o fluxo */ }
+    },
+  }, { highWaterMark: 0 });
+}
+
+function streamedText(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (!Array.isArray(value)) return "";
+  return value.map((part) => typeof part === "string"
+    ? part
+    : part && typeof part === "object" && typeof (part as Record<string, unknown>).text === "string"
+      ? (part as Record<string, string>).text
+      : "").join("");
+}
+
+function makeQuotaEventStream(source: ReadableStream<Uint8Array>, {
+  request,
+  requestId,
+  userId,
+  modelId,
+  provider,
+  quotaAtReservation,
+}: {
+  request: Request;
+  requestId: string;
+  userId: string;
+  modelId: string;
+  provider: string;
+  quotaAtReservation: DailyQuota;
+}): ReadableStream<Uint8Array> {
+  const reader = source.getReader();
+  const encoder = new TextEncoder();
+  const decoder = new TextDecoder();
+  const quotaCost = CHAT_MODEL_QUOTA_COSTS[modelId];
+  let streamController: ReadableStreamDefaultController<Uint8Array> | undefined;
+  let textBuffer = "";
+  let eventName = "";
+  let dataLines: string[] = [];
+  let hasText = false;
+  let settled = false;
+  let cancelled = false;
+
+  const writeEvent = (name: string, payload: unknown) => {
+    if (!streamController || cancelled) return;
+    streamController.enqueue(encoder.encode(`event: ${name}\ndata: ${JSON.stringify(payload)}\n\n`));
+  };
+
+  const closeStream = () => {
+    try { streamController?.close(); } catch { /* fluxo já encerrado */ }
+  };
+
+  const finishFailure = async (reason: string, emitError = true) => {
+    if (settled) return;
+    settled = true;
+    request.signal.removeEventListener("abort", abortStream);
+    console.error(`[bloudia-ai] ${provider} stream did not complete`, {
+      requestId,
+      modelId,
+      failureStage: reason,
+    });
+    const dailyQuota = await releaseDailyQuota(request, userId, modelId, requestId);
+    if (!cancelled && emitError) {
+      if (dailyQuota) writeEvent("quota", { dailyQuota });
+      writeEvent("error", { error: true, requestId });
+      closeStream();
+    }
+  };
+
+  const finishSuccess = async () => {
+    if (settled) return;
+    if (!hasText) {
+      await finishFailure("empty_response");
+      return;
+    }
+    settled = true;
+    request.signal.removeEventListener("abort", abortStream);
     try {
-      const returned = iterator?.return?.();
-      if (returned) void Promise.resolve(returned).catch(() => {});
-    } catch { /* o provedor já encerrou o fluxo */ }
+      await completeDailyQuota(request, userId, requestId);
+    } catch (error) {
+      logQuotaFailure("complete", requestId, error);
+      // Retry once because a lost PostgREST response may follow a committed transaction.
+      try {
+        await completeDailyQuota(request, userId, requestId);
+      } catch (retryError) {
+        logQuotaFailure("complete_retry", requestId, retryError);
+        settled = false;
+        await finishFailure("quota_completion_failed");
+        return;
+      }
+    }
+
+    let dailyQuota: DailyQuota | null = null;
+    try {
+      dailyQuota = await getDailyQuotaStatus(request, userId, null);
+    } catch (error) {
+      logQuotaFailure("status_after_completion", requestId, error);
+    }
+    if (!dailyQuota) {
+      const usedMinutes = Math.min(quotaAtReservation.dailyLimitMinutes, quotaAtReservation.usedMinutes + quotaCost);
+      const reservedMinutes = Math.max(0, quotaAtReservation.reservedMinutes - quotaCost);
+      dailyQuota = {
+        ...quotaAtReservation,
+        usedMinutes,
+        reservedMinutes,
+        remainingMinutes: Math.max(0, quotaAtReservation.dailyLimitMinutes - usedMinutes - reservedMinutes),
+        requestCostMinutes: quotaCost,
+      };
+    }
+    if (!cancelled) {
+      writeEvent("quota", { dailyQuota: { ...dailyQuota, requestCostMinutes: quotaCost } });
+      streamController?.enqueue(encoder.encode("data: [DONE]\n\n"));
+      closeStream();
+    }
+  };
+
+  const dispatchFrame = (): "done" | "provider_error" | null => {
+    if (dataLines.length === 0) {
+      eventName = "";
+      return null;
+    }
+    const data = dataLines.join("\n");
+    const currentEvent = eventName;
+    dataLines = [];
+    eventName = "";
+    if (data.trim() === "[DONE]") return "done";
+
+    let payload: unknown;
+    try {
+      payload = JSON.parse(data);
+    } catch {
+      return null;
+    }
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) return null;
+    const record = payload as Record<string, unknown>;
+    if (currentEvent === "error" || record.type === "error" || record.error) return "provider_error";
+
+    const choice = Array.isArray(record.choices) ? record.choices[0] as Record<string, unknown> | undefined : undefined;
+    const delta = choice?.delta && typeof choice.delta === "object" ? choice.delta as Record<string, unknown> : undefined;
+    const message = choice?.message && typeof choice.message === "object" ? choice.message as Record<string, unknown> : undefined;
+    const content = streamedText(delta?.content ?? delta?.text ?? message?.content ?? choice?.text);
+    if (content) hasText = true;
+
+    if (!cancelled && streamController) {
+      const prefix = currentEvent && currentEvent !== "message" ? `event: ${currentEvent}\n` : "";
+      streamController.enqueue(encoder.encode(`${prefix}${data.split("\n").map((line) => `data: ${line}`).join("\n")}\n\n`));
+    }
+    return null;
+  };
+
+  const processLine = (line: string): "done" | "provider_error" | null => {
+    if (line === "") return dispatchFrame();
+    if (line.startsWith(":")) return null;
+    if (line.startsWith("event:")) eventName = line.slice(6).trim();
+    else if (line.startsWith("data:")) dataLines.push(line.slice(5).replace(/^ /, ""));
+    return null;
+  };
+
+  const takeLines = (final = false): string[] => {
+    const lines: string[] = [];
+    let start = 0;
+    for (let index = 0; index < textBuffer.length; index += 1) {
+      const character = textBuffer[index];
+      if (character !== "\n" && character !== "\r") continue;
+      if (character === "\r" && index + 1 === textBuffer.length && !final) break;
+      lines.push(textBuffer.slice(start, index));
+      if (character === "\r" && textBuffer[index + 1] === "\n") index += 1;
+      start = index + 1;
+    }
+    if (final && start < textBuffer.length) {
+      lines.push(textBuffer.slice(start));
+      start = textBuffer.length;
+    }
+    textBuffer = textBuffer.slice(start);
+    return lines;
+  };
+
+  const processAvailableLines = (final = false): "done" | "provider_error" | null => {
+    let result: "done" | "provider_error" | null = null;
+    for (const line of takeLines(final)) {
+      result = processLine(line);
+      if (result) return result;
+    }
+    return result;
+  };
+
+  const abortStream = () => {
+    if (settled || cancelled) return;
+    cancelled = true;
+    void reader.cancel().catch(() => {});
+    void finishFailure("request_aborted", false);
+    closeStream();
   };
 
   return new ReadableStream<Uint8Array>({
     start(controller) {
       streamController = controller;
-      iterator = source[Symbol.asyncIterator]();
-      request.signal.addEventListener("abort", closeOnAbort, { once: true });
-      if (request.signal.aborted) closeOnAbort();
-
-      void (async () => {
-        try {
-          while (!cancelled) {
-            const next = await iterator!.next();
-            if (next.done) break;
-            if (!cancelled) controller.enqueue(encoder.encode(`data: ${JSON.stringify(next.value)}\n\n`));
-          }
-          if (cancelled) return;
-          controller.enqueue(encoder.encode("data: [DONE]\n\n"));
-          controller.close();
-        } catch (error) {
-          if (cancelled || request.signal.aborted) return;
-          console.error("[bloudia-ai] OpenRouter stream failed", {
-            requestId,
-            cause: (error as Error)?.name ?? "UnknownError",
-          });
-          controller.enqueue(encoder.encode('event: error\ndata: {"error":true}\n\n'));
-          controller.enqueue(encoder.encode("data: [DONE]\n\n"));
-          controller.close();
-        } finally {
-          request.signal.removeEventListener("abort", closeOnAbort);
+      request.signal.addEventListener("abort", abortStream, { once: true });
+      if (request.signal.aborted) abortStream();
+    },
+    async pull(controller) {
+      if (cancelled || settled) return;
+      try {
+        const { value, done } = await reader.read();
+        if (done) {
+          textBuffer += decoder.decode();
+          const terminal = processAvailableLines(true) ?? processLine("");
+          if (terminal === "done") await finishSuccess();
+          else await finishFailure(terminal === "provider_error" ? "provider_error" : hasText ? "incomplete_stream" : "empty_response");
+          return;
         }
-      })();
+        textBuffer += decoder.decode(value, { stream: true });
+        const terminal = processAvailableLines();
+        if (terminal === "done") await finishSuccess();
+        else if (terminal === "provider_error") await finishFailure("provider_error");
+      } catch (error) {
+        if (cancelled || settled) return;
+        console.error(`[bloudia-ai] ${provider} stream read failed`, {
+          requestId,
+          modelId,
+          cause: (error as Error)?.name ?? "UnknownError",
+        });
+        await finishFailure("stream_read_failed");
+      }
     },
-    async cancel() {
+    async cancel(reason) {
       cancelled = true;
-      request.signal.removeEventListener("abort", closeOnAbort);
-      try { await iterator?.return?.(); } catch { /* o provedor já encerrou o fluxo */ }
+      request.signal.removeEventListener("abort", abortStream);
+      try { await reader.cancel(reason); } catch { /* fluxo já encerrado */ }
+      await finishFailure("client_cancelled", false);
     },
-  });
+  }, { highWaterMark: 0 });
 }
 
 async function sendOpenRouterChat({
@@ -599,6 +810,8 @@ async function sendOpenRouterChat({
   modelConfig,
   request,
   requestId,
+  userId,
+  dailyQuota,
   messages,
   systemPrompt,
   temperature,
@@ -608,6 +821,8 @@ async function sendOpenRouterChat({
   modelConfig: OpenRouterModelConfig;
   request: Request;
   requestId: string;
+  userId: string;
+  dailyQuota: DailyQuota;
   messages: ChatMessage[];
   systemPrompt: string;
   temperature: number;
@@ -634,6 +849,7 @@ async function sendOpenRouterChat({
       timeoutMs: OPENROUTER_REQUEST_TIMEOUT_MS,
     }) as AsyncIterable<unknown>;
   } catch (error) {
+    const releasedQuota = await releaseDailyQuota(request, userId, modelId, requestId);
     if (request.signal.aborted || (error as Error)?.name === "AbortError") throw error;
     const upstreamStatus = openRouterErrorStatus(error);
     const failure = translateOpenRouterFailure(upstreamStatus);
@@ -650,18 +866,33 @@ async function sendOpenRouterChat({
       provider: "openrouter",
       ...(upstreamStatus ? { upstreamStatus } : { failureStage: "upstream_network", networkCode: classifyNetworkFailure(error) }),
       ...(reference ? { providerRequestId: reference } : {}),
+      ...quotaDiagnostics(releasedQuota ?? dailyQuota),
     });
   }
 
   if (!stream || typeof stream[Symbol.asyncIterator] !== "function") {
-    return errorResponse("PROVIDER_UNAVAILABLE", "O OpenRouter retornou uma resposta inválida.", 502, requestId, { provider: "openrouter" });
+    const releasedQuota = await releaseDailyQuota(request, userId, modelId, requestId);
+    return errorResponse("PROVIDER_UNAVAILABLE", "O OpenRouter retornou uma resposta inválida.", 502, requestId, {
+      provider: "openrouter",
+      ...quotaDiagnostics(releasedQuota ?? dailyQuota),
+    });
   }
 
   const headers = new Headers(CORS_HEADERS);
   headers.set("Cache-Control", "no-store");
   headers.set("Content-Type", "text/event-stream; charset=utf-8");
   headers.set("X-Request-Id", requestId);
-  return new Response(makeOpenRouterEventStream(stream, request, requestId), { status: 200, headers });
+  setQuotaHeaders(headers, dailyQuota);
+  const source = makeOpenRouterEventStream(stream);
+  const managedStream = makeQuotaEventStream(source, {
+    request,
+    requestId,
+    userId,
+    modelId,
+    provider: "OpenRouter",
+    quotaAtReservation: dailyQuota,
+  });
+  return new Response(managedStream, { status: 200, headers });
 }
 
 Deno.serve(async (request: Request): Promise<Response> => {
@@ -709,16 +940,16 @@ Deno.serve(async (request: Request): Promise<Response> => {
     if (openRouterCredential.invalid) {
       console.error("[bloudia-ai] OpenRouter credential has invalid header characters", { operation: "models", requestId });
     }
-    const [groqStatus, openRouterStatus, quotas] = await Promise.all([
+    const [groqStatus, openRouterStatus, dailyQuota] = await Promise.all([
       getModelStatus(apiKey, request, requestId),
       getOpenRouterModelStatus(openRouterCredential.apiKey, request, requestId),
-      getChatQuotaStatuses(request, userId).catch((error) => {
+      getDailyQuotaStatus(request, userId).catch((error) => {
         logQuotaFailure("status", requestId, error);
-        return [] as ChatQuota[];
+        return null;
       }),
     ]);
     const modelIds = [...groqStatus.modelIds, ...openRouterStatus.modelIds];
-    return jsonResponse({ configured: modelIds.length > 0, modelIds, quotas });
+    return jsonResponse({ configured: modelIds.length > 0, modelIds, dailyQuota });
   }
   if (input.action !== "chat") {
     return errorResponse("UNKNOWN_ACTION", "A solicitação não foi reconhecida.", 400, requestId);
@@ -732,7 +963,8 @@ Deno.serve(async (request: Request): Promise<Response> => {
   const messages = validateMessages(input.messages);
   if (!messages) return errorResponse("INVALID_MESSAGES", "A mensagem está vazia ou é grande demais.", 400, requestId);
 
-  if (Object.hasOwn(OPENROUTER_MODELS, requestedModelId)) {
+  const useOpenRouter = Object.hasOwn(OPENROUTER_MODELS, requestedModelId);
+  if (useOpenRouter) {
     if (openRouterCredential.invalid) {
       console.error("[bloudia-ai] OpenRouter credential has invalid header characters", { operation: "chat", requestId });
       return errorResponse("ASSISTANT_CONFIGURATION_ERROR", "A credencial OpenRouter contém caracteres inválidos no servidor.", 503, requestId, {
@@ -749,14 +981,55 @@ Deno.serve(async (request: Request): Promise<Response> => {
         { provider: "openrouter", failureStage: "configuration" },
       );
     }
-    const systemPrompt = typeof input.systemPrompt === "string" ? input.systemPrompt.slice(0, 10000).trim() : "";
-    const temperature = clampNumber(input.temperature, 0, 2, 0.7);
+  } else {
+    if (credential.invalid) {
+      console.error("[bloudia-ai] Groq credential has invalid header characters", { operation: "chat", requestId });
+      return errorResponse("ASSISTANT_CONFIGURATION_ERROR", "A credencial do assistente contém caracteres inválidos no servidor.", 503, requestId, {
+        provider: "groq",
+        failureStage: "configuration",
+      });
+    }
+    if (!apiKey) return errorResponse("ASSISTANT_UNAVAILABLE", "O assistente está indisponível agora.", 503, requestId, {
+      provider: "groq",
+      failureStage: "configuration",
+    });
+  }
+
+  let reservation: QuotaReservation;
+  try {
+    reservation = await reserveDailyQuota(request, userId, requestedModelId, requestId);
+  } catch (error) {
+    // A timed-out RPC may have committed before its response was lost. Releasing
+    // by the same request ID is idempotent and prevents an ambiguous charge.
+    const releasedQuota = await releaseDailyQuota(request, userId, requestedModelId, requestId);
+    logQuotaFailure("reserve", requestId, error);
+    return errorResponse("QUOTA_SERVICE_UNAVAILABLE", "Não foi possível verificar seu orçamento diário compartilhado. Tente novamente.", 503, requestId, {
+      provider: useOpenRouter ? "openrouter" : "groq",
+      failureStage: "quota",
+      ...(releasedQuota ? quotaDiagnostics(releasedQuota) : {}),
+    });
+  }
+  if (!reservation.allowed) {
+    return errorResponse(
+      "DAILY_QUOTA_EXCEEDED",
+      "O orçamento diário compartilhado de 300 minutos não tem saldo suficiente para este modelo.",
+      429,
+      requestId,
+      quotaDiagnostics(reservation.dailyQuota),
+    );
+  }
+
+  const systemPrompt = typeof input.systemPrompt === "string" ? input.systemPrompt.slice(0, 10000).trim() : "";
+  const temperature = clampNumber(input.temperature, 0, 2, 0.7);
+  if (useOpenRouter) {
     return await sendOpenRouterChat({
       apiKey: openRouterCredential.apiKey,
       modelId: requestedModelId,
       modelConfig: OPENROUTER_MODELS[requestedModelId],
       request,
       requestId,
+      userId,
+      dailyQuota: reservation.dailyQuota,
       messages,
       systemPrompt,
       temperature,
@@ -764,37 +1037,6 @@ Deno.serve(async (request: Request): Promise<Response> => {
   }
 
   const modelConfig = GROQ_MODELS[requestedModelId];
-  if (credential.invalid) {
-    console.error("[bloudia-ai] Groq credential has invalid header characters", { operation: "chat", requestId });
-    return errorResponse("ASSISTANT_CONFIGURATION_ERROR", "A credencial do assistente contém caracteres inválidos no servidor.", 503, requestId, { failureStage: "configuration" });
-  }
-  if (!apiKey) return errorResponse("ASSISTANT_UNAVAILABLE", "O assistente está indisponível agora.", 503, requestId, { failureStage: "configuration" });
-
-  let reservation: QuotaReservation;
-  try {
-    reservation = await reserveChatQuota(request, userId, requestedModelId, requestId);
-  } catch (error) {
-    // A timed-out RPC may have committed before its response was lost. Releasing by
-    // the same request ID is idempotent and prevents that ambiguous reservation charging the user.
-    const releasedQuota = await releaseChatQuota(request, userId, requestedModelId, requestId);
-    logQuotaFailure("reserve", requestId, error);
-    return errorResponse("QUOTA_SERVICE_UNAVAILABLE", "Não foi possível verificar seu limite diário. Tente novamente.", 503, requestId, {
-      failureStage: "quota",
-      ...(releasedQuota ? quotaDiagnostics(releasedQuota) : {}),
-    });
-  }
-  if (!reservation.allowed) {
-    return errorResponse(
-      "MODEL_QUOTA_EXCEEDED",
-      `Você atingiu o limite diário de ${reservation.quota.dailyLimit} mensagens deste modelo. Escolha outro modelo ou tente após a renovação.`,
-      429,
-      requestId,
-      quotaDiagnostics(reservation.quota),
-    );
-  }
-
-  const systemPrompt = typeof input.systemPrompt === "string" ? input.systemPrompt.slice(0, 10000).trim() : "";
-  const temperature = clampNumber(input.temperature, 0, 2, 0.7);
   const body: Record<string, unknown> = {
     model: requestedModelId,
     messages: [
@@ -820,7 +1062,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
       signal: request.signal,
     });
   } catch (error) {
-    const releasedQuota = await releaseChatQuota(request, userId, requestedModelId, requestId);
+    const releasedQuota = await releaseDailyQuota(request, userId, requestedModelId, requestId);
     if (request.signal.aborted || (error as Error)?.name === "AbortError") throw error;
     const networkCode = classifyNetworkFailure(error);
     console.error("[bloudia-ai] Groq request failed", {
@@ -831,9 +1073,10 @@ Deno.serve(async (request: Request): Promise<Response> => {
       networkCode,
     });
     return errorResponse("PROVIDER_UNAVAILABLE", "Não foi possível gerar uma resposta agora.", 502, requestId, {
+      provider: "groq",
       failureStage: "upstream_network",
       networkCode,
-      ...quotaDiagnostics(releasedQuota ?? reservation.quota),
+      ...quotaDiagnostics(releasedQuota ?? reservation.dailyQuota),
     });
   }
 
@@ -841,26 +1084,53 @@ Deno.serve(async (request: Request): Promise<Response> => {
     const summary = await readGroqError(upstream);
     logGroqFailure("chat", requestId, upstream, summary, requestedModelId);
     const failure = translateGroqFailure(upstream.status, summary);
-    const releasedQuota = await releaseChatQuota(request, userId, requestedModelId, requestId);
+    const releasedQuota = await releaseDailyQuota(request, userId, requestedModelId, requestId);
     return errorResponse(failure.code, failure.message, failure.status, requestId, {
+      provider: "groq",
       upstreamStatus: upstream.status,
       providerCode: summary.code,
       providerType: summary.type,
       providerParam: summary.param,
       providerRequestId: safeProviderField(upstream.headers.get("x-request-id")),
-      ...quotaDiagnostics(releasedQuota ?? reservation.quota),
+      ...quotaDiagnostics(releasedQuota ?? reservation.dailyQuota),
     });
   }
 
-  try {
-    await completeChatQuota(request, userId, requestId);
-  } catch (error) {
-    logQuotaFailure("complete", requestId, error);
+  if (!upstream.body) {
+    const releasedQuota = await releaseDailyQuota(request, userId, requestedModelId, requestId);
+    return errorResponse("PROVIDER_UNAVAILABLE", "O Groq retornou um fluxo de resposta vazio.", 502, requestId, {
+      provider: "groq",
+      ...quotaDiagnostics(releasedQuota ?? reservation.dailyQuota),
+    });
   }
+
+  let eventSource = upstream.body;
+  if (upstream.headers.get("content-type")?.toLowerCase().includes("application/json")) {
+    let payload: unknown;
+    try {
+      payload = await upstream.json();
+    } catch {
+      const releasedQuota = await releaseDailyQuota(request, userId, requestedModelId, requestId);
+      return errorResponse("PROVIDER_UNAVAILABLE", "A resposta do Groq não pôde ser interpretada.", 502, requestId, {
+        provider: "groq",
+        ...quotaDiagnostics(releasedQuota ?? reservation.dailyQuota),
+      });
+    }
+    eventSource = new Response(`data: ${JSON.stringify(payload)}\n\ndata: [DONE]\n\n`).body!;
+  }
+
   const headers = new Headers(CORS_HEADERS);
   headers.set("Cache-Control", "no-store");
-  headers.set("Content-Type", upstream.headers.get("content-type") ?? "text/event-stream; charset=utf-8");
+  headers.set("Content-Type", "text/event-stream; charset=utf-8");
   headers.set("X-Request-Id", requestId);
-  setQuotaHeaders(headers, reservation.quota);
-  return new Response(upstream.body, { status: upstream.status, headers });
+  setQuotaHeaders(headers, reservation.dailyQuota);
+  const managedStream = makeQuotaEventStream(eventSource, {
+    request,
+    requestId,
+    userId,
+    modelId: requestedModelId,
+    provider: "Groq",
+    quotaAtReservation: reservation.dailyQuota,
+  });
+  return new Response(managedStream, { status: 200, headers });
 });

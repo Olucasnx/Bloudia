@@ -4,18 +4,21 @@ export const GROQ_MODELS = Object.freeze([
     provider: "groq",
     label: "GPT-OSS 120B",
     description: "Mais capacidade para tarefas complexas.",
+    quotaCostMinutes: 60,
   }),
   Object.freeze({
     id: "openai/gpt-oss-20b",
     provider: "groq",
     label: "GPT-OSS 20B",
     description: "Mais rápido para conversas do dia a dia.",
+    quotaCostMinutes: 15,
   }),
   Object.freeze({
     id: "qwen/qwen3.8-27b",
     provider: "groq",
     label: "Qwen 3.8 27B",
     description: "Modelo multimodal em prévia.",
+    quotaCostMinutes: 30,
     preview: true,
   }),
 ]);
@@ -26,6 +29,7 @@ export const OPENROUTER_MODELS = Object.freeze([
     provider: "openrouter",
     label: "Muse Ember 1.1 · Free",
     description: "Modelo gratuito selecionado do catálogo OpenRouter.",
+    quotaCostMinutes: 15,
   }),
 ]);
 
