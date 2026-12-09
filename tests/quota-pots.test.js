@@ -89,7 +89,7 @@ test("the quota detail loads today's user-specific response timing by model", as
   sidebar.handlers = {
     async onLoadModelUsage() {
       return [
-        { modelId: "deepseek-flash", responseCount: 2, totalDurationMs: 3600 },
+        { modelId: "openai/gpt-oss-20b", responseCount: 2, totalDurationMs: 3600 },
         { modelId: "gemini-3.5-flash-lite", responseCount: 1, totalDurationMs: 4500 },
       ];
     },
@@ -105,7 +105,7 @@ test("the quota detail loads today's user-specific response timing by model", as
   await new Promise((resolve) => setImmediate(resolve));
 
   assert.match(details.textContent, /Latência média observada hoje \(UTC\) por modelo/);
-  assert.match(details.textContent, /DeepSeek Flash: média de 1,8 s por resposta; 3,6 s acumulados em 2 respostas/);
+  assert.match(details.textContent, /GPT-OSS 20B: média de 1,8 s por resposta; 3,6 s acumulados em 2 respostas/);
   assert.match(details.textContent, /Gemini 3\.5 Flash-Lite: média de 4,5 s por resposta; 4,5 s acumulados em 1 resposta/);
   assert.match(details.textContent, /incluindo latência de rede/);
   assert.match(details.textContent, /não representa somente o processamento interno/);

@@ -482,21 +482,21 @@ test("server-side model diagnostics become safe, useful client messages", async 
     );
   });
 
-  await context.test("DeepSeek rate limit", async () => {
+  await context.test("Groq rate limit uses the generic safe message", async () => {
     await assert.rejects(
       streamChat({
-        modelId: "deepseek-flash",
+        modelId: "openai/gpt-oss-20b",
         supabaseClient: {
           async invokeFunction() {
             return Response.json({
-              error: { code: "RATE_LIMITED", provider: "deepseek", message: "private rate detail" },
+              error: { code: "RATE_LIMITED", provider: "groq", message: "private rate detail" },
             }, { status: 429 });
           },
         },
         messages: [{ role: "user", content: "teste" }],
       }),
       (error) => {
-        assert.match(error.message, /DeepSeek atingiu um limite de uso/i);
+        assert.match(error.message, /O assistente está ocupado/i);
         assert.equal(error.message.includes("private rate detail"), false);
         return true;
       },

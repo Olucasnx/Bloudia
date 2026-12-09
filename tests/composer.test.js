@@ -26,9 +26,9 @@ test("model picker renders all models without exposing a per-response quota cost
   const composer = makeComposer();
 
   assert.doesNotThrow(() => composer.renderModelOptions());
-  assert.match(composer.modelOptions.innerHTML, /DeepSeek Flash/);
   assert.match(composer.modelOptions.innerHTML, /Gemini 3\.5 Flash-Lite/);
   assert.match(composer.modelOptions.innerHTML, /GPT-OSS 20B/);
+  assert.doesNotMatch(composer.modelOptions.innerHTML, /DeepSeek/);
   assert.doesNotMatch(composer.modelOptions.innerHTML, /\d+ min por resposta/);
 });
 
@@ -45,6 +45,8 @@ test("loading a daily quota updates the model picker without interrupting status
 
   assert.doesNotThrow(() => composer.setDailyQuota(dailyQuota));
   assert.equal(composer.dailyQuota.remainingMinutes, 240);
-  assert.match(composer.modelOptions.innerHTML, /DeepSeek Flash/);
+  assert.match(composer.modelOptions.innerHTML, /Gemini 3\.5 Flash-Lite/);
+  assert.match(composer.modelOptions.innerHTML, /GPT-OSS 20B/);
+  assert.doesNotMatch(composer.modelOptions.innerHTML, /DeepSeek/);
   assert.doesNotMatch(composer.modelOptions.innerHTML, /\d+ min por resposta/);
 });

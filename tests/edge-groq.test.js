@@ -4,7 +4,6 @@ import test from "node:test";
 let handler;
 const serverKey = "test-groq-key-server-only";
 const geminiServerKey = "test-gemini-key-server-only";
-const deepSeekServerKey = "test-deepseek-key-server-only";
 const serviceRoleKey = "test-service-role-server-only";
 const testUserId = "6f9619ff-8b86-4d11-b42d-00c04fc964ff";
 const secrets = new Map([
@@ -24,7 +23,6 @@ assert.equal(typeof handler, "function", "the chat handler should be registered"
 const quotaCosts = {
   "openai/gpt-oss-20b": 15,
   "gemini-3.5-flash-lite": 15,
-  "deepseek-flash": 15,
 };
 const quotaResetAt = "2026-12-07T00:00:00.000Z";
 const quotaUsageDay = "2026-12-06";
@@ -192,9 +190,10 @@ test("status exposes Gemini Flash when its server-side key is configured without
   }
 });
 
-test("status lists DeepSeek Flash when its server key is configured without contacting DeepSeek or returning the key", async () => {
-  const originalKey = secrets.get("DEEPSEEK_API_KEY");
-  secrets.set("DEEPSEEK_API_KEY", deepSeekServerKey);
+test("status never exposes a retired DeepSeek model even if its legacy secret remains", async () => {
+  const secretName = "DEEPSEEK_API_KEY";
+  const originalKey = secrets.get(secretName);
+  secrets.set(secretName, "retired-deepseek-key");
   try {
     const response = await invokeWithFetch(async (url, init) => {
       assert.equal(String(url), "https://api.groq.com/openai/v1/models");
@@ -204,11 +203,11 @@ test("status lists DeepSeek Flash when its server key is configured without cont
     const status = await response.json();
     assert.equal(response.status, 200);
     assert.equal(status.configured, true);
-    assert.deepEqual(status.modelIds, ["openai/gpt-oss-20b", "deepseek-flash"]);
-    assert.equal(JSON.stringify(status).includes(deepSeekServerKey), false);
+    assert.deepEqual(status.modelIds, ["openai/gpt-oss-20b"]);
+    assert.equal(JSON.stringify(status).includes("deepseek-flash"), false);
   } finally {
-    if (originalKey === undefined) secrets.delete("DEEPSEEK_API_KEY");
-    else secrets.set("DEEPSEEK_API_KEY", originalKey);
+    if (originalKey === undefined) secrets.delete(secretName);
+    else secrets.set(secretName, originalKey);
   }
 });
 
@@ -230,7 +229,6 @@ test("usage action returns per-model elapsed totals only for the user authentica
   assert.deepEqual(quotaPayload, { p_user_id: testUserId });
   assert.deepEqual(await response.json(), {
     modelUsage: [
-      { modelId: "deepseek-flash", responseCount: 2, totalDurationMs: 3661234 },
       { modelId: "gemini-3.5-flash-lite", responseCount: 1, totalDurationMs: 4500 },
     ],
   });
@@ -464,140 +462,6 @@ test("Gemini 3.5 Flash-Lite uses the server key, maps chat history, and streams 
   } finally {
     if (originalKey === undefined) secrets.delete("GEMINI_API_KEY");
     else secrets.set("GEMINI_API_KEY", originalKey);
-  }
-});
-
-test("DeepSeek Flash uses the current server-side model ID, disables thinking by default, and streams quota-managed text", async () => {
-  const originalKey = secrets.get("DEEPSEEK_API_KEY");
-  secrets.set("DEEPSEEK_API_KEY", ` ${deepSeekServerKey.slice(0, 8)}\r\n${deepSeekServerKey.slice(8)} `);
-  let endpointSeen = "";
-  let upstreamBody;
-  const quotaCalls = [];
-  try {
-    const response = await invokeWithFetch(async (url, init) => {
-      endpointSeen = String(url);
-      upstreamBody = JSON.parse(init.body);
-      assert.equal(getAuthorization(init), `Bearer ${deepSeekServerKey}`);
-      assert.equal(new Headers(init.headers).get("content-type"), "application/json");
-      const frames = [
-        { choices: [{ delta: { content: "Olá " } }] },
-        { choices: [{ delta: { content: "do DeepSeek." }, finish_reason: "stop" }] },
-      ].map((frame) => `data: ${JSON.stringify(frame)}\n\n`).join("");
-      return new Response(`${frames}data: [DONE]\n\n`, { status: 200, headers: { "content-type": "text/event-stream" } });
-    }, makeRequest({
-      modelId: "deepseek-flash",
-      messages: [
-        { role: "user", content: "hello" },
-        { role: "assistant", content: "previous answer" },
-        { role: "user", content: "continue" },
-      ],
-      systemPrompt: "Seja claro.",
-      temperature: 0.4,
-      provider: "client-controlled-provider",
-      apiKey: "client-controlled-key",
-    }), async (functionName, payload, init) => {
-      quotaCalls.push({ functionName, payload });
-      return defaultQuotaRpc(functionName, payload, init);
-    });
-
-    assert.equal(response.status, 200);
-    assert.equal(endpointSeen, "https://api.deepseek.com/chat/completions");
-    assert.deepEqual(upstreamBody, {
-      model: "deepseek-flash",
-      messages: [
-        { role: "system", content: "Seja claro." },
-        { role: "user", content: "hello" },
-        { role: "assistant", content: "previous answer" },
-        { role: "user", content: "continue" },
-      ],
-      temperature: 0.4,
-      max_tokens: 4096,
-      thinking: { type: "disabled" },
-      stream: true,
-    });
-    assert.equal(JSON.stringify(upstreamBody).includes(deepSeekServerKey), false);
-    assert.equal(JSON.stringify(upstreamBody).includes("client-controlled-key"), false);
-    assert.match(response.headers.get("content-type"), /^text\/event-stream/);
-    const stream = await response.text();
-    assert.match(stream, /Olá /);
-    assert.match(stream, /do DeepSeek\./);
-    assert.match(stream, /event: quota/);
-    assert.equal(stream.includes(deepSeekServerKey), false);
-    assert.deepEqual(quotaCalls.map(({ functionName }) => functionName), [
-      "bloudia_reserve_daily_chat_quota",
-      "bloudia_complete_daily_chat_quota",
-      "bloudia_get_daily_chat_quota_status",
-    ]);
-    assert.equal(quotaCalls[0].payload.p_model_id, "deepseek-flash");
-    assert.equal(Number.isSafeInteger(quotaCalls[1].payload.p_duration_ms), true);
-    assert.ok(quotaCalls[1].payload.p_duration_ms >= 0);
-  } finally {
-    if (originalKey === undefined) secrets.delete("DEEPSEEK_API_KEY");
-    else secrets.set("DEEPSEEK_API_KEY", originalKey);
-  }
-});
-
-test("DeepSeek requests fail closed before quota reservation when the server key is missing", async () => {
-  const originalKey = secrets.get("DEEPSEEK_API_KEY");
-  secrets.delete("DEEPSEEK_API_KEY");
-  let providerCalls = 0;
-  let quotaCalls = 0;
-  try {
-    const response = await invokeWithFetch(async () => {
-      providerCalls += 1;
-      return Response.json({});
-    }, makeRequest({ modelId: "deepseek-flash" }), async (functionName, payload, init) => {
-      quotaCalls += 1;
-      return defaultQuotaRpc(functionName, payload, init);
-    });
-    const payload = await response.json();
-    assert.equal(response.status, 503);
-    assert.equal(payload.error.code, "ASSISTANT_UNAVAILABLE");
-    assert.equal(payload.error.provider, "deepseek");
-    assert.equal(providerCalls, 0);
-    assert.equal(quotaCalls, 0);
-  } finally {
-    if (originalKey === undefined) secrets.delete("DEEPSEEK_API_KEY");
-    else secrets.set("DEEPSEEK_API_KEY", originalKey);
-  }
-});
-
-test("DeepSeek provider errors release quota reservations and hide upstream details", async () => {
-  const originalKey = secrets.get("DEEPSEEK_API_KEY");
-  secrets.set("DEEPSEEK_API_KEY", deepSeekServerKey);
-  const quotaCalls = [];
-  try {
-    const response = await invokeWithFetch(async (url, init) => {
-      assert.equal(String(url), "https://api.deepseek.com/chat/completions");
-      assert.equal(getAuthorization(init), `Bearer ${deepSeekServerKey}`);
-      return Response.json({
-        error: { code: "rate_limit_exceeded", type: "rate_limit_error", message: `private ${deepSeekServerKey}` },
-      }, { status: 429 });
-    }, makeRequest({ modelId: "deepseek-flash" }), async (functionName, payload) => {
-      quotaCalls.push({ functionName, payload });
-      if (functionName === "bloudia_reserve_daily_chat_quota") {
-        return Response.json([{ allowed: true, ...makeQuotaRow(0, 15, 15) }]);
-      }
-      if (functionName === "bloudia_release_daily_chat_quota") {
-        return Response.json([makeQuotaRow(0, 0, 15)]);
-      }
-      assert.fail(`Unexpected quota RPC: ${functionName}`);
-    });
-    const payload = await response.json();
-    assert.equal(response.status, 429);
-    assert.equal(payload.error.code, "RATE_LIMITED");
-    assert.equal(payload.error.provider, "deepseek");
-    assert.match(payload.error.message, /DeepSeek/);
-    assert.equal(JSON.stringify(payload).includes("private"), false);
-    assert.equal(JSON.stringify(payload).includes(deepSeekServerKey), false);
-    assert.deepEqual(quotaCalls.map(({ functionName }) => functionName), [
-      "bloudia_reserve_daily_chat_quota",
-      "bloudia_release_daily_chat_quota",
-    ]);
-    assert.equal(quotaCalls[0].payload.p_model_id, "deepseek-flash");
-  } finally {
-    if (originalKey === undefined) secrets.delete("DEEPSEEK_API_KEY");
-    else secrets.set("DEEPSEEK_API_KEY", originalKey);
   }
 });
 
@@ -879,6 +743,7 @@ test("retired model IDs, including Muse, are rejected before quota or provider c
     "openai/gpt-oss-120b",
     "qwen/qwen3.8-27b",
     "meta/muse-ember-1.1:free",
+    "deepseek-flash",
     "deepseek-chat",
   ]) {
     const response = await invokeWithFetch(async () => {

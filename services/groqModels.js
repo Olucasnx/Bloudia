@@ -21,16 +21,6 @@ export const GEMINI_MODELS = Object.freeze([
   }),
 ]);
 
-export const DEEPSEEK_MODELS = Object.freeze([
-  Object.freeze({
-    id: "deepseek-flash",
-    provider: "deepseek",
-    label: "DeepSeek Flash",
-    description: "Modelo conversacional da DeepSeek.",
-    quotaCostMinutes: 15,
-  }),
-]);
-
 export const MODEL_PROVIDERS = Object.freeze([
   Object.freeze({
     id: "gemini",
@@ -43,12 +33,6 @@ export const MODEL_PROVIDERS = Object.freeze([
     label: "Groq",
     logo: "./assets/provider-logos/groq.svg",
     models: GROQ_MODELS,
-  }),
-  Object.freeze({
-    id: "deepseek",
-    label: "DeepSeek",
-    logo: "./assets/provider-logos/deepseek.svg",
-    models: DEEPSEEK_MODELS,
   }),
   Object.freeze({
     id: "openrouter",
@@ -79,10 +63,6 @@ export function isOpenRouterModelId(modelId) {
 
 export function isGeminiModelId(modelId) {
   return MODELS_BY_ID.get(modelId)?.provider === "gemini";
-}
-
-export function isDeepSeekModelId(modelId) {
-  return MODELS_BY_ID.get(modelId)?.provider === "deepseek";
 }
 
 export function normalizeModelId(modelId) {

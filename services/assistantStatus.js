@@ -45,6 +45,7 @@ export function normalizeDailyModelUsage(value) {
   for (const item of value) {
     if (!item || typeof item !== "object" || Array.isArray(item)) return null;
     const modelId = typeof item.modelId === "string" ? item.modelId : typeof item.model_id === "string" ? item.model_id : "";
+    if (modelId === "deepseek-flash") continue;
     const responseCount = Number(item.responseCount ?? item.response_count);
     const totalDurationMs = Number(item.totalDurationMs ?? item.total_duration_ms);
     if (!isSupportedModelId(modelId)

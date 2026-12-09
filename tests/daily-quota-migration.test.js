@@ -15,6 +15,10 @@ const modelUsageMigration = await readFile(
   new URL("../supabase/migrations/20261209101024_add_daily_model_response_duration.sql", import.meta.url),
   "utf8",
 );
+const deepSeekRetirementMigration = await readFile(
+  new URL("../supabase/migrations/20261209101500_retire_deepseek_model_support.sql", import.meta.url),
+  "utf8",
+);
 
 test("shared quota migrations disambiguate the usage-day conflict target", () => {
   for (const sql of quotaMigrations) {
@@ -39,10 +43,27 @@ test("legacy Gemini Flash remains supported and the replacement is allowlisted a
   assert.equal((replacementSql.match(/WHEN 'gemini-3\.5-flash-lite' THEN 15/g) ?? []).length, 2);
 });
 
-test("DeepSeek Flash is allowlisted and uses the existing 15-unit app quota weight in reserve and release", () => {
-  const deepSeekSql = quotaMigrations.at(-1);
-  assert.match(deepSeekSql, /'deepseek-flash'/);
-  assert.equal((deepSeekSql.match(/WHEN 'deepseek-flash' THEN 15/g) ?? []).length, 2);
+test("forward migration retires DeepSeek quota and timing support without changing shared usage", () => {
+  const migration = deepSeekRetirementMigration;
+  assert.match(migration, /cannot retire DeepSeek while a quota reservation is active/);
+  assert.match(migration, /DELETE FROM public\.bloudia_daily_chat_quota_reservations[\s\S]*?WHERE model_id = 'deepseek-flash'/);
+  assert.match(migration, /DELETE FROM public\.bloudia_daily_model_response_usage[\s\S]*?WHERE model_id = 'deepseek-flash'/);
+  assert.doesNotMatch(migration, /DELETE FROM public\.bloudia_daily_chat_quota_usage/);
+
+  const reservationConstraint = migration.match(/ADD CONSTRAINT bloudia_daily_chat_quota_reservations_model_id_check[\s\S]*?\n  \)\);/)?.[0] ?? "";
+  const timingConstraint = migration.match(/ADD CONSTRAINT bloudia_daily_model_response_usage_model_id_check[\s\S]*?\n  \)\);/)?.[0] ?? "";
+  assert.notEqual(reservationConstraint, "");
+  assert.notEqual(timingConstraint, "");
+  assert.doesNotMatch(reservationConstraint, /deepseek/i);
+  assert.doesNotMatch(timingConstraint, /deepseek/i);
+
+  for (const functionName of ["reserve", "release"]) {
+    const functionSql = migration.match(new RegExp(`CREATE OR REPLACE FUNCTION public\\.bloudia_${functionName}_daily_chat_quota\\([\\s\\S]*?\\n\\$\\$;`))?.[0] ?? "";
+    assert.notEqual(functionSql, "");
+    assert.doesNotMatch(functionSql, /deepseek/i);
+    assert.match(functionSql, /'openai\/gpt-oss-20b'/);
+    assert.match(functionSql, /'gemini-3\.5-flash-lite'/);
+  }
 });
 
 test("daily model response durations are aggregated privately and recorded atomically with quota completion", () => {

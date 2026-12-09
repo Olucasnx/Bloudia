@@ -1,4 +1,4 @@
-const CACHE_NAME = "bloudia-shell-v57";
+const CACHE_NAME = "bloudia-shell-v58";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -27,7 +27,6 @@ const APP_SHELL = [
   "./assets/provider-logos/openrouter.svg",
   "./assets/provider-logos/groq.svg",
   "./assets/provider-logos/gemini.svg",
-  "./assets/provider-logos/deepseek.svg",
 ];
 
 self.addEventListener("install", (event) => {
