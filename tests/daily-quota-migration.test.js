@@ -7,7 +7,7 @@ const quotaMigrations = await Promise.all([
   "20261208205751_fix_daily_chat_quota_reservation_model_id.sql",
   "20261208220413_fix_shared_quota_usage_day_conflict.sql",
   "20261208220500_fix_shared_quota_reservation_insert_columns.sql",
-  "20261208220600_add_gemini_flash_daily_quota.sql",
+  "20261209033902_add_gemini_flash_daily_quota.sql",
 ].map((name) => readFile(new URL(`../supabase/migrations/${name}`, import.meta.url), "utf8")));
 
 test("shared quota migrations disambiguate the usage-day conflict target", () => {
