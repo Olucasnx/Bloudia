@@ -13,9 +13,9 @@ export const OPENROUTER_MODELS = Object.freeze([]);
 
 export const GEMINI_MODELS = Object.freeze([
   Object.freeze({
-    id: "gemini-2.5-flash",
+    id: "gemini-3.5-flash-lite",
     provider: "gemini",
-    label: "Gemini 2.5 Flash",
+    label: "Gemini 3.5 Flash-Lite",
     description: "Modelo rápido e versátil do Google.",
     quotaCostMinutes: 15,
   }),
@@ -44,7 +44,7 @@ export const MODEL_PROVIDERS = Object.freeze([
 
 export const LOCAL_MODELS = Object.freeze(MODEL_PROVIDERS.flatMap(({ models }) => models));
 export const DEFAULT_GROQ_MODEL_ID = "openai/gpt-oss-20b";
-export const DEFAULT_GEMINI_MODEL_ID = "gemini-2.5-flash";
+export const DEFAULT_GEMINI_MODEL_ID = "gemini-3.5-flash-lite";
 export const DEFAULT_MODEL_ID = DEFAULT_GEMINI_MODEL_ID;
 
 const MODELS_BY_ID = new Map(LOCAL_MODELS.map((model) => [model.id, model]));

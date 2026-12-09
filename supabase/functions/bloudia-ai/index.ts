@@ -11,7 +11,7 @@ const CORS_HEADERS = {
 const GROQ_CHAT_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
 const GROQ_MODELS_ENDPOINT = "https://api.groq.com/openai/v1/models";
 const GEMINI_MODELS_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
-const DEFAULT_CHAT_MODEL_ID = "gemini-2.5-flash";
+const DEFAULT_CHAT_MODEL_ID = "gemini-3.5-flash-lite";
 const OPENROUTER_REQUEST_TIMEOUT_MS = 60000;
 const MAX_REQUEST_BYTES = 700000;
 
@@ -48,11 +48,11 @@ type QuotaReservation = { allowed: boolean; dailyQuota: DailyQuota };
 const DAILY_QUOTA_LIMIT_MINUTES = 300;
 const CHAT_MODEL_QUOTA_COSTS: Record<string, number> = Object.freeze({
   "openai/gpt-oss-20b": 15,
-  "gemini-2.5-flash": 15,
+  "gemini-3.5-flash-lite": 15,
 });
 
 const GEMINI_MODELS: Record<string, GeminiModelConfig> = Object.freeze({
-  "gemini-2.5-flash": {
+  "gemini-3.5-flash-lite": {
     maxOutputTokens: 4096,
   },
 });
@@ -1022,7 +1022,6 @@ async function sendGeminiChat({
   dailyQuota,
   messages,
   systemPrompt,
-  temperature,
 }: {
   apiKey: string;
   modelId: string;
@@ -1033,7 +1032,6 @@ async function sendGeminiChat({
   dailyQuota: DailyQuota;
   messages: ChatMessage[];
   systemPrompt: string;
-  temperature: number;
 }): Promise<Response> {
   const endpoint = `${GEMINI_MODELS_ENDPOINT}/${encodeURIComponent(modelId)}:streamGenerateContent?alt=sse`;
   const body: Record<string, unknown> = {
@@ -1042,7 +1040,6 @@ async function sendGeminiChat({
       parts: [{ text: content }],
     })),
     generationConfig: {
-      temperature,
       maxOutputTokens: modelConfig.maxOutputTokens,
     },
   };
@@ -1387,7 +1384,6 @@ Deno.serve(async (request: Request): Promise<Response> => {
       dailyQuota: reservation.dailyQuota,
       messages,
       systemPrompt,
-      temperature,
     });
   }
   if (useOpenRouter) {

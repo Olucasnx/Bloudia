@@ -36,7 +36,7 @@ test("legacy settings migrate to the minimal preferences and default to Gemini F
       theme: "light",
       systemPrompt: "Seja objetivo.",
       temperature: 1.3,
-      modelId: "gemini-2.5-flash",
+      modelId: "gemini-3.5-flash-lite",
     });
     const persisted = entries.get("bloudia:settings:v1");
     assert.equal(persisted.includes("old-profile"), false);
@@ -58,7 +58,7 @@ test("saved preferences clamp creativity and discard unrelated model or credenti
     });
     assert.equal(settings.temperature, 2);
     assert.equal(settings.systemPrompt.length, 10000);
-    assert.equal(settings.modelId, "gemini-2.5-flash");
+    assert.equal(settings.modelId, "gemini-3.5-flash-lite");
     assert.deepEqual(Object.keys(settings).sort(), ["modelId", "systemPrompt", "temperature", "theme"]);
     const persisted = entries.get("bloudia:settings:v1");
     assert.equal(persisted.includes("never-store-this"), false);
@@ -67,11 +67,21 @@ test("saved preferences clamp creativity and discard unrelated model or credenti
   });
 });
 
+test("a saved Gemini 2.5 Flash choice migrates to the active Gemini default", () => {
+  withLocalStorage({
+    "bloudia:settings:v1": { modelId: "gemini-2.5-flash" },
+    "bloudia:model-selection-migration": "gemini-flash-v1",
+  }, (entries) => {
+    assert.equal(loadSettings().modelId, "gemini-3.5-flash-lite");
+    assert.equal(JSON.parse(entries.get("bloudia:settings:v1")).modelId, "gemini-3.5-flash-lite");
+  });
+});
+
 test("the existing implicit Groq default migrates to Gemini once, but later Groq choices persist", () => {
   withLocalStorage({
     "bloudia:settings:v1": { modelId: "openai/gpt-oss-20b" },
   }, () => {
-    assert.equal(loadSettings().modelId, "gemini-2.5-flash");
+    assert.equal(loadSettings().modelId, "gemini-3.5-flash-lite");
     saveSettings({ modelId: "openai/gpt-oss-20b" });
     assert.equal(loadSettings().modelId, "openai/gpt-oss-20b");
   });
@@ -87,9 +97,9 @@ test("the selected Groq model is persisted only when it is on the local allowlis
 
 test("the Gemini model selection is persisted", () => {
   withLocalStorage({}, (entries) => {
-    const settings = saveSettings({ modelId: "gemini-2.5-flash" });
-    assert.equal(settings.modelId, "gemini-2.5-flash");
-    assert.equal(JSON.parse(entries.get("bloudia:settings:v1")).modelId, "gemini-2.5-flash");
+    const settings = saveSettings({ modelId: "gemini-3.5-flash-lite" });
+    assert.equal(settings.modelId, "gemini-3.5-flash-lite");
+    assert.equal(JSON.parse(entries.get("bloudia:settings:v1")).modelId, "gemini-3.5-flash-lite");
   });
 });
 

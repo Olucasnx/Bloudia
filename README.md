@@ -25,7 +25,7 @@ O Client Secret deve ser cadastrado somente no painel do Supabase; não o coloqu
 
 ## Modelo e cota
 
-O app oferece **Gemini 2.5 Flash pela API Gemini** como modelo padrão e **GPT-OSS 20B pela Groq** como alternativa. Muse/OpenRouter continua oculto enquanto a falha nas respostas é investigada. Falhas liberam a reserva e não consomem a cota.
+O app oferece **Gemini 3.5 Flash-Lite pela API Gemini** como modelo padrão e **GPT-OSS 20B pela Groq** como alternativa. Muse/OpenRouter continua oculto enquanto a falha nas respostas é investigada. Falhas liberam a reserva e não consomem a cota.
 
 A cota interna compartilhada é de **300 minutos por usuário/dia**, renovada à meia-noite UTC. Cada resposta bem-sucedida desses modelos consome 15 minutos de cota — até 20 respostas por dia sob o limite interno. “Minutos” são unidades internas do app, não minutos de duração nem tokens do provedor. O Google e a Groq aplicam limites próprios; a disponibilidade da faixa gratuita do Gemini depende das cotas e regras atuais da conta e não representa uso ilimitado.
 

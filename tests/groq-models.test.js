@@ -22,9 +22,9 @@ import {
 } from "../services/groqModels.js";
 
 const GROQ_MODEL_ID = "openai/gpt-oss-20b";
-const GEMINI_MODEL_ID = "gemini-2.5-flash";
+const GEMINI_MODEL_ID = "gemini-3.5-flash-lite";
 
-test("Gemini Flash is the default while Groq remains an available alternative", () => {
+test("Gemini 3.5 Flash-Lite is the default while Groq remains an available alternative", () => {
   assert.deepEqual(GROQ_MODELS.map(({ id }) => id), [GROQ_MODEL_ID]);
   assert.deepEqual(GEMINI_MODELS.map(({ id }) => id), [GEMINI_MODEL_ID]);
   assert.deepEqual(OPENROUTER_MODELS, []);
@@ -69,6 +69,7 @@ test("unknown saved model IDs safely fall back to the Gemini default", () => {
   assert.equal(normalizeGroqModelId(GROQ_MODEL_ID), GROQ_MODEL_ID);
   assert.equal(normalizeModelId(GROQ_MODEL_ID), GROQ_MODEL_ID);
   assert.equal(normalizeModelId(GEMINI_MODEL_ID), GEMINI_MODEL_ID);
+  assert.equal(normalizeModelId("gemini-2.5-flash"), GEMINI_MODEL_ID);
   assert.equal(normalizeModelId("openai/gpt-oss-120b"), GEMINI_MODEL_ID);
   assert.equal(normalizeModelId("qwen/qwen3.8-27b"), GEMINI_MODEL_ID);
   assert.equal(normalizeModelId("meta/muse-ember-1.1:free"), GEMINI_MODEL_ID);

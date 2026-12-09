@@ -22,7 +22,7 @@ assert.equal(typeof handler, "function", "the chat handler should be registered"
 
 const quotaCosts = {
   "openai/gpt-oss-20b": 15,
-  "gemini-2.5-flash": 15,
+  "gemini-3.5-flash-lite": 15,
 };
 const quotaResetAt = "2026-12-07T00:00:00.000Z";
 const quotaUsageDay = "2026-12-06";
@@ -182,7 +182,7 @@ test("status exposes Gemini Flash when its server-side key is configured without
     const status = await response.json();
     assert.equal(response.status, 200);
     assert.equal(status.configured, true);
-    assert.deepEqual(status.modelIds, ["openai/gpt-oss-20b", "gemini-2.5-flash"]);
+    assert.deepEqual(status.modelIds, ["openai/gpt-oss-20b", "gemini-3.5-flash-lite"]);
     assert.equal(JSON.stringify(status).includes(geminiServerKey), false);
   } finally {
     if (originalKey === undefined) secrets.delete("GEMINI_API_KEY");
@@ -367,7 +367,7 @@ test("chat uses the selected allowlisted Groq model and ignores client route fie
   assert.match(await response.text(), /fixed route/);
 });
 
-test("Gemini Flash uses the server key, maps chat history, and streams quota-managed text", async () => {
+test("Gemini 3.5 Flash-Lite uses the server key, maps chat history, and streams quota-managed text", async () => {
   const originalKey = secrets.get("GEMINI_API_KEY");
   secrets.set("GEMINI_API_KEY", ` ${geminiServerKey.slice(0, 8)}\r\n${geminiServerKey.slice(8)} `);
   let endpointSeen = "";
@@ -384,10 +384,11 @@ test("Gemini Flash uses the server key, maps chat history, and streams quota-man
       ].map((frame) => `data: ${JSON.stringify(frame)}\n\n`).join("");
       return new Response(frames, { status: 200, headers: { "content-type": "text/event-stream" } });
     }, makeRequest({
-      modelId: "gemini-2.5-flash",
+      modelId: "gemini-3.5-flash-lite",
       messages: [
         { role: "user", content: "hello" },
         { role: "assistant", content: "previous answer" },
+        { role: "user", content: "continue" },
       ],
       systemPrompt: "Seja claro.",
       temperature: 0.4,
@@ -396,13 +397,14 @@ test("Gemini Flash uses the server key, maps chat history, and streams quota-man
     }));
 
     assert.equal(response.status, 200);
-    assert.equal(endpointSeen, "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse");
+    assert.equal(endpointSeen, "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:streamGenerateContent?alt=sse");
     assert.deepEqual(upstreamBody, {
       contents: [
         { role: "user", parts: [{ text: "hello" }] },
         { role: "model", parts: [{ text: "previous answer" }] },
+        { role: "user", parts: [{ text: "continue" }] },
       ],
-      generationConfig: { temperature: 0.4, maxOutputTokens: 4096 },
+      generationConfig: { maxOutputTokens: 4096 },
       systemInstruction: { parts: [{ text: "Seja claro." }] },
     });
     assert.equal(JSON.stringify(upstreamBody).includes(geminiServerKey), false);
@@ -428,7 +430,7 @@ test("Gemini requests fail closed when the server key is missing", async () => {
     const response = await invokeWithFetch(async () => {
       providerCalls += 1;
       return Response.json({});
-    }, makeRequest({ modelId: "gemini-2.5-flash" }), async (functionName) => {
+    }, makeRequest({ modelId: "gemini-3.5-flash-lite" }), async (functionName) => {
       quotaCalls += 1;
       return defaultQuotaRpc(functionName, {}, {});
     });
@@ -450,17 +452,17 @@ test("Gemini rate limits refund the reserved app quota and hide provider details
   const calls = [];
   try {
     const response = await invokeWithFetch(async (url, init) => {
-      assert.equal(String(url), "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse");
+      assert.equal(String(url), "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:streamGenerateContent?alt=sse");
       assert.equal(new Headers(init.headers).get("x-goog-api-key"), geminiServerKey);
       return Response.json({ error: { code: 429, status: "RESOURCE_EXHAUSTED", message: `private ${geminiServerKey}` } }, { status: 429 });
-    }, makeRequest({ modelId: "gemini-2.5-flash" }), async (functionName, payload) => {
+    }, makeRequest({ modelId: "gemini-3.5-flash-lite" }), async (functionName, payload) => {
       calls.push({ functionName, payload });
       if (functionName === "bloudia_reserve_daily_chat_quota") {
-        assert.equal(payload.p_model_id, "gemini-2.5-flash");
+        assert.equal(payload.p_model_id, "gemini-3.5-flash-lite");
         return Response.json([{ allowed: true, ...makeQuotaRow(0, 15, 15) }]);
       }
       if (functionName === "bloudia_release_daily_chat_quota") {
-        assert.equal(payload.p_model_id, "gemini-2.5-flash");
+        assert.equal(payload.p_model_id, "gemini-3.5-flash-lite");
         return Response.json([makeQuotaRow(0, 0, 15)]);
       }
       assert.fail(`Unexpected quota RPC: ${functionName}`);
@@ -482,14 +484,14 @@ test("Gemini rate limits refund the reserved app quota and hide provider details
   }
 });
 
-test("Gemini 2.5 Flash thought chunks are not exposed to the chat", async () => {
+test("Gemini 3.5 Flash-Lite thought chunks are not exposed to the chat", async () => {
   const originalKey = secrets.get("GEMINI_API_KEY");
   secrets.set("GEMINI_API_KEY", geminiServerKey);
   try {
     const response = await invokeWithFetch(async () => new Response([
       `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: "private reasoning", thought: true }] } }] })}\n\n`,
       `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: "Visible answer" }] } }] })}\n\n`,
-    ].join(""), { status: 200, headers: { "content-type": "text/event-stream" } }), makeRequest({ modelId: "gemini-2.5-flash" }));
+    ].join(""), { status: 200, headers: { "content-type": "text/event-stream" } }), makeRequest({ modelId: "gemini-3.5-flash-lite" }));
     const stream = await response.text();
     assert.match(stream, /Visible answer/);
     assert.doesNotMatch(stream, /private reasoning/);
@@ -659,7 +661,7 @@ test("an ambiguous reservation failure attempts an idempotent release by request
   assert.equal(upstreamCalls, 0);
 });
 
-test("requests without a model default to Gemini Flash using the server key", async () => {
+test("requests without a model default to Gemini 3.5 Flash-Lite using the server key", async () => {
   const originalKey = secrets.get("GEMINI_API_KEY");
   secrets.set("GEMINI_API_KEY", geminiServerKey);
   const quotaCalls = [];
@@ -667,7 +669,7 @@ test("requests without a model default to Gemini Flash using the server key", as
   try {
     const response = await invokeWithFetch(async (url, init) => {
       endpointSeen = String(url);
-      assert.equal(endpointSeen, "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse");
+      assert.equal(endpointSeen, "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:streamGenerateContent?alt=sse");
       assert.equal(new Headers(init.headers).get("x-goog-api-key"), geminiServerKey);
       assert.equal(getAuthorization(init), null);
       const frame = { candidates: [{ content: { parts: [{ text: "Default Gemini response" }] } }] };
@@ -675,16 +677,16 @@ test("requests without a model default to Gemini Flash using the server key", as
     }, makeAuthorizedRequest({ action: "chat", messages: [{ role: "user", content: "hello" }] }), async (functionName, payload, init) => {
       quotaCalls.push({ functionName, payload });
       if (functionName === "bloudia_reserve_daily_chat_quota") {
-        assert.equal(payload.p_model_id, "gemini-2.5-flash");
+        assert.equal(payload.p_model_id, "gemini-3.5-flash-lite");
       }
       return defaultQuotaRpc(functionName, payload, init);
     });
 
     assert.equal(response.status, 200);
     assert.match(await response.text(), /Default Gemini response/);
-    assert.equal(endpointSeen, "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse");
+    assert.equal(endpointSeen, "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:streamGenerateContent?alt=sse");
     assert.equal(quotaCalls[0].functionName, "bloudia_reserve_daily_chat_quota");
-    assert.equal(quotaCalls[0].payload.p_model_id, "gemini-2.5-flash");
+    assert.equal(quotaCalls[0].payload.p_model_id, "gemini-3.5-flash-lite");
     assert.equal(quotaCalls.some(({ functionName }) => functionName === "bloudia_complete_daily_chat_quota"), true);
   } finally {
     if (originalKey === undefined) secrets.delete("GEMINI_API_KEY");

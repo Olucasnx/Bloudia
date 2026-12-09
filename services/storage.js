@@ -66,8 +66,10 @@ export function loadSettings() {
   const stored = readJson(STORAGE_KEYS.settings, {});
   const settings = normalizeSettings(stored);
   const allowedKeys = new Set(["theme", "systemPrompt", "temperature", "modelId"]);
+  const storedModelId = stored && typeof stored === "object" ? stored.modelId : undefined;
   let shouldPersist = Boolean(stored && typeof stored === "object"
-    && Object.keys(stored).some((key) => !allowedKeys.has(key)));
+    && (Object.keys(stored).some((key) => !allowedKeys.has(key))
+      || (typeof storedModelId === "string" && storedModelId !== settings.modelId)));
 
   try {
     const migrationVersion = window.localStorage.getItem(STORAGE_KEYS.modelSelectionMigration);

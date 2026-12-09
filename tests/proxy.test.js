@@ -64,7 +64,7 @@ test("retired Muse model IDs safely fall back to the Gemini default", async () =
 
   assert.equal(response, "Groq respondeu");
   assert.equal(streamedText, response);
-  assert.equal(requestPayload.modelId, "gemini-2.5-flash");
+  assert.equal(requestPayload.modelId, "gemini-3.5-flash-lite");
 });
 
 test("client request falls back to the fixed default for an unrecognized model ID", async () => {
@@ -79,7 +79,7 @@ test("client request falls back to the fixed default for an unrecognized model I
     },
     messages: [{ role: "user", content: "teste" }],
   });
-  assert.equal(requestPayload.modelId, "gemini-2.5-flash");
+  assert.equal(requestPayload.modelId, "gemini-3.5-flash-lite");
 });
 
 test("standard chat completion JSON responses are streamed to the interface", async () => {
