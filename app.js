@@ -122,7 +122,7 @@ class BloudiaApp {
   onAuthenticated(session) {
     this.authSession = session;
     this.assistantStatus = { configured: false, checked: false, dailyQuota: null };
-    this.composer.setDailyQuota(null);
+    this.setDailyQuota(null);
     this.composer.setAvailableModels(null);
     this.sidebar.setAccount(session);
     this.authScreen.hide();
@@ -140,7 +140,7 @@ class BloudiaApp {
       if (this.authSession !== authenticatedSession) return;
 
       this.assistantStatus = normalizeAssistantStatus(response.ok, payload);
-      this.composer.setDailyQuota(this.assistantStatus.dailyQuota);
+      this.setDailyQuota(this.assistantStatus.dailyQuota);
       const selectedModelId = this.composer.setAvailableModels(this.assistantStatus.modelIds);
       if (this.assistantStatus.configured && selectedModelId !== this.settings.modelId) {
         this.selectModel(selectedModelId);
@@ -148,7 +148,7 @@ class BloudiaApp {
     } catch {
       if (this.authSession !== authenticatedSession) return;
       this.assistantStatus = normalizeAssistantStatus(false, null);
-      this.composer.setDailyQuota(null);
+      this.setDailyQuota(null);
       this.composer.setAvailableModels(null);
     }
 
@@ -163,7 +163,7 @@ class BloudiaApp {
     }
     this.authSession = null;
     this.assistantStatus = null;
-    this.composer.setDailyQuota(null);
+    this.setDailyQuota(null);
     this.sidebar.setAccount(null);
     this.renderAll();
     this.authScreen.show();
@@ -174,7 +174,7 @@ class BloudiaApp {
     await this.supabaseClient.signOut();
     this.authSession = null;
     this.assistantStatus = null;
-    this.composer.setDailyQuota(null);
+    this.setDailyQuota(null);
     this.sidebar.setAccount(null);
     this.renderAll();
     this.authScreen.show("signin");
@@ -182,6 +182,12 @@ class BloudiaApp {
 
   hasConfiguredAssistant() {
     return isAssistantConfigured(this.assistantStatus);
+  }
+
+  setDailyQuota(value) {
+    const dailyQuota = normalizeDailyQuota(value);
+    this.composer.setDailyQuota(dailyQuota);
+    this.sidebar.setDailyQuota(dailyQuota);
   }
 
   updateDailyQuota(value) {
@@ -192,10 +198,10 @@ class BloudiaApp {
       ...(this.assistantStatus ?? { configured: false, checked: false, modelIds: null }),
       dailyQuota,
     };
-    this.composer.setDailyQuota(dailyQuota);
+    this.setDailyQuota(dailyQuota);
   }
 
-  renderAll() {
+  renderAll({ forceScrollToBottom = false } = {}) {
     const chat = this.getActiveChat();
     const state = {
       assistantConfigured: this.hasConfiguredAssistant(),
@@ -206,7 +212,7 @@ class BloudiaApp {
 
     this.sidebar.setOpen(this.drawerOpen);
     this.sidebar.renderChats(this.chats, this.activeChatId);
-    this.chatArea.render({ chat, ...state });
+    this.chatArea.render({ chat, ...state, forceScrollToBottom });
     this.composer.setSelectedModelId(this.settings.modelId);
     this.composer.setAssistantStatus(state);
     this.composer.setGenerating(Boolean(chat && this.generations.has(chat.id)));
@@ -351,6 +357,7 @@ class BloudiaApp {
       chat,
       chat.messages.map(({ role, content: messageContent }) => ({ role, content: messageContent })),
       isSupportedModelId(modelId) ? modelId : this.settings.modelId,
+      { forceScrollToBottom: true },
     );
   }
 
@@ -360,7 +367,7 @@ class BloudiaApp {
     return title.length > 43 ? `${title.slice(0, 40).trimEnd()}…` : title;
   }
 
-  beginGeneration(chat, history, modelId = this.settings.modelId) {
+  beginGeneration(chat, history, modelId = this.settings.modelId, { forceScrollToBottom = false } = {}) {
     if (this.generations.has(chat.id)) return false;
     if (!canAttemptChat(this.authSession)) {
       this.authScreen.show("signin");
@@ -379,7 +386,7 @@ class BloudiaApp {
     const selectedModelId = isSupportedModelId(modelId) ? modelId : DEFAULT_MODEL_ID;
     this.generations.set(chat.id, { controller, messageId: assistantMessage.id, modelId: selectedModelId });
     this.persist();
-    this.renderAll();
+    this.renderAll({ forceScrollToBottom });
     this.runGeneration(chat, history, assistantMessage, controller, selectedModelId);
     return true;
   }

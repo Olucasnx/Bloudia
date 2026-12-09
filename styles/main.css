@@ -2304,14 +2304,19 @@ body { background: var(--bg); }
 .auth-submit { border-radius: 999px; }
 
 /* ------------------------------------------------------- cota diária ----- */
-.composer-quota {
+.sidebar-quota {
+  flex: none;
+  padding: 2px 4px 0;
+}
+
+.daily-quota {
   width: 100%;
   max-width: 328px;
-  margin: 10px auto 0;
+  margin: 0 auto;
   padding: 0 4px;
 }
 
-.composer-quota-header {
+.daily-quota-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2322,16 +2327,16 @@ body { background: var(--bg); }
   line-height: 1.25;
 }
 
-.composer-quota-title { color: var(--muted); font-weight: 500; white-space: nowrap; }
-.composer-quota-reset { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.daily-quota-title { color: var(--muted); font-weight: 500; white-space: nowrap; }
+.daily-quota-reset { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
-.composer-quota-pots {
+.daily-quota-pots {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 
-.composer-quota-item {
+.daily-quota-item {
   --quota-fill-color: var(--muted);
   display: flex;
   min-width: 0;
@@ -2340,11 +2345,11 @@ body { background: var(--bg); }
   gap: 2px;
 }
 
-.composer-quota-item[data-quota-state="reserved"] { --quota-fill-color: #bd8530; }
-.composer-quota-item[data-quota-state="remaining"] { --quota-fill-color: var(--brand-ink); }
-:root[data-theme="dark"] .composer-quota-item[data-quota-state="reserved"] { --quota-fill-color: #d9aa5b; }
+.daily-quota-item[data-quota-state="reserved"] { --quota-fill-color: #bd8530; }
+.daily-quota-item[data-quota-state="remaining"] { --quota-fill-color: var(--brand-ink); }
+:root[data-theme="dark"] .daily-quota-item[data-quota-state="reserved"] { --quota-fill-color: #d9aa5b; }
 
-.composer-quota-pot {
+.daily-quota-pot {
   position: relative;
   display: block;
   width: 23px;
@@ -2356,7 +2361,7 @@ body { background: var(--bg); }
   background: var(--surface-1);
 }
 
-.composer-quota-pot::before {
+.daily-quota-pot::before {
   position: absolute;
   z-index: 1;
   top: 1px;
@@ -2369,7 +2374,7 @@ body { background: var(--bg); }
   content: "";
 }
 
-.composer-quota-liquid {
+.daily-quota-liquid {
   position: absolute;
   right: 1px;
   bottom: 1px;
@@ -2382,14 +2387,14 @@ body { background: var(--bg); }
   transition: height 180ms ease;
 }
 
-.composer-quota-pot.is-empty .composer-quota-liquid { height: 0; min-height: 0; }
-.composer-quota-value { color: var(--text-soft); font-size: 11px; font-weight: 500; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.composer-quota-label { color: var(--subtle); font-size: 10px; line-height: 1.2; }
+.daily-quota-pot.is-empty .daily-quota-liquid { height: 0; min-height: 0; }
+.daily-quota-value { color: var(--text-soft); font-size: 11px; font-weight: 500; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.daily-quota-label { color: var(--subtle); font-size: 10px; line-height: 1.2; }
 
 @media (max-height: 560px) {
-  .composer-quota { margin-top: 6px; }
-  .composer-quota-header { margin-bottom: 4px; }
-  .composer-quota-pot { width: 20px; height: 24px; }
+  .daily-quota { margin-top: 0; }
+  .daily-quota-header { margin-bottom: 4px; }
+  .daily-quota-pot { width: 20px; height: 24px; }
 }
 
 /* ----------------------------------------------------------- profiles -- */

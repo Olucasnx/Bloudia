@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { renderDailyQuotaMarkup } from "../components/Composer.js";
+import { renderDailyQuotaMarkup } from "../components/DailyQuota.js";
+import { Sidebar } from "../components/Sidebar.js";
 
 const quota = {
   dailyLimitMinutes: 300,
@@ -15,7 +16,7 @@ const quota = {
 test("daily quota renders used, reserved, and remaining as three proportional pots", () => {
   const markup = renderDailyQuotaMarkup(quota);
 
-  assert.equal((markup.match(/class="composer-quota-item"/g) ?? []).length, 3);
+  assert.equal((markup.match(/class="daily-quota-item"/g) ?? []).length, 3);
   assert.match(markup, /data-quota-state="used" role="meter" aria-label="Usado"[^>]*aria-valuenow="45"/);
   assert.match(markup, /data-quota-state="reserved" role="meter" aria-label="Reservado"[^>]*aria-valuenow="15"/);
   assert.match(markup, /data-quota-state="remaining" role="meter" aria-label="Restante"[^>]*aria-valuenow="240"/);
@@ -34,6 +35,20 @@ test("daily quota pots are omitted when the snapshot is missing or invalid", () 
   assert.equal(renderDailyQuotaMarkup({ ...quota, remainingMinutes: 241 }), "");
 });
 
+test("the quota is shown in the hamburger drawer and cleared when no snapshot is available", () => {
+  const sidebar = Object.create(Sidebar.prototype);
+  sidebar.quotaRoot = { hidden: true };
+  sidebar.quotaContentRoot = { innerHTML: "" };
+
+  sidebar.setDailyQuota(quota);
+  assert.equal(sidebar.quotaRoot.hidden, false);
+  assert.equal((sidebar.quotaContentRoot.innerHTML.match(/class="daily-quota-item"/g) ?? []).length, 3);
+
+  sidebar.setDailyQuota(null);
+  assert.equal(sidebar.quotaRoot.hidden, true);
+  assert.equal(sidebar.quotaContentRoot.innerHTML, "");
+});
+
 test("empty quota buckets render empty vessels without a misleading fill", () => {
   const markup = renderDailyQuotaMarkup({
     ...quota,
@@ -43,6 +58,6 @@ test("empty quota buckets render empty vessels without a misleading fill", () =>
   });
 
   assert.match(markup, /aria-valuenow="0" aria-valuetext="0 min usados de 300 min"/);
-  assert.match(markup, /class="composer-quota-pot is-empty" style="--quota-level: 0\.0%"/);
-  assert.match(markup, /class="composer-quota-pot" style="--quota-level: 100\.0%"/);
+  assert.match(markup, /class="daily-quota-pot is-empty" style="--quota-level: 0\.0%"/);
+  assert.match(markup, /class="daily-quota-pot" style="--quota-level: 100\.0%"/);
 });

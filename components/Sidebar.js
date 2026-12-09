@@ -1,3 +1,4 @@
+import { renderDailyQuotaMarkup } from "./DailyQuota.js";
 import { escapeHtml, icon } from "../utils/dom.js";
 
 function dayGroup(timestamp) {
@@ -36,6 +37,9 @@ export class Sidebar {
           <input type="search" id="conversation-search" placeholder="Buscar conversas" autocomplete="off" aria-label="Buscar conversas" />
         </label>
         <div class="conversation-list" id="conversation-list" role="navigation" aria-label="Conversas recentes"></div>
+        <section class="sidebar-quota" id="sidebar-quota" hidden aria-label="Cota diária">
+          <div class="daily-quota" id="sidebar-quota-content" aria-live="polite" aria-atomic="true"></div>
+        </section>
         <footer class="sidebar-footer">
           <button class="sidebar-settings" type="button" data-action="open-settings">
             ${icon("settings", 18)}<span class="sidebar-settings-label">Configurações</span>${icon("chevron", 16)}
@@ -61,6 +65,8 @@ export class Sidebar {
 
     this.list = this.root.querySelector("#conversation-list");
     this.search = this.root.querySelector("#conversation-search");
+    this.quotaRoot = this.root.querySelector("#sidebar-quota");
+    this.quotaContentRoot = this.root.querySelector("#sidebar-quota-content");
     this.search.addEventListener("input", () => {
       this.query = this.search.value.trim().toLocaleLowerCase("pt-BR");
       this.renderChats(this.chats ?? [], this.activeChatId ?? null);
@@ -73,6 +79,13 @@ export class Sidebar {
     const desktopLayout = document.documentElement.dataset.layoutMode === "desktop";
     this.appShell.classList.toggle("drawer-open", Boolean(open));
     this.appShell.classList.toggle("sidebar-collapsed", !open && desktopLayout);
+  }
+
+  setDailyQuota(value) {
+    if (!this.quotaRoot || !this.quotaContentRoot) return;
+    const markup = renderDailyQuotaMarkup(value);
+    this.quotaContentRoot.innerHTML = markup;
+    this.quotaRoot.hidden = !markup;
   }
 
   setAccount(session) {

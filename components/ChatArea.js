@@ -114,7 +114,7 @@ export class ChatArea {
     `;
   }
 
-  renderMessages({ chat, assistantConfigured = false, statusReady = false, canAttemptChat = false, demoMode = false }) {
+  renderMessages({ chat, assistantConfigured = false, statusReady = false, canAttemptChat = false, demoMode = false, forceScrollToBottom = false }) {
     const scroll = this.chatRoot.querySelector(".message-scroll");
     const wasNearBottom = !scroll || scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 150;
     const messages = chat?.messages ?? [];
@@ -129,7 +129,7 @@ export class ChatArea {
         <div class="message-column${isWelcome ? " is-welcome" : ""}">${body}</div>
       </div>
     `;
-    if (wasNearBottom || isWelcome) {
+    if (forceScrollToBottom || wasNearBottom || isWelcome) {
       requestAnimationFrame(() => {
         const nextScroll = this.chatRoot.querySelector(".message-scroll");
         if (nextScroll) nextScroll.scrollTop = isWelcome ? 0 : nextScroll.scrollHeight;
