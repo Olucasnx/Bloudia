@@ -1,8 +1,9 @@
-import { DEFAULT_MODEL_ID, isSupportedModelId } from "./groqModels.js";
+import { DEFAULT_GROQ_MODEL_ID, DEFAULT_MODEL_ID, isSupportedModelId } from "./groqModels.js";
 
 const STORAGE_KEYS = Object.freeze({
   legacyRegistry: "bloudia:registry:v1",
   settings: "bloudia:settings:v1",
+  modelSelectionMigration: "bloudia:model-selection-migration",
   chats: "bloudia:chats:v1",
   ui: "bloudia:ui:v1",
 });
@@ -65,9 +66,25 @@ export function loadSettings() {
   const stored = readJson(STORAGE_KEYS.settings, {});
   const settings = normalizeSettings(stored);
   const allowedKeys = new Set(["theme", "systemPrompt", "temperature", "modelId"]);
-  if (stored && typeof stored === "object" && Object.keys(stored).some((key) => !allowedKeys.has(key))) {
-    writeJson(STORAGE_KEYS.settings, settings);
+  let shouldPersist = Boolean(stored && typeof stored === "object"
+    && Object.keys(stored).some((key) => !allowedKeys.has(key)));
+
+  try {
+    const migrationVersion = window.localStorage.getItem(STORAGE_KEYS.modelSelectionMigration);
+    if (migrationVersion !== "gemini-flash-v1") {
+      // Before Gemini was added, GPT-OSS 20B was the only selectable model.
+      // Move that implicit default once, while preserving future explicit Groq choices.
+      if (settings.modelId === DEFAULT_GROQ_MODEL_ID) {
+        settings.modelId = DEFAULT_MODEL_ID;
+        shouldPersist = true;
+      }
+      window.localStorage.setItem(STORAGE_KEYS.modelSelectionMigration, "gemini-flash-v1");
+    }
+  } catch (error) {
+    console.warn("Não foi possível migrar o modelo padrão salvo.", error);
   }
+
+  if (shouldPersist) writeJson(STORAGE_KEYS.settings, settings);
   return settings;
 }
 

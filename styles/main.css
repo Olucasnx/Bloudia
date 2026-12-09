@@ -2244,3 +2244,92 @@ body { background: var(--bg); }
 .auth-mark { --mark-size: clamp(64px, 12vh, 84px); }
 .auth-card { border-radius: 16px; background: var(--surface-1); }
 .auth-submit { border-radius: 999px; }
+
+/* ------------------------------------------------------- cota diária ----- */
+.composer-quota {
+  width: 100%;
+  max-width: 328px;
+  margin: 10px auto 0;
+  padding: 0 4px;
+}
+
+.composer-quota-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 1px 7px;
+  color: var(--subtle);
+  font-size: 10.5px;
+  line-height: 1.25;
+}
+
+.composer-quota-title { color: var(--muted); font-weight: 500; white-space: nowrap; }
+.composer-quota-reset { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.composer-quota-pots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.composer-quota-item {
+  --quota-fill-color: var(--muted);
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.composer-quota-item[data-quota-state="reserved"] { --quota-fill-color: #bd8530; }
+.composer-quota-item[data-quota-state="remaining"] { --quota-fill-color: var(--brand-ink); }
+:root[data-theme="dark"] .composer-quota-item[data-quota-state="reserved"] { --quota-fill-color: #d9aa5b; }
+
+.composer-quota-pot {
+  position: relative;
+  display: block;
+  width: 23px;
+  height: 30px;
+  margin-bottom: 1px;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px 4px 6px 6px;
+  background: var(--surface-1);
+}
+
+.composer-quota-pot::before {
+  position: absolute;
+  z-index: 1;
+  top: 1px;
+  right: 2px;
+  left: 2px;
+  height: 3px;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+  background: var(--surface-1);
+  content: "";
+}
+
+.composer-quota-liquid {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  left: 1px;
+  height: var(--quota-level);
+  min-height: 2px;
+  border-radius: 1px 1px 4px 4px;
+  background: var(--quota-fill-color);
+  opacity: .82;
+  transition: height 180ms ease;
+}
+
+.composer-quota-pot.is-empty .composer-quota-liquid { height: 0; min-height: 0; }
+.composer-quota-value { color: var(--text-soft); font-size: 11px; font-weight: 500; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.composer-quota-label { color: var(--subtle); font-size: 10px; line-height: 1.2; }
+
+@media (max-height: 560px) {
+  .composer-quota { margin-top: 6px; }
+  .composer-quota-header { margin-bottom: 4px; }
+  .composer-quota-pot { width: 20px; height: 24px; }
+}

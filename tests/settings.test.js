@@ -20,7 +20,7 @@ function withLocalStorage(initialEntries, callback) {
   }
 }
 
-test("settings migrate to the minimal preferences plus a safe Groq model selection", () => {
+test("legacy settings migrate to the minimal preferences and default to Gemini Flash", () => {
   withLocalStorage({
     "bloudia:settings:v1": {
       theme: "light",
@@ -36,7 +36,7 @@ test("settings migrate to the minimal preferences plus a safe Groq model selecti
       theme: "light",
       systemPrompt: "Seja objetivo.",
       temperature: 1.3,
-      modelId: "openai/gpt-oss-20b",
+      modelId: "gemini-2.5-flash",
     });
     const persisted = entries.get("bloudia:settings:v1");
     assert.equal(persisted.includes("old-profile"), false);
@@ -58,7 +58,7 @@ test("saved preferences clamp creativity and discard unrelated model or credenti
     });
     assert.equal(settings.temperature, 2);
     assert.equal(settings.systemPrompt.length, 10000);
-    assert.equal(settings.modelId, "openai/gpt-oss-20b");
+    assert.equal(settings.modelId, "gemini-2.5-flash");
     assert.deepEqual(Object.keys(settings).sort(), ["modelId", "systemPrompt", "temperature", "theme"]);
     const persisted = entries.get("bloudia:settings:v1");
     assert.equal(persisted.includes("never-store-this"), false);
@@ -67,11 +67,29 @@ test("saved preferences clamp creativity and discard unrelated model or credenti
   });
 });
 
+test("the existing implicit Groq default migrates to Gemini once, but later Groq choices persist", () => {
+  withLocalStorage({
+    "bloudia:settings:v1": { modelId: "openai/gpt-oss-20b" },
+  }, () => {
+    assert.equal(loadSettings().modelId, "gemini-2.5-flash");
+    saveSettings({ modelId: "openai/gpt-oss-20b" });
+    assert.equal(loadSettings().modelId, "openai/gpt-oss-20b");
+  });
+});
+
 test("the selected Groq model is persisted only when it is on the local allowlist", () => {
   withLocalStorage({}, (entries) => {
     const settings = saveSettings({ modelId: "openai/gpt-oss-20b" });
     assert.equal(settings.modelId, "openai/gpt-oss-20b");
     assert.equal(JSON.parse(entries.get("bloudia:settings:v1")).modelId, "openai/gpt-oss-20b");
+  });
+});
+
+test("the Gemini model selection is persisted", () => {
+  withLocalStorage({}, (entries) => {
+    const settings = saveSettings({ modelId: "gemini-2.5-flash" });
+    assert.equal(settings.modelId, "gemini-2.5-flash");
+    assert.equal(JSON.parse(entries.get("bloudia:settings:v1")).modelId, "gemini-2.5-flash");
   });
 });
 

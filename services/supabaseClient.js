@@ -77,7 +77,7 @@ export class SupabaseClient {
 
     const providerEnabled = await this.googleProviderEnabled();
     if (providerEnabled === false) {
-      throw new Error("O login com Google ainda não foi ativado nas configurações do Supabase.");
+      throw new Error("O login com Google ainda não foi ativado nas configurações do Supabase. Ative Google em Authentication → Providers e configure o OAuth Client ID e o Client Secret.");
     }
 
     const { verifier, challenge } = await createPkcePair();

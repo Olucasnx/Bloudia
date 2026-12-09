@@ -36,16 +36,16 @@ test("failed model preflight falls back to the allowlist without blocking authen
   }), {
     configured: true,
     checked: true,
-    modelIds: ["openai/gpt-oss-20b"],
+    modelIds: ["openai/gpt-oss-20b", "gemini-2.5-flash"],
     dailyQuota: null,
   });
   assert.deepEqual(normalizeAssistantStatus(true, {
     configured: true,
     modelIds: ["gemini-2.5-flash"],
   }), {
-    configured: false,
+    configured: true,
     checked: true,
-    modelIds: null,
+    modelIds: ["gemini-2.5-flash"],
     dailyQuota: null,
   });
 

@@ -20,6 +20,39 @@ function formatQuotaMinutes(value) {
   return `${Math.max(0, Math.ceil(Number(value) || 0))} min`;
 }
 
+function quotaLevel(value, limit) {
+  const percent = Math.min(100, Math.max(0, (value / limit) * 100));
+  return `${percent.toFixed(1)}%`;
+}
+
+export function renderDailyQuotaMarkup(value) {
+  const quota = normalizeDailyQuota(value);
+  if (!quota) return "";
+
+  const resetTime = formatQuotaResetTime(quota.resetAt);
+  const buckets = [
+    { key: "used", label: "Usado", value: quota.usedMinutes, valueText: `${formatQuotaMinutes(quota.usedMinutes)} usados de ${formatQuotaMinutes(quota.dailyLimitMinutes)}` },
+    { key: "reserved", label: "Reservado", value: quota.reservedMinutes, valueText: `${formatQuotaMinutes(quota.reservedMinutes)} reservados de ${formatQuotaMinutes(quota.dailyLimitMinutes)}` },
+    { key: "remaining", label: "Restante", value: quota.remainingMinutes, valueText: `${formatQuotaMinutes(quota.remainingMinutes)} restantes de ${formatQuotaMinutes(quota.dailyLimitMinutes)}` },
+  ];
+
+  return `
+    <div class="composer-quota-header">
+      <span class="composer-quota-title">Cota diária · ${formatQuotaMinutes(quota.dailyLimitMinutes)}</span>
+      ${resetTime ? `<span class="composer-quota-reset">Renova às ${resetTime}</span>` : ""}
+    </div>
+    <div class="composer-quota-pots" role="group" aria-label="Cota diária dividida por estado">
+      ${buckets.map(({ key, label, value: amount, valueText }) => `
+        <div class="composer-quota-item" data-quota-state="${key}" role="meter" aria-label="${label}" aria-valuemin="0" aria-valuemax="${quota.dailyLimitMinutes}" aria-valuenow="${amount}" aria-valuetext="${valueText}">
+          <span class="composer-quota-pot${amount > 0 ? "" : " is-empty"}" style="--quota-level: ${quotaLevel(amount, quota.dailyLimitMinutes)}" aria-hidden="true"><span class="composer-quota-liquid"></span></span>
+          <span class="composer-quota-value">${formatQuotaMinutes(amount)}</span>
+          <span class="composer-quota-label">${label}</span>
+        </div>
+      `).join("")}
+    </div>
+  `;
+}
+
 export class Composer {
   constructor(root, { onSubmit, onStop, onFileError, onModelChange, selectedModelId = DEFAULT_MODEL_ID }) {
     this.root = root;
@@ -54,6 +87,7 @@ export class Composer {
               <button class="composer-submit" type="submit" id="composer-submit" aria-label="Enviar mensagem" title="Enviar mensagem">${icon("arrowUp", 20)}</button>
             </div>
           </form>
+          <div class="composer-quota" id="composer-quota" hidden aria-live="polite" aria-atomic="true"></div>
           <div class="composer-hint" id="composer-hint">Enter para enviar · Shift + Enter para nova linha</div>
         </div>
       </div>
@@ -77,6 +111,7 @@ export class Composer {
     this.submitButton = this.root.querySelector("#composer-submit");
     this.fileInput = this.root.querySelector("#context-file-input");
     this.attachmentsRoot = this.root.querySelector("#composer-attachments");
+    this.quotaRoot = this.root.querySelector("#composer-quota");
     this.assistantStatus = this.root.querySelector("#composer-assistant-status");
     this.modelSelector = this.root.querySelector("#composer-model-selector");
     this.modelProviderIcon = this.root.querySelector("#composer-model-provider-icon");
@@ -155,6 +190,8 @@ export class Composer {
 
   setDailyQuota(value) {
     this.dailyQuota = normalizeDailyQuota(value);
+    this.quotaRoot.innerHTML = renderDailyQuotaMarkup(this.dailyQuota);
+    this.quotaRoot.hidden = !this.dailyQuota;
     this.renderModelOptions();
     this.updateSubmitButton();
   }

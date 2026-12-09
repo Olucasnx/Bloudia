@@ -44,7 +44,7 @@ test("chat sends only the selected model ID and conversation preferences through
   assert.equal(JSON.stringify(requestPayload).includes("attacker.example"), false);
 });
 
-test("retired Muse model IDs safely fall back to the only available Groq model", async () => {
+test("retired Muse model IDs safely fall back to the Gemini default", async () => {
   let requestPayload;
   let streamedText = "";
   const response = await streamChat({
@@ -64,7 +64,7 @@ test("retired Muse model IDs safely fall back to the only available Groq model",
 
   assert.equal(response, "Groq respondeu");
   assert.equal(streamedText, response);
-  assert.equal(requestPayload.modelId, "openai/gpt-oss-20b");
+  assert.equal(requestPayload.modelId, "gemini-2.5-flash");
 });
 
 test("client request falls back to the fixed default for an unrecognized model ID", async () => {
@@ -79,7 +79,7 @@ test("client request falls back to the fixed default for an unrecognized model I
     },
     messages: [{ role: "user", content: "teste" }],
   });
-  assert.equal(requestPayload.modelId, "openai/gpt-oss-20b");
+  assert.equal(requestPayload.modelId, "gemini-2.5-flash");
 });
 
 test("standard chat completion JSON responses are streamed to the interface", async () => {
@@ -457,6 +457,26 @@ test("server-side model diagnostics become safe, useful client messages", async 
       (error) => {
         assert.match(error.message, /autenticação do assistente falhou/i);
         assert.equal(error.message.includes("private auth detail"), false);
+        return true;
+      },
+    );
+  });
+
+  await context.test("Gemini rate limit", async () => {
+    await assert.rejects(
+      streamChat({
+        supabaseClient: {
+          async invokeFunction() {
+            return Response.json({
+              error: { code: "RATE_LIMITED", provider: "gemini", message: "private rate detail" },
+            }, { status: 429 });
+          },
+        },
+        messages: [{ role: "user", content: "teste" }],
+      }),
+      (error) => {
+        assert.match(error.message, /Gemini atingiu um limite de uso/i);
+        assert.equal(error.message.includes("private rate detail"), false);
         return true;
       },
     );

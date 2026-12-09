@@ -6,7 +6,7 @@ import { SettingsModal } from "./components/SettingsModal.js";
 import { streamChat } from "./services/aiProvider.js";
 import { SupabaseClient } from "./services/supabaseClient.js";
 import { canAttemptChat, isAssistantConfigured, normalizeAssistantStatus, normalizeDailyQuota } from "./services/assistantStatus.js";
-import { DEFAULT_GROQ_MODEL_ID, isSupportedModelId } from "./services/groqModels.js";
+import { DEFAULT_MODEL_ID, isSupportedModelId } from "./services/groqModels.js";
 import {
   clearLegacyRegistry,
   loadChats,
@@ -367,7 +367,7 @@ class BloudiaApp {
     };
     chat.messages.push(assistantMessage);
     chat.updatedAt = Date.now();
-    const selectedModelId = isSupportedModelId(modelId) ? modelId : DEFAULT_GROQ_MODEL_ID;
+    const selectedModelId = isSupportedModelId(modelId) ? modelId : DEFAULT_MODEL_ID;
     this.generations.set(chat.id, { controller, messageId: assistantMessage.id, modelId: selectedModelId });
     this.persist();
     this.renderAll();
@@ -375,7 +375,7 @@ class BloudiaApp {
     return true;
   }
 
-  async runGeneration(chat, history, assistantMessage, controller, modelId = DEFAULT_GROQ_MODEL_ID) {
+  async runGeneration(chat, history, assistantMessage, controller, modelId = DEFAULT_MODEL_ID) {
     let lastPersistAt = Date.now();
 
     try {

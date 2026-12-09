@@ -3,6 +3,7 @@ import test from "node:test";
 
 let handler;
 const serverKey = "test-groq-key-server-only";
+const geminiServerKey = "test-gemini-key-server-only";
 const serviceRoleKey = "test-service-role-server-only";
 const testUserId = "6f9619ff-8b86-4d11-b42d-00c04fc964ff";
 const secrets = new Map([
@@ -21,6 +22,7 @@ assert.equal(typeof handler, "function", "the chat handler should be registered"
 
 const quotaCosts = {
   "openai/gpt-oss-20b": 15,
+  "gemini-2.5-flash": 15,
 };
 const quotaResetAt = "2026-12-07T00:00:00.000Z";
 const quotaUsageDay = "2026-12-06";
@@ -166,6 +168,25 @@ test("status validates the server credential and returns only allowlisted active
     dailyQuota: makeQuotaStatus(),
   });
   assert.equal(JSON.stringify(status).includes(serverKey), false);
+});
+
+test("status exposes Gemini Flash when its server-side key is configured without returning the key", async () => {
+  const originalKey = secrets.get("GEMINI_API_KEY");
+  secrets.set("GEMINI_API_KEY", geminiServerKey);
+  try {
+    const response = await invokeWithFetch(async (_url, init) => {
+      assert.equal(getAuthorization(init), `Bearer ${serverKey}`);
+      return Response.json({ data: [{ id: "openai/gpt-oss-20b" }] });
+    }, makeAuthorizedRequest({ action: "status" }));
+    const status = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(status.configured, true);
+    assert.deepEqual(status.modelIds, ["openai/gpt-oss-20b", "gemini-2.5-flash"]);
+    assert.equal(JSON.stringify(status).includes(geminiServerKey), false);
+  } finally {
+    if (originalKey === undefined) secrets.delete("GEMINI_API_KEY");
+    else secrets.set("GEMINI_API_KEY", originalKey);
+  }
 });
 
 test("status marks an invalid Groq credential unavailable without exposing its response", async () => {
@@ -343,6 +364,138 @@ test("chat uses the selected allowlisted Groq model and ignores client route fie
   assert.equal(JSON.stringify(upstreamBody).includes("client-controlled-key"), false);
   assert.match(response.headers.get("content-type"), /^text\/event-stream/);
   assert.match(await response.text(), /fixed route/);
+});
+
+test("Gemini Flash uses the server key, maps chat history, and streams quota-managed text", async () => {
+  const originalKey = secrets.get("GEMINI_API_KEY");
+  secrets.set("GEMINI_API_KEY", ` ${geminiServerKey.slice(0, 8)}\r\n${geminiServerKey.slice(8)} `);
+  let endpointSeen = "";
+  let upstreamBody;
+  try {
+    const response = await invokeWithFetch(async (url, init) => {
+      endpointSeen = String(url);
+      upstreamBody = JSON.parse(init.body);
+      assert.equal(new Headers(init.headers).get("x-goog-api-key"), geminiServerKey);
+      assert.equal(getAuthorization(init), null);
+      const frames = [
+        { candidates: [{ content: { role: "model", parts: [{ text: "Olá " }] } }] },
+        { candidates: [{ content: { role: "model", parts: [{ text: "do Gemini." }], finishReason: "STOP" } }] },
+      ].map((frame) => `data: ${JSON.stringify(frame)}\n\n`).join("");
+      return new Response(frames, { status: 200, headers: { "content-type": "text/event-stream" } });
+    }, makeRequest({
+      modelId: "gemini-2.5-flash",
+      messages: [
+        { role: "user", content: "hello" },
+        { role: "assistant", content: "previous answer" },
+      ],
+      systemPrompt: "Seja claro.",
+      temperature: 0.4,
+      provider: "client-controlled-provider",
+      apiKey: "client-controlled-key",
+    }));
+
+    assert.equal(response.status, 200);
+    assert.equal(endpointSeen, "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse");
+    assert.deepEqual(upstreamBody, {
+      contents: [
+        { role: "user", parts: [{ text: "hello" }] },
+        { role: "model", parts: [{ text: "previous answer" }] },
+      ],
+      generationConfig: { temperature: 0.4, maxOutputTokens: 4096 },
+      systemInstruction: { parts: [{ text: "Seja claro." }] },
+    });
+    assert.equal(JSON.stringify(upstreamBody).includes(geminiServerKey), false);
+    assert.equal(JSON.stringify(upstreamBody).includes("client-controlled-key"), false);
+    assert.match(response.headers.get("content-type"), /^text\/event-stream/);
+    const stream = await response.text();
+    assert.match(stream, /Olá /);
+    assert.match(stream, /do Gemini\./);
+    assert.match(stream, /event: quota/);
+    assert.equal(stream.includes(geminiServerKey), false);
+  } finally {
+    if (originalKey === undefined) secrets.delete("GEMINI_API_KEY");
+    else secrets.set("GEMINI_API_KEY", originalKey);
+  }
+});
+
+test("Gemini requests fail closed when the server key is missing", async () => {
+  const originalKey = secrets.get("GEMINI_API_KEY");
+  secrets.delete("GEMINI_API_KEY");
+  let providerCalls = 0;
+  let quotaCalls = 0;
+  try {
+    const response = await invokeWithFetch(async () => {
+      providerCalls += 1;
+      return Response.json({});
+    }, makeRequest({ modelId: "gemini-2.5-flash" }), async (functionName) => {
+      quotaCalls += 1;
+      return defaultQuotaRpc(functionName, {}, {});
+    });
+    const payload = await response.json();
+    assert.equal(response.status, 503);
+    assert.equal(payload.error.code, "ASSISTANT_UNAVAILABLE");
+    assert.equal(payload.error.provider, "gemini");
+    assert.equal(providerCalls, 0);
+    assert.equal(quotaCalls, 0);
+  } finally {
+    if (originalKey === undefined) secrets.delete("GEMINI_API_KEY");
+    else secrets.set("GEMINI_API_KEY", originalKey);
+  }
+});
+
+test("Gemini rate limits refund the reserved app quota and hide provider details", async () => {
+  const originalKey = secrets.get("GEMINI_API_KEY");
+  secrets.set("GEMINI_API_KEY", geminiServerKey);
+  const calls = [];
+  try {
+    const response = await invokeWithFetch(async (url, init) => {
+      assert.equal(String(url), "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse");
+      assert.equal(new Headers(init.headers).get("x-goog-api-key"), geminiServerKey);
+      return Response.json({ error: { code: 429, status: "RESOURCE_EXHAUSTED", message: `private ${geminiServerKey}` } }, { status: 429 });
+    }, makeRequest({ modelId: "gemini-2.5-flash" }), async (functionName, payload) => {
+      calls.push({ functionName, payload });
+      if (functionName === "bloudia_reserve_daily_chat_quota") {
+        assert.equal(payload.p_model_id, "gemini-2.5-flash");
+        return Response.json([{ allowed: true, ...makeQuotaRow(0, 15, 15) }]);
+      }
+      if (functionName === "bloudia_release_daily_chat_quota") {
+        assert.equal(payload.p_model_id, "gemini-2.5-flash");
+        return Response.json([makeQuotaRow(0, 0, 15)]);
+      }
+      assert.fail(`Unexpected quota RPC: ${functionName}`);
+    });
+    const payload = await response.json();
+    assert.equal(response.status, 429);
+    assert.equal(payload.error.code, "RATE_LIMITED");
+    assert.equal(payload.error.provider, "gemini");
+    assert.match(payload.error.message, /Gemini/);
+    assert.equal(JSON.stringify(payload).includes("private"), false);
+    assert.equal(JSON.stringify(payload).includes(geminiServerKey), false);
+    assert.deepEqual(calls.map(({ functionName }) => functionName), [
+      "bloudia_reserve_daily_chat_quota",
+      "bloudia_release_daily_chat_quota",
+    ]);
+  } finally {
+    if (originalKey === undefined) secrets.delete("GEMINI_API_KEY");
+    else secrets.set("GEMINI_API_KEY", originalKey);
+  }
+});
+
+test("Gemini 2.5 Flash thought chunks are not exposed to the chat", async () => {
+  const originalKey = secrets.get("GEMINI_API_KEY");
+  secrets.set("GEMINI_API_KEY", geminiServerKey);
+  try {
+    const response = await invokeWithFetch(async () => new Response([
+      `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: "private reasoning", thought: true }] } }] })}\n\n`,
+      `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: "Visible answer" }] } }] })}\n\n`,
+    ].join(""), { status: 200, headers: { "content-type": "text/event-stream" } }), makeRequest({ modelId: "gemini-2.5-flash" }));
+    const stream = await response.text();
+    assert.match(stream, /Visible answer/);
+    assert.doesNotMatch(stream, /private reasoning/);
+  } finally {
+    if (originalKey === undefined) secrets.delete("GEMINI_API_KEY");
+    else secrets.set("GEMINI_API_KEY", originalKey);
+  }
 });
 
 test("Groq JSON completions are normalized to the same quota-managed SSE response", async () => {

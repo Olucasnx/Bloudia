@@ -7,6 +7,7 @@ const quotaMigrations = await Promise.all([
   "20261208205751_fix_daily_chat_quota_reservation_model_id.sql",
   "20261208220413_fix_shared_quota_usage_day_conflict.sql",
   "20261208220500_fix_shared_quota_reservation_insert_columns.sql",
+  "20261208220600_add_gemini_flash_daily_quota.sql",
 ].map((name) => readFile(new URL(`../supabase/migrations/${name}`, import.meta.url), "utf8")));
 
 test("shared quota migrations disambiguate the usage-day conflict target", () => {
@@ -21,4 +22,10 @@ test("shared quota reservation writes the model slug alongside its fixed-minute 
     assert.match(sql, /VALUES \(p_request_id, p_user_id, p_model_id, v_cost, v_usage_day\)/);
     assert.doesNotMatch(sql, /VALUES \(p_request_id, p_user_id, v_cost, v_usage_day\)/);
   }
+});
+
+test("Gemini Flash is allowlisted and charged the configured 15 internal units", () => {
+  const sql = quotaMigrations.at(-1);
+  assert.match(sql, /'gemini-2\.5-flash'/);
+  assert.match(sql, /WHEN 'gemini-2\.5-flash' THEN 15/);
 });

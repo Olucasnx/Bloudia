@@ -11,11 +11,23 @@ export const GROQ_MODELS = Object.freeze([
 // Temporarily hidden while the Muse/OpenRouter response issue is investigated.
 export const OPENROUTER_MODELS = Object.freeze([]);
 
-// Gemini stays empty until the authenticated Edge Function has a matching route
-// and server-side credential; the browser never infers backend support from a key name.
-export const GEMINI_MODELS = Object.freeze([]);
+export const GEMINI_MODELS = Object.freeze([
+  Object.freeze({
+    id: "gemini-2.5-flash",
+    provider: "gemini",
+    label: "Gemini 2.5 Flash",
+    description: "Modelo rápido e versátil do Google.",
+    quotaCostMinutes: 15,
+  }),
+]);
 
 export const MODEL_PROVIDERS = Object.freeze([
+  Object.freeze({
+    id: "gemini",
+    label: "Gemini",
+    logo: "./assets/provider-logos/gemini.svg",
+    models: GEMINI_MODELS,
+  }),
   Object.freeze({
     id: "groq",
     label: "Groq",
@@ -28,17 +40,12 @@ export const MODEL_PROVIDERS = Object.freeze([
     logo: "./assets/provider-logos/openrouter.svg",
     models: OPENROUTER_MODELS,
   }),
-  Object.freeze({
-    id: "gemini",
-    label: "Gemini",
-    logo: "./assets/provider-logos/gemini.svg",
-    models: GEMINI_MODELS,
-  }),
 ]);
 
 export const LOCAL_MODELS = Object.freeze(MODEL_PROVIDERS.flatMap(({ models }) => models));
 export const DEFAULT_GROQ_MODEL_ID = "openai/gpt-oss-20b";
-export const DEFAULT_MODEL_ID = DEFAULT_GROQ_MODEL_ID;
+export const DEFAULT_GEMINI_MODEL_ID = "gemini-2.5-flash";
+export const DEFAULT_MODEL_ID = DEFAULT_GEMINI_MODEL_ID;
 
 const MODELS_BY_ID = new Map(LOCAL_MODELS.map((model) => [model.id, model]));
 
@@ -52,6 +59,10 @@ export function isGroqModelId(modelId) {
 
 export function isOpenRouterModelId(modelId) {
   return MODELS_BY_ID.get(modelId)?.provider === "openrouter";
+}
+
+export function isGeminiModelId(modelId) {
+  return MODELS_BY_ID.get(modelId)?.provider === "gemini";
 }
 
 export function normalizeModelId(modelId) {
