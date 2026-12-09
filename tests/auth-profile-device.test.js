@@ -201,6 +201,51 @@ test("avatar uploads are scoped to the user, saved to profile metadata, and old 
   }
 });
 
+test("a later local failure cannot delete an avatar after profile metadata was updated", async () => {
+  const browser = installBrowser();
+  const client = new SupabaseClient();
+  client.storeSession(makeSession());
+  const originalStoreSession = client.storeSession.bind(client);
+  let uploadedPath = "";
+  let savedMetadata = null;
+  const deletedPrefixes = [];
+  globalThis.fetch = async (url, init) => {
+    const parsed = new URL(String(url));
+    if (parsed.pathname.startsWith("/storage/v1/object/avatars/") && init.method === "POST") {
+      uploadedPath = decodeURIComponent(parsed.pathname.split("/avatars/")[1]);
+      return Response.json({ Key: parsed.pathname });
+    }
+    if (parsed.pathname === "/auth/v1/user" && init.method === "PUT") {
+      savedMetadata = JSON.parse(init.body).data;
+      return Response.json({ id: "user-123", email: "old@example.test", user_metadata: savedMetadata });
+    }
+    if (parsed.pathname === "/storage/v1/object/avatars" && init.method === "DELETE") {
+      deletedPrefixes.push(...JSON.parse(init.body).prefixes);
+      return Response.json({ message: "deleted" });
+    }
+    throw new Error(`Unexpected request ${init.method} ${parsed.pathname}`);
+  };
+  client.storeSession = (session) => {
+    if (session?.user?.user_metadata?.avatar_path) {
+      throw new Error("local session persistence failed after profile update");
+    }
+    originalStoreSession(session);
+  };
+
+  try {
+    const photo = new Blob(["small-test-image"], { type: "image/png" });
+    await assert.rejects(
+      client.updateProfile({ displayName: "New name", email: "old@example.test", avatarFile: photo }),
+      /local session persistence failed/,
+    );
+    assert.equal(savedMetadata.avatar_path, uploadedPath);
+    assert.ok(uploadedPath.startsWith("user-123/"));
+    assert.deepEqual(deletedPrefixes, []);
+  } finally {
+    browser.restore();
+  }
+});
+
 test("avatar uploads reject unsupported image formats before making a storage request", async () => {
   const browser = installBrowser();
   const client = new SupabaseClient();

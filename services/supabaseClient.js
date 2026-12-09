@@ -300,6 +300,7 @@ export class SupabaseClient {
 
     let uploadedAvatar = null;
     if (avatarFile) uploadedAvatar = await this.requestAvatarUpload(avatarFile, initialUserId);
+    let profileUpdateAttempted = false;
 
     try {
       const accessToken = await this.getAccessToken();
@@ -316,6 +317,7 @@ export class SupabaseClient {
         ...(removeAvatar && !uploadedAvatar ? { avatar_url: null, avatar_path: null, picture: null } : {}),
       };
       const emailChanged = cleanEmail !== String(user.email ?? "").trim().toLowerCase();
+      profileUpdateAttempted = true;
       const payload = await this.authRequest(
         "user",
         { data: nextMetadata, ...(emailChanged ? { email: cleanEmail } : {}) },
@@ -341,7 +343,12 @@ export class SupabaseClient {
         && String(updatedUser.email ?? "").trim().toLowerCase() !== cleanEmail;
       return { session: updatedSession, emailChangePending };
     } catch (error) {
-      if (uploadedAvatar) await this.deleteAvatar(uploadedAvatar.path, initialUserId);
+      // Once a profile update request has been sent, it may have succeeded even
+      // if the response or later local work fails. Keep the new object rather
+      // than risk deleting an avatar already referenced by saved metadata.
+      if (uploadedAvatar && !profileUpdateAttempted) {
+        await this.deleteAvatar(uploadedAvatar.path, initialUserId);
+      }
       throw error;
     }
   }
