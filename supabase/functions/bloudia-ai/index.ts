@@ -11,7 +11,7 @@ const CORS_HEADERS = {
 const GROQ_CHAT_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
 const GROQ_MODELS_ENDPOINT = "https://api.groq.com/openai/v1/models";
 const GEMINI_MODELS_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
-const DEFAULT_GROQ_MODEL_ID = "openai/gpt-oss-20b";
+const DEFAULT_CHAT_MODEL_ID = "gemini-2.5-flash";
 const OPENROUTER_REQUEST_TIMEOUT_MS = 60000;
 const MAX_REQUEST_BYTES = 700000;
 
@@ -1290,7 +1290,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     return errorResponse("UNKNOWN_ACTION", "A solicitação não foi reconhecida.", 400, requestId);
   }
 
-  const requestedModelId = input.modelId === undefined ? DEFAULT_GROQ_MODEL_ID : input.modelId;
+  const requestedModelId = input.modelId === undefined ? DEFAULT_CHAT_MODEL_ID : input.modelId;
   if (typeof requestedModelId !== "string"
     || (!Object.hasOwn(GROQ_MODELS, requestedModelId)
       && !Object.hasOwn(OPENROUTER_MODELS, requestedModelId)

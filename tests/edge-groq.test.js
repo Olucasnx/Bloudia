@@ -92,6 +92,7 @@ function makeRequest(extra = {}, userId = testUserId) {
   return makeAuthorizedRequest({
     action: "chat",
     messages: [{ role: "user", content: "hello" }],
+    modelId: "openai/gpt-oss-20b",
     ...extra,
   }, userId);
 }
@@ -658,17 +659,37 @@ test("an ambiguous reservation failure attempts an idempotent release by request
   assert.equal(upstreamCalls, 0);
 });
 
-test("requests without a model select GPT-OSS 20B using the configured response budget", async () => {
-  let upstreamBody;
-  const response = await invokeWithFetch(async (_url, init) => {
-    upstreamBody = JSON.parse(init.body);
-    return new Response("data: [DONE]\n\n", { status: 200, headers: { "content-type": "text/event-stream" } });
-  });
-  assert.equal(response.status, 200);
-  assert.equal(upstreamBody.model, "openai/gpt-oss-20b");
-  assert.equal(upstreamBody.max_completion_tokens, 4096);
-  assert.equal(upstreamBody.reasoning_effort, "low");
-  assert.equal(upstreamBody.include_reasoning, false);
+test("requests without a model default to Gemini Flash using the server key", async () => {
+  const originalKey = secrets.get("GEMINI_API_KEY");
+  secrets.set("GEMINI_API_KEY", geminiServerKey);
+  const quotaCalls = [];
+  let endpointSeen = "";
+  try {
+    const response = await invokeWithFetch(async (url, init) => {
+      endpointSeen = String(url);
+      assert.equal(endpointSeen, "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse");
+      assert.equal(new Headers(init.headers).get("x-goog-api-key"), geminiServerKey);
+      assert.equal(getAuthorization(init), null);
+      const frame = { candidates: [{ content: { parts: [{ text: "Default Gemini response" }] } }] };
+      return new Response(`data: ${JSON.stringify(frame)}\n\n`, { status: 200, headers: { "content-type": "text/event-stream" } });
+    }, makeAuthorizedRequest({ action: "chat", messages: [{ role: "user", content: "hello" }] }), async (functionName, payload, init) => {
+      quotaCalls.push({ functionName, payload });
+      if (functionName === "bloudia_reserve_daily_chat_quota") {
+        assert.equal(payload.p_model_id, "gemini-2.5-flash");
+      }
+      return defaultQuotaRpc(functionName, payload, init);
+    });
+
+    assert.equal(response.status, 200);
+    assert.match(await response.text(), /Default Gemini response/);
+    assert.equal(endpointSeen, "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse");
+    assert.equal(quotaCalls[0].functionName, "bloudia_reserve_daily_chat_quota");
+    assert.equal(quotaCalls[0].payload.p_model_id, "gemini-2.5-flash");
+    assert.equal(quotaCalls.some(({ functionName }) => functionName === "bloudia_complete_daily_chat_quota"), true);
+  } finally {
+    if (originalKey === undefined) secrets.delete("GEMINI_API_KEY");
+    else secrets.set("GEMINI_API_KEY", originalKey);
+  }
 });
 
 test("retired model IDs, including Muse, are rejected before quota or provider calls", async () => {
