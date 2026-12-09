@@ -481,6 +481,27 @@ test("server-side model diagnostics become safe, useful client messages", async 
       },
     );
   });
+
+  await context.test("DeepSeek rate limit", async () => {
+    await assert.rejects(
+      streamChat({
+        modelId: "deepseek-flash",
+        supabaseClient: {
+          async invokeFunction() {
+            return Response.json({
+              error: { code: "RATE_LIMITED", provider: "deepseek", message: "private rate detail" },
+            }, { status: 429 });
+          },
+        },
+        messages: [{ role: "user", content: "teste" }],
+      }),
+      (error) => {
+        assert.match(error.message, /DeepSeek atingiu um limite de uso/i);
+        assert.equal(error.message.includes("private rate detail"), false);
+        return true;
+      },
+    );
+  });
 });
 
 test("provider failures include safe HTTP details and request references", async (context) => {

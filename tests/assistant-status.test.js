@@ -4,6 +4,7 @@ import {
   canAttemptChat,
   isAssistantConfigured,
   normalizeAssistantStatus,
+  normalizeDailyModelUsage,
   normalizeDailyQuota,
   shouldDisableModelPicker,
 } from "../services/assistantStatus.js";
@@ -89,6 +90,25 @@ test("assistant status accepts only a valid shared 300-minute daily quota", () =
   assert.equal(normalizeDailyQuota({ ...validQuota, remainingMinutes: 181 }), null);
   assert.equal(normalizeDailyQuota({ ...validQuota, reservedMinutes: -1 }), null);
   assert.equal(normalizeDailyQuota({ ...validQuota, resetAt: "invalid" }), null);
+});
+
+test("daily response-time usage accepts only supported model IDs and safe nonnegative totals", () => {
+  assert.deepEqual(normalizeDailyModelUsage([
+    { modelId: "deepseek-flash", responseCount: 2, totalDurationMs: 3600123 },
+    { model_id: "gemini-3.5-flash-lite", response_count: "1", total_duration_ms: "4500" },
+  ]), [
+    { modelId: "deepseek-flash", responseCount: 2, totalDurationMs: 3600123 },
+    { modelId: "gemini-3.5-flash-lite", responseCount: 1, totalDurationMs: 4500 },
+  ]);
+  assert.deepEqual(normalizeDailyModelUsage([]), []);
+  assert.equal(normalizeDailyModelUsage(null), null);
+  assert.equal(normalizeDailyModelUsage([{ modelId: "not-allowlisted", responseCount: 1, totalDurationMs: 100 }]), null);
+  assert.equal(normalizeDailyModelUsage([{ modelId: "deepseek-flash", responseCount: 0, totalDurationMs: 100 }]), null);
+  assert.equal(normalizeDailyModelUsage([{ modelId: "deepseek-flash", responseCount: 1, totalDurationMs: -1 }]), null);
+  assert.equal(normalizeDailyModelUsage([
+    { modelId: "deepseek-flash", responseCount: 1, totalDurationMs: 100 },
+    { modelId: "deepseek-flash", responseCount: 2, totalDurationMs: 200 },
+  ]), null);
 });
 
 test("legacy browser-side configuration is removed during app startup", () => {

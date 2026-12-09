@@ -1,4 +1,6 @@
 import { renderDailyQuotaMarkup } from "./DailyQuota.js";
+import { normalizeDailyModelUsage } from "../services/assistantStatus.js";
+import { getModel } from "../services/groqModels.js";
 import { escapeHtml, icon } from "../utils/dom.js";
 
 function dayGroup(timestamp) {
@@ -11,11 +13,45 @@ function dayGroup(timestamp) {
   return "Anteriores";
 }
 
+function formatElapsedDuration(totalDurationMs) {
+  const totalSeconds = Math.floor(totalDurationMs / 1000);
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  const parts = [];
+  if (hours) parts.push(`${hours} h`);
+  if (minutes) parts.push(`${minutes} min`);
+  if (seconds || parts.length === 0) parts.push(`${seconds} s`);
+  return parts.join(" ");
+}
+
+function formatResponseDuration(durationMs) {
+  if (durationMs < 1000) return `${Math.round(durationMs)} ms`;
+  if (durationMs < 60000) {
+    return `${new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 }).format(durationMs / 1000)} s`;
+  }
+  return formatElapsedDuration(Math.round(durationMs));
+}
+
+function formatDailyModelUsage(value) {
+  const modelUsage = normalizeDailyModelUsage(value);
+  if (!modelUsage) return "Não foi possível carregar os tempos de resposta por modelo.";
+  if (modelUsage.length === 0) return "Ainda não há respostas concluídas registradas hoje (UTC).";
+
+  const totals = modelUsage.map(({ modelId, responseCount, totalDurationMs }) => {
+    const responseLabel = responseCount === 1 ? "resposta" : "respostas";
+    const averageDurationMs = Math.round(totalDurationMs / responseCount);
+    return `${getModel(modelId).label}: média de ${formatResponseDuration(averageDurationMs)} por resposta; ${formatResponseDuration(totalDurationMs)} acumulados em ${responseCount} ${responseLabel}`;
+  });
+  return `Latência média observada hoje (UTC) por modelo: ${totals.join("; ")}. Medida do início da chamada ao fim do fluxo, incluindo latência de rede; não representa somente o processamento interno do modelo.`;
+}
+
 export class Sidebar {
-  constructor(root, { onNewChat, onSelectChat, onOpenSettings, onRenameChat, onTogglePin, onDeleteChat, onCloseDrawer, onEditProfile, onSignOut }) {
+  constructor(root, { onNewChat, onSelectChat, onOpenSettings, onRenameChat, onTogglePin, onDeleteChat, onCloseDrawer, onEditProfile, onSignOut, onLoadModelUsage }) {
     this.root = root;
-    this.handlers = { onNewChat, onSelectChat, onOpenSettings, onRenameChat, onTogglePin, onDeleteChat, onCloseDrawer, onEditProfile, onSignOut };
+    this.handlers = { onNewChat, onSelectChat, onOpenSettings, onRenameChat, onTogglePin, onDeleteChat, onCloseDrawer, onEditProfile, onSignOut, onLoadModelUsage };
     this.query = "";
+    this.quotaDetailRequestId = 0;
     this.appShell = document.getElementById("app-shell");
 
     this.root.innerHTML = `
@@ -83,6 +119,7 @@ export class Sidebar {
 
   setDailyQuota(value) {
     if (!this.quotaRoot || !this.quotaContentRoot) return;
+    this.quotaDetailRequestId = (Number.isSafeInteger(this.quotaDetailRequestId) ? this.quotaDetailRequestId : 0) + 1;
     const markup = renderDailyQuotaMarkup(value);
     this.quotaContentRoot.innerHTML = markup;
     this.quotaRoot.hidden = !markup;
@@ -179,11 +216,51 @@ export class Sidebar {
     `;
   }
 
+  toggleQuotaDetail(actionTarget) {
+    const detailRoot = this.quotaContentRoot?.querySelector("[data-quota-details]");
+    const buttons = this.quotaContentRoot?.querySelectorAll("[data-action='quota-detail']");
+    if (!detailRoot || !buttons) return;
+
+    const isOpen = actionTarget.getAttribute("aria-expanded") === "true";
+    this.quotaDetailRequestId = (Number.isSafeInteger(this.quotaDetailRequestId) ? this.quotaDetailRequestId : 0) + 1;
+    const requestId = this.quotaDetailRequestId;
+    buttons.forEach((button) => {
+      button.setAttribute("aria-expanded", String(!isOpen && button === actionTarget));
+    });
+    detailRoot.hidden = isOpen;
+    if (isOpen) {
+      detailRoot.textContent = "";
+      return;
+    }
+
+    const quotaDetail = actionTarget.dataset.quotaDetail ?? "";
+    const loadModelUsage = this.handlers?.onLoadModelUsage;
+    if (typeof loadModelUsage !== "function") {
+      detailRoot.textContent = quotaDetail;
+      return;
+    }
+    detailRoot.textContent = `${quotaDetail} Carregando tempos de resposta por modelo…`;
+    Promise.resolve()
+      .then(() => loadModelUsage())
+      .then((usage) => {
+        if (this.quotaDetailRequestId !== requestId || detailRoot.hidden) return;
+        detailRoot.textContent = `${quotaDetail} ${formatDailyModelUsage(usage)}`;
+      })
+      .catch(() => {
+        if (this.quotaDetailRequestId !== requestId || detailRoot.hidden) return;
+        detailRoot.textContent = `${quotaDetail} Não foi possível carregar os tempos de resposta agora. Tente novamente.`;
+      });
+  }
+
   handleClick(event) {
     const actionTarget = event.target.closest("[data-action]");
     if (!actionTarget) return;
     const { action, id } = actionTarget.dataset;
 
+    if (action === "quota-detail") {
+      this.toggleQuotaDetail(actionTarget);
+      return;
+    }
     if (action === "close-drawer") {
       this.setOpen(false);
       this.handlers.onCloseDrawer?.();

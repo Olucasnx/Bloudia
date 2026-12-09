@@ -76,6 +76,7 @@ function safeNetworkCode(value) {
 function providerLabel(value) {
   if (value === "openrouter") return "OpenRouter";
   if (value === "gemini") return "Gemini";
+  if (value === "deepseek") return "DeepSeek";
   return "Groq";
 }
 
@@ -131,7 +132,9 @@ function responseError(status, details = {}) {
   if (status === 429 || code === "RATE_LIMITED") {
     const message = details.provider === "gemini"
       ? "O Gemini atingiu um limite de uso. Aguarde um pouco e tente novamente."
-      : "O assistente está ocupado. Aguarde um pouco e tente novamente.";
+      : details.provider === "deepseek"
+        ? "O DeepSeek atingiu um limite de uso. Aguarde um pouco e tente novamente."
+        : "O assistente está ocupado. Aguarde um pouco e tente novamente.";
     return new Error(`${message}${diagnostic}${reference}`);
   }
   if (code === "MODEL_UNAVAILABLE" || code === "MODEL_NOT_ALLOWED") return new Error(`Este modelo não está disponível agora. Escolha outro modelo e tente novamente.${diagnostic}${reference}`);
@@ -142,7 +145,9 @@ function responseError(status, details = {}) {
       ? "OpenRouter não está configurado no servidor. Configure OPENROUTER_API_KEY nas secrets da Edge Function."
       : details.provider === "gemini"
         ? "Gemini não está configurado no servidor. Configure GEMINI_API_KEY nas secrets da Edge Function."
-        : "O assistente não está configurado no servidor no momento.";
+        : details.provider === "deepseek"
+          ? "DeepSeek não está configurado no servidor. Configure DEEPSEEK_API_KEY nas secrets da Edge Function."
+          : "O assistente não está configurado no servidor no momento.";
     return new Error(`${message}${reference}`);
   }
   if (code === "ASSISTANT_CONFIGURATION_ERROR") {
@@ -150,7 +155,9 @@ function responseError(status, details = {}) {
       ? "A credencial OpenRouter está malformada no servidor. Corrija a configuração e tente novamente."
       : details.provider === "gemini"
         ? "A credencial Gemini está malformada no servidor. Corrija a configuração e tente novamente."
-        : "A credencial do assistente está malformada no servidor. Corrija a configuração e tente novamente.";
+        : details.provider === "deepseek"
+          ? "A credencial DeepSeek está malformada no servidor. Corrija a configuração e tente novamente."
+          : "A credencial do assistente está malformada no servidor. Corrija a configuração e tente novamente.";
     return new Error(`${message}${reference}`);
   }
   if (code === "PROVIDER_AUTH_ERROR") {
@@ -158,7 +165,9 @@ function responseError(status, details = {}) {
       ? `A autenticação do OpenRouter falhou${providerDiagnostic}. Verifique a credencial nas configurações do servidor.`
       : details.provider === "gemini"
         ? `A autenticação do Gemini falhou${providerDiagnostic}. Verifique GEMINI_API_KEY nas secrets da Edge Function.`
-        : `A autenticação do assistente falhou${providerDiagnostic}. Verifique a credencial nas configurações do servidor.`;
+        : details.provider === "deepseek"
+          ? `A autenticação do DeepSeek falhou${providerDiagnostic}. Verifique DEEPSEEK_API_KEY nas secrets da Edge Function.`
+          : `A autenticação do assistente falhou${providerDiagnostic}. Verifique a credencial nas configurações do servidor.`;
     return new Error(`${message}${reference}`);
   }
   if (code === "PROVIDER_UNAVAILABLE") {

@@ -38,6 +38,25 @@ export function normalizeDailyQuota(value) {
   return { dailyLimitMinutes, usedMinutes, reservedMinutes, remainingMinutes, requestCostMinutes, resetAt, usageDay };
 }
 
+export function normalizeDailyModelUsage(value) {
+  if (!Array.isArray(value)) return null;
+  const modelIds = new Set();
+  const modelUsage = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return null;
+    const modelId = typeof item.modelId === "string" ? item.modelId : typeof item.model_id === "string" ? item.model_id : "";
+    const responseCount = Number(item.responseCount ?? item.response_count);
+    const totalDurationMs = Number(item.totalDurationMs ?? item.total_duration_ms);
+    if (!isSupportedModelId(modelId)
+      || modelIds.has(modelId)
+      || !Number.isSafeInteger(responseCount) || responseCount < 1
+      || !Number.isSafeInteger(totalDurationMs) || totalDurationMs < 0) return null;
+    modelIds.add(modelId);
+    modelUsage.push({ modelId, responseCount, totalDurationMs });
+  }
+  return modelUsage.sort((first, second) => first.modelId.localeCompare(second.modelId));
+}
+
 export function normalizeAssistantStatus(responseOk, payload) {
   const modelIds = Array.isArray(payload?.modelIds)
     ? [...new Set(payload.modelIds.filter(isSupportedModelId))]

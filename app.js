@@ -48,6 +48,7 @@ class BloudiaApp {
       onCloseDrawer: () => this.setDrawerOpen(false),
       onEditProfile: () => this.openProfileEditor(),
       onSignOut: () => this.signOut(),
+      onLoadModelUsage: () => this.loadDailyModelUsage(),
     });
 
     this.chatArea = new ChatArea({
@@ -153,6 +154,18 @@ class BloudiaApp {
     }
 
     if (this.authSession === authenticatedSession) this.renderAll();
+  }
+
+  async loadDailyModelUsage() {
+    const authenticatedSession = this.authSession;
+    if (!authenticatedSession || authenticatedSession.demo) return [];
+
+    const response = await this.supabaseClient.invokeFunction({ action: "usage" });
+    if (this.authSession !== authenticatedSession) return null;
+    if (!response.ok) throw new Error("model_usage_unavailable");
+    const payload = await response.json();
+    if (!Array.isArray(payload?.modelUsage)) throw new Error("model_usage_invalid_response");
+    return payload.modelUsage;
   }
 
   async exitDemoMode() {

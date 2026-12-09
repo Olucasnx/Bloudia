@@ -11,12 +11,14 @@ const CORS_HEADERS = {
 const GROQ_CHAT_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
 const GROQ_MODELS_ENDPOINT = "https://api.groq.com/openai/v1/models";
 const GEMINI_MODELS_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
+const DEEPSEEK_CHAT_ENDPOINT = "https://api.deepseek.com/chat/completions";
 const DEFAULT_CHAT_MODEL_ID = "gemini-3.5-flash-lite";
 const OPENROUTER_REQUEST_TIMEOUT_MS = 60000;
 const MAX_REQUEST_BYTES = 700000;
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
 type GeminiModelConfig = { maxOutputTokens: number };
+type DeepSeekModelConfig = { maxTokens: number; thinking: { type: "disabled" } };
 type OpenRouterModelConfig = { maxCompletionTokens: number };
 type GroqModelConfig = {
   maxCompletionTokens: number;
@@ -43,17 +45,26 @@ type DailyQuota = {
   resetAt: string;
   usageDay: string;
 };
+type DailyModelUsage = { modelId: string; responseCount: number; totalDurationMs: number };
 type QuotaReservation = { allowed: boolean; dailyQuota: DailyQuota };
 
 const DAILY_QUOTA_LIMIT_MINUTES = 300;
 const CHAT_MODEL_QUOTA_COSTS: Record<string, number> = Object.freeze({
   "openai/gpt-oss-20b": 15,
   "gemini-3.5-flash-lite": 15,
+  "deepseek-flash": 15,
 });
 
 const GEMINI_MODELS: Record<string, GeminiModelConfig> = Object.freeze({
   "gemini-3.5-flash-lite": {
     maxOutputTokens: 4096,
+  },
+});
+
+const DEEPSEEK_MODELS: Record<string, DeepSeekModelConfig> = Object.freeze({
+  "deepseek-flash": {
+    maxTokens: 4096,
+    thinking: { type: "disabled" },
   },
 });
 
@@ -149,6 +160,25 @@ function normalizeGeminiCredential(value: string | undefined): GeminiCredential 
 
 function getGeminiCredential(): GeminiCredential {
   return normalizeGeminiCredential(Deno.env.get("GEMINI_API_KEY"));
+}
+
+type DeepSeekCredential = { apiKey: string; invalid: boolean };
+
+function normalizeDeepSeekCredential(value: string | undefined): DeepSeekCredential {
+  const apiKey = (value ?? "").replace(/\s+/g, "");
+  if (!apiKey) return { apiKey: "", invalid: false };
+  if (!/^[\x21-\x7E]+$/.test(apiKey)) return { apiKey: "", invalid: true };
+  return { apiKey, invalid: false };
+}
+
+function getDeepSeekCredential(): DeepSeekCredential {
+  return normalizeDeepSeekCredential(Deno.env.get("DEEPSEEK_API_KEY"));
+}
+
+function getDeepSeekModelStatus(credential: DeepSeekCredential): { configured: boolean; modelIds: string[] } {
+  if (!credential.apiKey || credential.invalid) return { configured: false, modelIds: [] };
+  const modelIds = Object.keys(DEEPSEEK_MODELS);
+  return { configured: modelIds.length > 0, modelIds };
 }
 
 function createOpenRouterClient(apiKey: string): OpenRouter {
@@ -253,6 +283,33 @@ async function getDailyQuotaStatus(request: Request, userId: string, signal: Abo
   return quota;
 }
 
+function parseDailyModelUsageRows(value: unknown): DailyModelUsage[] | null {
+  if (!Array.isArray(value)) return null;
+  const rows: DailyModelUsage[] = [];
+  const seenModelIds = new Set<string>();
+  for (const item of value) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return null;
+    const row = item as Record<string, unknown>;
+    const modelId = typeof row.model_id === "string" ? row.model_id : "";
+    const responseCount = Number(row.response_count);
+    const totalDurationMs = Number(row.total_duration_ms);
+    if (!Object.hasOwn(CHAT_MODEL_QUOTA_COSTS, modelId)
+      || seenModelIds.has(modelId)
+      || !Number.isSafeInteger(responseCount) || responseCount < 1
+      || !Number.isSafeInteger(totalDurationMs) || totalDurationMs < 0) return null;
+    seenModelIds.add(modelId);
+    rows.push({ modelId, responseCount, totalDurationMs });
+  }
+  return rows;
+}
+
+async function getDailyModelUsage(request: Request, userId: string): Promise<DailyModelUsage[]> {
+  const result = await callQuotaRpc(request, "bloudia_get_daily_model_response_usage", { p_user_id: userId }, request.signal);
+  const modelUsage = parseDailyModelUsageRows(result);
+  if (!modelUsage) throw new Error("quota_service_invalid_model_usage");
+  return modelUsage;
+}
+
 async function reserveDailyQuota(request: Request, userId: string, modelId: string, requestId: string): Promise<QuotaReservation> {
   const result = await callQuotaRpc(request, "bloudia_reserve_daily_chat_quota", {
     p_user_id: userId,
@@ -265,10 +322,11 @@ async function reserveDailyQuota(request: Request, userId: string, modelId: stri
   return { allowed: row.allowed, dailyQuota };
 }
 
-async function completeDailyQuota(request: Request, userId: string, requestId: string): Promise<void> {
+async function completeDailyQuota(request: Request, userId: string, requestId: string, durationMs: number): Promise<void> {
   const result = await callQuotaRpc(request, "bloudia_complete_daily_chat_quota", {
     p_user_id: userId,
     p_request_id: requestId,
+    p_duration_ms: durationMs,
   });
   if (result !== true) throw new Error("quota_service_invalid_completion");
 }
@@ -292,7 +350,7 @@ async function releaseDailyQuota(request: Request, userId: string, modelId: stri
 
 function logQuotaFailure(operation: string, requestId: string, error: unknown): void {
   const message = error instanceof Error ? error.message : "UnknownError";
-  const safeCause = /^quota_service_(configuration_missing|request_failed|invalid_response|invalid_status|invalid_reservation|invalid_completion|http_\d{3})$/.test(message)
+  const safeCause = /^quota_service_(configuration_missing|request_failed|invalid_response|invalid_status|invalid_model_usage|invalid_reservation|invalid_completion|http_\d{3})$/.test(message)
     ? message
     : "quota_service_error";
   console.error("[bloudia-ai] Daily chat quota service failed", { operation, requestId, cause: safeCause });
@@ -614,6 +672,31 @@ function translateOpenRouterFailure(status: number | null): { status: number; co
   return { status: 502, code: "PROVIDER_UNAVAILABLE", message: "Não foi possível gerar uma resposta pelo OpenRouter agora." };
 }
 
+function translateDeepSeekFailure(status: number, summary: GroqErrorSummary): { status: number; code: string; message: string } {
+  if (status === 429) return { status: 429, code: "RATE_LIMITED", message: "O DeepSeek atingiu um limite de uso. Aguarde um pouco e tente novamente." };
+  if (status === 401 || status === 403) return { status: 503, code: "PROVIDER_AUTH_ERROR", message: "A autenticação do DeepSeek falhou no servidor." };
+  if (status === 402) return { status: 402, code: "PROVIDER_PAYMENT_REQUIRED", message: "A conta DeepSeek precisa de créditos para concluir esta solicitação." };
+  const providerCode = `${summary.code} ${summary.type}`.toLowerCase();
+  if (status === 404 || /model.*(not.?found|decommission|unavailable)|model_not_found/.test(providerCode)) {
+    return { status: 422, code: "MODEL_UNAVAILABLE", message: "O modelo DeepSeek escolhido não está disponível no momento." };
+  }
+  if (status === 400 || status === 422) return { status: 422, code: "MODEL_REQUEST_REJECTED", message: "O DeepSeek não aceitou os parâmetros desta solicitação." };
+  return { status: 502, code: "PROVIDER_UNAVAILABLE", message: "Não foi possível gerar uma resposta pelo DeepSeek agora." };
+}
+
+function logDeepSeekFailure(operation: "chat", requestId: string, modelId: string, response: Response, summary: GroqErrorSummary): void {
+  console.error("[bloudia-ai] DeepSeek request failed", {
+    operation,
+    requestId,
+    modelId,
+    status: response.status,
+    providerCode: summary.code || undefined,
+    providerType: summary.type || undefined,
+    providerParam: summary.param || undefined,
+    providerRequestId: safeProviderField(response.headers.get("x-request-id")),
+  });
+}
+
 function makeOpenRouterEventStream(source: AsyncIterable<unknown>): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
   let iterator: AsyncIterator<unknown> | undefined;
@@ -801,6 +884,7 @@ function makeQuotaEventStream(source: ReadableStream<Uint8Array>, {
   modelId,
   provider,
   quotaAtReservation,
+  responseStartedAt,
 }: {
   request: Request;
   requestId: string;
@@ -808,6 +892,7 @@ function makeQuotaEventStream(source: ReadableStream<Uint8Array>, {
   modelId: string;
   provider: string;
   quotaAtReservation: DailyQuota;
+  responseStartedAt: number;
 }): ReadableStream<Uint8Array> {
   const reader = source.getReader();
   const encoder = new TextEncoder();
@@ -855,13 +940,14 @@ function makeQuotaEventStream(source: ReadableStream<Uint8Array>, {
     }
     settled = true;
     request.signal.removeEventListener("abort", abortStream);
+    const responseDurationMs = Math.min(86400000, Math.max(0, Math.round(performance.now() - responseStartedAt)));
     try {
-      await completeDailyQuota(request, userId, requestId);
+      await completeDailyQuota(request, userId, requestId, responseDurationMs);
     } catch (error) {
       logQuotaFailure("complete", requestId, error);
       // Retry once because a lost PostgREST response may follow a committed transaction.
       try {
-        await completeDailyQuota(request, userId, requestId);
+        await completeDailyQuota(request, userId, requestId, responseDurationMs);
       } catch (retryError) {
         logQuotaFailure("complete_retry", requestId, retryError);
         settled = false;
@@ -1022,6 +1108,7 @@ async function sendGeminiChat({
   dailyQuota,
   messages,
   systemPrompt,
+  responseStartedAt,
 }: {
   apiKey: string;
   modelId: string;
@@ -1032,6 +1119,7 @@ async function sendGeminiChat({
   dailyQuota: DailyQuota;
   messages: ChatMessage[];
   systemPrompt: string;
+  responseStartedAt: number;
 }): Promise<Response> {
   const endpoint = `${GEMINI_MODELS_ENDPOINT}/${encodeURIComponent(modelId)}:streamGenerateContent?alt=sse`;
   const body: Record<string, unknown> = {
@@ -1127,6 +1215,7 @@ async function sendGeminiChat({
     modelId,
     provider: "Gemini",
     quotaAtReservation: dailyQuota,
+    responseStartedAt,
   });
   return new Response(managedStream, { status: 200, headers });
 }
@@ -1142,6 +1231,7 @@ async function sendOpenRouterChat({
   messages,
   systemPrompt,
   temperature,
+  responseStartedAt,
 }: {
   apiKey: string;
   modelId: string;
@@ -1153,6 +1243,7 @@ async function sendOpenRouterChat({
   messages: ChatMessage[];
   systemPrompt: string;
   temperature: number;
+  responseStartedAt: number;
 }): Promise<Response> {
   const client = createOpenRouterClient(apiKey);
   const sdkMessages = [
@@ -1218,6 +1309,130 @@ async function sendOpenRouterChat({
     modelId,
     provider: "OpenRouter",
     quotaAtReservation: dailyQuota,
+    responseStartedAt,
+  });
+  return new Response(managedStream, { status: 200, headers });
+}
+
+async function sendDeepSeekChat({
+  apiKey,
+  modelId,
+  modelConfig,
+  request,
+  requestId,
+  userId,
+  dailyQuota,
+  messages,
+  systemPrompt,
+  temperature,
+  responseStartedAt,
+}: {
+  apiKey: string;
+  modelId: string;
+  modelConfig: DeepSeekModelConfig;
+  request: Request;
+  requestId: string;
+  userId: string;
+  dailyQuota: DailyQuota;
+  messages: ChatMessage[];
+  systemPrompt: string;
+  temperature: number;
+  responseStartedAt: number;
+}): Promise<Response> {
+  const body = {
+    model: modelId,
+    messages: [
+      ...(systemPrompt ? [{ role: "system", content: systemPrompt }] : []),
+      ...messages,
+    ],
+    temperature,
+    max_tokens: modelConfig.maxTokens,
+    thinking: modelConfig.thinking,
+    stream: true,
+  };
+
+  let upstream: Response;
+  try {
+    upstream = await fetch(DEEPSEEK_CHAT_ENDPOINT, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify(body),
+      signal: request.signal,
+    });
+  } catch (error) {
+    const releasedQuota = await releaseDailyQuota(request, userId, modelId, requestId);
+    if (request.signal.aborted || (error as Error)?.name === "AbortError") throw error;
+    const networkCode = classifyNetworkFailure(error);
+    console.error("[bloudia-ai] DeepSeek request failed", {
+      operation: "chat",
+      requestId,
+      modelId,
+      cause: (error as Error)?.name ?? "UnknownError",
+      networkCode,
+    });
+    return errorResponse("PROVIDER_UNAVAILABLE", "Não foi possível gerar uma resposta agora.", 502, requestId, {
+      provider: "deepseek",
+      failureStage: "upstream_network",
+      networkCode,
+      ...quotaDiagnostics(releasedQuota ?? dailyQuota),
+    });
+  }
+
+  if (!upstream.ok) {
+    const summary = await readGroqError(upstream);
+    logDeepSeekFailure("chat", requestId, modelId, upstream, summary);
+    const failure = translateDeepSeekFailure(upstream.status, summary);
+    const releasedQuota = await releaseDailyQuota(request, userId, modelId, requestId);
+    return errorResponse(failure.code, failure.message, failure.status, requestId, {
+      provider: "deepseek",
+      upstreamStatus: upstream.status,
+      providerCode: summary.code,
+      providerType: summary.type,
+      providerParam: summary.param,
+      providerRequestId: safeProviderField(upstream.headers.get("x-request-id")),
+      ...quotaDiagnostics(releasedQuota ?? dailyQuota),
+    });
+  }
+
+  if (!upstream.body) {
+    const releasedQuota = await releaseDailyQuota(request, userId, modelId, requestId);
+    return errorResponse("PROVIDER_UNAVAILABLE", "O DeepSeek retornou um fluxo de resposta vazio.", 502, requestId, {
+      provider: "deepseek",
+      ...quotaDiagnostics(releasedQuota ?? dailyQuota),
+    });
+  }
+
+  let eventSource = upstream.body;
+  if (upstream.headers.get("content-type")?.toLowerCase().includes("application/json")) {
+    let payload: unknown;
+    try {
+      payload = await upstream.json();
+    } catch {
+      const releasedQuota = await releaseDailyQuota(request, userId, modelId, requestId);
+      return errorResponse("PROVIDER_UNAVAILABLE", "A resposta do DeepSeek não pôde ser interpretada.", 502, requestId, {
+        provider: "deepseek",
+        ...quotaDiagnostics(releasedQuota ?? dailyQuota),
+      });
+    }
+    eventSource = new Response(`data: ${JSON.stringify(payload)}\n\ndata: [DONE]\n\n`).body!;
+  }
+
+  const headers = new Headers(CORS_HEADERS);
+  headers.set("Cache-Control", "no-store");
+  headers.set("Content-Type", "text/event-stream; charset=utf-8");
+  headers.set("X-Request-Id", requestId);
+  setQuotaHeaders(headers, dailyQuota);
+  const managedStream = makeQuotaEventStream(eventSource, {
+    request,
+    requestId,
+    userId,
+    modelId,
+    provider: "DeepSeek",
+    quotaAtReservation: dailyQuota,
+    responseStartedAt,
   });
   return new Response(managedStream, { status: 200, headers });
 }
@@ -1256,10 +1471,21 @@ Deno.serve(async (request: Request): Promise<Response> => {
     return errorResponse("INVALID_REQUEST", "A solicitação não foi reconhecida.", 400, requestId);
   }
   const input = parsedInput as Record<string, unknown>;
+  if (input.action === "usage") {
+    try {
+      const modelUsage = await getDailyModelUsage(request, userId);
+      return jsonResponse({ modelUsage });
+    } catch (error) {
+      logQuotaFailure("model_usage", requestId, error);
+      return errorResponse("USAGE_SERVICE_UNAVAILABLE", "Não foi possível carregar seus tempos de resposta por modelo agora. Tente novamente.", 503, requestId);
+    }
+  }
+
   const credential = getGroqCredential();
   const apiKey = credential.apiKey;
   const openRouterCredential = getOpenRouterCredential();
   const geminiCredential = getGeminiCredential();
+  const deepSeekCredential = getDeepSeekCredential();
 
   if (input.action === "status") {
     if (credential.invalid) {
@@ -1271,16 +1497,20 @@ Deno.serve(async (request: Request): Promise<Response> => {
     if (geminiCredential.invalid) {
       console.error("[bloudia-ai] Gemini credential has invalid header characters", { operation: "models", requestId });
     }
-    const [groqStatus, openRouterStatus, geminiStatus, dailyQuota] = await Promise.all([
+    if (deepSeekCredential.invalid) {
+      console.error("[bloudia-ai] DeepSeek credential has invalid header characters", { operation: "models", requestId });
+    }
+    const [groqStatus, openRouterStatus, geminiStatus, deepSeekStatus, dailyQuota] = await Promise.all([
       getModelStatus(apiKey, request, requestId),
       getOpenRouterModelStatus(openRouterCredential.apiKey, request, requestId),
       Promise.resolve(getGeminiModelStatus(geminiCredential)),
+      Promise.resolve(getDeepSeekModelStatus(deepSeekCredential)),
       getDailyQuotaStatus(request, userId).catch((error) => {
         logQuotaFailure("status", requestId, error);
         return null;
       }),
     ]);
-    const modelIds = [...groqStatus.modelIds, ...openRouterStatus.modelIds, ...geminiStatus.modelIds];
+    const modelIds = [...groqStatus.modelIds, ...openRouterStatus.modelIds, ...geminiStatus.modelIds, ...deepSeekStatus.modelIds];
     return jsonResponse({ configured: modelIds.length > 0, modelIds, dailyQuota });
   }
   if (input.action !== "chat") {
@@ -1291,7 +1521,8 @@ Deno.serve(async (request: Request): Promise<Response> => {
   if (typeof requestedModelId !== "string"
     || (!Object.hasOwn(GROQ_MODELS, requestedModelId)
       && !Object.hasOwn(OPENROUTER_MODELS, requestedModelId)
-      && !Object.hasOwn(GEMINI_MODELS, requestedModelId))) {
+      && !Object.hasOwn(GEMINI_MODELS, requestedModelId)
+      && !Object.hasOwn(DEEPSEEK_MODELS, requestedModelId))) {
     return errorResponse("MODEL_NOT_ALLOWED", "Este modelo não está disponível. Escolha outro modelo.", 400, requestId);
   }
   const messages = validateMessages(input.messages);
@@ -1299,6 +1530,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
 
   const useGemini = Object.hasOwn(GEMINI_MODELS, requestedModelId);
   const useOpenRouter = Object.hasOwn(OPENROUTER_MODELS, requestedModelId);
+  const useDeepSeek = Object.hasOwn(DEEPSEEK_MODELS, requestedModelId);
   if (useGemini) {
     if (geminiCredential.invalid) {
       console.error("[bloudia-ai] Gemini credential has invalid header characters", { operation: "chat", requestId });
@@ -1333,6 +1565,23 @@ Deno.serve(async (request: Request): Promise<Response> => {
         { provider: "openrouter", failureStage: "configuration" },
       );
     }
+  } else if (useDeepSeek) {
+    if (deepSeekCredential.invalid) {
+      console.error("[bloudia-ai] DeepSeek credential has invalid header characters", { operation: "chat", requestId });
+      return errorResponse("ASSISTANT_CONFIGURATION_ERROR", "A credencial DeepSeek contém caracteres inválidos no servidor.", 503, requestId, {
+        provider: "deepseek",
+        failureStage: "configuration",
+      });
+    }
+    if (!deepSeekCredential.apiKey) {
+      return errorResponse(
+        "ASSISTANT_UNAVAILABLE",
+        "DeepSeek não está configurado no servidor. Configure DEEPSEEK_API_KEY nas secrets da Edge Function.",
+        503,
+        requestId,
+        { provider: "deepseek", failureStage: "configuration" },
+      );
+    }
   } else {
     if (credential.invalid) {
       console.error("[bloudia-ai] Groq credential has invalid header characters", { operation: "chat", requestId });
@@ -1356,7 +1605,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     const releasedQuota = await releaseDailyQuota(request, userId, requestedModelId, requestId);
     logQuotaFailure("reserve", requestId, error);
     return errorResponse("QUOTA_SERVICE_UNAVAILABLE", "Não foi possível verificar seu orçamento diário compartilhado. Tente novamente.", 503, requestId, {
-      provider: useGemini ? "gemini" : useOpenRouter ? "openrouter" : "groq",
+      provider: useGemini ? "gemini" : useOpenRouter ? "openrouter" : useDeepSeek ? "deepseek" : "groq",
       failureStage: "quota",
       ...(releasedQuota ? quotaDiagnostics(releasedQuota) : {}),
     });
@@ -1373,6 +1622,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
 
   const systemPrompt = typeof input.systemPrompt === "string" ? input.systemPrompt.slice(0, 10000).trim() : "";
   const temperature = clampNumber(input.temperature, 0, 2, 0.7);
+  const responseStartedAt = performance.now();
   if (useGemini) {
     return await sendGeminiChat({
       apiKey: geminiCredential.apiKey,
@@ -1383,6 +1633,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
       userId,
       dailyQuota: reservation.dailyQuota,
       messages,
+      responseStartedAt,
       systemPrompt,
     });
   }
@@ -1396,6 +1647,22 @@ Deno.serve(async (request: Request): Promise<Response> => {
       userId,
       dailyQuota: reservation.dailyQuota,
       messages,
+      responseStartedAt,
+      systemPrompt,
+      temperature,
+    });
+  }
+  if (useDeepSeek) {
+    return await sendDeepSeekChat({
+      apiKey: deepSeekCredential.apiKey,
+      modelId: requestedModelId,
+      modelConfig: DEEPSEEK_MODELS[requestedModelId],
+      request,
+      requestId,
+      userId,
+      dailyQuota: reservation.dailyQuota,
+      messages,
+      responseStartedAt,
       systemPrompt,
       temperature,
     });
@@ -1496,6 +1763,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     modelId: requestedModelId,
     provider: "Groq",
     quotaAtReservation: reservation.dailyQuota,
+    responseStartedAt,
   });
   return new Response(managedStream, { status: 200, headers });
 });

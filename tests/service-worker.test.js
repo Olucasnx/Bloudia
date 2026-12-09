@@ -32,7 +32,7 @@ test("offline service worker fallback finds cached app-shell files with versione
 
   let responsePromise;
   fetchHandler({
-    request: new Request("https://bloudia.test/app.js?v=29"),
+    request: new Request("https://bloudia.test/app.js?v=32"),
     respondWith(promise) { responsePromise = promise; },
   });
 
