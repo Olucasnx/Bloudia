@@ -10,7 +10,7 @@ const CORS_HEADERS = {
 
 const GROQ_CHAT_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
 const GROQ_MODELS_ENDPOINT = "https://api.groq.com/openai/v1/models";
-const DEFAULT_GROQ_MODEL_ID = "openai/gpt-oss-120b";
+const DEFAULT_GROQ_MODEL_ID = "openai/gpt-oss-20b";
 const OPENROUTER_REQUEST_TIMEOUT_MS = 60000;
 const MAX_REQUEST_BYTES = 700000;
 
@@ -44,35 +44,19 @@ type QuotaReservation = { allowed: boolean; dailyQuota: DailyQuota };
 
 const DAILY_QUOTA_LIMIT_MINUTES = 300;
 const CHAT_MODEL_QUOTA_COSTS: Record<string, number> = Object.freeze({
-  "openai/gpt-oss-120b": 60,
   "openai/gpt-oss-20b": 15,
-  "qwen/qwen3.8-27b": 30,
-  "meta/muse-ember-1.1:free": 15,
 });
 
 const GROQ_MODELS: Record<string, GroqModelConfig> = Object.freeze({
-  "openai/gpt-oss-120b": {
-    maxCompletionTokens: 4096,
-    reasoningEffort: "low",
-    includeReasoning: false,
-  },
   "openai/gpt-oss-20b": {
     maxCompletionTokens: 4096,
     reasoningEffort: "low",
     includeReasoning: false,
   },
-  "qwen/qwen3.8-27b": {
-    maxCompletionTokens: 4096,
-    reasoningEffort: "none",
-    preview: true,
-  },
 });
 
-// Keep server routing allowlisted. These are canonical model slugs from the
-// OpenRouter catalog, not provider names supplied by the browser.
-const OPENROUTER_MODELS: Record<string, OpenRouterModelConfig> = Object.freeze({
-  "meta/muse-ember-1.1:free": { maxCompletionTokens: 2048 },
-});
+// OpenRouter models are temporarily disabled while the Muse response issue is investigated.
+const OPENROUTER_MODELS: Record<string, OpenRouterModelConfig> = Object.freeze({});
 
 function jsonResponse(payload: unknown, status = 200): Response {
   return new Response(JSON.stringify(payload), {

@@ -44,54 +44,27 @@ test("chat sends only the selected model ID and conversation preferences through
   assert.equal(JSON.stringify(requestPayload).includes("attacker.example"), false);
 });
 
-test("OpenRouter model slug receives and updates the shared daily-minute quota", async () => {
+test("retired Muse model IDs safely fall back to the only available Groq model", async () => {
   let requestPayload;
   let streamedText = "";
-  const quotaUpdates = [];
-  const modelId = "meta/muse-ember-1.1:free";
   const response = await streamChat({
-    modelId,
+    modelId: "meta/muse-ember-1.1:free",
     supabaseClient: {
       async invokeFunction(payload) {
         requestPayload = payload;
         return new Response(
-          'data: {"choices":[{"delta":{"content":"OpenRouter respondeu"}}]}\n\n' +
-            'event: quota\ndata: {"dailyQuota":{"dailyLimitMinutes":300,"usedMinutes":15,"reservedMinutes":0,"remainingMinutes":285,"requestCostMinutes":15,"resetAt":"2026-12-07T00:00:00.000Z","usageDay":"2026-12-06"}}\n\n' +
-            "data: [DONE]\n\n",
-          {
-            status: 200,
-            headers: {
-              "content-type": "text/event-stream",
-              "x-chat-quota-limit-minutes": "300",
-              "x-chat-quota-used-minutes": "0",
-              "x-chat-quota-reserved-minutes": "15",
-              "x-chat-quota-remaining-minutes": "285",
-              "x-chat-quota-request-cost-minutes": "15",
-              "x-chat-quota-reset": "2026-12-07T00:00:00.000Z",
-              "x-chat-quota-day": "2026-12-06",
-            },
-          },
+          'data: {"choices":[{"delta":{"content":"Groq respondeu"}}]}\n\n' + "data: [DONE]\n\n",
+          { status: 200, headers: { "content-type": "text/event-stream" } },
         );
       },
     },
     messages: [{ role: "user", content: "teste" }],
     onDelta: (delta) => { streamedText += delta; },
-    onQuota: (quota) => { quotaUpdates.push(quota); },
   });
 
-  assert.equal(response, "OpenRouter respondeu");
+  assert.equal(response, "Groq respondeu");
   assert.equal(streamedText, response);
-  assert.equal(requestPayload.modelId, modelId);
-  assert.equal(quotaUpdates.length, 2);
-  assert.deepEqual(quotaUpdates.at(-1), {
-    dailyLimitMinutes: 300,
-    usedMinutes: 15,
-    reservedMinutes: 0,
-    remainingMinutes: 285,
-    requestCostMinutes: 15,
-    resetAt: "2026-12-07T00:00:00.000Z",
-    usageDay: "2026-12-06",
-  });
+  assert.equal(requestPayload.modelId, "openai/gpt-oss-20b");
 });
 
 test("client request falls back to the fixed default for an unrecognized model ID", async () => {
@@ -106,7 +79,7 @@ test("client request falls back to the fixed default for an unrecognized model I
     },
     messages: [{ role: "user", content: "teste" }],
   });
-  assert.equal(requestPayload.modelId, "openai/gpt-oss-120b");
+  assert.equal(requestPayload.modelId, "openai/gpt-oss-20b");
 });
 
 test("standard chat completion JSON responses are streamed to the interface", async () => {
@@ -211,7 +184,7 @@ test("shared quota exhaustion is distinct from provider rate limiting and update
     usedMinutes: 300,
     reservedMinutes: 0,
     remainingMinutes: 0,
-    requestCostMinutes: 60,
+    requestCostMinutes: 15,
     resetAt: "2026-12-07T00:00:00.000Z",
     usageDay: "2026-12-06",
   };
@@ -228,13 +201,13 @@ test("shared quota exhaustion is distinct from provider rate limiting and update
           }, { status: 429 });
         },
       },
-      modelId: "openai/gpt-oss-120b",
+      modelId: "openai/gpt-oss-20b",
       messages: [{ role: "user", content: "teste" }],
       onQuota: (quota) => { quotaSnapshot = quota; },
     }),
     (error) => {
       assert.match(error.message, /orçamento diário compartilhado de 300 minutos/i);
-      assert.match(error.message, /custa 60 minutos por resposta/i);
+      assert.match(error.message, /custa 15 minutos por resposta/i);
       assert.match(error.message, /saldo atual é de 0 minutos/i);
       assert.match(error.message, /escolha um modelo/i);
       assert.equal(error.message.includes("private quota detail"), false);
@@ -440,32 +413,6 @@ test("server-side model diagnostics become safe, useful client messages", async 
       }),
       (error) => {
         assert.match(error.message, /não está configurado no servidor/i);
-        assert.equal(error.message.includes("private config detail"), false);
-        return true;
-      },
-    );
-  });
-
-  await context.test("missing OpenRouter key gives the correct key setup link", async () => {
-    await assert.rejects(
-      streamChat({
-        modelId: "meta/muse-ember-1.1:free",
-        supabaseClient: {
-          async invokeFunction() {
-            return Response.json({
-              error: {
-                code: "ASSISTANT_UNAVAILABLE",
-                provider: "openrouter",
-                message: "private config detail",
-              },
-            }, { status: 503 });
-          },
-        },
-        messages: [{ role: "user", content: "teste" }],
-      }),
-      (error) => {
-        assert.match(error.message, /https:\/\/openrouter\.ai\/keys/);
-        assert.match(error.message, /OPENROUTER_API_KEY/);
         assert.equal(error.message.includes("private config detail"), false);
         return true;
       },

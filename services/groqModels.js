@@ -1,37 +1,15 @@
 export const GROQ_MODELS = Object.freeze([
   Object.freeze({
-    id: "openai/gpt-oss-120b",
-    provider: "groq",
-    label: "GPT-OSS 120B",
-    description: "Mais capacidade para tarefas complexas.",
-    quotaCostMinutes: 60,
-  }),
-  Object.freeze({
     id: "openai/gpt-oss-20b",
     provider: "groq",
     label: "GPT-OSS 20B",
-    description: "Mais rápido para conversas do dia a dia.",
+    description: "Modelo rápido para conversas do dia a dia.",
     quotaCostMinutes: 15,
-  }),
-  Object.freeze({
-    id: "qwen/qwen3.8-27b",
-    provider: "groq",
-    label: "Qwen 3.8 27B",
-    description: "Modelo multimodal em prévia.",
-    quotaCostMinutes: 30,
-    preview: true,
   }),
 ]);
 
-export const OPENROUTER_MODELS = Object.freeze([
-  Object.freeze({
-    id: "meta/muse-ember-1.1:free",
-    provider: "openrouter",
-    label: "Muse Ember 1.1 · Free",
-    description: "Modelo gratuito selecionado do catálogo OpenRouter.",
-    quotaCostMinutes: 15,
-  }),
-]);
+// Temporarily hidden while the Muse/OpenRouter response issue is investigated.
+export const OPENROUTER_MODELS = Object.freeze([]);
 
 // Gemini stays empty until the authenticated Edge Function has a matching route
 // and server-side credential; the browser never infers backend support from a key name.
@@ -59,7 +37,7 @@ export const MODEL_PROVIDERS = Object.freeze([
 ]);
 
 export const LOCAL_MODELS = Object.freeze(MODEL_PROVIDERS.flatMap(({ models }) => models));
-export const DEFAULT_GROQ_MODEL_ID = "openai/gpt-oss-120b";
+export const DEFAULT_GROQ_MODEL_ID = "openai/gpt-oss-20b";
 export const DEFAULT_MODEL_ID = DEFAULT_GROQ_MODEL_ID;
 
 const MODELS_BY_ID = new Map(LOCAL_MODELS.map((model) => [model.id, model]));

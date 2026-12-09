@@ -20,10 +20,7 @@ await import("../supabase/functions/bloudia-ai/index.ts");
 assert.equal(typeof handler, "function", "the chat handler should be registered");
 
 const quotaCosts = {
-  "openai/gpt-oss-120b": 60,
   "openai/gpt-oss-20b": 15,
-  "qwen/qwen3.8-27b": 30,
-  "meta/muse-ember-1.1:free": 15,
 };
 const quotaResetAt = "2026-12-07T00:00:00.000Z";
 const quotaUsageDay = "2026-12-06";
@@ -165,7 +162,7 @@ test("status validates the server credential and returns only allowlisted active
   assert.equal(response.status, 200);
   assert.deepEqual(status, {
     configured: true,
-    modelIds: ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"],
+    modelIds: ["openai/gpt-oss-20b"],
     dailyQuota: makeQuotaStatus(),
   });
   assert.equal(JSON.stringify(status).includes(serverKey), false);
@@ -229,7 +226,7 @@ test("quota status failure does not block the model preflight", async () => {
   });
   assert.deepEqual(await response.json(), {
     configured: true,
-    modelIds: ["openai/gpt-oss-120b", "openai/gpt-oss-20b"],
+    modelIds: ["openai/gpt-oss-20b"],
     dailyQuota: null,
   });
 });
@@ -449,11 +446,11 @@ test("shared daily budget rejects a model when its fixed cost exceeds the remain
   const response = await invokeWithFetch(async () => {
     upstreamCalls += 1;
     return Response.json({});
-  }, makeRequest({ modelId: "openai/gpt-oss-120b" }), async (functionName, payload) => {
+  }, makeRequest({ modelId: "openai/gpt-oss-20b" }), async (functionName, payload) => {
     assert.equal(functionName, "bloudia_reserve_daily_chat_quota");
     assert.equal(payload.p_user_id, testUserId);
-    assert.equal(payload.p_model_id, "openai/gpt-oss-120b");
-    return Response.json([{ allowed: false, ...makeQuotaRow(295, 0, 60) }]);
+    assert.equal(payload.p_model_id, "openai/gpt-oss-20b");
+    return Response.json([{ allowed: false, ...makeQuotaRow(295, 0, 15) }]);
   });
   const payload = await response.json();
   assert.equal(response.status, 429);
@@ -461,7 +458,7 @@ test("shared daily budget rejects a model when its fixed cost exceeds the remain
   assert.equal(payload.error.dailyQuota.dailyLimitMinutes, 300);
   assert.equal(payload.error.dailyQuota.usedMinutes, 295);
   assert.equal(payload.error.dailyQuota.remainingMinutes, 5);
-  assert.equal(payload.error.dailyQuota.requestCostMinutes, 60);
+  assert.equal(payload.error.dailyQuota.requestCostMinutes, 15);
   assert.equal(upstreamCalls, 0);
 });
 
@@ -508,29 +505,33 @@ test("an ambiguous reservation failure attempts an idempotent release by request
   assert.equal(upstreamCalls, 0);
 });
 
-test("legacy clients default to GPT-OSS 120B using a low-reasoning response budget", async () => {
+test("requests without a model select GPT-OSS 20B using the configured response budget", async () => {
   let upstreamBody;
   const response = await invokeWithFetch(async (_url, init) => {
     upstreamBody = JSON.parse(init.body);
     return new Response("data: [DONE]\n\n", { status: 200, headers: { "content-type": "text/event-stream" } });
   });
   assert.equal(response.status, 200);
-  assert.equal(upstreamBody.model, "openai/gpt-oss-120b");
+  assert.equal(upstreamBody.model, "openai/gpt-oss-20b");
   assert.equal(upstreamBody.max_completion_tokens, 4096);
   assert.equal(upstreamBody.reasoning_effort, "low");
   assert.equal(upstreamBody.include_reasoning, false);
 });
 
-test("the Qwen preview model gets only its supported reasoning settings", async () => {
-  let upstreamBody;
-  const response = await invokeWithFetch(async (_url, init) => {
-    upstreamBody = JSON.parse(init.body);
-    return new Response("data: [DONE]\n\n", { status: 200, headers: { "content-type": "text/event-stream" } });
-  }, makeRequest({ modelId: "qwen/qwen3.8-27b" }));
-  assert.equal(response.status, 200);
-  assert.equal(upstreamBody.model, "qwen/qwen3.8-27b");
-  assert.equal(upstreamBody.reasoning_effort, "none");
-  assert.equal("include_reasoning" in upstreamBody, false);
+test("retired model IDs, including Muse, are rejected before quota or provider calls", async () => {
+  for (const modelId of [
+    "openai/gpt-oss-120b",
+    "qwen/qwen3.8-27b",
+    "meta/muse-ember-1.1:free",
+  ]) {
+    const response = await invokeWithFetch(async () => {
+      assert.fail(`Retired model ${modelId} must not call a provider`);
+    }, makeRequest({ modelId }), async (functionName) => {
+      assert.fail(`Retired model ${modelId} must not call ${functionName}`);
+    });
+    assert.equal(response.status, 400, `${modelId} should be rejected`);
+    assert.equal((await response.json()).error.code, "MODEL_NOT_ALLOWED");
+  }
 });
 
 test("unapproved model IDs are rejected without making an upstream request", async () => {
@@ -683,192 +684,34 @@ test("missing credentials and invalid messages fail closed", async () => {
   }
 });
 
-test("status exposes only active OpenRouter catalog slugs alongside Groq models", async () => {
+test("status exposes only GPT-OSS 20B and does not contact OpenRouter even when configured", async () => {
   const secretName = "OPENROUTER_API_KEY";
   const originalSecret = secrets.get(secretName);
   const openRouterKey = "test-openrouter-key-server-only";
   secrets.set(secretName, openRouterKey);
-  const modelId = "meta/muse-ember-1.1:free";
+  const upstreamUrls = [];
 
   try {
     const response = await invokeWithFetch(async (input, init) => {
       const request = input instanceof Request ? input : new Request(String(input), init);
       const url = new URL(request.url);
-      if (url.hostname === "openrouter.ai") {
-        assert.match(url.pathname, /\/api\/v1\/model\/meta\/muse-ember-1\.1(?:%3A|:)free$/i);
-        assert.equal(request.headers.get("authorization"), `Bearer ${openRouterKey}`);
-        return Response.json({
-          data: {
-            id: modelId,
-            canonical_slug: modelId,
-            name: "Muse Ember 1.1 Free",
-            created: 1765000000,
-            description: "test model",
-            architecture: { modality: "text->text", input_modalities: ["text"], output_modalities: ["text"] },
-            context_length: 65536,
-            default_parameters: null,
-            endpoints: ["/api/v1/chat/completions"],
-            links: { details: "https://openrouter.ai/meta/muse-ember-1.1:free" },
-            per_request_limits: null,
-            pricing: { prompt: "0", completion: "0" },
-            supported_parameters: ["temperature", "max_completion_tokens"],
-            supported_voices: null,
-            top_provider: { is_moderated: false },
-          },
-        });
-      }
+      upstreamUrls.push(url.href);
       assert.equal(url.href, "https://api.groq.com/openai/v1/models");
-      return Response.json({ data: [{ id: "openai/gpt-oss-120b" }, { id: "openai/gpt-oss-20b" }] });
+      return Response.json({ data: [
+        { id: "openai/gpt-oss-120b" },
+        { id: "openai/gpt-oss-20b" },
+        { id: "qwen/qwen3.8-27b" },
+        { id: "llama-3.3-70b-versatile" },
+      ] });
     }, makeAuthorizedRequest({ action: "status" }));
 
     const status = await response.json();
     assert.equal(response.status, 200);
     assert.equal(status.configured, true);
-    assert.deepEqual(status.modelIds, ["openai/gpt-oss-120b", "openai/gpt-oss-20b", modelId]);
+    assert.deepEqual(status.modelIds, ["openai/gpt-oss-20b"]);
     assert.deepEqual(status.dailyQuota, makeQuotaStatus());
+    assert.deepEqual(upstreamUrls, ["https://api.groq.com/openai/v1/models"]);
     assert.equal(JSON.stringify(status).includes(openRouterKey), false);
-  } finally {
-    if (originalSecret === undefined) secrets.delete(secretName);
-    else secrets.set(secretName, originalSecret);
-  }
-});
-
-test("OpenRouter chat uses the server secret and shares the fixed-minute quota", async () => {
-  const secretName = "OPENROUTER_API_KEY";
-  const originalSecret = secrets.get(secretName);
-  const openRouterKey = "test-openrouter-key-server-only";
-  secrets.set(secretName, openRouterKey);
-  const calls = [];
-  let requestUrl = "";
-  let requestHeaders;
-  let upstreamBody;
-
-  try {
-    const response = await invokeWithFetch(async (input, init) => {
-      const sdkRequest = input instanceof Request ? input : new Request(String(input), init);
-      requestUrl = sdkRequest.url;
-      requestHeaders = new Headers(sdkRequest.headers);
-      upstreamBody = await sdkRequest.clone().json();
-      return new Response(
-        'data: {"id":"chatcmpl-test","object":"chat.completion.chunk","created":1765000000,"model":"meta/muse-ember-1.1:free","choices":[{"index":0,"finish_reason":null,"delta":{"content":"OpenRouter respondeu."}}]}\n\n' + "data: [DONE]\n\n",
-        { status: 200, headers: { "content-type": "text/event-stream" } },
-      );
-    }, makeRequest({
-      modelId: "meta/muse-ember-1.1:free",
-      systemPrompt: "Seja breve.",
-      temperature: 0.2,
-      provider: "attacker-controlled-provider",
-      endpoint: "https://attacker.example/chat",
-      apiKey: "client-controlled-key",
-    }), async (functionName, payload, init) => {
-      calls.push(functionName);
-      assert.equal(new Headers(init.headers).get("authorization"), `Bearer ${serviceRoleKey}`);
-      if (functionName === "bloudia_reserve_daily_chat_quota") {
-        return Response.json([{ allowed: true, ...makeQuotaRow(0, 15, 15) }]);
-      }
-      if (functionName === "bloudia_complete_daily_chat_quota") return Response.json(true);
-      if (functionName === "bloudia_get_daily_chat_quota_status") return Response.json([makeQuotaRow(15, 0)]);
-      return Response.json({ message: "unexpected quota RPC" }, { status: 404 });
-    });
-
-    const streamText = await response.text();
-    assert.equal(response.status, 200);
-    assert.equal(requestUrl, "https://openrouter.ai/api/v1/chat/completions");
-    assert.equal(requestHeaders.get("authorization"), `Bearer ${openRouterKey}`);
-    assert.equal(requestHeaders.get("x-openrouter-title"), "Bloudia");
-    assert.deepEqual(upstreamBody, {
-      model: "meta/muse-ember-1.1:free",
-      messages: [
-        { role: "system", content: "Seja breve." },
-        { role: "user", content: "hello" },
-      ],
-      temperature: 0.2,
-      max_completion_tokens: 2048,
-      stream: true,
-    });
-    assert.match(streamText, /OpenRouter respondeu\./);
-    assert.match(streamText, /data: \[DONE\]/);
-    assert.equal(response.headers.get("content-type"), "text/event-stream; charset=utf-8");
-    assert.equal(response.headers.get("x-chat-quota-limit-minutes"), "300");
-    assert.equal(response.headers.get("x-chat-quota-remaining-minutes"), "285");
-    assert.deepEqual(calls, [
-      "bloudia_reserve_daily_chat_quota",
-      "bloudia_complete_daily_chat_quota",
-      "bloudia_get_daily_chat_quota_status",
-    ]);
-    assert.equal(streamText.includes(openRouterKey), false);
-    assert.equal(JSON.stringify(upstreamBody).includes("client-controlled-key"), false);
-  } finally {
-    if (originalSecret === undefined) secrets.delete(secretName);
-    else secrets.set(secretName, originalSecret);
-  }
-});
-
-test("OpenRouter provider errors return safe status and request diagnostics without retrying", async () => {
-  const secretName = "OPENROUTER_API_KEY";
-  const originalSecret = secrets.get(secretName);
-  const openRouterKey = "test-openrouter-key-server-only";
-  secrets.set(secretName, openRouterKey);
-  let attempts = 0;
-  const quotaCalls = [];
-
-  try {
-    const response = await invokeWithFetch(async () => {
-      attempts += 1;
-      return Response.json({ error: { code: 429, message: `private provider detail ${openRouterKey}` } }, {
-        status: 429,
-        headers: { "x-openrouter-request-id": "or-request-safe-123" },
-      });
-    }, makeRequest({ modelId: "meta/muse-ember-1.1:free" }), async (functionName, payload) => {
-      quotaCalls.push(functionName);
-      if (functionName === "bloudia_reserve_daily_chat_quota") {
-        return Response.json([{ allowed: true, ...makeQuotaRow(0, 15, 15) }]);
-      }
-      if (functionName === "bloudia_release_daily_chat_quota") {
-        return Response.json([makeQuotaRow(0, 0, quotaCosts[payload.p_model_id])]);
-      }
-      return Response.json({ message: "unexpected quota RPC" }, { status: 404 });
-    });
-
-    const payload = await response.json();
-    assert.equal(response.status, 429);
-    assert.equal(payload.error.code, "RATE_LIMITED");
-    assert.equal(payload.error.provider, "openrouter");
-    assert.equal(payload.error.upstreamStatus, 429);
-    assert.equal(payload.error.providerRequestId, "or-request-safe-123");
-    assert.equal(payload.error.message.includes("private provider detail"), false);
-    assert.equal(JSON.stringify(payload).includes(openRouterKey), false);
-    assert.equal(attempts, 1);
-    assert.equal(payload.error.dailyQuota.remainingMinutes, 300);
-    assert.deepEqual(quotaCalls, [
-      "bloudia_reserve_daily_chat_quota",
-      "bloudia_release_daily_chat_quota",
-    ]);
-  } finally {
-    if (originalSecret === undefined) secrets.delete(secretName);
-    else secrets.set(secretName, originalSecret);
-  }
-});
-
-test("OpenRouter reports a helpful setup error when its server secret is missing", async () => {
-  const secretName = "OPENROUTER_API_KEY";
-  const originalSecret = secrets.get(secretName);
-  secrets.delete(secretName);
-  let providerCalls = 0;
-  try {
-    const response = await invokeWithFetch(async () => {
-      providerCalls += 1;
-      throw new Error("must not reach OpenRouter without a key");
-    }, makeRequest({ modelId: "meta/muse-ember-1.1:free" }), async (functionName) => {
-      assert.fail(`OpenRouter must not call quota RPC ${functionName}`);
-    });
-    const payload = await response.json();
-    assert.equal(response.status, 503);
-    assert.equal(payload.error.code, "ASSISTANT_UNAVAILABLE");
-    assert.equal(payload.error.provider, "openrouter");
-    assert.match(payload.error.message, /OPENROUTER_API_KEY/);
-    assert.match(payload.error.message, /https:\/\/openrouter\.ai\/keys/);
-    assert.equal(providerCalls, 0);
   } finally {
     if (originalSecret === undefined) secrets.delete(secretName);
     else secrets.set(secretName, originalSecret);

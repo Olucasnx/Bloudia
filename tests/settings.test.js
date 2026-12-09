@@ -36,7 +36,7 @@ test("settings migrate to the minimal preferences plus a safe Groq model selecti
       theme: "light",
       systemPrompt: "Seja objetivo.",
       temperature: 1.3,
-      modelId: "openai/gpt-oss-120b",
+      modelId: "openai/gpt-oss-20b",
     });
     const persisted = entries.get("bloudia:settings:v1");
     assert.equal(persisted.includes("old-profile"), false);
@@ -58,7 +58,7 @@ test("saved preferences clamp creativity and discard unrelated model or credenti
     });
     assert.equal(settings.temperature, 2);
     assert.equal(settings.systemPrompt.length, 10000);
-    assert.equal(settings.modelId, "openai/gpt-oss-120b");
+    assert.equal(settings.modelId, "openai/gpt-oss-20b");
     assert.deepEqual(Object.keys(settings).sort(), ["modelId", "systemPrompt", "temperature", "theme"]);
     const persisted = entries.get("bloudia:settings:v1");
     assert.equal(persisted.includes("never-store-this"), false);

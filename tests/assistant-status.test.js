@@ -36,7 +36,7 @@ test("failed model preflight falls back to the allowlist without blocking authen
   }), {
     configured: true,
     checked: true,
-    modelIds: ["openai/gpt-oss-20b", "meta/muse-ember-1.1:free"],
+    modelIds: ["openai/gpt-oss-20b"],
     dailyQuota: null,
   });
   assert.deepEqual(normalizeAssistantStatus(true, {
@@ -79,9 +79,10 @@ test("assistant status accepts only a valid shared 300-minute daily quota", () =
   };
   const status = normalizeAssistantStatus(true, {
     configured: true,
-    modelIds: ["openai/gpt-oss-120b", "meta/muse-ember-1.1:free"],
+    modelIds: ["openai/gpt-oss-20b", "meta/muse-ember-1.1:free"],
     dailyQuota: validQuota,
   });
+  assert.deepEqual(status.modelIds, ["openai/gpt-oss-20b"]);
   assert.deepEqual(status.dailyQuota, validQuota);
   assert.deepEqual(normalizeAssistantStatus(false, null).dailyQuota, null);
   assert.equal(normalizeDailyQuota({ ...validQuota, dailyLimitMinutes: 5 }), null);
