@@ -859,7 +859,9 @@ function makeQuotaEventStream(source: ReadableStream<Uint8Array>, {
   };
 
   const closeStream = () => {
-    try { streamController?.close(); } catch { /* fluxo já encerrado */ }
+    const controller = streamController;
+    if (!controller) return;
+    try { controller.close(); } catch { /* fluxo já encerrado */ }
   };
 
   const finishFailure = async (reason: string, emitError = true) => {
@@ -921,8 +923,10 @@ function makeQuotaEventStream(source: ReadableStream<Uint8Array>, {
       };
     }
     if (!cancelled) {
-      writeEvent("quota", { dailyQuota: { ...dailyQuota, requestCostMinutes: quotaCost } });
-      streamController?.enqueue(encoder.encode("data: [DONE]\n\n"));
+      const finalQuota = { ...dailyQuota, requestCostMinutes: quotaCost };
+      writeEvent("quota", { dailyQuota: finalQuota });
+      const controller = streamController;
+      if (controller) controller.enqueue(encoder.encode("data: [DONE]\n\n"));
       closeStream();
     }
   };
