@@ -2377,6 +2377,17 @@ body { background: var(--bg); }
 
 .daily-quota-meter.is-empty .daily-quota-meter-fill { width: 0; }
 
+.daily-quota-usage {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  color: var(--subtle);
+  font-size: 9px;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
 .daily-quota-actions {
   display: flex;
   align-items: center;

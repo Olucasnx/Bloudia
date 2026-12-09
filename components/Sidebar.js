@@ -290,22 +290,21 @@ export class Sidebar {
       return;
     }
 
-    const quotaDetail = actionTarget.dataset.quotaDetail ?? "";
     const loadModelUsage = this.handlers?.onLoadModelUsage;
     if (typeof loadModelUsage !== "function") {
-      detailRoot.textContent = quotaDetail;
+      detailRoot.textContent = "A latência por modelo não está disponível neste modo.";
       return;
     }
-    detailRoot.textContent = `${quotaDetail} Carregando tempos de resposta por modelo…`;
+    detailRoot.textContent = "Carregando latência por modelo…";
     Promise.resolve()
       .then(() => loadModelUsage())
       .then((usage) => {
         if (this.quotaDetailRequestId !== requestId || detailRoot.hidden) return;
-        detailRoot.textContent = `${quotaDetail} ${formatDailyModelUsage(usage)}`;
+        detailRoot.textContent = formatDailyModelUsage(usage);
       })
       .catch(() => {
         if (this.quotaDetailRequestId !== requestId || detailRoot.hidden) return;
-        detailRoot.textContent = `${quotaDetail} Não foi possível carregar os tempos de resposta agora. Tente novamente.`;
+        detailRoot.textContent = "Não foi possível carregar os tempos de resposta agora. Tente novamente.";
       });
   }
 

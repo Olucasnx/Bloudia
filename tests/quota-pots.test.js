@@ -21,9 +21,11 @@ test("daily quota shows the remaining balance as a clear, accessible meter", () 
   assert.match(markup, /<span class="daily-quota-total">de 300 min<\/span>/);
   assert.match(markup, /role="meter" aria-label="Saldo diário restante" aria-valuemin="0" aria-valuemax="300" aria-valuenow="240" aria-valuetext="240 min disponíveis de 300 min"/);
   assert.match(markup, /class="daily-quota-meter" role="meter"[^>]*>[\s\S]*?class="daily-quota-meter-fill" style="--quota-level: 80\.0%"/);
+  assert.match(markup, /45 min usados/);
+  assert.match(markup, /15 min reservados/);
   assert.match(markup, /Renova às /);
   assert.match(markup, /Saldo compartilhado/);
-  assert.match(markup, /Ver tempos por modelo/);
+  assert.match(markup, /Latência por modelo/);
   assert.match(markup, /role="status" hidden/);
   assert.doesNotMatch(markup, /daily-quota-pots|daily-quota-pot|15 min por resposta/);
 });
@@ -74,7 +76,7 @@ test("the model-timing details button can be opened and closed", () => {
   const details = { hidden: true, textContent: "" };
   const attributes = new Map([["aria-expanded", "false"]]);
   const button = {
-    dataset: { action: "quota-detail", quotaDetail: "Saldo de uso disponível hoje: 240 min." },
+    dataset: { action: "quota-detail" },
     getAttribute(name) { return attributes.get(name) ?? null; },
     setAttribute(name, value) { attributes.set(name, value); },
   };
@@ -86,7 +88,7 @@ test("the model-timing details button can be opened and closed", () => {
 
   sidebar.handleClick({ target: { closest: () => button } });
   assert.equal(details.hidden, false);
-  assert.equal(details.textContent, "Saldo de uso disponível hoje: 240 min.");
+  assert.equal(details.textContent, "A latência por modelo não está disponível neste modo.");
   assert.equal(button.getAttribute("aria-expanded"), "true");
 
   sidebar.handleClick({ target: { closest: () => button } });
@@ -99,10 +101,7 @@ test("the quota detail loads today's user-specific response timing by model", as
   const details = { hidden: true, textContent: "" };
   const buttonAttributes = new Map([["aria-expanded", "false"]]);
   const button = {
-    dataset: {
-      action: "quota-detail",
-      quotaDetail: "Saldo de uso disponível hoje: 240 min.",
-    },
+    dataset: { action: "quota-detail" },
     getAttribute(name) { return buttonAttributes.get(name) ?? null; },
     setAttribute(name, value) { buttonAttributes.set(name, value); },
   };
@@ -123,7 +122,7 @@ test("the quota detail loads today's user-specific response timing by model", as
 
   sidebar.handleClick({ target: { closest: () => button } });
   assert.equal(details.hidden, false);
-  assert.match(details.textContent, /Carregando tempos de resposta por modelo/);
+  assert.match(details.textContent, /Carregando latência por modelo/);
   await new Promise((resolve) => setImmediate(resolve));
 
   assert.match(details.textContent, /Latência média observada hoje \(UTC\) por modelo/);

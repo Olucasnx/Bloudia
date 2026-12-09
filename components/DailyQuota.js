@@ -1,5 +1,4 @@
 import { normalizeDailyQuota } from "../services/assistantStatus.js";
-import { escapeHtml } from "../utils/dom.js";
 
 function formatQuotaResetTime(value) {
   const date = new Date(value);
@@ -23,7 +22,6 @@ export function renderDailyQuotaMarkup(value) {
   const resetTime = formatQuotaResetTime(quota.resetAt);
   const remaining = quota.remainingMinutes;
   const remainingText = `${formatQuotaMinutes(remaining)} disponíveis de ${formatQuotaMinutes(quota.dailyLimitMinutes)}`;
-  const detail = `Saldo de uso disponível hoje: ${formatQuotaMinutes(remaining)}. A cota é compartilhada entre modelos e renova à meia-noite UTC.`;
 
   return `
     <div class="daily-quota-header">
@@ -37,9 +35,13 @@ export function renderDailyQuotaMarkup(value) {
     <div class="daily-quota-meter${remaining === 0 ? " is-empty" : ""}" role="meter" aria-label="Saldo diário restante" aria-valuemin="0" aria-valuemax="${quota.dailyLimitMinutes}" aria-valuenow="${remaining}" aria-valuetext="${remainingText}">
       <span class="daily-quota-meter-fill" style="--quota-level: ${quotaLevel(remaining, quota.dailyLimitMinutes)}" aria-hidden="true"></span>
     </div>
+    <div class="daily-quota-usage" aria-label="Uso da cota hoje">
+      <span>${formatQuotaMinutes(quota.usedMinutes)} usados</span>
+      <span>${formatQuotaMinutes(quota.reservedMinutes)} reservados</span>
+    </div>
     <div class="daily-quota-actions">
       <span class="daily-quota-caption">Saldo compartilhado</span>
-      <button class="daily-quota-details" type="button" data-action="quota-detail" data-quota-detail="${escapeHtml(detail)}" aria-controls="sidebar-quota-details" aria-expanded="false" aria-label="Ver tempos de resposta por modelo">Ver tempos por modelo</button>
+      <button class="daily-quota-details" type="button" data-action="quota-detail" aria-controls="sidebar-quota-details" aria-expanded="false" aria-label="Ver latência de resposta por modelo">Latência por modelo</button>
     </div>
     <div class="daily-quota-detail" id="sidebar-quota-details" data-quota-details role="status" hidden></div>
   `;
