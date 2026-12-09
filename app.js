@@ -146,6 +146,9 @@ export class BloudiaApp {
       if (this.authSession !== authenticatedSession) return;
 
       this.assistantStatus = normalizeAssistantStatus(response.ok, payload);
+      if (!this.composer.dailyQuota && this.assistantStatus.dailyQuota) {
+        this.updateDailyQuota(this.assistantStatus.dailyQuota);
+      }
       const selectedModelId = this.composer.setAvailableModels(this.assistantStatus.modelIds);
       if (this.assistantStatus.configured && selectedModelId !== this.settings.modelId) {
         this.selectModel(selectedModelId);
