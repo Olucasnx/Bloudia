@@ -406,6 +406,19 @@ export class SupabaseClient {
     try { window.sessionStorage.removeItem(PKCE_VERIFIER_KEY); } catch { /* armazenamento indisponível */ }
   }
 
+  async getDailyQuota() {
+    const accessToken = await this.getAccessToken();
+    return fetch(`${SUPABASE_URL}/rest/v1/rpc/bloudia_get_own_daily_chat_quota_status`, {
+      method: "POST",
+      headers: {
+        apikey: SUPABASE_PUBLISHABLE_KEY,
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: "{}",
+    });
+  }
+
   async invokeFunction(payload, signal) {
     const accessToken = await this.getAccessToken();
     return fetch(`${SUPABASE_URL}/functions/v1/${EDGE_FUNCTION_NAME}`, {

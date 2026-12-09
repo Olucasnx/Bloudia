@@ -90,6 +90,15 @@ test("assistant status accepts only a valid shared 300-minute daily quota", () =
   assert.equal(normalizeDailyQuota({ ...validQuota, remainingMinutes: 181 }), null);
   assert.equal(normalizeDailyQuota({ ...validQuota, reservedMinutes: -1 }), null);
   assert.equal(normalizeDailyQuota({ ...validQuota, resetAt: "invalid" }), null);
+  assert.deepEqual(normalizeDailyQuota({
+    daily_limit_minutes: 300,
+    used_minutes: 90,
+    reserved_minutes: 30,
+    remaining_minutes: 180,
+    request_cost_minutes: 30,
+    reset_at: "2026-12-07T00:00:00.000Z",
+    usage_day: "2026-12-06",
+  }), validQuota);
 });
 
 test("daily response-time usage accepts only supported model IDs and safe nonnegative totals", () => {

@@ -17,13 +17,13 @@ export function shouldDisableModelPicker({ demoMode = false, canAttemptChat: can
 
 export function normalizeDailyQuota(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  const dailyLimitMinutes = Number(value.dailyLimitMinutes);
-  const usedMinutes = Number(value.usedMinutes);
-  const reservedMinutes = Number(value.reservedMinutes);
-  const remainingMinutes = Number(value.remainingMinutes);
-  const requestCostMinutes = Number(value.requestCostMinutes ?? 0);
-  const resetAt = typeof value.resetAt === "string" ? value.resetAt : "";
-  const usageDay = typeof value.usageDay === "string" ? value.usageDay : "";
+  const dailyLimitMinutes = Number(value.dailyLimitMinutes ?? value.daily_limit_minutes);
+  const usedMinutes = Number(value.usedMinutes ?? value.used_minutes);
+  const reservedMinutes = Number(value.reservedMinutes ?? value.reserved_minutes);
+  const remainingMinutes = Number(value.remainingMinutes ?? value.remaining_minutes);
+  const requestCostMinutes = Number(value.requestCostMinutes ?? value.request_cost_minutes ?? 0);
+  const resetAt = typeof value.resetAt === "string" ? value.resetAt : typeof value.reset_at === "string" ? value.reset_at : "";
+  const usageDay = typeof value.usageDay === "string" ? value.usageDay : typeof value.usage_day === "string" ? value.usage_day : "";
   const parsedDay = /^\d{4}-\d{2}-\d{2}$/.test(usageDay) ? new Date(`${usageDay}T00:00:00.000Z`) : null;
 
   if (dailyLimitMinutes !== DAILY_QUOTA_LIMIT_MINUTES

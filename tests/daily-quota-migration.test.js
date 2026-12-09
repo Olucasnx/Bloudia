@@ -19,6 +19,10 @@ const deepSeekRetirementMigration = await readFile(
   new URL("../supabase/migrations/20261209101500_retire_deepseek_model_support.sql", import.meta.url),
   "utf8",
 );
+const ownDailyQuotaMigration = await readFile(
+  new URL("../supabase/migrations/20261209121934_get_own_daily_chat_quota_status.sql", import.meta.url),
+  "utf8",
+);
 
 test("shared quota migrations disambiguate the usage-day conflict target", () => {
   for (const sql of quotaMigrations) {
@@ -64,6 +68,16 @@ test("forward migration retires DeepSeek quota and timing support without changi
     assert.match(functionSql, /'openai\/gpt-oss-20b'/);
     assert.match(functionSql, /'gemini-3\.5-flash-lite'/);
   }
+});
+
+test("the authenticated quota RPC derives the user from auth.uid and exposes no caller-supplied user ID", () => {
+  assert.match(ownDailyQuotaMigration, /CREATE OR REPLACE FUNCTION public\.bloudia_get_own_daily_chat_quota_status\(\)/);
+  assert.match(ownDailyQuotaMigration, /SECURITY DEFINER/);
+  assert.match(ownDailyQuotaMigration, /SET search_path = ''/);
+  assert.match(ownDailyQuotaMigration, /public\.bloudia_get_daily_chat_quota_status\(auth\.uid\(\)\)/);
+  assert.doesNotMatch(ownDailyQuotaMigration, /p_user_id/);
+  assert.match(ownDailyQuotaMigration, /REVOKE ALL ON FUNCTION public\.bloudia_get_own_daily_chat_quota_status\(\) FROM PUBLIC, anon, authenticated/);
+  assert.match(ownDailyQuotaMigration, /GRANT EXECUTE ON FUNCTION public\.bloudia_get_own_daily_chat_quota_status\(\) TO authenticated/);
 });
 
 test("daily model response durations are aggregated privately and recorded atomically with quota completion", () => {

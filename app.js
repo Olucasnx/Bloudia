@@ -20,7 +20,7 @@ import {
 } from "./services/storage.js";
 import { icon, makeId } from "./utils/dom.js";
 
-class BloudiaApp {
+export class BloudiaApp {
   constructor() {
     clearLegacyRegistry();
     this.settings = loadSettings();
@@ -49,7 +49,7 @@ class BloudiaApp {
       onEditProfile: () => this.openProfileEditor(),
       onSignOut: () => this.signOut(),
       onLoadModelUsage: () => this.loadDailyModelUsage(),
-      onRefreshQuota: () => this.refreshAssistantStatus(),
+      onRefreshQuota: () => this.refreshDailyQuota(),
     });
 
     this.chatArea = new ChatArea({
@@ -72,7 +72,7 @@ class BloudiaApp {
       onStop: () => this.stopGeneration(this.activeChatId),
       onFileError: (message) => this.showToast(message, "error"),
       onModelChange: (modelId) => this.selectModel(modelId),
-      onRefreshQuota: () => this.refreshAssistantStatus(),
+      onRefreshQuota: () => this.refreshDailyQuota(),
     });
 
     this.settingsModal = new SettingsModal(document.getElementById("settings-root"), {
@@ -130,13 +130,15 @@ class BloudiaApp {
     this.sidebar.setAccount(session);
     this.authScreen.hide();
     this.renderAll();
-    if (!session?.demo) void this.refreshAssistantStatus();
+    if (!session?.demo) {
+      void this.refreshAssistantStatus();
+      void this.refreshDailyQuota();
+    }
   }
 
   async refreshAssistantStatus() {
     const authenticatedSession = this.authSession;
     if (!authenticatedSession || authenticatedSession.demo) return;
-    this.sidebar.setQuotaPending(true);
 
     try {
       const response = await this.supabaseClient.invokeFunction({ action: "status" });
@@ -144,7 +146,6 @@ class BloudiaApp {
       if (this.authSession !== authenticatedSession) return;
 
       this.assistantStatus = normalizeAssistantStatus(response.ok, payload);
-      this.setDailyQuota(this.assistantStatus.dailyQuota);
       const selectedModelId = this.composer.setAvailableModels(this.assistantStatus.modelIds);
       if (this.assistantStatus.configured && selectedModelId !== this.settings.modelId) {
         this.selectModel(selectedModelId);
@@ -152,13 +153,51 @@ class BloudiaApp {
     } catch {
       if (this.authSession !== authenticatedSession) return;
       this.assistantStatus = normalizeAssistantStatus(false, null);
-      this.setDailyQuota(null);
       this.composer.setAvailableModels(null);
-    } finally {
-      if (this.authSession === authenticatedSession) this.sidebar.setQuotaPending(false);
     }
 
     if (this.authSession === authenticatedSession) this.renderAll();
+  }
+
+  async refreshDailyQuota() {
+    const authenticatedSession = this.authSession;
+    if (!authenticatedSession || authenticatedSession.demo) return null;
+    this.sidebar.setQuotaPending(true);
+
+    try {
+      const response = await this.supabaseClient.getDailyQuota();
+      let payload = null;
+      try { payload = await response.json(); } catch { /* resposta sem JSON */ }
+      const requestId = response.headers?.get("sb-request-id") ?? response.headers?.get("x-request-id") ?? "";
+
+      if (this.authSession !== authenticatedSession) return null;
+      if (!response.ok) {
+        const error = new Error("daily_quota_unavailable");
+        error.code = `QUOTA_STATUS_HTTP_${response.status}`;
+        error.requestId = requestId;
+        throw error;
+      }
+
+      const row = Array.isArray(payload) && payload.length === 1 ? payload[0] : payload;
+      const dailyQuota = normalizeDailyQuota(row);
+      if (!dailyQuota) {
+        const error = new Error("daily_quota_invalid_response");
+        error.code = "QUOTA_STATUS_INVALID_RESPONSE";
+        error.requestId = requestId;
+        throw error;
+      }
+
+      this.updateDailyQuota(dailyQuota);
+      return dailyQuota;
+    } catch (error) {
+      console.warn("[Bloudia] Não foi possível atualizar o saldo de uso.", {
+        code: typeof error?.code === "string" ? error.code : "QUOTA_STATUS_REQUEST_FAILED",
+        requestId: typeof error?.requestId === "string" ? error.requestId : "",
+      });
+      throw error;
+    } finally {
+      if (this.authSession === authenticatedSession) this.sidebar.setQuotaPending(false);
+    }
   }
 
   async loadDailyModelUsage() {

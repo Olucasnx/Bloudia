@@ -89,6 +89,48 @@ test("expired persistent sessions refresh with their saved token after restart",
   }
 });
 
+test("daily quota is requested from the JWT-scoped Supabase RPC with the current session", async () => {
+  const browser = installBrowser();
+  const client = new SupabaseClient();
+  client.storeSession(makeSession());
+  let requestUrl = "";
+  let requestInit = null;
+  globalThis.fetch = async (url, init) => {
+    requestUrl = String(url);
+    requestInit = init;
+    return Response.json([{
+      daily_limit_minutes: 300,
+      used_minutes: 45,
+      reserved_minutes: 15,
+      remaining_minutes: 240,
+      request_cost_minutes: 0,
+      reset_at: "2026-12-07T00:00:00.000Z",
+      usage_day: "2026-12-06",
+    }]);
+  };
+
+  try {
+    const response = await client.getDailyQuota();
+    assert.equal(response.ok, true);
+    assert.equal(new URL(requestUrl).pathname, "/rest/v1/rpc/bloudia_get_own_daily_chat_quota_status");
+    assert.equal(requestInit.method, "POST");
+    assert.deepEqual(JSON.parse(requestInit.body), {});
+    assert.equal(requestInit.headers.Authorization, "Bearer access-token");
+    assert.match(requestInit.headers.apikey, /^sb_publishable_/);
+    assert.deepEqual(await response.json(), [{
+      daily_limit_minutes: 300,
+      used_minutes: 45,
+      reserved_minutes: 15,
+      remaining_minutes: 240,
+      request_cost_minutes: 0,
+      reset_at: "2026-12-07T00:00:00.000Z",
+      usage_day: "2026-12-06",
+    }]);
+  } finally {
+    browser.restore();
+  }
+});
+
 test("existing tab-only sessions migrate to persistent storage", () => {
   const session = makeSession();
   const browser = installBrowser({ sessionEntries: { [SESSION_KEY]: JSON.stringify(session) } });
