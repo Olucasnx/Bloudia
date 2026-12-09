@@ -1,4 +1,4 @@
-import { DEFAULT_MODEL_ID, LOCAL_MODELS, getModel, getProvider, getSelectableModels, groupModelsByProvider, normalizeModelId } from "../services/groqModels.js";
+import { DEFAULT_MODEL_ID, MODEL_CATALOG, getModel, getProvider, getSelectableModels, groupModelsByProvider, normalizeModelId } from "../services/groqModels.js";
 import { normalizeDailyQuota, shouldDisableModelPicker } from "../services/assistantStatus.js";
 import { escapeHtml, icon, makeId } from "../utils/dom.js";
 
@@ -11,7 +11,14 @@ function isTextFile(file) {
 }
 
 export class Composer {
-  constructor(root, { onSubmit, onStop, onFileError, onModelChange, onRefreshQuota, selectedModelId = DEFAULT_MODEL_ID }) {
+  constructor(root, {
+    onSubmit,
+    onStop,
+    onFileError,
+    onModelChange,
+    onRefreshQuota,
+    selectedModelId = DEFAULT_MODEL_ID,
+  }) {
     this.root = root;
     this.handlers = { onSubmit, onStop, onFileError, onModelChange, onRefreshQuota };
     this.attachments = [];
@@ -21,7 +28,7 @@ export class Composer {
     this.demoMode = false;
     this.statusReady = false;
     this.assistantConfigured = false;
-    this.availableModels = [...LOCAL_MODELS];
+    this.availableModels = [...MODEL_CATALOG];
     this.dailyQuota = null;
     this.quotaLoading = false;
     this.selectedModelId = normalizeModelId(selectedModelId);
@@ -105,34 +112,39 @@ export class Composer {
     this.updateModelSelectorState();
   }
 
+  updateAssistantStatus() {
+    if (!this.assistantStatus) return;
+    this.assistantStatus.textContent = this.demoMode
+      ? "Demo"
+      : !this.canAttemptChat
+        ? "Entre"
+        : !this.statusReady
+          ? "Verificando"
+          : this.assistantConfigured
+            ? "Pronto"
+            : "Tentar";
+    this.assistantStatus.classList.toggle("is-configured", this.statusReady && this.assistantConfigured && !this.demoMode);
+
+    const hint = this.root.querySelector("#composer-hint");
+    if (!hint) return;
+    hint.textContent = this.demoMode
+      ? "Enter envia · Shift + Enter quebra linha"
+      : !this.canAttemptChat
+        ? "Entre para enviar mensagens."
+        : !this.statusReady
+          ? "Você já pode enviar enquanto verificamos a disponibilidade."
+          : !this.assistantConfigured
+            ? "Não foi possível confirmar agora. Você ainda pode tentar enviar."
+            : "Enter envia · Shift + Enter quebra linha";
+  }
+
   setAssistantStatus({ assistantConfigured = false, statusReady = false, canAttemptChat = false, demoMode = false } = {}) {
     this.canAttemptChat = Boolean(canAttemptChat || demoMode);
     this.canChat = this.canAttemptChat;
     this.demoMode = Boolean(demoMode);
     this.statusReady = Boolean(statusReady);
     this.assistantConfigured = Boolean(assistantConfigured);
-    this.assistantStatus.textContent = demoMode
-      ? "Demo"
-      : !this.canAttemptChat
-        ? "Entre"
-        : !statusReady
-          ? "Verificando"
-          : assistantConfigured
-            ? "Pronto"
-            : "Tentar";
-    this.assistantStatus.classList.toggle("is-configured", statusReady && assistantConfigured && !demoMode);
-    const hint = this.root.querySelector("#composer-hint");
-    if (hint) {
-      hint.textContent = demoMode
-        ? "Enter envia · Shift + Enter quebra linha"
-        : !this.canAttemptChat
-          ? "Entre para enviar mensagens."
-          : !statusReady
-            ? "Você já pode enviar enquanto verificamos a disponibilidade."
-            : !assistantConfigured
-              ? "Não foi possível confirmar agora. Você ainda pode tentar enviar."
-              : "Enter envia · Shift + Enter quebra linha";
-    }
+    this.updateAssistantStatus();
     this.updateModelLabel();
     this.updateModelSelectorState();
     this.updateSubmitButton();
@@ -245,11 +257,7 @@ export class Composer {
 
   renderModelOptions() {
     if (!this.modelOptions) return;
-    if (!this.availableModels.length) {
-      this.modelOptions.innerHTML = '<p class="model-picker-empty">Nenhum modelo está disponível agora.</p>';
-      return;
-    }
-    this.modelOptions.innerHTML = groupModelsByProvider(this.availableModels).map((provider) => `
+    const cloudOptions = groupModelsByProvider(this.availableModels).map((provider) => `
       <section class="model-picker-provider-group" aria-label="${escapeHtml(provider.label)}">
         <h3 class="model-picker-provider-title">
           <img class="model-picker-provider-logo" src="${escapeHtml(provider.logo)}" alt="" width="18" height="18" />
@@ -268,6 +276,7 @@ export class Composer {
         </div>
       </section>
     `).join("");
+    this.modelOptions.innerHTML = cloudOptions || '<p class="model-picker-empty">Nenhum modelo está disponível agora.</p>';
   }
 
   openModelPicker() {
@@ -422,9 +431,8 @@ export class Composer {
   }
 
   handleKeydown(event) {
-    if (event.key === "Escape" && !this.modelPicker.hidden) {
-      event.preventDefault();
-      this.closeModelPicker({ restoreFocus: true });
-    }
+    if (event.key !== "Escape" || this.modelPicker.hidden) return;
+    event.preventDefault();
+    this.closeModelPicker({ restoreFocus: true });
   }
 }

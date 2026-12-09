@@ -88,7 +88,7 @@ test("the existing implicit Groq default migrates to Gemini once, but later Groq
   });
 });
 
-test("the selected Groq model is persisted only when it is on the local allowlist", () => {
+test("the selected Groq model is persisted only when it is supported", () => {
   withLocalStorage({}, (entries) => {
     const settings = saveSettings({ modelId: "openai/gpt-oss-20b" });
     assert.equal(settings.modelId, "openai/gpt-oss-20b");
@@ -96,11 +96,25 @@ test("the selected Groq model is persisted only when it is on the local allowlis
   });
 });
 
-test("the Gemini model selection is persisted", () => {
+test("Gemini and Gemma cloud model selections are persisted", () => {
   withLocalStorage({}, (entries) => {
     const settings = saveSettings({ modelId: "gemini-3.5-flash-lite" });
     assert.equal(settings.modelId, "gemini-3.5-flash-lite");
     assert.equal(JSON.parse(entries.get("bloudia:settings:v1")).modelId, "gemini-3.5-flash-lite");
+    const gemmaSettings = saveSettings({ modelId: "gemma-4-31b-it" });
+    assert.equal(gemmaSettings.modelId, "gemma-4-31b-it");
+    assert.equal(JSON.parse(entries.get("bloudia:settings:v1")).modelId, "gemma-4-31b-it");
+  });
+});
+
+test("unknown legacy settings are discarded when preferences load", () => {
+  withLocalStorage({
+    "bloudia:settings:v1": { modelId: "gemini-3.5-flash-lite", obsoleteOption: "unused" },
+    "bloudia:model-selection-migration": "gemini-flash-v1",
+  }, (entries) => {
+    const settings = loadSettings();
+    assert.equal(Object.hasOwn(settings, "obsoleteOption"), false);
+    assert.equal(Object.hasOwn(JSON.parse(entries.get("bloudia:settings:v1")), "obsoleteOption"), false);
   });
 });
 

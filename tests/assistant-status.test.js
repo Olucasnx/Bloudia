@@ -66,6 +66,8 @@ test("failed model preflight falls back to the allowlist without blocking authen
   }), false);
   assert.equal(shouldDisableModelPicker({ canAttemptChat: false, availableModelCount: 3 }), true);
   assert.equal(shouldDisableModelPicker({ canAttemptChat: true, isGenerating: true, availableModelCount: 3 }), true);
+  assert.equal(shouldDisableModelPicker({ canAttemptChat: true, availableModelCount: 1 }), true);
+  assert.equal(shouldDisableModelPicker({ canAttemptChat: true, availableModelCount: 3 }), false);
 });
 
 test("assistant status accepts only a valid shared 300-minute daily quota", () => {

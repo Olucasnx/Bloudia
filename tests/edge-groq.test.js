@@ -23,6 +23,7 @@ assert.equal(typeof handler, "function", "the chat handler should be registered"
 const quotaCosts = {
   "openai/gpt-oss-20b": 15,
   "gemini-3.5-flash-lite": 15,
+  "gemma-4-31b-it": 15,
 };
 const quotaResetAt = "2026-12-07T00:00:00.000Z";
 const quotaUsageDay = "2026-12-06";
@@ -171,7 +172,7 @@ test("status validates the server credential and returns only allowlisted active
   assert.equal(JSON.stringify(status).includes(serverKey), false);
 });
 
-test("status exposes Gemini Flash when its server-side key is configured without returning the key", async () => {
+test("status exposes Gemma and Gemini when the existing server-side Gemini key is configured", async () => {
   const originalKey = secrets.get("GEMINI_API_KEY");
   secrets.set("GEMINI_API_KEY", geminiServerKey);
   try {
@@ -182,7 +183,7 @@ test("status exposes Gemini Flash when its server-side key is configured without
     const status = await response.json();
     assert.equal(response.status, 200);
     assert.equal(status.configured, true);
-    assert.deepEqual(status.modelIds, ["openai/gpt-oss-20b", "gemini-3.5-flash-lite"]);
+    assert.deepEqual(status.modelIds, ["openai/gpt-oss-20b", "gemini-3.5-flash-lite", "gemma-4-31b-it"]);
     assert.equal(JSON.stringify(status).includes(geminiServerKey), false);
   } finally {
     if (originalKey === undefined) secrets.delete("GEMINI_API_KEY");
@@ -459,6 +460,42 @@ test("Gemini 3.5 Flash-Lite uses the server key, maps chat history, and streams 
     assert.match(stream, /do Gemini\./);
     assert.match(stream, /event: quota/);
     assert.equal(stream.includes(geminiServerKey), false);
+  } finally {
+    if (originalKey === undefined) secrets.delete("GEMINI_API_KEY");
+    else secrets.set("GEMINI_API_KEY", originalKey);
+  }
+});
+
+test("Gemma 4 31B IT uses the existing Gemini server key and quota-managed API route", async () => {
+  const originalKey = secrets.get("GEMINI_API_KEY");
+  secrets.set("GEMINI_API_KEY", geminiServerKey);
+  let endpointSeen = "";
+  let upstreamBody;
+  const quotaCalls = [];
+  try {
+    const response = await invokeWithFetch(async (url, init) => {
+      endpointSeen = String(url);
+      upstreamBody = JSON.parse(init.body);
+      assert.equal(new Headers(init.headers).get("x-goog-api-key"), geminiServerKey);
+      assert.equal(getAuthorization(init), null);
+      const frame = { candidates: [{ content: { parts: [{ text: "Resposta Gemma." }] } }] };
+      return new Response(`data: ${JSON.stringify(frame)}\n\n`, { status: 200, headers: { "content-type": "text/event-stream" } });
+    }, makeRequest({ modelId: "gemma-4-31b-it", systemPrompt: "Seja clara." }), async (functionName, payload, init) => {
+      quotaCalls.push({ functionName, payload });
+      return defaultQuotaRpc(functionName, payload, init);
+    });
+
+    assert.equal(response.status, 200);
+    assert.equal(endpointSeen, "https://generativelanguage.googleapis.com/v1beta/models/gemma-4-31b-it:streamGenerateContent?alt=sse");
+    assert.deepEqual(upstreamBody, {
+      contents: [{ role: "user", parts: [{ text: "hello" }] }],
+      generationConfig: { maxOutputTokens: 4096 },
+      systemInstruction: { parts: [{ text: "Seja clara." }] },
+    });
+    assert.match(await response.text(), /Resposta Gemma\./);
+    assert.equal(quotaCalls[0].functionName, "bloudia_reserve_daily_chat_quota");
+    assert.equal(quotaCalls[0].payload.p_model_id, "gemma-4-31b-it");
+    assert.equal(JSON.stringify(upstreamBody).includes(geminiServerKey), false);
   } finally {
     if (originalKey === undefined) secrets.delete("GEMINI_API_KEY");
     else secrets.set("GEMINI_API_KEY", originalKey);

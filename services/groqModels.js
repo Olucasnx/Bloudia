@@ -13,6 +13,13 @@ export const OPENROUTER_MODELS = Object.freeze([]);
 
 export const GEMINI_MODELS = Object.freeze([
   Object.freeze({
+    id: "gemma-4-31b-it",
+    provider: "gemini",
+    label: "Gemma 4 31B IT",
+    description: "Gemma pela API do Gemini; tenta a Groq automaticamente se falhar.",
+    quotaCostMinutes: 15,
+  }),
+  Object.freeze({
     id: "gemini-3.5-flash-lite",
     provider: "gemini",
     label: "Gemini 3.5 Flash-Lite",
@@ -42,12 +49,13 @@ export const MODEL_PROVIDERS = Object.freeze([
   }),
 ]);
 
-export const LOCAL_MODELS = Object.freeze(MODEL_PROVIDERS.flatMap(({ models }) => models));
+export const MODEL_CATALOG = Object.freeze(MODEL_PROVIDERS.flatMap(({ models }) => models));
 export const DEFAULT_GROQ_MODEL_ID = "openai/gpt-oss-20b";
+export const GEMMA_MODEL_ID = "gemma-4-31b-it";
 export const DEFAULT_GEMINI_MODEL_ID = "gemini-3.5-flash-lite";
 export const DEFAULT_MODEL_ID = DEFAULT_GEMINI_MODEL_ID;
 
-const MODELS_BY_ID = new Map(LOCAL_MODELS.map((model) => [model.id, model]));
+const MODELS_BY_ID = new Map(MODEL_CATALOG.map((model) => [model.id, model]));
 
 export function isSupportedModelId(modelId) {
   return typeof modelId === "string" && MODELS_BY_ID.has(modelId);
@@ -86,12 +94,12 @@ export function getGroqModel(modelId) {
 }
 
 export function getSelectableModels(modelIds) {
-  if (!Array.isArray(modelIds)) return [...LOCAL_MODELS];
+  if (!Array.isArray(modelIds)) return [...MODEL_CATALOG];
   const availableIds = new Set(modelIds.filter(isSupportedModelId));
-  return LOCAL_MODELS.filter(({ id }) => availableIds.has(id));
+  return MODEL_CATALOG.filter(({ id }) => availableIds.has(id));
 }
 
-export function groupModelsByProvider(models = LOCAL_MODELS) {
+export function groupModelsByProvider(models = MODEL_CATALOG) {
   const availableIds = new Set((Array.isArray(models) ? models : []).map(({ id }) => id));
   return MODEL_PROVIDERS
     .map((provider) => ({

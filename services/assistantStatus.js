@@ -67,7 +67,7 @@ export function normalizeAssistantStatus(responseOk, payload) {
   return {
     configured,
     checked: true,
-    // null deliberately means: let the UI fall back to its fixed local allowlist.
+    // null deliberately means: let the UI fall back to its fixed cloud-model allowlist.
     modelIds: configured ? modelIds : null,
     dailyQuota: responseOk ? normalizeDailyQuota(payload?.dailyQuota) : null,
   };

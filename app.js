@@ -7,7 +7,7 @@ import { ProfileModal } from "./components/ProfileModal.js";
 import { streamChat } from "./services/aiProvider.js";
 import { SupabaseClient } from "./services/supabaseClient.js";
 import { canAttemptChat, isAssistantConfigured, normalizeAssistantStatus, normalizeDailyQuota } from "./services/assistantStatus.js";
-import { DEFAULT_MODEL_ID, isSupportedModelId } from "./services/groqModels.js";
+import { DEFAULT_GROQ_MODEL_ID, DEFAULT_MODEL_ID, GEMMA_MODEL_ID, isSupportedModelId } from "./services/groqModels.js";
 import { normalizeDeviceMode, resolveDeviceLayout } from "./services/deviceMode.js";
 import {
   clearLegacyRegistry,
@@ -453,27 +453,52 @@ export class BloudiaApp {
 
   async runGeneration(chat, history, assistantMessage, controller, modelId = DEFAULT_MODEL_ID) {
     let lastPersistAt = Date.now();
+    const onDelta = (delta) => {
+      assistantMessage.content += delta;
+      chat.updatedAt = Date.now();
+      this.scheduleStreamRender(chat, assistantMessage);
+      if (Date.now() - lastPersistAt > 900) {
+        saveChats(this.chats);
+        lastPersistAt = Date.now();
+      }
+    };
+    const cloudRequest = (selectedModelId) => streamChat({
+      supabaseClient: this.authSession?.demo ? null : this.supabaseClient,
+      demoMode: Boolean(this.authSession?.demo),
+      messages: history,
+      modelId: selectedModelId,
+      systemPrompt: this.settings.systemPrompt.trim(),
+      temperature: this.settings.temperature,
+      signal: controller.signal,
+      onQuota: (quota) => this.updateDailyQuota(quota),
+      onDelta,
+    });
 
     try {
-      const result = await streamChat({
-        supabaseClient: this.authSession?.demo ? null : this.supabaseClient,
-        demoMode: Boolean(this.authSession?.demo),
-        messages: history,
-        modelId,
-        systemPrompt: this.settings.systemPrompt.trim(),
-        temperature: this.settings.temperature,
-        signal: controller.signal,
-        onQuota: (quota) => this.updateDailyQuota(quota),
-        onDelta: (delta) => {
-          assistantMessage.content += delta;
-          chat.updatedAt = Date.now();
+      let result;
+      if (modelId === GEMMA_MODEL_ID && !this.authSession?.demo) {
+        try {
+          result = await cloudRequest(GEMMA_MODEL_ID);
+        } catch (error) {
+          if (controller.signal.aborted || error?.name === "AbortError") throw error;
+          assistantMessage.content = "";
           this.scheduleStreamRender(chat, assistantMessage);
-          if (Date.now() - lastPersistAt > 900) {
-            saveChats(this.chats);
-            lastPersistAt = Date.now();
+          saveChats(this.chats);
+          try {
+            result = await cloudRequest(DEFAULT_GROQ_MODEL_ID);
+          } catch (fallbackError) {
+            if (controller.signal.aborted || fallbackError?.name === "AbortError") throw fallbackError;
+            const reason = fallbackError instanceof Error ? fallbackError.message : "Tente novamente.";
+            throw new Error(`Gemma indisponível; a Groq também falhou. ${reason}`);
           }
-        },
-      });
+          if (this.composer?.availableModels?.some(({ id }) => id === DEFAULT_GROQ_MODEL_ID)) {
+            this.selectModel(DEFAULT_GROQ_MODEL_ID);
+          }
+          this.showToast("Gemma indisponível; continuei pela Groq.");
+        }
+      } else {
+        result = await cloudRequest(modelId);
+      }
       if (!assistantMessage.content && result) assistantMessage.content = result;
       if (!assistantMessage.content) {
         assistantMessage.status = "error";
@@ -727,7 +752,7 @@ export class BloudiaApp {
 
     window.addEventListener("load", () => {
       navigator.serviceWorker.register("./service-worker.js", { updateViaCache: "none" }).catch((error) => {
-        console.info("O modo offline não está disponível nesta origem.", error);
+        console.info("O cache do aplicativo não está disponível nesta origem.", error);
       });
     }, { once: true });
   }

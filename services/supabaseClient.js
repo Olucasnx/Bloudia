@@ -399,7 +399,7 @@ export class SupabaseClient {
           },
         });
       } catch {
-        // A sessão local é removida mesmo se o endpoint de logout estiver offline.
+        // A sessão local é removida mesmo se o endpoint de logout estiver indisponível.
       }
     }
     this.storeSession(null);

@@ -1,0 +1,149 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { DEFAULT_GROQ_MODEL_ID, GEMMA_MODEL_ID, MODEL_CATALOG } from "../services/groqModels.js";
+
+globalThis.window = { addEventListener() {}, localStorage: { setItem() {} } };
+const { BloudiaApp } = await import("../app.js");
+
+function makeApp({ invokeFunction, controller = new AbortController() }) {
+  const chat = { id: "chat-1", title: "Teste", messages: [], updatedAt: Date.now() };
+  const assistantMessage = { id: "assistant-1", role: "assistant", content: "", status: "streaming" };
+  chat.messages.push(assistantMessage);
+  const app = Object.create(BloudiaApp.prototype);
+  app.authSession = { user: { id: "user-1" } };
+  app.supabaseClient = { invokeFunction };
+  app.settings = { systemPrompt: "", temperature: 0.7 };
+  app.chats = [chat];
+  app.activeChatId = chat.id;
+  app.generations = new Map([[chat.id, { controller, messageId: assistantMessage.id }]]);
+  app.composer = { availableModels: MODEL_CATALOG };
+  app.toasts = [];
+  app.selectedModelId = GEMMA_MODEL_ID;
+  app.scheduleStreamRender = () => {};
+  app.updateDailyQuota = () => {};
+  app.selectModel = (modelId) => { app.selectedModelId = modelId; };
+  app.showToast = (message, type) => app.toasts.push({ message, type });
+  app.renderAll = () => {};
+  app.sidebar = { renderChats: () => {} };
+  return { app, chat, assistantMessage, controller };
+}
+
+function quotaLimitedGemmaResponse() {
+  return Response.json({
+    error: { code: "RATE_LIMITED", provider: "gemini", message: "rate limited" },
+  }, { status: 429 });
+}
+
+const groqStreamResponse = () => new Response([
+  `data: ${JSON.stringify({ choices: [{ delta: { content: "Resposta da Groq." } }] })}\n\n`,
+  "data: [DONE]\n\n",
+].join(""), { status: 200, headers: { "content-type": "text/event-stream" } });
+
+const partialGemmaFailureResponse = () => {
+  const partial = JSON.stringify({ choices: [{ delta: { content: "Gemma parcial." } }] });
+  const failure = JSON.stringify({ error: { code: "PROVIDER_UNAVAILABLE" } });
+  return new Response(`data: ${partial}\n\nevent: error\ndata: ${failure}\n\n`, {
+    status: 200,
+    headers: { "content-type": "text/event-stream" },
+  });
+};
+
+async function withLocalStorage(callback) {
+  const originalWindow = globalThis.window;
+  globalThis.window = { localStorage: { setItem() {} } };
+  try {
+    await callback();
+  } finally {
+    if (originalWindow === undefined) delete globalThis.window;
+    else globalThis.window = originalWindow;
+  }
+}
+
+test("Gemma rate limits automatically fall back to Groq and notify the user", async () => {
+  await withLocalStorage(async () => {
+    const modelIds = [];
+    const { app, chat, assistantMessage, controller } = makeApp({
+      invokeFunction: async ({ modelId }) => {
+        modelIds.push(modelId);
+        return modelId === GEMMA_MODEL_ID ? quotaLimitedGemmaResponse() : groqStreamResponse();
+      },
+    });
+
+    await app.runGeneration(chat, [{ role: "user", content: "Olá" }], assistantMessage, controller, GEMMA_MODEL_ID);
+
+    assert.deepEqual(modelIds, [GEMMA_MODEL_ID, DEFAULT_GROQ_MODEL_ID]);
+    assert.equal(assistantMessage.status, "complete");
+    assert.equal(assistantMessage.content, "Resposta da Groq.");
+    assert.equal(app.selectedModelId, DEFAULT_GROQ_MODEL_ID);
+    assert.deepEqual(app.toasts, [{ message: "Gemma indisponível; continuei pela Groq.", type: undefined }]);
+    assert.equal(app.generations.has(chat.id), false);
+  });
+});
+
+test("partial Gemma output is discarded before the Groq fallback streams", async () => {
+  await withLocalStorage(async () => {
+    const modelIds = [];
+    const { app, chat, assistantMessage, controller } = makeApp({
+      invokeFunction: async ({ modelId }) => {
+        modelIds.push(modelId);
+        return modelId === GEMMA_MODEL_ID ? partialGemmaFailureResponse() : groqStreamResponse();
+      },
+    });
+
+    await app.runGeneration(chat, [{ role: "user", content: "Olá" }], assistantMessage, controller, GEMMA_MODEL_ID);
+
+    assert.deepEqual(modelIds, [GEMMA_MODEL_ID, DEFAULT_GROQ_MODEL_ID]);
+    assert.equal(assistantMessage.status, "complete");
+    assert.equal(assistantMessage.content, "Resposta da Groq.");
+    assert.doesNotMatch(assistantMessage.content, /Gemma/);
+  });
+});
+
+test("failed Groq fallback reports both the original model failure and fallback failure", async () => {
+  await withLocalStorage(async () => {
+    const modelIds = [];
+    const { app, chat, assistantMessage, controller } = makeApp({
+      invokeFunction: async ({ modelId }) => {
+        modelIds.push(modelId);
+        if (modelId === GEMMA_MODEL_ID) return quotaLimitedGemmaResponse();
+        return Response.json({
+          error: { code: "PROVIDER_UNAVAILABLE", provider: "groq", message: "temporarily unavailable" },
+        }, { status: 502 });
+      },
+    });
+
+    await app.runGeneration(chat, [{ role: "user", content: "Olá" }], assistantMessage, controller, GEMMA_MODEL_ID);
+
+    assert.deepEqual(modelIds, [GEMMA_MODEL_ID, DEFAULT_GROQ_MODEL_ID]);
+    assert.equal(assistantMessage.status, "error");
+    assert.ok(assistantMessage.error.startsWith("Gemma indisponível; a Groq também falhou."));
+    assert.deepEqual(app.toasts, [{ message: assistantMessage.error, type: "error" }]);
+  });
+});
+
+test("stopping a Gemma request does not start a Groq fallback", async () => {
+  await withLocalStorage(async () => {
+    const modelIds = [];
+    let controller;
+    const result = makeApp({
+      invokeFunction: async ({ modelId }) => {
+        modelIds.push(modelId);
+        controller.abort();
+        return quotaLimitedGemmaResponse();
+      },
+    });
+    controller = result.controller;
+
+    await result.app.runGeneration(
+      result.chat,
+      [{ role: "user", content: "Olá" }],
+      result.assistantMessage,
+      controller,
+      GEMMA_MODEL_ID,
+    );
+
+    assert.deepEqual(modelIds, [GEMMA_MODEL_ID]);
+    assert.equal(result.assistantMessage.status, "stopped");
+    assert.deepEqual(result.app.toasts, []);
+  });
+});

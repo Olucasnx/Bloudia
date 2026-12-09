@@ -23,6 +23,10 @@ const ownDailyQuotaMigration = await readFile(
   new URL("../supabase/migrations/20261209121934_get_own_daily_chat_quota_status.sql", import.meta.url),
   "utf8",
 );
+const gemmaCloudMigration = await readFile(
+  new URL("../supabase/migrations/20261209153440_add_gemma_4_31b_it.sql", import.meta.url),
+  "utf8",
+);
 
 test("shared quota migrations disambiguate the usage-day conflict target", () => {
   for (const sql of quotaMigrations) {
@@ -67,6 +71,31 @@ test("forward migration retires DeepSeek quota and timing support without changi
     assert.doesNotMatch(functionSql, /deepseek/i);
     assert.match(functionSql, /'openai\/gpt-oss-20b'/);
     assert.match(functionSql, /'gemini-3\.5-flash-lite'/);
+  }
+});
+
+test("Gemma is included in quota constraints and reserve/release functions at the existing 15-unit cost", () => {
+  for (const constraintName of [
+    "bloudia_daily_chat_quota_reservations_model_id_check",
+    "bloudia_daily_model_response_usage_model_id_check",
+  ]) {
+    const start = gemmaCloudMigration.indexOf(`ADD CONSTRAINT ${constraintName}`);
+    const end = gemmaCloudMigration.indexOf("));", start);
+    assert.notEqual(start, -1);
+    assert.notEqual(end, -1);
+    const constraintSql = gemmaCloudMigration.slice(start, end);
+    assert.ok(constraintSql.includes("'gemma-4-31b-it'"));
+  }
+
+  for (const functionName of ["reserve", "release"]) {
+    const start = gemmaCloudMigration.indexOf(`CREATE OR REPLACE FUNCTION public.bloudia_${functionName}_daily_chat_quota(`);
+    const end = gemmaCloudMigration.indexOf("\n$$;", start);
+    assert.notEqual(start, -1);
+    assert.notEqual(end, -1);
+    const functionSql = gemmaCloudMigration.slice(start, end);
+    assert.ok(functionSql.includes("WHEN 'gemma-4-31b-it' THEN 15"));
+    assert.ok(functionSql.includes("WHEN 'gemini-3.5-flash-lite' THEN 15"));
+    assert.ok(functionSql.includes("WHEN 'openai/gpt-oss-20b' THEN 15"));
   }
 });
 

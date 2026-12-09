@@ -7,10 +7,10 @@ const serviceWorkerSource = await readFile(new URL("../service-worker.js", impor
 
 test("the shell cache no longer precaches the retired provider logo", () => {
   assert.doesNotMatch(serviceWorkerSource, /deepseek/i);
-  assert.match(serviceWorkerSource, /bloudia-shell-v61/);
+  assert.match(serviceWorkerSource, /bloudia-shell-v65/);
 });
 
-test("offline service worker fallback finds cached app-shell files with versioned URLs", async () => {
+test("service worker fallback finds cached app-shell files with versioned URLs", async () => {
   let fetchHandler;
   let fallbackOptions;
   const self = {
@@ -30,14 +30,14 @@ test("offline service worker fallback finds cached app-shell files with versione
   vm.runInNewContext(serviceWorkerSource, {
     self,
     caches,
-    fetch: async () => { throw new Error("offline"); },
+    fetch: async () => { throw new Error("network unavailable"); },
     URL,
     Response,
   });
 
   let responsePromise;
   fetchHandler({
-    request: new Request("https://bloudia.test/app.js?v=32"),
+    request: new Request("https://bloudia.test/app.js?v=38"),
     respondWith(promise) { responsePromise = promise; },
   });
 

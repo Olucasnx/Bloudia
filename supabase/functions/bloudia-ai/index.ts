@@ -50,10 +50,14 @@ const DAILY_QUOTA_LIMIT_MINUTES = 300;
 const CHAT_MODEL_QUOTA_COSTS: Record<string, number> = Object.freeze({
   "openai/gpt-oss-20b": 15,
   "gemini-3.5-flash-lite": 15,
+  "gemma-4-31b-it": 15,
 });
 
 const GEMINI_MODELS: Record<string, GeminiModelConfig> = Object.freeze({
   "gemini-3.5-flash-lite": {
+    maxOutputTokens: 4096,
+  },
+  "gemma-4-31b-it": {
     maxOutputTokens: 4096,
   },
 });
