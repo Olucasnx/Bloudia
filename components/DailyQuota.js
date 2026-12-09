@@ -4,7 +4,7 @@ import { escapeHtml } from "../utils/dom.js";
 function formatQuotaResetTime(value) {
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return "";
-  return new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" }).format(date);
+  return new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date);
 }
 
 export function formatQuotaMinutes(value) {
@@ -21,45 +21,26 @@ export function renderDailyQuotaMarkup(value) {
   if (!quota) return "";
 
   const resetTime = formatQuotaResetTime(quota.resetAt);
-  const buckets = [
-    {
-      key: "used",
-      label: "Usado",
-      value: quota.usedMinutes,
-      valueText: `${formatQuotaMinutes(quota.usedMinutes)} usados de ${formatQuotaMinutes(quota.dailyLimitMinutes)}`,
-      detail: `Cota estimada usada hoje: ${formatQuotaMinutes(quota.usedMinutes)} de ${formatQuotaMinutes(quota.dailyLimitMinutes)}. Este contador interno não representa a duração das respostas.`,
-    },
-    {
-      key: "reserved",
-      label: "Reservado",
-      value: quota.reservedMinutes,
-      valueText: `${formatQuotaMinutes(quota.reservedMinutes)} reservados de ${formatQuotaMinutes(quota.dailyLimitMinutes)}`,
-      detail: `Cota estimada reservada para solicitações em andamento: ${formatQuotaMinutes(quota.reservedMinutes)}. O valor é compartilhado entre modelos e não é duração de resposta.`,
-    },
-    {
-      key: "remaining",
-      label: "Restante",
-      value: quota.remainingMinutes,
-      valueText: `${formatQuotaMinutes(quota.remainingMinutes)} restantes de ${formatQuotaMinutes(quota.dailyLimitMinutes)}`,
-      detail: `Cota estimada disponível hoje: ${formatQuotaMinutes(quota.remainingMinutes)}. O saldo é compartilhado entre modelos e renova à meia-noite UTC.`,
-    },
-  ];
+  const remaining = quota.remainingMinutes;
+  const remainingText = `${formatQuotaMinutes(remaining)} disponíveis de ${formatQuotaMinutes(quota.dailyLimitMinutes)}`;
+  const detail = `Saldo de uso disponível hoje: ${formatQuotaMinutes(remaining)}. A cota é compartilhada entre modelos e renova à meia-noite UTC.`;
 
   return `
     <div class="daily-quota-header">
-      <span class="daily-quota-title">Cota diária · ${formatQuotaMinutes(quota.dailyLimitMinutes)}</span>
+      <span class="daily-quota-title">Uso restante hoje</span>
       ${resetTime ? `<span class="daily-quota-reset">Renova às ${resetTime}</span>` : ""}
     </div>
-    <div class="daily-quota-pots" role="group" aria-label="Cota diária dividida por estado">
-      ${buckets.map(({ key, label, value: amount, valueText, detail }) => `
-        <button class="daily-quota-item" type="button" data-action="quota-detail" data-quota-state="${key}" data-quota-detail="${escapeHtml(detail)}" aria-controls="sidebar-quota-details" aria-expanded="false" aria-label="${label}: ${valueText}. Mostrar detalhes da cota diária.">
-          <span class="daily-quota-pot${amount > 0 ? "" : " is-empty"}" style="--quota-level: ${quotaLevel(amount, quota.dailyLimitMinutes)}" aria-hidden="true"><span class="daily-quota-liquid"></span></span>
-          <span class="daily-quota-value">${formatQuotaMinutes(amount)}</span>
-          <span class="daily-quota-label">${label}</span>
-        </button>
-      `).join("")}
+    <div class="daily-quota-summary">
+      <strong class="daily-quota-value">${formatQuotaMinutes(remaining)}</strong>
+      <span class="daily-quota-total">de ${formatQuotaMinutes(quota.dailyLimitMinutes)}</span>
     </div>
-    <p class="daily-quota-note">A cota é uma estimativa compartilhada por solicitação; a latência observada por modelo inclui a rede e não mede apenas o processamento interno.</p>
+    <div class="daily-quota-meter${remaining === 0 ? " is-empty" : ""}" role="meter" aria-label="Saldo diário restante" aria-valuemin="0" aria-valuemax="${quota.dailyLimitMinutes}" aria-valuenow="${remaining}" aria-valuetext="${remainingText}">
+      <span class="daily-quota-meter-fill" style="--quota-level: ${quotaLevel(remaining, quota.dailyLimitMinutes)}" aria-hidden="true"></span>
+    </div>
+    <div class="daily-quota-actions">
+      <span class="daily-quota-caption">Saldo compartilhado</span>
+      <button class="daily-quota-details" type="button" data-action="quota-detail" data-quota-detail="${escapeHtml(detail)}" aria-controls="sidebar-quota-details" aria-expanded="false" aria-label="Ver tempos de resposta por modelo">Ver tempos por modelo</button>
+    </div>
     <div class="daily-quota-detail" id="sidebar-quota-details" data-quota-details role="status" hidden></div>
   `;
 }

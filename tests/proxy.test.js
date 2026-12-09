@@ -206,10 +206,10 @@ test("shared quota exhaustion is distinct from provider rate limiting and update
       onQuota: (quota) => { quotaSnapshot = quota; },
     }),
     (error) => {
-      assert.match(error.message, /orçamento diário compartilhado de 300 minutos/i);
-      assert.match(error.message, /custa 15 minutos por resposta/i);
+      assert.match(error.message, /cota diária de uso está insuficiente/i);
       assert.match(error.message, /saldo atual é de 0 minutos/i);
-      assert.match(error.message, /escolha um modelo/i);
+      assert.match(error.message, /tente novamente após a renovação/i);
+      assert.doesNotMatch(error.message, /\d+ minutos por resposta/i);
       assert.equal(error.message.includes("private quota detail"), false);
       return true;
     },

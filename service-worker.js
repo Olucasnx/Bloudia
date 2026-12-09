@@ -1,4 +1,4 @@
-const CACHE_NAME = "bloudia-shell-v56";
+const CACHE_NAME = "bloudia-shell-v57";
 const APP_SHELL = [
   "./",
   "./index.html",

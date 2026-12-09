@@ -1,7 +1,6 @@
 import { DEFAULT_MODEL_ID, LOCAL_MODELS, getModel, getProvider, getSelectableModels, groupModelsByProvider, normalizeModelId } from "../services/groqModels.js";
 import { normalizeDailyQuota, shouldDisableModelPicker } from "../services/assistantStatus.js";
 import { escapeHtml, icon, makeId } from "../utils/dom.js";
-import { formatQuotaMinutes } from "./DailyQuota.js";
 
 const MAX_FILE_BYTES = 80 * 1024;
 const TEXT_FILE_EXTENSIONS = new Set(["txt", "md", "markdown", "csv", "json", "log", "xml", "yaml", "yml", "ini", "js", "ts", "css", "html", "py", "java", "sql"]);
@@ -197,25 +196,15 @@ export class Composer {
           <span>${escapeHtml(provider.label)}</span>
         </h3>
         <div class="model-picker-provider-options">
-          ${provider.models.map((model) => {
-            const cost = Number(model.quotaCostMinutes) || 0;
-            const remaining = this.dailyQuota?.remainingMinutes;
-            const exhausted = Number.isInteger(remaining) && remaining < cost;
-            const resetTime = this.dailyQuota ? formatQuotaResetTime(this.dailyQuota.resetAt) : "";
-            const quotaMessage = this.dailyQuota
-              ? `${formatQuotaMinutes(remaining)} restantes · ${formatQuotaMinutes(cost)} por resposta${resetTime ? ` · renova às ${resetTime}` : ""}`
-              : `${formatQuotaMinutes(cost)} por resposta`;
-            return `
-              <button class="model-picker-option${model.id === this.selectedModelId ? " is-selected" : ""}" type="button" data-action="select-model" data-model-id="${escapeHtml(model.id)}" aria-pressed="${model.id === this.selectedModelId}">
-                <span class="model-picker-option-copy">
-                  <span class="model-picker-option-title">${escapeHtml(model.label)}${model.preview ? '<span class="model-picker-badge">Prévia</span>' : ""}</span>
-                  <span class="model-picker-option-description">${escapeHtml(model.description)}</span>
-                  <span class="model-picker-option-quota${exhausted ? " is-exhausted" : ""}">${escapeHtml(exhausted ? `Saldo insuficiente · ${quotaMessage}` : quotaMessage)}</span>
-                </span>
-                <span class="model-picker-option-check">${icon("check", 16)}</span>
-              </button>
-            `;
-          }).join("")}
+          ${provider.models.map((model) => `
+            <button class="model-picker-option${model.id === this.selectedModelId ? " is-selected" : ""}" type="button" data-action="select-model" data-model-id="${escapeHtml(model.id)}" aria-pressed="${model.id === this.selectedModelId}">
+              <span class="model-picker-option-copy">
+                <span class="model-picker-option-title">${escapeHtml(model.label)}${model.preview ? '<span class="model-picker-badge">Prévia</span>' : ""}</span>
+                <span class="model-picker-option-description">${escapeHtml(model.description)}</span>
+              </span>
+              <span class="model-picker-option-check">${icon("check", 16)}</span>
+            </button>
+          `).join("")}
         </div>
       </section>
     `).join("");

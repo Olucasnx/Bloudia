@@ -1360,8 +1360,6 @@ button { background: none; border: 0; cursor: pointer; }
 }
 
 .model-picker-option-description { font-size: 12px; line-height: 1.45; color: var(--muted); }
-.model-picker-option-quota { font-size: 11px; line-height: 1.4; color: var(--accent); }
-.model-picker-option-quota.is-exhausted { color: var(--danger, #c45858); }
 
 .model-picker-badge {
   padding: 2px 5px;
@@ -2306,14 +2304,17 @@ body { background: var(--bg); }
 /* ------------------------------------------------------- cota diária ----- */
 .sidebar-quota {
   flex: none;
-  padding: 2px 4px 0;
+  padding: 8px 4px 2px;
 }
 
 .daily-quota {
   width: 100%;
   max-width: 328px;
   margin: 0 auto;
-  padding: 0 4px;
+  padding: 10px 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-1);
 }
 
 .daily-quota-header {
@@ -2321,99 +2322,70 @@ body { background: var(--bg); }
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin: 0 1px 7px;
+  margin: 0 0 7px;
   color: var(--subtle);
-  font-size: 10.5px;
-  line-height: 1.25;
+  font-size: 10px;
+  line-height: 1.3;
 }
 
 .daily-quota-title { color: var(--muted); font-weight: 500; white-space: nowrap; }
 .daily-quota-reset { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
-.daily-quota-pots {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.daily-quota-item {
-  --quota-fill-color: var(--muted);
+.daily-quota-summary {
   display: flex;
-  min-width: 0;
-  width: 100%;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 2px 0;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
+  align-items: baseline;
+  gap: 5px;
+  margin-bottom: 7px;
 }
 
-.daily-quota-item:hover { background: var(--surface-hover); }
-.daily-quota-item:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; }
-.daily-quota-item[aria-expanded="true"] .daily-quota-label { color: var(--text-soft); }
-.daily-quota-item[data-quota-state="reserved"] { --quota-fill-color: #bd8530; }
-.daily-quota-item[data-quota-state="remaining"] { --quota-fill-color: var(--brand-ink); }
-:root[data-theme="dark"] .daily-quota-item[data-quota-state="reserved"] { --quota-fill-color: #d9aa5b; }
+.daily-quota-value { color: var(--text); font-size: 18px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.daily-quota-total { color: var(--subtle); font-size: 10px; line-height: 1.25; }
 
-.daily-quota-pot {
-  position: relative;
-  display: block;
-  width: 23px;
-  height: 30px;
-  margin-bottom: 1px;
+.daily-quota-meter {
+  height: 6px;
   overflow: hidden;
-  border: 1px solid var(--line-strong);
-  border-radius: 4px 4px 6px 6px;
-  background: var(--surface-1);
+  border-radius: 999px;
+  background: var(--surface-3);
 }
 
-.daily-quota-pot::before {
-  position: absolute;
-  z-index: 1;
-  top: 1px;
-  right: 2px;
-  left: 2px;
-  height: 3px;
-  border: 1px solid var(--line-strong);
-  border-radius: 2px;
-  background: var(--surface-1);
-  content: "";
+.daily-quota-meter-fill {
+  display: block;
+  width: var(--quota-level);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--brand-ink);
+  transition: width 180ms ease;
 }
 
-.daily-quota-liquid {
-  position: absolute;
-  right: 1px;
-  bottom: 1px;
-  left: 1px;
-  height: var(--quota-level);
-  min-height: 2px;
-  border-radius: 1px 1px 4px 4px;
-  background: var(--quota-fill-color);
-  opacity: .82;
-  transition: height 180ms ease;
+.daily-quota-meter.is-empty .daily-quota-meter-fill { width: 0; }
+
+.daily-quota-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 7px;
 }
 
-.daily-quota-pot.is-empty .daily-quota-liquid { height: 0; min-height: 0; }
-.daily-quota-value { color: var(--text-soft); font-size: 11px; font-weight: 500; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.daily-quota-label { color: var(--subtle); font-size: 10px; line-height: 1.2; }
-.daily-quota-note,
+.daily-quota-caption { color: var(--subtle); font-size: 9px; line-height: 1.3; }
+.daily-quota-details { padding: 2px 0; color: var(--accent-text); font-size: 10px; line-height: 1.3; white-space: nowrap; }
+.daily-quota-details:hover { color: var(--text); text-decoration: underline; }
+.daily-quota-details:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; border-radius: 3px; }
+.daily-quota-details[aria-expanded="true"] { color: var(--text); }
+
 .daily-quota-detail {
-  margin: 6px 1px 0;
-  color: var(--subtle);
-  font-size: 9px;
-  line-height: 1.35;
+  margin: 8px 0 0;
+  padding-top: 7px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 9.5px;
+  line-height: 1.4;
 }
-.daily-quota-detail { color: var(--muted); }
 
 @media (max-height: 560px) {
-  .daily-quota { margin-top: 0; }
-  .daily-quota-header { margin-bottom: 4px; }
-  .daily-quota-pot { width: 20px; height: 24px; }
+  .daily-quota { padding: 7px 9px; }
+  .daily-quota-header { margin-bottom: 5px; }
+  .daily-quota-value { font-size: 16px; }
 }
 
 /* ----------------------------------------------------------- profiles -- */

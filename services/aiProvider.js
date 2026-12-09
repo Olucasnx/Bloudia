@@ -88,7 +88,7 @@ function quotaRenewalText(quota) {
   if (!quota) return "";
   const date = new Date(quota.resetAt);
   if (!Number.isFinite(date.getTime())) return "";
-  return new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" }).format(date);
+  return new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date);
 }
 
 function errorReference(details) {
@@ -122,11 +122,10 @@ function responseError(status, details = {}) {
   if (status === 413) return new Error(`A mensagem é muito grande. Tente enviar menos conteúdo.${reference}`);
   if (code === "DAILY_QUOTA_EXCEEDED") {
     const quota = details.dailyQuota;
-    const cost = Number.isInteger(quota?.requestCostMinutes) ? ` Este modelo custa ${quota.requestCostMinutes} minutos por resposta.` : "";
     const remaining = Number.isInteger(quota?.remainingMinutes) ? ` Seu saldo atual é de ${quota.remainingMinutes} minutos.` : "";
     const resetTime = quotaRenewalText(quota);
-    const reset = resetTime ? ` O orçamento renova às ${resetTime} no seu horário local.` : " O orçamento renova diariamente.";
-    return new Error(`O orçamento diário compartilhado de 300 minutos não tem saldo suficiente.${cost}${remaining}${reset} Escolha um modelo com custo menor ou tente após a renovação.${reference}`);
+    const reset = resetTime ? ` A cota renova às ${resetTime} no seu horário local.` : " A cota renova diariamente.";
+    return new Error(`A cota diária de uso está insuficiente.${remaining}${reset} Tente novamente após a renovação.${reference}`);
   }
   if (code === "QUOTA_SERVICE_UNAVAILABLE") return new Error(`Não foi possível verificar seu orçamento diário compartilhado. Tente novamente em instantes.${reference}`);
   if (status === 429 || code === "RATE_LIMITED") {

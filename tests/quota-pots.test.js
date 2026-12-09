@@ -13,89 +13,73 @@ const quota = {
   usageDay: "2026-12-06",
 };
 
-test("daily quota renders used, reserved, and remaining as three accessible clickable pots", () => {
+test("daily quota shows the remaining balance as a clear, accessible meter", () => {
   const markup = renderDailyQuotaMarkup(quota);
 
-  assert.equal((markup.match(/class="daily-quota-item"/g) ?? []).length, 3);
-  assert.match(markup, /data-quota-state="used"[^>]*aria-expanded="false"[^>]*aria-label="Usado: 45 min usados de 300 min/);
-  assert.match(markup, /data-quota-state="reserved"[^>]*aria-expanded="false"[^>]*aria-label="Reservado: 15 min reservados de 300 min/);
-  assert.match(markup, /data-quota-state="remaining"[^>]*aria-expanded="false"[^>]*aria-label="Restante: 240 min restantes de 300 min/);
-  assert.match(markup, /--quota-level: 15\.0%/);
-  assert.match(markup, /--quota-level: 5\.0%/);
-  assert.match(markup, /--quota-level: 80\.0%/);
-  assert.match(markup, /Cota diária · 300 min/);
+  assert.match(markup, /Uso restante hoje/);
+  assert.match(markup, /<strong class="daily-quota-value">240 min<\/strong>/);
+  assert.match(markup, /<span class="daily-quota-total">de 300 min<\/span>/);
+  assert.match(markup, /role="meter" aria-label="Saldo diário restante" aria-valuemin="0" aria-valuemax="300" aria-valuenow="240" aria-valuetext="240 min disponíveis de 300 min"/);
+  assert.match(markup, /class="daily-quota-meter" role="meter"[^>]*>[\s\S]*?class="daily-quota-meter-fill" style="--quota-level: 80\.0%"/);
   assert.match(markup, /Renova às /);
-  assert.match(markup, /estimativa compartilhada por solicitação/);
-  assert.match(markup, /latência observada por modelo inclui a rede/);
+  assert.match(markup, /Saldo compartilhado/);
+  assert.match(markup, /Ver tempos por modelo/);
   assert.match(markup, /role="status" hidden/);
-  assert.doesNotMatch(markup, /\d+ h(?:\s|<)/);
+  assert.doesNotMatch(markup, /daily-quota-pots|daily-quota-pot|15 min por resposta/);
 });
 
-test("daily quota pots are omitted when the snapshot is missing or invalid", () => {
+test("daily quota is omitted when the snapshot is missing or invalid", () => {
   assert.equal(renderDailyQuotaMarkup(null), "");
   assert.equal(renderDailyQuotaMarkup({ ...quota, remainingMinutes: 241 }), "");
 });
 
-test("the quota is shown in the hamburger drawer and cleared when no snapshot is available", () => {
+test("the remaining balance is shown in the hamburger drawer and cleared without a valid snapshot", () => {
   const sidebar = Object.create(Sidebar.prototype);
   sidebar.quotaRoot = { hidden: true };
   sidebar.quotaContentRoot = { innerHTML: "" };
 
   sidebar.setDailyQuota(quota);
   assert.equal(sidebar.quotaRoot.hidden, false);
-  assert.equal((sidebar.quotaContentRoot.innerHTML.match(/class="daily-quota-item"/g) ?? []).length, 3);
+  assert.match(sidebar.quotaContentRoot.innerHTML, /240 min/);
+  assert.match(sidebar.quotaContentRoot.innerHTML, /role="meter"/);
 
   sidebar.setDailyQuota(null);
   assert.equal(sidebar.quotaRoot.hidden, true);
   assert.equal(sidebar.quotaContentRoot.innerHTML, "");
 });
 
-test("quota-pot clicks reveal only the selected user's current estimate and can be toggled closed", () => {
+test("the model-timing details button can be opened and closed", () => {
   const details = { hidden: true, textContent: "" };
-  const makeButton = (quotaState, quotaDetail) => {
-    const attributes = new Map([["aria-expanded", "false"]]);
-    return {
-      dataset: { action: "quota-detail", quotaState, quotaDetail },
-      getAttribute(name) { return attributes.get(name) ?? null; },
-      setAttribute(name, value) { attributes.set(name, value); },
-    };
+  const attributes = new Map([["aria-expanded", "false"]]);
+  const button = {
+    dataset: { action: "quota-detail", quotaDetail: "Saldo de uso disponível hoje: 240 min." },
+    getAttribute(name) { return attributes.get(name) ?? null; },
+    setAttribute(name, value) { attributes.set(name, value); },
   };
-  const buttons = [
-    makeButton("used", "Cota estimada usada hoje: 45 min."),
-    makeButton("reserved", "Cota estimada reservada: 15 min."),
-    makeButton("remaining", "Cota estimada restante: 240 min."),
-  ];
   const sidebar = Object.create(Sidebar.prototype);
   sidebar.quotaContentRoot = {
     querySelector: () => details,
-    querySelectorAll: () => buttons,
+    querySelectorAll: () => [button],
   };
 
-  sidebar.handleClick({ target: { closest: () => buttons[0] } });
+  sidebar.handleClick({ target: { closest: () => button } });
   assert.equal(details.hidden, false);
-  assert.equal(details.textContent, "Cota estimada usada hoje: 45 min.");
-  assert.equal(buttons[0].getAttribute("aria-expanded"), "true");
-  assert.equal(buttons[1].getAttribute("aria-expanded"), "false");
+  assert.equal(details.textContent, "Saldo de uso disponível hoje: 240 min.");
+  assert.equal(button.getAttribute("aria-expanded"), "true");
 
-  sidebar.handleClick({ target: { closest: () => buttons[2] } });
-  assert.equal(details.hidden, false);
-  assert.equal(details.textContent, "Cota estimada restante: 240 min.");
-  assert.equal(buttons[0].getAttribute("aria-expanded"), "false");
-  assert.equal(buttons[2].getAttribute("aria-expanded"), "true");
-
-  sidebar.handleClick({ target: { closest: () => buttons[2] } });
+  sidebar.handleClick({ target: { closest: () => button } });
   assert.equal(details.hidden, true);
   assert.equal(details.textContent, "");
-  assert.equal(buttons[2].getAttribute("aria-expanded"), "false");
+  assert.equal(button.getAttribute("aria-expanded"), "false");
 });
 
-test("a quota-pot click loads today's user-specific response duration by model", async () => {
+test("the quota detail loads today's user-specific response timing by model", async () => {
   const details = { hidden: true, textContent: "" };
   const buttonAttributes = new Map([["aria-expanded", "false"]]);
   const button = {
     dataset: {
       action: "quota-detail",
-      quotaDetail: "Cota estimada usada hoje: 45 min.",
+      quotaDetail: "Saldo de uso disponível hoje: 240 min.",
     },
     getAttribute(name) { return buttonAttributes.get(name) ?? null; },
     setAttribute(name, value) { buttonAttributes.set(name, value); },
@@ -127,7 +111,20 @@ test("a quota-pot click loads today's user-specific response duration by model",
   assert.match(details.textContent, /não representa somente o processamento interno/);
 });
 
-test("empty quota buckets render empty vessels without a misleading fill", () => {
+test("an exhausted quota renders an empty meter without a misleading fill", () => {
+  const markup = renderDailyQuotaMarkup({
+    ...quota,
+    usedMinutes: 300,
+    reservedMinutes: 0,
+    remainingMinutes: 0,
+  });
+
+  assert.match(markup, /class="daily-quota-meter is-empty"/);
+  assert.match(markup, /aria-valuenow="0" aria-valuetext="0 min disponíveis de 300 min"/);
+  assert.match(markup, /style="--quota-level: 0\.0%"/);
+});
+
+test("the remaining meter is full when the full daily balance is available", () => {
   const markup = renderDailyQuotaMarkup({
     ...quota,
     usedMinutes: 0,
@@ -135,6 +132,6 @@ test("empty quota buckets render empty vessels without a misleading fill", () =>
     remainingMinutes: 300,
   });
 
-  assert.match(markup, /class="daily-quota-pot is-empty" style="--quota-level: 0\.0%"/);
-  assert.match(markup, /class="daily-quota-pot" style="--quota-level: 100\.0%"/);
+  assert.match(markup, /aria-valuenow="300" aria-valuetext="300 min disponíveis de 300 min"/);
+  assert.match(markup, /style="--quota-level: 100\.0%"/);
 });
