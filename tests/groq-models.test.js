@@ -30,11 +30,12 @@ test("Gemma, Gemini, and GPT-OSS are the only selectable cloud models", () => {
   assert.deepEqual(GROQ_MODELS.map(({ id }) => id), [GROQ_MODEL_ID]);
   assert.deepEqual(GEMINI_MODELS.map(({ id }) => id), [GEMMA_MODEL_ID, GEMINI_MODEL_ID]);
   assert.deepEqual(OPENROUTER_MODELS, []);
-  assert.deepEqual(MODEL_CATALOG.map(({ id, quotaCostMinutes }) => [id, quotaCostMinutes]), [
-    [GEMMA_MODEL_ID, 15],
-    [GEMINI_MODEL_ID, 15],
-    [GROQ_MODEL_ID, 15],
+  assert.deepEqual(MODEL_CATALOG.map(({ id }) => id), [
+    GEMMA_MODEL_ID,
+    GEMINI_MODEL_ID,
+    GROQ_MODEL_ID,
   ]);
+  assert.ok(MODEL_CATALOG.every((model) => !Object.hasOwn(model, "quotaCostMinutes")));
   assert.equal(getProvider("gemini").logo, "./assets/provider-logos/gemini.svg");
   assert.equal(getProvider("groq").logo, "./assets/provider-logos/groq.svg");
   assert.deepEqual(groupModelsByProvider(MODEL_CATALOG).map(({ id, models }) => [id, models.map(({ id: modelId }) => modelId)]), [

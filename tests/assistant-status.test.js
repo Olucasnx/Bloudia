@@ -4,6 +4,7 @@ import {
   canAttemptChat,
   isAssistantConfigured,
   normalizeAssistantStatus,
+  formatQuotaHours,
   normalizeDailyModelUsage,
   normalizeDailyQuota,
   shouldDisableModelPicker,
@@ -70,13 +71,13 @@ test("failed model preflight falls back to the allowlist without blocking authen
   assert.equal(shouldDisableModelPicker({ canAttemptChat: true, availableModelCount: 3 }), false);
 });
 
-test("assistant status accepts only a valid shared 300-minute daily quota", () => {
+test("assistant status accepts only a valid five-hour millisecond quota and keeps legacy snapshots readable", () => {
   const validQuota = {
-    dailyLimitMinutes: 300,
-    usedMinutes: 90,
-    reservedMinutes: 30,
-    remainingMinutes: 180,
-    requestCostMinutes: 30,
+    dailyLimitMs: 18_000_000,
+    usedMs: 5_400_000,
+    reservedMs: 1_800_000,
+    remainingMs: 10_800_000,
+    requestReservationMs: 60_000,
     resetAt: "2026-12-07T00:00:00.000Z",
     usageDay: "2026-12-06",
   };
@@ -88,10 +89,19 @@ test("assistant status accepts only a valid shared 300-minute daily quota", () =
   assert.deepEqual(status.modelIds, ["openai/gpt-oss-20b"]);
   assert.deepEqual(status.dailyQuota, validQuota);
   assert.deepEqual(normalizeAssistantStatus(false, null).dailyQuota, null);
-  assert.equal(normalizeDailyQuota({ ...validQuota, dailyLimitMinutes: 5 }), null);
-  assert.equal(normalizeDailyQuota({ ...validQuota, remainingMinutes: 181 }), null);
-  assert.equal(normalizeDailyQuota({ ...validQuota, reservedMinutes: -1 }), null);
+  assert.equal(normalizeDailyQuota({ ...validQuota, dailyLimitMs: 5 }), null);
+  assert.equal(normalizeDailyQuota({ ...validQuota, remainingMs: 10_800_001 }), null);
+  assert.equal(normalizeDailyQuota({ ...validQuota, reservedMs: -1 }), null);
   assert.equal(normalizeDailyQuota({ ...validQuota, resetAt: "invalid" }), null);
+  assert.deepEqual(normalizeDailyQuota({
+    daily_limit_milliseconds: 18_000_000,
+    used_milliseconds: 5_400_000,
+    reserved_milliseconds: 1_800_000,
+    remaining_milliseconds: 10_800_000,
+    request_reservation_milliseconds: 60_000,
+    reset_at: "2026-12-07T00:00:00.000Z",
+    usage_day: "2026-12-06",
+  }), validQuota);
   assert.deepEqual(normalizeDailyQuota({
     daily_limit_minutes: 300,
     used_minutes: 90,
@@ -100,7 +110,17 @@ test("assistant status accepts only a valid shared 300-minute daily quota", () =
     request_cost_minutes: 30,
     reset_at: "2026-12-07T00:00:00.000Z",
     usage_day: "2026-12-06",
-  }), validQuota);
+  }), {
+    dailyLimitMs: 18_000_000,
+    usedMs: 5_400_000,
+    reservedMs: 1_800_000,
+    remainingMs: 10_800_000,
+    requestReservationMs: 1_800_000,
+    resetAt: "2026-12-07T00:00:00.000Z",
+    usageDay: "2026-12-06",
+  });
+  assert.equal(formatQuotaHours(18_000_000), "5,00 h");
+  assert.equal(formatQuotaHours(5_400_000), "1,50 h");
 });
 
 test("daily response-time usage accepts only supported model IDs and safe nonnegative totals", () => {

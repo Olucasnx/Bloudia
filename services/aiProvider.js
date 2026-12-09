@@ -1,5 +1,5 @@
 import { DEFAULT_MODEL_ID, normalizeModelId } from "./groqModels.js";
-import { normalizeDailyQuota } from "./assistantStatus.js";
+import { formatQuotaHours, normalizeDailyQuota } from "./assistantStatus.js";
 
 function createAbortError() {
   if (typeof DOMException !== "undefined") return new DOMException("A geração foi interrompida.", "AbortError");
@@ -121,10 +121,10 @@ function responseError(status, details = {}) {
   if (status === 413) return new Error(`A mensagem é muito grande. Tente enviar menos conteúdo.${reference}`);
   if (code === "DAILY_QUOTA_EXCEEDED") {
     const quota = details.dailyQuota;
-    const remaining = Number.isInteger(quota?.remainingMinutes) ? ` Seu saldo atual é de ${quota.remainingMinutes} minutos.` : "";
+    const remaining = Number.isSafeInteger(quota?.remainingMs) ? ` Seu saldo atual é de ${formatQuotaHours(quota.remainingMs)}.` : "";
     const resetTime = quotaRenewalText(quota);
     const reset = resetTime ? ` A cota renova às ${resetTime} no seu horário local.` : " A cota renova diariamente.";
-    return new Error(`A cota diária de uso está insuficiente.${remaining}${reset} Tente novamente após a renovação.${reference}`);
+    return new Error(`A cota diária de 5 horas está insuficiente.${remaining}${reset} Tente novamente após a renovação.${reference}`);
   }
   if (code === "QUOTA_SERVICE_UNAVAILABLE") return new Error(`Não foi possível verificar seu orçamento diário compartilhado. Tente novamente em instantes.${reference}`);
   if (status === 429 || code === "RATE_LIMITED") {
@@ -194,6 +194,19 @@ async function getResponseErrorDetails(response) {
 }
 
 function quotaFromResponseHeaders(headers) {
+  const dailyLimitMs = headers.get("X-Chat-Quota-Limit-Milliseconds");
+  if (dailyLimitMs !== null) {
+    return normalizeDailyQuota({
+      dailyLimitMs: Number(dailyLimitMs),
+      usedMs: Number(headers.get("X-Chat-Quota-Used-Milliseconds")),
+      reservedMs: Number(headers.get("X-Chat-Quota-Reserved-Milliseconds")),
+      remainingMs: Number(headers.get("X-Chat-Quota-Remaining-Milliseconds")),
+      requestReservationMs: Number(headers.get("X-Chat-Quota-Request-Reservation-Milliseconds")),
+      resetAt: headers.get("X-Chat-Quota-Reset"),
+      usageDay: headers.get("X-Chat-Quota-Day"),
+    });
+  }
+
   return normalizeDailyQuota({
     dailyLimitMinutes: Number(headers.get("X-Chat-Quota-Limit-Minutes")),
     usedMinutes: Number(headers.get("X-Chat-Quota-Used-Minutes")),
@@ -244,6 +257,7 @@ async function readEventStream(response, onDelta, onQuota, signal) {
   let dataLines = [];
   let eventName = "";
   let completeText = "";
+  let sawDone = false;
 
   const dispatch = () => {
     if (dataLines.length === 0) {
@@ -254,7 +268,10 @@ async function readEventStream(response, onDelta, onQuota, signal) {
     dataLines = [];
     const currentEvent = eventName;
     eventName = "";
-    if (data.trim() === "[DONE]") return;
+    if (data.trim() === "[DONE]") {
+      sawDone = true;
+      return;
+    }
 
     let payload;
     try {
@@ -293,6 +310,7 @@ async function readEventStream(response, onDelta, onQuota, signal) {
     buffer += decoder.decode();
     if (buffer.startsWith("data:")) dataLines.push(buffer.slice(5).replace(/^ /, ""));
     dispatch();
+    if (!sawDone) throw new Error("A conexão foi encerrada antes da conclusão da resposta. Tente novamente.");
     return completeText;
   } catch (error) {
     try { await reader.cancel(error); } catch { /* fluxo já encerrado */ }

@@ -23,11 +23,11 @@ test("the daily balance is loaded through the signed-in RPC and shown in both in
   app.supabaseClient = {
     async getDailyQuota() {
       return Response.json([{
-        daily_limit_minutes: 300,
-        used_minutes: 45,
-        reserved_minutes: 15,
-        remaining_minutes: 240,
-        request_cost_minutes: 0,
+        daily_limit_milliseconds: 18_000_000,
+        used_milliseconds: 2_700_000,
+        reserved_milliseconds: 900_000,
+        remaining_milliseconds: 14_400_000,
+        request_reservation_milliseconds: 0,
         reset_at: "2026-12-07T00:00:00.000Z",
         usage_day: "2026-12-06",
       }]);
@@ -37,11 +37,11 @@ test("the daily balance is loaded through the signed-in RPC and shown in both in
   const loaded = await app.refreshDailyQuota();
 
   assert.deepEqual(loaded, {
-    dailyLimitMinutes: 300,
-    usedMinutes: 45,
-    reservedMinutes: 15,
-    remainingMinutes: 240,
-    requestCostMinutes: 0,
+    dailyLimitMs: 18_000_000,
+    usedMs: 2_700_000,
+    reservedMs: 900_000,
+    remainingMs: 14_400_000,
+    requestReservationMs: 0,
     resetAt: "2026-12-07T00:00:00.000Z",
     usageDay: "2026-12-06",
   });
@@ -55,11 +55,11 @@ test("a valid status snapshot remains a fallback if the direct quota read has no
   const app = Object.create(BloudiaApp.prototype);
   const session = { user: { id: "signed-in-user" } };
   const quota = {
-    dailyLimitMinutes: 300,
-    usedMinutes: 90,
-    reservedMinutes: 30,
-    remainingMinutes: 180,
-    requestCostMinutes: 30,
+    dailyLimitMs: 18_000_000,
+    usedMs: 5_400_000,
+    reservedMs: 1_800_000,
+    remainingMs: 10_800_000,
+    requestReservationMs: 1_800_000,
     resetAt: "2026-12-07T00:00:00.000Z",
     usageDay: "2026-12-06",
   };
@@ -102,11 +102,11 @@ test("the direct quota refresh is ignored after the authenticated session change
     async getDailyQuota() {
       app.authSession = { user: { id: "different-user" } };
       return Response.json([{
-        daily_limit_minutes: 300,
-        used_minutes: 45,
-        reserved_minutes: 15,
-        remaining_minutes: 240,
-        request_cost_minutes: 0,
+        daily_limit_milliseconds: 18_000_000,
+        used_milliseconds: 2_700_000,
+        reserved_milliseconds: 900_000,
+        remaining_milliseconds: 14_400_000,
+        request_reservation_milliseconds: 0,
         reset_at: "2026-12-07T00:00:00.000Z",
         usage_day: "2026-12-06",
       }]);

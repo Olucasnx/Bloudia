@@ -99,11 +99,11 @@ test("daily quota is requested from the JWT-scoped Supabase RPC with the current
     requestUrl = String(url);
     requestInit = init;
     return Response.json([{
-      daily_limit_minutes: 300,
-      used_minutes: 45,
-      reserved_minutes: 15,
-      remaining_minutes: 240,
-      request_cost_minutes: 0,
+      daily_limit_milliseconds: 18_000_000,
+      used_milliseconds: 2_700_000,
+      reserved_milliseconds: 900_000,
+      remaining_milliseconds: 14_400_000,
+      request_reservation_milliseconds: 0,
       reset_at: "2026-12-07T00:00:00.000Z",
       usage_day: "2026-12-06",
     }]);
@@ -118,11 +118,11 @@ test("daily quota is requested from the JWT-scoped Supabase RPC with the current
     assert.equal(requestInit.headers.Authorization, "Bearer access-token");
     assert.match(requestInit.headers.apikey, /^sb_publishable_/);
     assert.deepEqual(await response.json(), [{
-      daily_limit_minutes: 300,
-      used_minutes: 45,
-      reserved_minutes: 15,
-      remaining_minutes: 240,
-      request_cost_minutes: 0,
+      daily_limit_milliseconds: 18_000_000,
+      used_milliseconds: 2_700_000,
+      reserved_milliseconds: 900_000,
+      remaining_milliseconds: 14_400_000,
+      request_reservation_milliseconds: 0,
       reset_at: "2026-12-07T00:00:00.000Z",
       usage_day: "2026-12-06",
     }]);

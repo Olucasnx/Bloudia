@@ -434,17 +434,22 @@ export class BloudiaApp {
       return false;
     }
     const controller = new AbortController();
+    const startedAt = Date.now();
     const assistantMessage = {
       id: makeId("message"),
       role: "assistant",
       content: "",
-      createdAt: Date.now(),
+      createdAt: startedAt,
+      startedAt,
       status: "streaming",
     };
     chat.messages.push(assistantMessage);
-    chat.updatedAt = Date.now();
+    chat.updatedAt = startedAt;
     const selectedModelId = isSupportedModelId(modelId) ? modelId : DEFAULT_MODEL_ID;
-    this.generations.set(chat.id, { controller, messageId: assistantMessage.id, modelId: selectedModelId });
+    const timerId = setInterval(() => {
+      if (this.activeChatId === chat.id) this.chatArea.updateGenerationTimer(assistantMessage.id, startedAt);
+    }, 1000);
+    this.generations.set(chat.id, { controller, messageId: assistantMessage.id, modelId: selectedModelId, startedAt, timerId });
     this.persist();
     this.renderAll({ forceScrollToBottom });
     this.runGeneration(chat, history, assistantMessage, controller, selectedModelId);
@@ -516,7 +521,10 @@ export class BloudiaApp {
       }
     } finally {
       const current = this.generations.get(chat.id);
-      if (current?.controller === controller) this.generations.delete(chat.id);
+      if (current?.controller === controller) {
+        clearInterval(current.timerId);
+        this.generations.delete(chat.id);
+      }
       chat.updatedAt = Date.now();
       saveChats(this.chats);
       if (this.activeChatId === chat.id) this.renderAll();

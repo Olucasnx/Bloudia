@@ -1,13 +1,9 @@
-import { normalizeDailyQuota } from "../services/assistantStatus.js";
+import { formatQuotaHours, normalizeDailyQuota, QUOTA_HOUR_MILLISECONDS } from "../services/assistantStatus.js";
 
 function formatQuotaResetTime(value) {
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return "";
   return new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date);
-}
-
-export function formatQuotaMinutes(value) {
-  return `${Math.max(0, Math.ceil(Number(value) || 0))} min`;
 }
 
 function quotaLevel(value, limit) {
@@ -20,8 +16,10 @@ export function renderDailyQuotaMarkup(value) {
   if (!quota) return "";
 
   const resetTime = formatQuotaResetTime(quota.resetAt);
-  const remaining = quota.remainingMinutes;
-  const remainingText = `${formatQuotaMinutes(remaining)} disponíveis de ${formatQuotaMinutes(quota.dailyLimitMinutes)}`;
+  const remaining = quota.remainingMs;
+  const remainingText = `${formatQuotaHours(remaining)} disponíveis de ${formatQuotaHours(quota.dailyLimitMs)}`;
+  const remainingHours = (remaining / QUOTA_HOUR_MILLISECONDS).toFixed(4);
+  const limitHours = quota.dailyLimitMs / QUOTA_HOUR_MILLISECONDS;
 
   return `
     <div class="daily-quota-header">
@@ -29,15 +27,15 @@ export function renderDailyQuotaMarkup(value) {
       ${resetTime ? `<span class="daily-quota-reset">Renova às ${resetTime}</span>` : ""}
     </div>
     <div class="daily-quota-summary">
-      <strong class="daily-quota-value">${formatQuotaMinutes(remaining)}</strong>
-      <span class="daily-quota-total">de ${formatQuotaMinutes(quota.dailyLimitMinutes)}</span>
+      <strong class="daily-quota-value">${formatQuotaHours(remaining)}</strong>
+      <span class="daily-quota-total">de ${formatQuotaHours(quota.dailyLimitMs)}</span>
     </div>
-    <div class="daily-quota-meter${remaining === 0 ? " is-empty" : ""}" role="meter" aria-label="Saldo diário restante" aria-valuemin="0" aria-valuemax="${quota.dailyLimitMinutes}" aria-valuenow="${remaining}" aria-valuetext="${remainingText}">
-      <span class="daily-quota-meter-fill" style="--quota-level: ${quotaLevel(remaining, quota.dailyLimitMinutes)}" aria-hidden="true"></span>
+    <div class="daily-quota-meter${remaining === 0 ? " is-empty" : ""}" role="meter" aria-label="Saldo diário restante" aria-valuemin="0" aria-valuemax="${limitHours}" aria-valuenow="${remainingHours}" aria-valuetext="${remainingText}">
+      <span class="daily-quota-meter-fill" style="--quota-level: ${quotaLevel(remaining, quota.dailyLimitMs)}" aria-hidden="true"></span>
     </div>
     <div class="daily-quota-usage" aria-label="Uso da cota hoje">
-      <span>${formatQuotaMinutes(quota.usedMinutes)} usados</span>
-      <span>${formatQuotaMinutes(quota.reservedMinutes)} reservados</span>
+      <span>${formatQuotaHours(quota.usedMs)} usados</span>
+      <span>${formatQuotaHours(quota.reservedMs)} reservados</span>
     </div>
     <div class="daily-quota-actions">
       <span class="daily-quota-caption">Saldo compartilhado</span>

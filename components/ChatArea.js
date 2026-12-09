@@ -9,8 +9,20 @@ const SUGGESTIONS = [
   { label: "Crie ideias", text: "Me dê ideias criativas para…" },
 ];
 
+export function formatGenerationElapsed(milliseconds) {
+  const totalSeconds = Math.max(0, Math.floor((Number(milliseconds) || 0) / 1000));
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  return [hours, minutes, seconds].map((part) => String(part).padStart(2, "0")).join(":");
+}
+
 function formatStatus(message) {
-  if (message.status === "streaming") return `<span class="message-status">${icon("clock", 13)} Gerando</span>`;
+  if (message.status === "streaming") {
+    const startedAt = Number(message.startedAt);
+    const elapsed = formatGenerationElapsed(Date.now() - (Number.isFinite(startedAt) ? startedAt : Date.now()));
+    return `<span class="message-status" aria-label="Gerando há ${elapsed}">${icon("clock", 13)} Gerando <span class="generation-timer" data-generation-timer role="timer" aria-live="off">${elapsed}</span></span>`;
+  }
   if (message.status === "stopped") return `<span class="message-status">${icon("stop", 13)} Interrompida</span>`;
   if (message.status === "error") return `<span class="message-status">${icon("info", 13)} Erro</span>`;
   return "";
@@ -153,6 +165,16 @@ export class ChatArea {
     const typing = `<div class="typing-indicator" role="status">Gerando resposta<span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>`;
     body.innerHTML = content ? `${renderMarkdown(content)}${typing}` : `<div class="typing-indicator" role="status">Pensando<span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>`;
     if (wasNearBottom && scroll) scroll.scrollTop = scroll.scrollHeight;
+  }
+
+  updateGenerationTimer(messageId, startedAt) {
+    const article = [...this.chatRoot.querySelectorAll("[data-message-id]")]
+      .find((item) => item.dataset.messageId === messageId);
+    const timer = article?.querySelector("[data-generation-timer]");
+    if (!timer) return;
+    const elapsed = formatGenerationElapsed(Date.now() - Number(startedAt));
+    timer.textContent = elapsed;
+    timer.closest(".message-status")?.setAttribute("aria-label", `Gerando há ${elapsed}`);
   }
 
   renderChatOnly(state) {

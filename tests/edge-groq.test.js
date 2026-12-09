@@ -20,29 +20,38 @@ globalThis.Deno = {
 await import("../supabase/functions/bloudia-ai/index.ts");
 assert.equal(typeof handler, "function", "the chat handler should be registered");
 
-const quotaCosts = {
-  "openai/gpt-oss-20b": 15,
-  "gemini-3.5-flash-lite": 15,
-  "gemma-4-31b-it": 15,
-};
+const DAILY_QUOTA_LIMIT_MS = 18_000_000;
+const INITIAL_QUOTA_RESERVATION_MS = 60_000;
 const quotaResetAt = "2026-12-07T00:00:00.000Z";
 const quotaUsageDay = "2026-12-06";
 
-function makeQuotaRow(usedMinutes = 0, reservedMinutes = 0, requestCostMinutes = 0) {
+function makeQuotaRow(usedMs = 0, reservedMs = 0, requestReservationMs = 0) {
+  const usedMinutes = Math.floor(usedMs / 60_000);
+  const reservedMinutes = Math.ceil(reservedMs / 60_000);
   return {
+    daily_limit_milliseconds: DAILY_QUOTA_LIMIT_MS,
+    used_milliseconds: usedMs,
+    reserved_milliseconds: reservedMs,
+    remaining_milliseconds: Math.max(DAILY_QUOTA_LIMIT_MS - usedMs - reservedMs, 0),
+    request_reservation_milliseconds: requestReservationMs,
     daily_limit_minutes: 300,
     used_minutes: usedMinutes,
     reserved_minutes: reservedMinutes,
     remaining_minutes: Math.max(300 - usedMinutes - reservedMinutes, 0),
-    request_cost_minutes: requestCostMinutes,
+    request_cost_minutes: Math.ceil(requestReservationMs / 60_000),
     reset_at: quotaResetAt,
     usage_day: quotaUsageDay,
   };
 }
 
-function makeQuotaStatus(usedMinutes = 0, reservedMinutes = 0, requestCostMinutes = 0) {
-  const row = makeQuotaRow(usedMinutes, reservedMinutes, requestCostMinutes);
+function makeQuotaStatus(usedMs = 0, reservedMs = 0, requestReservationMs = 0) {
+  const row = makeQuotaRow(usedMs, reservedMs, requestReservationMs);
   return {
+    dailyLimitMs: row.daily_limit_milliseconds,
+    usedMs: row.used_milliseconds,
+    reservedMs: row.reserved_milliseconds,
+    remainingMs: row.remaining_milliseconds,
+    requestReservationMs: row.request_reservation_milliseconds,
     dailyLimitMinutes: row.daily_limit_minutes,
     usedMinutes: row.used_minutes,
     reservedMinutes: row.reserved_minutes,
@@ -60,12 +69,14 @@ function defaultQuotaRpc(functionName, payload, init) {
     return Response.json([makeQuotaRow()]);
   }
   if (functionName === "bloudia_reserve_daily_chat_quota") {
-    const cost = quotaCosts[payload.p_model_id];
-    return Response.json([{ allowed: true, ...makeQuotaRow(0, cost, cost) }]);
+    return Response.json([{ allowed: true, ...makeQuotaRow(0, INITIAL_QUOTA_RESERVATION_MS, INITIAL_QUOTA_RESERVATION_MS) }]);
+  }
+  if (functionName === "bloudia_extend_daily_chat_quota_reservation") {
+    const target = payload.p_target_reserved_milliseconds;
+    return Response.json([{ allowed: true, ...makeQuotaRow(0, target, target) }]);
   }
   if (functionName === "bloudia_release_daily_chat_quota") {
-    const cost = quotaCosts[payload.p_model_id];
-    return Response.json([makeQuotaRow(0, 0, cost)]);
+    return Response.json([makeQuotaRow()]);
   }
   if (functionName === "bloudia_complete_daily_chat_quota") return Response.json(true);
   return Response.json({ message: "unknown quota RPC" }, { status: 404 });
@@ -253,10 +264,14 @@ test("server credential whitespace is removed before building the Authorization 
   try {
     const response = await invokeWithFetch(async (_url, init) => {
       authorization = getAuthorization(init);
-      return new Response("data: [DONE]\n\n", { status: 200, headers: { "content-type": "text/event-stream" } });
+      return new Response(
+        'data: {"choices":[{"delta":{"content":"credential works"}}]}\n\n' + "data: [DONE]\n\n",
+        { status: 200, headers: { "content-type": "text/event-stream" } },
+      );
     });
     assert.equal(response.status, 200);
     assert.equal(authorization, `Bearer ${serverKey}`);
+    assert.match(await response.text(), /\[DONE\]/);
   } finally {
     if (originalKey === undefined) secrets.delete("GROQ_API_KEY_1");
     else secrets.set("GROQ_API_KEY_1", originalKey);
@@ -478,7 +493,7 @@ test("Gemma 4 31B IT uses the existing Gemini server key and quota-managed API r
       upstreamBody = JSON.parse(init.body);
       assert.equal(new Headers(init.headers).get("x-goog-api-key"), geminiServerKey);
       assert.equal(getAuthorization(init), null);
-      const frame = { candidates: [{ content: { parts: [{ text: "Resposta Gemma." }] } }] };
+      const frame = { candidates: [{ content: { parts: [{ text: "Resposta Gemma." }] }, finishReason: "STOP" }] };
       return new Response(`data: ${JSON.stringify(frame)}\n\n`, { status: 200, headers: { "content-type": "text/event-stream" } });
     }, makeRequest({ modelId: "gemma-4-31b-it", systemPrompt: "Seja clara." }), async (functionName, payload, init) => {
       quotaCalls.push({ functionName, payload });
@@ -527,6 +542,43 @@ test("Gemini requests fail closed when the server key is missing", async () => {
   }
 });
 
+test("an incomplete Gemini stream releases its lease instead of charging partial output", async () => {
+  const originalKey = secrets.get("GEMINI_API_KEY");
+  secrets.set("GEMINI_API_KEY", geminiServerKey);
+  const calls = [];
+  try {
+    const response = await invokeWithFetch(async () => {
+      const partial = { candidates: [{ content: { parts: [{ text: "partial Gemini answer" }] } }] };
+      return new Response(`data: ${JSON.stringify(partial)}\n\n`, {
+        status: 200,
+        headers: { "content-type": "text/event-stream" },
+      });
+    }, makeRequest({ modelId: "gemini-3.5-flash-lite" }), async (functionName, payload, init) => {
+      calls.push({ functionName, payload });
+      if (functionName === "bloudia_reserve_daily_chat_quota") {
+        return Response.json([{ allowed: true, ...makeQuotaRow(0, INITIAL_QUOTA_RESERVATION_MS, INITIAL_QUOTA_RESERVATION_MS) }]);
+      }
+      if (functionName === "bloudia_release_daily_chat_quota") {
+        return Response.json([makeQuotaRow()]);
+      }
+      assert.fail(`An incomplete Gemini stream must not be charged by ${functionName}`);
+    });
+
+    const stream = await response.text();
+    assert.equal(response.status, 200);
+    assert.match(stream, /partial Gemini answer/);
+    assert.match(stream, /event: error/);
+    assert.doesNotMatch(stream, /data: \[DONE\]/);
+    assert.deepEqual(calls.map(({ functionName }) => functionName), [
+      "bloudia_reserve_daily_chat_quota",
+      "bloudia_release_daily_chat_quota",
+    ]);
+  } finally {
+    if (originalKey === undefined) secrets.delete("GEMINI_API_KEY");
+    else secrets.set("GEMINI_API_KEY", originalKey);
+  }
+});
+
 test("Gemini rate limits refund the reserved app quota and hide provider details", async () => {
   const originalKey = secrets.get("GEMINI_API_KEY");
   secrets.set("GEMINI_API_KEY", geminiServerKey);
@@ -540,11 +592,11 @@ test("Gemini rate limits refund the reserved app quota and hide provider details
       calls.push({ functionName, payload });
       if (functionName === "bloudia_reserve_daily_chat_quota") {
         assert.equal(payload.p_model_id, "gemini-3.5-flash-lite");
-        return Response.json([{ allowed: true, ...makeQuotaRow(0, 15, 15) }]);
+        return Response.json([{ allowed: true, ...makeQuotaRow(0, INITIAL_QUOTA_RESERVATION_MS, INITIAL_QUOTA_RESERVATION_MS) }]);
       }
       if (functionName === "bloudia_release_daily_chat_quota") {
         assert.equal(payload.p_model_id, "gemini-3.5-flash-lite");
-        return Response.json([makeQuotaRow(0, 0, 15)]);
+        return Response.json([makeQuotaRow()]);
       }
       assert.fail(`Unexpected quota RPC: ${functionName}`);
     });
@@ -571,7 +623,7 @@ test("Gemini 3.5 Flash-Lite thought chunks are not exposed to the chat", async (
   try {
     const response = await invokeWithFetch(async () => new Response([
       `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: "private reasoning", thought: true }] } }] })}\n\n`,
-      `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: "Visible answer" }] } }] })}\n\n`,
+      `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: "Visible answer" }] }, finishReason: "STOP" }] })}\n\n`,
     ].join(""), { status: 200, headers: { "content-type": "text/event-stream" } }), makeRequest({ modelId: "gemini-3.5-flash-lite" }));
     const stream = await response.text();
     assert.match(stream, /Visible answer/);
@@ -588,14 +640,14 @@ test("Groq JSON completions are normalized to the same quota-managed SSE respons
     choices: [{ message: { content: "JSON fallback answer" } }],
   }), makeRequest({ modelId: "openai/gpt-oss-20b" }), async (functionName, payload) => {
     if (functionName === "bloudia_reserve_daily_chat_quota") {
-      return Response.json([{ allowed: true, ...makeQuotaRow(0, 15, 15) }]);
+      return Response.json([{ allowed: true, ...makeQuotaRow(0, INITIAL_QUOTA_RESERVATION_MS, INITIAL_QUOTA_RESERVATION_MS) }]);
     }
     if (functionName === "bloudia_complete_daily_chat_quota") {
       completed = true;
       return Response.json(true);
     }
     if (functionName === "bloudia_get_daily_chat_quota_status") {
-      return Response.json([completed ? makeQuotaRow(15, 0) : makeQuotaRow(0, 15, 15)]);
+      return Response.json([completed ? makeQuotaRow(900_000, 0) : makeQuotaRow(0, INITIAL_QUOTA_RESERVATION_MS, INITIAL_QUOTA_RESERVATION_MS)]);
     }
     assert.fail(`Unexpected quota RPC: ${functionName}`);
   });
@@ -607,9 +659,10 @@ test("Groq JSON completions are normalized to the same quota-managed SSE respons
   assert.equal(completed, true);
 });
 
-test("chat reserves the selected model's minute cost and charges it only after a complete answer", async () => {
+test("chat reserves a short time lease and charges the measured duration only after completion", async () => {
   const calls = [];
   let completed = false;
+  let chargedDurationMs = 0;
   const response = await invokeWithFetch(async (_url, init) => {
     assert.equal(JSON.parse(init.body).model, "openai/gpt-oss-20b");
     return new Response(
@@ -623,27 +676,33 @@ test("chat reserves the selected model's minute cost and charges it only after a
       assert.equal(payload.p_user_id, testUserId);
       assert.equal(payload.p_model_id, "openai/gpt-oss-20b");
       assert.match(payload.p_request_id, /^[a-f0-9-]{36}$/i);
-      return Response.json([{ allowed: true, ...makeQuotaRow(0, 15, 15) }]);
+      return Response.json([{ allowed: true, ...makeQuotaRow(0, INITIAL_QUOTA_RESERVATION_MS, INITIAL_QUOTA_RESERVATION_MS) }]);
     }
     if (functionName === "bloudia_complete_daily_chat_quota") {
       completed = true;
+      chargedDurationMs = payload.p_duration_ms;
       assert.equal(payload.p_user_id, testUserId);
       assert.equal(payload.p_request_id, calls[0].payload.p_request_id);
+      assert.ok(Number.isSafeInteger(chargedDurationMs) && chargedDurationMs > 0);
+      assert.ok(chargedDurationMs <= INITIAL_QUOTA_RESERVATION_MS);
       return Response.json(true);
     }
     if (functionName === "bloudia_get_daily_chat_quota_status") {
-      return Response.json([completed ? makeQuotaRow(15, 0) : makeQuotaRow(0, 15, 15)]);
+      return Response.json([completed ? makeQuotaRow(chargedDurationMs, 0) : makeQuotaRow(0, INITIAL_QUOTA_RESERVATION_MS, INITIAL_QUOTA_RESERVATION_MS)]);
     }
     return Response.json({ message: "unexpected quota RPC" }, { status: 404 });
   });
 
   assert.equal(response.status, 200);
+  assert.equal(response.headers.get("x-chat-quota-limit-milliseconds"), "18000000");
+  assert.equal(response.headers.get("x-chat-quota-used-milliseconds"), "0");
+  assert.equal(response.headers.get("x-chat-quota-reserved-milliseconds"), "60000");
+  assert.equal(response.headers.get("x-chat-quota-remaining-milliseconds"), "17940000");
+  assert.equal(response.headers.get("x-chat-quota-request-reservation-milliseconds"), "60000");
   assert.equal(response.headers.get("x-chat-quota-limit-minutes"), "300");
-  assert.equal(response.headers.get("x-chat-quota-used-minutes"), "0");
-  assert.equal(response.headers.get("x-chat-quota-reserved-minutes"), "15");
-  assert.equal(response.headers.get("x-chat-quota-remaining-minutes"), "285");
-  assert.equal(response.headers.get("x-chat-quota-request-cost-minutes"), "15");
-  assert.match(response.headers.get("access-control-expose-headers"), /x-chat-quota-remaining-minutes/i);
+  assert.equal(response.headers.get("x-chat-quota-reserved-minutes"), "1");
+  assert.equal(response.headers.get("x-chat-quota-remaining-minutes"), "299");
+  assert.match(response.headers.get("access-control-expose-headers"), /x-chat-quota-remaining-milliseconds/i);
   const stream = await response.text();
   assert.match(stream, /Chargado após resposta/);
   assert.match(stream, /event: quota/);
@@ -654,7 +713,7 @@ test("chat reserves the selected model's minute cost and charges it only after a
   ]);
 });
 
-test("an empty provider stream is reported as a failure and releases the reserved minutes", async () => {
+test("an empty provider stream is reported as a failure and releases its time lease", async () => {
   const calls = [];
   const response = await invokeWithFetch(async () => new Response("data: [DONE]\n\n", {
     status: 200,
@@ -662,10 +721,10 @@ test("an empty provider stream is reported as a failure and releases the reserve
   }), makeRequest({ modelId: "openai/gpt-oss-20b" }), async (functionName, payload) => {
     calls.push(functionName);
     if (functionName === "bloudia_reserve_daily_chat_quota") {
-      return Response.json([{ allowed: true, ...makeQuotaRow(0, 15, 15) }]);
+      return Response.json([{ allowed: true, ...makeQuotaRow(0, INITIAL_QUOTA_RESERVATION_MS, INITIAL_QUOTA_RESERVATION_MS) }]);
     }
     if (functionName === "bloudia_release_daily_chat_quota") {
-      return Response.json([makeQuotaRow(0, 0, 15)]);
+      return Response.json([makeQuotaRow()]);
     }
     assert.fail(`An empty response must not be charged by ${functionName}`);
   });
@@ -678,7 +737,52 @@ test("an empty provider stream is reported as a failure and releases the reserve
   assert.deepEqual(calls, ["bloudia_reserve_daily_chat_quota", "bloudia_release_daily_chat_quota"]);
 });
 
-test("shared daily budget rejects a model when its fixed cost exceeds the remaining balance", async () => {
+test("a truncated Groq stream releases its lease instead of charging partial output", async () => {
+  const calls = [];
+  const response = await invokeWithFetch(async () => new Response(
+    'data: {"choices":[{"delta":{"content":"partial Groq answer"}}]}\n\n',
+    { status: 200, headers: { "content-type": "text/event-stream" } },
+  ), makeRequest(), async (functionName, payload, init) => {
+    calls.push({ functionName, payload });
+    if (functionName === "bloudia_reserve_daily_chat_quota") {
+      return Response.json([{ allowed: true, ...makeQuotaRow(0, INITIAL_QUOTA_RESERVATION_MS, INITIAL_QUOTA_RESERVATION_MS) }]);
+    }
+    if (functionName === "bloudia_release_daily_chat_quota") return Response.json([makeQuotaRow()]);
+    assert.fail(`A truncated Groq stream must not be charged by ${functionName}`);
+  });
+
+  const stream = await response.text();
+  assert.equal(response.status, 200);
+  assert.match(stream, /partial Groq answer/);
+  assert.match(stream, /event: quota/);
+  assert.match(stream, /event: error/);
+  assert.doesNotMatch(stream, /data: \[DONE\]/);
+  assert.deepEqual(calls.map(({ functionName }) => functionName), [
+    "bloudia_reserve_daily_chat_quota",
+    "bloudia_release_daily_chat_quota",
+  ]);
+});
+
+test("client interruption releases its time lease without charging a response", async () => {
+  const calls = [];
+  const response = await invokeWithFetch(async () => new Response(new ReadableStream({
+    start() {},
+  }), { status: 200, headers: { "content-type": "text/event-stream" } }), makeRequest(), async (functionName, payload, init) => {
+    calls.push({ functionName, payload });
+    return defaultQuotaRpc(functionName, payload, init);
+  });
+
+  assert.equal(response.status, 200);
+  await response.body.cancel("user stopped generation");
+
+  assert.deepEqual(calls.map(({ functionName }) => functionName), [
+    "bloudia_reserve_daily_chat_quota",
+    "bloudia_release_daily_chat_quota",
+  ]);
+  assert.equal(calls.some(({ functionName }) => functionName === "bloudia_complete_daily_chat_quota"), false);
+});
+
+test("the shared daily quota rejects new generations when all five hours are consumed", async () => {
   let upstreamCalls = 0;
   const response = await invokeWithFetch(async () => {
     upstreamCalls += 1;
@@ -687,15 +791,17 @@ test("shared daily budget rejects a model when its fixed cost exceeds the remain
     assert.equal(functionName, "bloudia_reserve_daily_chat_quota");
     assert.equal(payload.p_user_id, testUserId);
     assert.equal(payload.p_model_id, "openai/gpt-oss-20b");
-    return Response.json([{ allowed: false, ...makeQuotaRow(295, 0, 15) }]);
+    return Response.json([{ allowed: false, ...makeQuotaRow(DAILY_QUOTA_LIMIT_MS, 0, 0) }]);
   });
   const payload = await response.json();
   assert.equal(response.status, 429);
   assert.equal(payload.error.code, "DAILY_QUOTA_EXCEEDED");
   assert.equal(payload.error.dailyQuota.dailyLimitMinutes, 300);
-  assert.equal(payload.error.dailyQuota.usedMinutes, 295);
-  assert.equal(payload.error.dailyQuota.remainingMinutes, 5);
-  assert.equal(payload.error.dailyQuota.requestCostMinutes, 15);
+  assert.equal(payload.error.dailyQuota.usedMs, DAILY_QUOTA_LIMIT_MS);
+  assert.equal(payload.error.dailyQuota.remainingMs, 0);
+  assert.equal(payload.error.dailyQuota.usedMinutes, 300);
+  assert.equal(payload.error.dailyQuota.remainingMinutes, 0);
+  assert.equal(payload.error.dailyQuota.requestReservationMs, 0);
   assert.equal(upstreamCalls, 0);
 });
 
@@ -727,7 +833,7 @@ test("an ambiguous reservation failure attempts an idempotent release by request
     if (functionName === "bloudia_release_daily_chat_quota") {
       assert.equal(payload.p_user_id, testUserId);
       assert.equal(payload.p_request_id, calls[0].payload.p_request_id);
-      return Response.json([makeQuotaRow(0, 0, quotaCosts[payload.p_model_id])]);
+      return Response.json([makeQuotaRow()]);
     }
     return Response.json({ message: "unexpected quota RPC" }, { status: 404 });
   });
@@ -753,7 +859,7 @@ test("requests without a model default to Gemini 3.5 Flash-Lite using the server
       assert.equal(endpointSeen, "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:streamGenerateContent?alt=sse");
       assert.equal(new Headers(init.headers).get("x-goog-api-key"), geminiServerKey);
       assert.equal(getAuthorization(init), null);
-      const frame = { candidates: [{ content: { parts: [{ text: "Default Gemini response" }] } }] };
+      const frame = { candidates: [{ content: { parts: [{ text: "Default Gemini response" }] }, finishReason: "STOP" }] };
       return new Response(`data: ${JSON.stringify(frame)}\n\n`, { status: 200, headers: { "content-type": "text/event-stream" } });
     }, makeAuthorizedRequest({ action: "chat", messages: [{ role: "user", content: "hello" }] }), async (functionName, payload, init) => {
       quotaCalls.push({ functionName, payload });
@@ -809,13 +915,12 @@ test("provider failures release the reservation so unsuccessful sends do not con
   const response = await invokeWithFetch(async () => Response.json({ error: { message: "private provider detail" } }, { status: 500 }), makeRequest(), async (functionName, payload) => {
     calls.push({ functionName, payload });
     if (functionName === "bloudia_reserve_daily_chat_quota") {
-      const cost = quotaCosts[payload.p_model_id];
-      return Response.json([{ allowed: true, ...makeQuotaRow(0, cost, cost) }]);
+      return Response.json([{ allowed: true, ...makeQuotaRow(0, INITIAL_QUOTA_RESERVATION_MS, INITIAL_QUOTA_RESERVATION_MS) }]);
     }
     if (functionName === "bloudia_release_daily_chat_quota") {
       assert.equal(payload.p_user_id, testUserId);
       assert.equal(payload.p_request_id, calls[0].payload.p_request_id);
-      return Response.json([makeQuotaRow(0, 0, quotaCosts[payload.p_model_id])]);
+      return Response.json([makeQuotaRow()]);
     }
     return Response.json({ message: "unexpected quota RPC" }, { status: 404 });
   });

@@ -4,35 +4,35 @@ import { renderDailyQuotaMarkup } from "../components/DailyQuota.js";
 import { Sidebar } from "../components/Sidebar.js";
 
 const quota = {
-  dailyLimitMinutes: 300,
-  usedMinutes: 45,
-  reservedMinutes: 15,
-  remainingMinutes: 240,
-  requestCostMinutes: 15,
+  dailyLimitMs: 18_000_000,
+  usedMs: 2_700_000,
+  reservedMs: 900_000,
+  remainingMs: 14_400_000,
+  requestReservationMs: 900_000,
   resetAt: "2026-12-07T00:00:00.000Z",
   usageDay: "2026-12-06",
 };
 
-test("daily quota shows the remaining balance as a clear, accessible meter", () => {
+test("daily quota shows the remaining balance in hours with an accessible meter", () => {
   const markup = renderDailyQuotaMarkup(quota);
 
   assert.match(markup, /Uso restante hoje/);
-  assert.match(markup, /<strong class="daily-quota-value">240 min<\/strong>/);
-  assert.match(markup, /<span class="daily-quota-total">de 300 min<\/span>/);
-  assert.match(markup, /role="meter" aria-label="Saldo diário restante" aria-valuemin="0" aria-valuemax="300" aria-valuenow="240" aria-valuetext="240 min disponíveis de 300 min"/);
+  assert.match(markup, /<strong class="daily-quota-value">4,00 h<\/strong>/);
+  assert.match(markup, /<span class="daily-quota-total">de 5,00 h<\/span>/);
+  assert.match(markup, /role="meter" aria-label="Saldo diário restante" aria-valuemin="0" aria-valuemax="5" aria-valuenow="4\.0000" aria-valuetext="4,00 h disponíveis de 5,00 h"/);
   assert.match(markup, /class="daily-quota-meter" role="meter"[^>]*>[\s\S]*?class="daily-quota-meter-fill" style="--quota-level: 80\.0%"/);
-  assert.match(markup, /45 min usados/);
-  assert.match(markup, /15 min reservados/);
+  assert.match(markup, /0,75 h usados/);
+  assert.match(markup, /0,25 h reservados/);
   assert.match(markup, /Renova às /);
   assert.match(markup, /Saldo compartilhado/);
   assert.match(markup, /Latência por modelo/);
   assert.match(markup, /role="status" hidden/);
-  assert.doesNotMatch(markup, /daily-quota-pots|daily-quota-pot|15 min por resposta/);
+  assert.doesNotMatch(markup, /\d+ min|15 min por resposta/);
 });
 
 test("daily quota is omitted when the snapshot is missing or invalid", () => {
   assert.equal(renderDailyQuotaMarkup(null), "");
-  assert.equal(renderDailyQuotaMarkup({ ...quota, remainingMinutes: 241 }), "");
+  assert.equal(renderDailyQuotaMarkup({ ...quota, remainingMs: 14_400_001 }), "");
 });
 
 test("the remaining balance is shown in the hamburger drawer and cleared without a valid snapshot", () => {
@@ -42,7 +42,7 @@ test("the remaining balance is shown in the hamburger drawer and cleared without
 
   sidebar.setDailyQuota(quota);
   assert.equal(sidebar.quotaRoot.hidden, false);
-  assert.match(sidebar.quotaContentRoot.innerHTML, /240 min/);
+  assert.match(sidebar.quotaContentRoot.innerHTML, /4,00 h/);
   assert.match(sidebar.quotaContentRoot.innerHTML, /role="meter"/);
 
   sidebar.setDailyQuota(null);
@@ -68,7 +68,7 @@ test("an authenticated account sees a retryable usage state when the quota canno
   const retryButton = { dataset: { action: "refresh-quota" } };
   sidebar.handleClick({ target: { closest: () => retryButton } });
   await new Promise((resolve) => setImmediate(resolve));
-  assert.match(sidebar.quotaContentRoot.innerHTML, /240 min/);
+  assert.match(sidebar.quotaContentRoot.innerHTML, /4,00 h/);
   assert.match(sidebar.quotaContentRoot.innerHTML, /role="meter"/);
 });
 
@@ -135,24 +135,24 @@ test("the quota detail loads today's user-specific response timing by model", as
 test("an exhausted quota renders an empty meter without a misleading fill", () => {
   const markup = renderDailyQuotaMarkup({
     ...quota,
-    usedMinutes: 300,
-    reservedMinutes: 0,
-    remainingMinutes: 0,
+    usedMs: 18_000_000,
+    reservedMs: 0,
+    remainingMs: 0,
   });
 
   assert.match(markup, /class="daily-quota-meter is-empty"/);
-  assert.match(markup, /aria-valuenow="0" aria-valuetext="0 min disponíveis de 300 min"/);
+  assert.match(markup, /aria-valuenow="0\.0000" aria-valuetext="0,00 h disponíveis de 5,00 h"/);
   assert.match(markup, /style="--quota-level: 0\.0%"/);
 });
 
 test("the remaining meter is full when the full daily balance is available", () => {
   const markup = renderDailyQuotaMarkup({
     ...quota,
-    usedMinutes: 0,
-    reservedMinutes: 0,
-    remainingMinutes: 300,
+    usedMs: 0,
+    reservedMs: 0,
+    remainingMs: 18_000_000,
   });
 
-  assert.match(markup, /aria-valuenow="300" aria-valuetext="300 min disponíveis de 300 min"/);
+  assert.match(markup, /aria-valuenow="5\.0000" aria-valuetext="5,00 h disponíveis de 5,00 h"/);
   assert.match(markup, /style="--quota-level: 100\.0%"/);
 });

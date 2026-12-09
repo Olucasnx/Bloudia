@@ -1,5 +1,5 @@
 import { DEFAULT_MODEL_ID, MODEL_CATALOG, getModel, getProvider, getSelectableModels, groupModelsByProvider, normalizeModelId } from "../services/groqModels.js";
-import { normalizeDailyQuota, shouldDisableModelPicker } from "../services/assistantStatus.js";
+import { formatQuotaHours, normalizeDailyQuota, shouldDisableModelPicker } from "../services/assistantStatus.js";
 import { escapeHtml, icon, makeId } from "../utils/dom.js";
 
 const MAX_FILE_BYTES = 80 * 1024;
@@ -178,7 +178,7 @@ export class Composer {
     if (!canShow) return;
 
     if (this.dailyQuota) {
-      this.quotaStatusMessage.textContent = `Uso hoje: ${this.dailyQuota.usedMinutes} min usados · ${this.dailyQuota.reservedMinutes} min reservados · ${this.dailyQuota.remainingMinutes} min restantes de ${this.dailyQuota.dailyLimitMinutes} min.`;
+      this.quotaStatusMessage.textContent = `Uso hoje: ${formatQuotaHours(this.dailyQuota.usedMs)} usados · ${formatQuotaHours(this.dailyQuota.reservedMs)} reservados · ${formatQuotaHours(this.dailyQuota.remainingMs)} restantes de ${formatQuotaHours(this.dailyQuota.dailyLimitMs)}.`;
       this.quotaStatusRoot.classList?.remove?.("is-unavailable");
       if (this.quotaRetryButton) {
         this.quotaRetryButton.hidden = true;
@@ -364,13 +364,11 @@ export class Composer {
       return;
     }
     const hasContent = Boolean(this.textarea?.value.trim() || this.attachments.length);
-    const selectedModel = getModel(this.selectedModelId);
-    const quotaInsufficient = this.dailyQuota
-      && this.dailyQuota.remainingMinutes < (Number(selectedModel.quotaCostMinutes) || 0);
+    const quotaInsufficient = this.dailyQuota?.remainingMs === 0;
     this.submitButton.disabled = !hasContent || !this.canChat || Boolean(quotaInsufficient);
     this.submitButton.classList.remove("is-stop");
-    this.submitButton.setAttribute("aria-label", quotaInsufficient ? "Saldo diário insuficiente para este modelo" : "Enviar mensagem");
-    this.submitButton.setAttribute("title", quotaInsufficient ? "Saldo diário insuficiente para este modelo" : "Enviar mensagem");
+    this.submitButton.setAttribute("aria-label", quotaInsufficient ? "Saldo diário esgotado" : "Enviar mensagem");
+    this.submitButton.setAttribute("title", quotaInsufficient ? "Saldo diário esgotado" : "Enviar mensagem");
     this.submitButton.innerHTML = icon("arrowUp", 20);
   }
 

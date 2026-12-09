@@ -27,7 +27,7 @@ O Client Secret deve ser cadastrado somente no painel do Supabase; não o coloqu
 
 O app oferece **Gemini 3.5 Flash-Lite pela API Gemini** como modelo padrão e **GPT-OSS 20B pela Groq** como alternativa. Muse/OpenRouter continua oculto enquanto a falha nas respostas é investigada. Falhas liberam a reserva e não consomem a cota.
 
-A cota interna compartilhada é de **300 minutos por usuário/dia**, renovada à meia-noite UTC. Cada resposta bem-sucedida desses modelos consome 15 minutos de cota — até 20 respostas por dia sob o limite interno. “Minutos” são unidades internas do app, não minutos de duração nem tokens do provedor. O Google e a Groq aplicam limites próprios; a disponibilidade da faixa gratuita do Gemini depende das cotas e regras atuais da conta e não representa uso ilimitado.
+A cota interna compartilhada é de **5 horas por usuário/dia**, renovada à meia-noite UTC. O saldo é descontado pelo tempo real de geração de cada resposta concluída; respostas interrompidas ou com falha liberam a reserva e não consomem cota. Durante a geração, o app mostra um cronômetro ao vivo; o saldo é exibido em horas. O Google e a Groq aplicam limites próprios; a disponibilidade da faixa gratuita do Gemini depende das cotas e regras atuais da conta e não representa uso ilimitado.
 
 Para habilitar a Gemini, configure `GEMINI_API_KEY` nas secrets da Edge Function do projeto Supabase (Dashboard → Edge Functions → Secrets). Para a Groq, configure `GROQ_API_KEY`; secrets antigas `GROQ_API_KEY_1` a `GROQ_API_KEY_10` também são aceitas, usando apenas a primeira chave disponível. A chave Gemini para a API é separada do OAuth Google usado no login. As credenciais ficam no servidor; nunca as inclua no navegador, no `.env` versionado, no `localStorage` ou no Git.
 

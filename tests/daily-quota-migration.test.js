@@ -27,6 +27,10 @@ const gemmaCloudMigration = await readFile(
   new URL("../supabase/migrations/20261209153440_add_gemma_4_31b_it.sql", import.meta.url),
   "utf8",
 );
+const elapsedQuotaMigration = await readFile(
+  new URL("../supabase/migrations/20261210120000_charge_daily_quota_by_elapsed_time.sql", import.meta.url),
+  "utf8",
+);
 
 test("shared quota migrations disambiguate the usage-day conflict target", () => {
   for (const sql of quotaMigrations) {
@@ -121,4 +125,36 @@ test("daily model response durations are aggregated privately and recorded atomi
   assert.match(usageSql, /GRANT EXECUTE ON FUNCTION public\.bloudia_get_daily_model_response_usage\(uuid\) TO service_role/);
   const usageTable = usageSql.match(/CREATE TABLE public\.bloudia_daily_model_response_usage \([\s\S]*?\n\);/)?.[0] ?? "";
   assert.doesNotMatch(usageTable, /prompt|messages/i);
+});
+
+test("the forward quota migration converts balances to milliseconds and charges only actual completed duration", () => {
+  assert.match(elapsedQuotaMigration, /ADD COLUMN used_milliseconds bigint NOT NULL DEFAULT 0/);
+  assert.match(elapsedQuotaMigration, /used_milliseconds = used_minutes::bigint \* 60000/);
+  assert.match(elapsedQuotaMigration, /ADD COLUMN reserved_milliseconds bigint NOT NULL DEFAULT 0/);
+  assert.match(elapsedQuotaMigration, /WHEN state = 'reserved' THEN cost_minutes::bigint \* 60000/);
+  assert.match(elapsedQuotaMigration, /v_initial_lease_ms := LEAST\(v_available_ms, 60000\)/);
+  const extension = elapsedQuotaMigration.match(/CREATE FUNCTION public\.bloudia_extend_daily_chat_quota_reservation\([\s\S]*?\n\$\$;/)?.[0] ?? "";
+  assert.notEqual(extension, "");
+  assert.match(extension, /v_target_ms := GREATEST\(v_current_reserved_ms, p_target_reserved_milliseconds\)/);
+  assert.match(extension, /CASE WHEN v_allowed THEN v_target_ms ELSE v_current_reserved_ms END/);
+  assert.match(extension, /request_reservation_milliseconds bigint/);
+  assert.match(elapsedQuotaMigration, /FOR UPDATE/);
+
+  const completion = elapsedQuotaMigration.match(/CREATE FUNCTION public\.bloudia_complete_daily_chat_quota\([\s\S]*?\n\$\$;/)?.[0] ?? "";
+  assert.notEqual(completion, "");
+  assert.match(completion, /p_duration_ms > v_reserved_ms/);
+  assert.match(completion, /used_milliseconds = usage\.used_milliseconds \+ p_duration_ms/);
+  assert.doesNotMatch(completion, /used_milliseconds\s*=\s*usage\.used_milliseconds\s*\+\s*.*cost_minutes/);
+
+  const reserve = elapsedQuotaMigration.match(/CREATE FUNCTION public\.bloudia_reserve_daily_chat_quota\([\s\S]*?\n\$\$;/)?.[0] ?? "";
+  const release = elapsedQuotaMigration.match(/CREATE FUNCTION public\.bloudia_release_daily_chat_quota\([\s\S]*?\n\$\$;/)?.[0] ?? "";
+  assert.notEqual(reserve, "");
+  assert.notEqual(release, "");
+  assert.doesNotMatch(reserve, /WHEN 'openai\/gpt-oss-20b' THEN 15/);
+  assert.match(release, /request_cost_minutes integer/);
+  assert.match(release, /status\.remaining_milliseconds/);
+  assert.match(release, /SET state = 'released', reserved_milliseconds = 0/);
+  assert.doesNotMatch(release, /SET[^;]*cost_minutes\s*=/);
+  assert.match(elapsedQuotaMigration, /daily_limit_milliseconds bigint,\s+used_milliseconds bigint,\s+reserved_milliseconds bigint,\s+remaining_milliseconds bigint/);
+  assert.match(elapsedQuotaMigration, /GRANT EXECUTE ON FUNCTION public\.bloudia_extend_daily_chat_quota_reservation\(uuid, text, bigint\) TO service_role/);
 });

@@ -134,18 +134,24 @@ test("chat streaming also accepts plain text deltas from compatible OpenAI-style
   assert.equal(response, "Compatível");
 });
 
-test("successful chat responses expose the shared daily-minute quota and update it after completion", async () => {
+test("successful chat responses expose the shared five-hour quota and update it after completion", async () => {
   let quotaSnapshot;
   const initialQuota = {
-    dailyLimitMinutes: 300,
-    usedMinutes: 0,
-    reservedMinutes: 15,
-    remainingMinutes: 285,
-    requestCostMinutes: 15,
+    dailyLimitMs: 18_000_000,
+    usedMs: 0,
+    reservedMs: 900_000,
+    remainingMs: 17_100_000,
+    requestReservationMs: 900_000,
     resetAt: "2026-12-07T00:00:00.000Z",
     usageDay: "2026-12-06",
   };
-  const finalQuota = { ...initialQuota, usedMinutes: 15, reservedMinutes: 0 };
+  const finalQuota = {
+    ...initialQuota,
+    usedMs: 2_500,
+    reservedMs: 0,
+    remainingMs: 17_997_500,
+    requestReservationMs: 0,
+  };
   const response = await streamChat({
     supabaseClient: {
       async invokeFunction() {
@@ -157,11 +163,11 @@ test("successful chat responses expose the shared daily-minute quota and update 
             status: 200,
             headers: {
               "content-type": "text/event-stream",
-              "x-chat-quota-limit-minutes": "300",
-              "x-chat-quota-used-minutes": "0",
-              "x-chat-quota-reserved-minutes": "15",
-              "x-chat-quota-remaining-minutes": "285",
-              "x-chat-quota-request-cost-minutes": "15",
+              "x-chat-quota-limit-milliseconds": "18000000",
+              "x-chat-quota-used-milliseconds": "0",
+              "x-chat-quota-reserved-milliseconds": "900000",
+              "x-chat-quota-remaining-milliseconds": "17100000",
+              "x-chat-quota-request-reservation-milliseconds": "900000",
               "x-chat-quota-reset": "2026-12-07T00:00:00.000Z",
               "x-chat-quota-day": "2026-12-06",
             },
@@ -180,11 +186,11 @@ test("successful chat responses expose the shared daily-minute quota and update 
 test("shared quota exhaustion is distinct from provider rate limiting and updates the balance", async () => {
   let quotaSnapshot;
   const rejectedQuota = {
-    dailyLimitMinutes: 300,
-    usedMinutes: 300,
-    reservedMinutes: 0,
-    remainingMinutes: 0,
-    requestCostMinutes: 15,
+    dailyLimitMs: 18_000_000,
+    usedMs: 18_000_000,
+    reservedMs: 0,
+    remainingMs: 0,
+    requestReservationMs: 0,
     resetAt: "2026-12-07T00:00:00.000Z",
     usageDay: "2026-12-06",
   };
@@ -206,8 +212,8 @@ test("shared quota exhaustion is distinct from provider rate limiting and update
       onQuota: (quota) => { quotaSnapshot = quota; },
     }),
     (error) => {
-      assert.match(error.message, /cota diária de uso está insuficiente/i);
-      assert.match(error.message, /saldo atual é de 0 minutos/i);
+      assert.match(error.message, /cota diária de 5 horas está insuficiente/i);
+      assert.match(error.message, /saldo atual é de 0,00 h/i);
       assert.match(error.message, /tente novamente após a renovação/i);
       assert.doesNotMatch(error.message, /\d+ minutos por resposta/i);
       assert.equal(error.message.includes("private quota detail"), false);
@@ -224,7 +230,7 @@ test("stream failure accepts a server refund update and exposes a safe request r
       supabaseClient: {
         async invokeFunction() {
           return new Response(
-            'event: quota\ndata: {"dailyQuota":{"dailyLimitMinutes":300,"usedMinutes":30,"reservedMinutes":0,"remainingMinutes":270,"requestCostMinutes":30,"resetAt":"2026-12-07T00:00:00.000Z","usageDay":"2026-12-06"}}\n\n' +
+            'event: quota\ndata: {"dailyQuota":{"dailyLimitMs":18000000,"usedMs":1800000,"reservedMs":0,"remainingMs":16200000,"requestReservationMs":0,"resetAt":"2026-12-07T00:00:00.000Z","usageDay":"2026-12-06"}}\n\n' +
               'event: error\ndata: {"error":true,"requestId":"req-safe-123"}\n\n',
             { status: 200, headers: { "content-type": "text/event-stream" } },
           );
@@ -240,11 +246,11 @@ test("stream failure accepts a server refund update and exposes a safe request r
     },
   );
   assert.deepEqual(quotaSnapshot, {
-    dailyLimitMinutes: 300,
-    usedMinutes: 30,
-    reservedMinutes: 0,
-    remainingMinutes: 270,
-    requestCostMinutes: 30,
+    dailyLimitMs: 18_000_000,
+    usedMs: 1_800_000,
+    reservedMs: 0,
+    remainingMs: 16_200_000,
+    requestReservationMs: 0,
     resetAt: "2026-12-07T00:00:00.000Z",
     usageDay: "2026-12-06",
   });
@@ -262,6 +268,20 @@ test("an empty successful HTTP stream is surfaced as an error instead of a blank
     },
     messages: [{ role: "user", content: "teste" }],
   }), /sem enviar texto/i);
+});
+
+test("an interrupted stream without a completion marker is never treated as a completed answer", async () => {
+  await assert.rejects(streamChat({
+    supabaseClient: {
+      async invokeFunction() {
+        return new Response('data: {"choices":[{"delta":{"content":"resposta parcial"}}]}\n\n', {
+          status: 200,
+          headers: { "content-type": "text/event-stream" },
+        });
+      },
+    },
+    messages: [{ role: "user", content: "teste" }],
+  }), /encerrada antes da conclusão/i);
 });
 
 test("local demo never calls Supabase and remains cancellable", async () => {

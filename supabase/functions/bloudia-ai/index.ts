@@ -5,7 +5,7 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Max-Age": "86400",
-  "Access-Control-Expose-Headers": "X-Chat-Quota-Limit-Minutes, X-Chat-Quota-Used-Minutes, X-Chat-Quota-Reserved-Minutes, X-Chat-Quota-Remaining-Minutes, X-Chat-Quota-Request-Cost-Minutes, X-Chat-Quota-Reset, X-Chat-Quota-Day",
+  "Access-Control-Expose-Headers": "X-Chat-Quota-Limit-Milliseconds, X-Chat-Quota-Used-Milliseconds, X-Chat-Quota-Reserved-Milliseconds, X-Chat-Quota-Remaining-Milliseconds, X-Chat-Quota-Request-Reservation-Milliseconds, X-Chat-Quota-Limit-Minutes, X-Chat-Quota-Used-Minutes, X-Chat-Quota-Reserved-Minutes, X-Chat-Quota-Remaining-Minutes, X-Chat-Quota-Request-Cost-Minutes, X-Chat-Quota-Reset, X-Chat-Quota-Day",
 };
 
 const GROQ_CHAT_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
@@ -35,23 +35,27 @@ type NetworkFailureCode =
   | "request_configuration"
   | "network_error";
 type DailyQuota = {
-  dailyLimitMinutes: number;
-  usedMinutes: number;
-  reservedMinutes: number;
-  remainingMinutes: number;
-  requestCostMinutes: number;
+  dailyLimitMs: number;
+  usedMs: number;
+  reservedMs: number;
+  remainingMs: number;
+  requestReservationMs: number;
   resetAt: string;
   usageDay: string;
 };
 type DailyModelUsage = { modelId: string; responseCount: number; totalDurationMs: number };
 type QuotaReservation = { allowed: boolean; dailyQuota: DailyQuota };
+type QuotaExtension = { allowed: boolean; dailyQuota: DailyQuota };
 
+const DAILY_QUOTA_LIMIT_MS = 18_000_000;
 const DAILY_QUOTA_LIMIT_MINUTES = 300;
-const CHAT_MODEL_QUOTA_COSTS: Record<string, number> = Object.freeze({
-  "openai/gpt-oss-20b": 15,
-  "gemini-3.5-flash-lite": 15,
-  "gemma-4-31b-it": 15,
-});
+const QUOTA_RESERVATION_LEASE_MS = 60_000;
+const QUOTA_RENEWAL_MAX_DELAY_MS = 15_000;
+const SUPPORTED_QUOTA_MODELS = new Set([
+  "openai/gpt-oss-20b",
+  "gemini-3.5-flash-lite",
+  "gemma-4-31b-it",
+]);
 
 const GEMINI_MODELS: Record<string, GeminiModelConfig> = Object.freeze({
   "gemini-3.5-flash-lite": {
@@ -233,22 +237,22 @@ function quotaRows(value: unknown): unknown[] {
 function parseDailyQuota(value: unknown): DailyQuota | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const row = value as Record<string, unknown>;
-  const dailyLimitMinutes = Number(row.daily_limit_minutes ?? row.dailyLimitMinutes);
-  const usedMinutes = Number(row.used_minutes ?? row.usedMinutes);
-  const reservedMinutes = Number(row.reserved_minutes ?? row.reservedMinutes);
-  const remainingMinutes = Number(row.remaining_minutes ?? row.remainingMinutes);
-  const requestCostMinutes = Number(row.request_cost_minutes ?? row.requestCostMinutes ?? 0);
+  const dailyLimitMs = Number(row.daily_limit_milliseconds ?? row.dailyLimitMs);
+  const usedMs = Number(row.used_milliseconds ?? row.usedMs);
+  const reservedMs = Number(row.reserved_milliseconds ?? row.reservedMs);
+  const remainingMs = Number(row.remaining_milliseconds ?? row.remainingMs);
+  const requestReservationMs = Number(row.request_reservation_milliseconds ?? row.requestReservationMs ?? 0);
   const resetAt = typeof row.reset_at === "string" ? row.reset_at : typeof row.resetAt === "string" ? row.resetAt : "";
   const usageDay = typeof row.usage_day === "string" ? row.usage_day : typeof row.usageDay === "string" ? row.usageDay : "";
-  if (dailyLimitMinutes !== DAILY_QUOTA_LIMIT_MINUTES
-    || !Number.isInteger(usedMinutes) || usedMinutes < 0
-    || !Number.isInteger(reservedMinutes) || reservedMinutes < 0
-    || !Number.isInteger(remainingMinutes) || remainingMinutes < 0
-    || usedMinutes + reservedMinutes + remainingMinutes !== dailyLimitMinutes
-    || !Number.isInteger(requestCostMinutes) || requestCostMinutes < 0 || requestCostMinutes > dailyLimitMinutes
+  if (dailyLimitMs !== DAILY_QUOTA_LIMIT_MS
+    || !Number.isSafeInteger(usedMs) || usedMs < 0
+    || !Number.isSafeInteger(reservedMs) || reservedMs < 0
+    || !Number.isSafeInteger(remainingMs) || remainingMs < 0
+    || usedMs + reservedMs + remainingMs !== dailyLimitMs
+    || !Number.isSafeInteger(requestReservationMs) || requestReservationMs < 0 || requestReservationMs > dailyLimitMs
     || !Number.isFinite(Date.parse(resetAt))
     || !/^\d{4}-\d{2}-\d{2}$/.test(usageDay)) return null;
-  return { dailyLimitMinutes, usedMinutes, reservedMinutes, remainingMinutes, requestCostMinutes, resetAt, usageDay };
+  return { dailyLimitMs, usedMs, reservedMs, remainingMs, requestReservationMs, resetAt, usageDay };
 }
 
 async function getDailyQuotaStatus(request: Request, userId: string, signal: AbortSignal | null = request.signal): Promise<DailyQuota> {
@@ -269,7 +273,7 @@ function parseDailyModelUsageRows(value: unknown): DailyModelUsage[] | null {
     if (modelId === "deepseek-flash") continue;
     const responseCount = Number(row.response_count);
     const totalDurationMs = Number(row.total_duration_ms);
-    if (!Object.hasOwn(CHAT_MODEL_QUOTA_COSTS, modelId)
+    if (!SUPPORTED_QUOTA_MODELS.has(modelId)
       || seenModelIds.has(modelId)
       || !Number.isSafeInteger(responseCount) || responseCount < 1
       || !Number.isSafeInteger(totalDurationMs) || totalDurationMs < 0) return null;
@@ -295,6 +299,23 @@ async function reserveDailyQuota(request: Request, userId: string, modelId: stri
   const row = quotaRows(result)[0] as Record<string, unknown> | undefined;
   const dailyQuota = parseDailyQuota(row);
   if (!dailyQuota || typeof row?.allowed !== "boolean") throw new Error("quota_service_invalid_reservation");
+  return { allowed: row.allowed, dailyQuota };
+}
+
+async function extendDailyQuotaReservation(
+  request: Request,
+  userId: string,
+  requestId: string,
+  targetReservationMs: number,
+): Promise<QuotaExtension> {
+  const result = await callQuotaRpc(request, "bloudia_extend_daily_chat_quota_reservation", {
+    p_user_id: userId,
+    p_request_id: requestId,
+    p_target_reserved_milliseconds: targetReservationMs,
+  }, request.signal);
+  const row = quotaRows(result)[0] as Record<string, unknown> | undefined;
+  const dailyQuota = parseDailyQuota(row);
+  if (!dailyQuota || typeof row?.allowed !== "boolean") throw new Error("quota_service_invalid_extension");
   return { allowed: row.allowed, dailyQuota };
 }
 
@@ -326,7 +347,7 @@ async function releaseDailyQuota(request: Request, userId: string, modelId: stri
 
 function logQuotaFailure(operation: string, requestId: string, error: unknown): void {
   const message = error instanceof Error ? error.message : "UnknownError";
-  const safeCause = /^quota_service_(configuration_missing|request_failed|invalid_response|invalid_status|invalid_model_usage|invalid_reservation|invalid_completion|http_\d{3})$/.test(message)
+  const safeCause = /^quota_service_(configuration_missing|request_failed|invalid_response|invalid_status|invalid_model_usage|invalid_reservation|invalid_extension|invalid_completion|http_\d{3})$/.test(message)
     ? message
     : "quota_service_error";
   console.error("[bloudia-ai] Daily chat quota service failed", { operation, requestId, cause: safeCause });
@@ -579,16 +600,36 @@ function getGeminiModelStatus(credential: GeminiCredential): { configured: boole
   return { configured: modelIds.length > 0, modelIds };
 }
 
+function quotaPayload(dailyQuota: DailyQuota): Record<string, unknown> {
+  const usedMinutes = Math.floor(dailyQuota.usedMs / 60_000);
+  const reservedMinutes = Math.ceil(dailyQuota.reservedMs / 60_000);
+  const remainingMinutes = Math.max(0, DAILY_QUOTA_LIMIT_MINUTES - usedMinutes - reservedMinutes);
+  return {
+    ...dailyQuota,
+    dailyLimitMinutes: DAILY_QUOTA_LIMIT_MINUTES,
+    usedMinutes,
+    reservedMinutes,
+    remainingMinutes,
+    requestCostMinutes: Math.ceil(dailyQuota.requestReservationMs / 60_000),
+  };
+}
+
 function quotaDiagnostics(dailyQuota: DailyQuota): Record<string, unknown> {
-  return { dailyQuota };
+  return { dailyQuota: quotaPayload(dailyQuota) };
 }
 
 function setQuotaHeaders(headers: Headers, dailyQuota: DailyQuota): void {
-  headers.set("X-Chat-Quota-Limit-Minutes", String(dailyQuota.dailyLimitMinutes));
-  headers.set("X-Chat-Quota-Used-Minutes", String(dailyQuota.usedMinutes));
-  headers.set("X-Chat-Quota-Reserved-Minutes", String(dailyQuota.reservedMinutes));
-  headers.set("X-Chat-Quota-Remaining-Minutes", String(dailyQuota.remainingMinutes));
-  headers.set("X-Chat-Quota-Request-Cost-Minutes", String(dailyQuota.requestCostMinutes));
+  const legacy = quotaPayload(dailyQuota);
+  headers.set("X-Chat-Quota-Limit-Milliseconds", String(dailyQuota.dailyLimitMs));
+  headers.set("X-Chat-Quota-Used-Milliseconds", String(dailyQuota.usedMs));
+  headers.set("X-Chat-Quota-Reserved-Milliseconds", String(dailyQuota.reservedMs));
+  headers.set("X-Chat-Quota-Remaining-Milliseconds", String(dailyQuota.remainingMs));
+  headers.set("X-Chat-Quota-Request-Reservation-Milliseconds", String(dailyQuota.requestReservationMs));
+  headers.set("X-Chat-Quota-Limit-Minutes", String(legacy.dailyLimitMinutes));
+  headers.set("X-Chat-Quota-Used-Minutes", String(legacy.usedMinutes));
+  headers.set("X-Chat-Quota-Reserved-Minutes", String(legacy.reservedMinutes));
+  headers.set("X-Chat-Quota-Remaining-Minutes", String(legacy.remainingMinutes));
+  headers.set("X-Chat-Quota-Request-Cost-Minutes", String(legacy.requestCostMinutes));
   headers.set("X-Chat-Quota-Reset", dailyQuota.resetAt);
   headers.set("X-Chat-Quota-Day", dailyQuota.usageDay);
 }
@@ -700,6 +741,7 @@ function makeGeminiEventStream(source: ReadableStream<Uint8Array>): ReadableStre
   let eventName = "";
   let dataLines: string[] = [];
   let upstreamDone = false;
+  let providerFinished = false;
   let terminal = false;
   let cancelled = false;
 
@@ -738,6 +780,7 @@ function makeGeminiEventStream(source: ReadableStream<Uint8Array>): ReadableStre
       ? candidates[0] as Record<string, unknown>
       : undefined;
     const finishReason = typeof firstCandidate?.finishReason === "string" ? firstCandidate.finishReason : "";
+    if (finishReason) providerFinished = true;
     const blocked = Boolean(
       record.error
       || record.promptFeedback && typeof record.promptFeedback === "object"
@@ -792,6 +835,10 @@ function makeGeminiEventStream(source: ReadableStream<Uint8Array>): ReadableStre
             }
             const result = dispatchFrame(controller);
             if (result) return;
+            if (!providerFinished) {
+              closeWithError(controller);
+              return;
+            }
             controller.enqueue(encoder.encode("data: [DONE]\n\n"));
             controller.close();
             terminal = true;
@@ -848,14 +895,25 @@ function makeQuotaEventStream(source: ReadableStream<Uint8Array>, {
   const reader = source.getReader();
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
-  const quotaCost = CHAT_MODEL_QUOTA_COSTS[modelId];
   let streamController: ReadableStreamDefaultController<Uint8Array> | undefined;
   let textBuffer = "";
   let eventName = "";
   let dataLines: string[] = [];
   let hasText = false;
   let settled = false;
+  let completionInProgress = false;
+  let renewalInProgress = false;
   let cancelled = false;
+  let reservationMs = quotaAtReservation.requestReservationMs;
+  let renewalTimer: ReturnType<typeof setTimeout> | undefined;
+  let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const clearTimers = () => {
+    if (renewalTimer !== undefined) clearTimeout(renewalTimer);
+    if (deadlineTimer !== undefined) clearTimeout(deadlineTimer);
+    renewalTimer = undefined;
+    deadlineTimer = undefined;
+  };
 
   const writeEvent = (name: string, payload: unknown) => {
     if (!streamController || cancelled) return;
@@ -871,43 +929,105 @@ function makeQuotaEventStream(source: ReadableStream<Uint8Array>, {
   const finishFailure = async (reason: string, emitError = true) => {
     if (settled) return;
     settled = true;
+    completionInProgress = false;
+    clearTimers();
     request.signal.removeEventListener("abort", abortStream);
     console.error(`[bloudia-ai] ${provider} stream did not complete`, {
       requestId,
       modelId,
       failureStage: reason,
     });
+    try { await reader.cancel(reason); } catch { /* fluxo já encerrado */ }
     const dailyQuota = await releaseDailyQuota(request, userId, modelId, requestId);
     if (!cancelled && emitError) {
-      if (dailyQuota) writeEvent("quota", { dailyQuota });
+      if (dailyQuota) writeEvent("quota", { dailyQuota: quotaPayload(dailyQuota) });
       writeEvent("error", { error: true, requestId });
       closeStream();
     }
   };
 
+  const updateDeadline = () => {
+    if (settled || completionInProgress || cancelled) return;
+    if (deadlineTimer !== undefined) clearTimeout(deadlineTimer);
+    const remainingMs = reservationMs - (performance.now() - responseStartedAt);
+    if (remainingMs <= 0) {
+      void finishFailure("quota_time_allowance_exhausted");
+      return;
+    }
+    deadlineTimer = setTimeout(() => {
+      if (settled || completionInProgress || cancelled) return;
+      void finishFailure("quota_time_allowance_exhausted");
+    }, Math.ceil(remainingMs));
+  };
+
+  const renewReservation = async () => {
+    if (settled || completionInProgress || cancelled || request.signal.aborted || renewalInProgress) return;
+    renewalInProgress = true;
+    renewalTimer = undefined;
+    const elapsedMs = Math.max(0, Math.ceil(performance.now() - responseStartedAt));
+    const targetReservationMs = Math.min(DAILY_QUOTA_LIMIT_MS, elapsedMs + QUOTA_RESERVATION_LEASE_MS);
+
+    try {
+      if (targetReservationMs > reservationMs) {
+        const extension = await extendDailyQuotaReservation(request, userId, requestId, targetReservationMs);
+        if (settled || cancelled) return;
+        if (extension.allowed) {
+          if (extension.dailyQuota.requestReservationMs < targetReservationMs) {
+            throw new Error("quota_service_invalid_extension");
+          }
+          reservationMs = extension.dailyQuota.requestReservationMs;
+        }
+        writeEvent("quota", { dailyQuota: quotaPayload(extension.dailyQuota) });
+      }
+    } catch (error) {
+      if (!cancelled && !request.signal.aborted) logQuotaFailure("extend", requestId, error);
+    } finally {
+      renewalInProgress = false;
+      updateDeadline();
+      scheduleRenewal();
+    }
+  };
+
+  const scheduleRenewal = () => {
+    if (settled || completionInProgress || cancelled || request.signal.aborted || renewalInProgress) return;
+    if (renewalTimer !== undefined) clearTimeout(renewalTimer);
+    const remainingMs = reservationMs - (performance.now() - responseStartedAt);
+    if (remainingMs <= 0) {
+      updateDeadline();
+      return;
+    }
+    const delay = Math.min(QUOTA_RENEWAL_MAX_DELAY_MS, Math.max(100, Math.floor(remainingMs / 2)));
+    renewalTimer = setTimeout(() => { void renewReservation(); }, delay);
+  };
+
   const finishSuccess = async () => {
-    if (settled) return;
+    if (settled || completionInProgress) return;
     if (!hasText) {
       await finishFailure("empty_response");
       return;
     }
-    settled = true;
-    request.signal.removeEventListener("abort", abortStream);
-    const responseDurationMs = Math.min(86400000, Math.max(0, Math.round(performance.now() - responseStartedAt)));
+    completionInProgress = true;
+    clearTimers();
+    const responseDurationMs = Math.min(DAILY_QUOTA_LIMIT_MS, Math.max(0, Math.ceil(performance.now() - responseStartedAt)));
     try {
       await completeDailyQuota(request, userId, requestId, responseDurationMs);
     } catch (error) {
       logQuotaFailure("complete", requestId, error);
-      // Retry once because a lost PostgREST response may follow a committed transaction.
+      // Repeating the same duration is safe if PostgREST lost an already-committed result.
       try {
         await completeDailyQuota(request, userId, requestId, responseDurationMs);
       } catch (retryError) {
         logQuotaFailure("complete_retry", requestId, retryError);
-        settled = false;
+        completionInProgress = false;
         await finishFailure("quota_completion_failed");
         return;
       }
     }
+
+    if (settled) return;
+    settled = true;
+    completionInProgress = false;
+    request.signal.removeEventListener("abort", abortStream);
 
     let dailyQuota: DailyQuota | null = null;
     try {
@@ -916,19 +1036,18 @@ function makeQuotaEventStream(source: ReadableStream<Uint8Array>, {
       logQuotaFailure("status_after_completion", requestId, error);
     }
     if (!dailyQuota) {
-      const usedMinutes = Math.min(quotaAtReservation.dailyLimitMinutes, quotaAtReservation.usedMinutes + quotaCost);
-      const reservedMinutes = Math.max(0, quotaAtReservation.reservedMinutes - quotaCost);
+      const usedMs = Math.min(quotaAtReservation.dailyLimitMs, quotaAtReservation.usedMs + responseDurationMs);
+      const reservedMs = Math.max(0, quotaAtReservation.reservedMs - quotaAtReservation.requestReservationMs);
       dailyQuota = {
         ...quotaAtReservation,
-        usedMinutes,
-        reservedMinutes,
-        remainingMinutes: Math.max(0, quotaAtReservation.dailyLimitMinutes - usedMinutes - reservedMinutes),
-        requestCostMinutes: quotaCost,
+        usedMs,
+        reservedMs,
+        remainingMs: Math.max(0, quotaAtReservation.dailyLimitMs - usedMs - reservedMs),
+        requestReservationMs: 0,
       };
     }
     if (!cancelled) {
-      const finalQuota = { ...dailyQuota, requestCostMinutes: quotaCost };
-      writeEvent("quota", { dailyQuota: finalQuota });
+      writeEvent("quota", { dailyQuota: quotaPayload(dailyQuota) });
       const controller = streamController;
       if (controller) controller.enqueue(encoder.encode("data: [DONE]\n\n"));
       closeStream();
@@ -1008,6 +1127,7 @@ function makeQuotaEventStream(source: ReadableStream<Uint8Array>, {
   const abortStream = () => {
     if (settled || cancelled) return;
     cancelled = true;
+    clearTimers();
     void reader.cancel().catch(() => {});
     void finishFailure("request_aborted", false);
     closeStream();
@@ -1018,8 +1138,12 @@ function makeQuotaEventStream(source: ReadableStream<Uint8Array>, {
       streamController = controller;
       request.signal.addEventListener("abort", abortStream, { once: true });
       if (request.signal.aborted) abortStream();
+      else {
+        updateDeadline();
+        scheduleRenewal();
+      }
     },
-    async pull(controller) {
+    async pull() {
       if (cancelled || settled) return;
       try {
         const { value, done } = await reader.read();
@@ -1045,10 +1169,12 @@ function makeQuotaEventStream(source: ReadableStream<Uint8Array>, {
       }
     },
     async cancel(reason) {
+      if (cancelled) return;
       cancelled = true;
+      clearTimers();
       request.signal.removeEventListener("abort", abortStream);
       try { await reader.cancel(reason); } catch { /* fluxo já encerrado */ }
-      await finishFailure("client_cancelled", false);
+      if (!settled) await finishFailure("client_cancelled", false);
     },
   }, { highWaterMark: 0 });
 }
@@ -1338,7 +1464,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
       }),
     ]);
     const modelIds = [...groqStatus.modelIds, ...openRouterStatus.modelIds, ...geminiStatus.modelIds];
-    return jsonResponse({ configured: modelIds.length > 0, modelIds, dailyQuota });
+    return jsonResponse({ configured: modelIds.length > 0, modelIds, dailyQuota: dailyQuota ? quotaPayload(dailyQuota) : null });
   }
   if (input.action !== "chat") {
     return errorResponse("UNKNOWN_ACTION", "A solicitação não foi reconhecida.", 400, requestId);
@@ -1421,7 +1547,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
   if (!reservation.allowed) {
     return errorResponse(
       "DAILY_QUOTA_EXCEEDED",
-      "O orçamento diário compartilhado de 300 minutos não tem saldo suficiente para este modelo.",
+      "O orçamento diário compartilhado de 5 horas está esgotado.",
       429,
       requestId,
       quotaDiagnostics(reservation.dailyQuota),

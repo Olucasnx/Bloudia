@@ -4,7 +4,6 @@ export const GROQ_MODELS = Object.freeze([
     provider: "groq",
     label: "GPT-OSS 20B",
     description: "Modelo rápido para conversas do dia a dia.",
-    quotaCostMinutes: 15,
   }),
 ]);
 
@@ -17,14 +16,12 @@ export const GEMINI_MODELS = Object.freeze([
     provider: "gemini",
     label: "Gemma 4 31B IT",
     description: "Gemma pela API do Gemini; tenta a Groq automaticamente se falhar.",
-    quotaCostMinutes: 15,
   }),
   Object.freeze({
     id: "gemini-3.5-flash-lite",
     provider: "gemini",
     label: "Gemini 3.5 Flash-Lite",
     description: "Modelo rápido e versátil do Google.",
-    quotaCostMinutes: 15,
   }),
 ]);
 

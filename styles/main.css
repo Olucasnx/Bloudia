@@ -800,6 +800,8 @@ button { background: none; border: 0; cursor: pointer; }
   color: var(--subtle);
 }
 
+.generation-timer { font-variant-numeric: tabular-nums; color: var(--muted); }
+
 .message-user { align-items: flex-end; }
 .message-user .message-head { display: none; }
 
