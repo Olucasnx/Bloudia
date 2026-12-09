@@ -1,4 +1,4 @@
-const CACHE_NAME = "bloudia-shell-v50";
+const CACHE_NAME = "bloudia-shell-v51";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -10,7 +10,9 @@ const APP_SHELL = [
   "./services/groqModels.js",
   "./services/aiProvider.js",
   "./services/supabaseClient.js",
+  "./services/deviceMode.js",
   "./components/AuthScreen.js",
+  "./components/ProfileModal.js",
   "./components/Sidebar.js",
   "./components/ChatArea.js",
   "./components/BrandMark.js",

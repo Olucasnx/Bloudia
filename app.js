@@ -3,10 +3,12 @@ import { Sidebar } from "./components/Sidebar.js";
 import { ChatArea } from "./components/ChatArea.js";
 import { Composer } from "./components/Composer.js";
 import { SettingsModal } from "./components/SettingsModal.js";
+import { ProfileModal } from "./components/ProfileModal.js";
 import { streamChat } from "./services/aiProvider.js";
 import { SupabaseClient } from "./services/supabaseClient.js";
 import { canAttemptChat, isAssistantConfigured, normalizeAssistantStatus, normalizeDailyQuota } from "./services/assistantStatus.js";
 import { DEFAULT_MODEL_ID, isSupportedModelId } from "./services/groqModels.js";
+import { normalizeDeviceMode, resolveDeviceLayout } from "./services/deviceMode.js";
 import {
   clearLegacyRegistry,
   loadChats,
@@ -33,9 +35,9 @@ class BloudiaApp {
 
     const uiState = loadUiState();
     this.activeChatId = this.chats.some((chat) => chat.id === uiState.activeChatId) ? uiState.activeChatId : null;
-    this.drawerOpen = window.matchMedia("(min-width: 761px)").matches;
 
     this.applyTheme(this.settings.theme);
+    this.applyDeviceMode(this.settings.deviceMode, { syncDrawer: false });
     this.sidebar = new Sidebar(document.getElementById("drawer-root"), {
       onNewChat: () => this.createNewChat(),
       onSelectChat: (id) => this.selectChat(id),
@@ -44,6 +46,7 @@ class BloudiaApp {
       onTogglePin: (id) => this.togglePin(id),
       onDeleteChat: (id) => this.deleteChat(id),
       onCloseDrawer: () => this.setDrawerOpen(false),
+      onEditProfile: () => this.openProfileEditor(),
       onSignOut: () => this.signOut(),
     });
 
@@ -71,8 +74,14 @@ class BloudiaApp {
 
     this.settingsModal = new SettingsModal(document.getElementById("settings-root"), {
       onSave: ({ settings }) => this.saveConfiguration(settings),
+      onClose: ({ saved } = {}) => this.onSettingsModalClose(saved),
       onPreviewTheme: (theme) => this.applyTheme(theme),
+      onPreviewDeviceMode: (mode) => this.applyDeviceMode(mode),
       onClearHistory: () => this.clearHistory(),
+    });
+
+    this.profileModal = new ProfileModal(document.getElementById("profile-root"), {
+      onSave: (profile) => this.saveProfile(profile),
     });
 
     this.authScreen = new AuthScreen(document.getElementById("auth-root"), {
@@ -115,7 +124,7 @@ class BloudiaApp {
     this.assistantStatus = { configured: false, checked: false, dailyQuota: null };
     this.composer.setDailyQuota(null);
     this.composer.setAvailableModels(null);
-    this.sidebar.setAccount(session?.demo ? "Demonstração local" : (session?.user?.email ?? "Conta autenticada"));
+    this.sidebar.setAccount(session);
     this.authScreen.hide();
     this.renderAll();
     if (!session?.demo) void this.refreshAssistantStatus();
@@ -155,7 +164,7 @@ class BloudiaApp {
     this.authSession = null;
     this.assistantStatus = null;
     this.composer.setDailyQuota(null);
-    this.sidebar.setAccount("");
+    this.sidebar.setAccount(null);
     this.renderAll();
     this.authScreen.show();
   }
@@ -166,7 +175,7 @@ class BloudiaApp {
     this.authSession = null;
     this.assistantStatus = null;
     this.composer.setDailyQuota(null);
-    this.sidebar.setAccount("");
+    this.sidebar.setAccount(null);
     this.renderAll();
     this.authScreen.show("signin");
   }
@@ -236,7 +245,7 @@ class BloudiaApp {
   }
 
   closeDrawerOnMobile() {
-    if (!window.matchMedia("(min-width: 761px)").matches) this.setDrawerOpen(false);
+    if (this.layoutMode !== "desktop") this.setDrawerOpen(false);
   }
 
   createChat() {
@@ -456,12 +465,38 @@ class BloudiaApp {
 
   openSettings() {
     this.closeDrawerOnMobile();
+    this.drawerOpenBeforeSettings = this.drawerOpen;
     this.settingsModal.open({ settings: this.settings });
+  }
+
+  onSettingsModalClose(saved) {
+    if (!saved && typeof this.drawerOpenBeforeSettings === "boolean") {
+      this.setDrawerOpen(this.drawerOpenBeforeSettings);
+    }
+    this.drawerOpenBeforeSettings = null;
+  }
+
+  openProfileEditor() {
+    if (!this.authSession || this.authSession.demo) return;
+    if (this.layoutMode === "mobile") this.setDrawerOpen(false);
+    this.profileModal.open({ session: this.authSession });
+  }
+
+  async saveProfile(profile) {
+    const result = await this.supabaseClient.updateProfile(profile);
+    this.authSession = result.session;
+    this.sidebar.setAccount(this.authSession);
+    this.renderAll();
+    this.showToast(result.emailChangePending
+      ? "Perfil atualizado. Confirme o novo e-mail pelo link enviado para concluir a troca."
+      : "Perfil atualizado.");
+    return result;
   }
 
   saveConfiguration(settings) {
     this.settings = saveSettings(settings);
     this.applyTheme(this.settings.theme);
+    this.applyDeviceMode(this.settings.deviceMode);
     this.persist();
     this.renderAll();
     this.showToast("Preferências salvas neste dispositivo.");
@@ -537,6 +572,27 @@ class BloudiaApp {
     if (themeColor) themeColor.content = selectedTheme === "light" ? "#fbfbfb" : "#1a1a1a";
   }
 
+  resolveLayoutMode(deviceMode = this.settings.deviceMode) {
+    return resolveDeviceLayout({
+      mode: deviceMode,
+      viewportWidth: window.innerWidth,
+      coarsePointer: window.matchMedia("(pointer: coarse)").matches,
+      noHover: window.matchMedia("(hover: none)").matches,
+    });
+  }
+
+  applyDeviceMode(deviceMode = this.settings.deviceMode, { syncDrawer = true } = {}) {
+    const normalizedMode = normalizeDeviceMode(deviceMode);
+    this.activeDeviceModePreference = normalizedMode;
+    this.layoutMode = this.resolveLayoutMode(normalizedMode);
+    document.documentElement.dataset.deviceMode = normalizedMode;
+    document.documentElement.dataset.layoutMode = this.layoutMode;
+    this.lastDesktopMode = this.layoutMode === "desktop";
+
+    if (syncDrawer && this.sidebar) this.setDrawerOpen(this.lastDesktopMode);
+    else this.drawerOpen = this.lastDesktopMode;
+  }
+
   bindGestures() {
     let start = null;
     const ignoredSelector = "pre, .code-block, textarea, input, select, [contenteditable='true']";
@@ -573,17 +629,15 @@ class BloudiaApp {
     }, { passive: true });
 
     window.addEventListener("resize", () => {
-      const desktop = window.matchMedia("(min-width: 761px)").matches;
-      if (desktop !== this.lastDesktopMode) {
-        this.lastDesktopMode = desktop;
-        this.setDrawerOpen(desktop);
-      }
+      const preference = this.activeDeviceModePreference ?? this.settings.deviceMode;
+      const nextLayout = this.resolveLayoutMode(preference);
+      if (nextLayout !== this.layoutMode) this.applyDeviceMode(preference);
       this.updateViewportHeight();
     }, { passive: true });
   }
 
   bindViewport() {
-    this.lastDesktopMode = window.matchMedia("(min-width: 761px)").matches;
+    this.lastDesktopMode = this.layoutMode === "desktop";
     this.updateViewportHeight();
     window.visualViewport?.addEventListener("resize", () => this.updateViewportHeight(), { passive: true });
     window.visualViewport?.addEventListener("scroll", () => this.updateViewportHeight(), { passive: true });

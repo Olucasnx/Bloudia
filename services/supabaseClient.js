@@ -4,6 +4,13 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_FLq1NnCUGebQpKCH4kylOQ_fwQGXF2v
 const EDGE_FUNCTION_NAME = "bloudia-ai";
 const SESSION_KEY = "bloudia:supabase-session:v1";
 const PKCE_VERIFIER_KEY = `${SESSION_KEY}:pkce-verifier`;
+const AVATAR_BUCKET = "avatars";
+const MAX_AVATAR_BYTES = 3 * 1024 * 1024;
+const AVATAR_TYPES = Object.freeze({
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+});
 
 function base64UrlEncode(bytes) {
   let binary = "";
@@ -27,7 +34,14 @@ function sessionExpiredError() {
   return error;
 }
 
-function authErrorMessage(_payload, status) {
+function authErrorMessage(payload, status) {
+  const details = String(payload?.msg ?? payload?.message ?? payload?.error_description ?? "").toLowerCase();
+  if (/already.*(registered|in use|exist)|email.*(already|in use|exist)/i.test(details)) {
+    return "Este e-mail já está em uso. Confira o endereço e tente outro.";
+  }
+  if (status === 422 && /email/i.test(details)) {
+    return "O Supabase não aceitou esse e-mail. Confira o endereço e tente novamente.";
+  }
   if (status === 400 || status === 401) return "E-mail ou senha inválidos. Confira os dados e tente novamente.";
   if (status === 429) return "Muitas tentativas. Aguarde um pouco e tente novamente.";
   return "Não foi possível autenticar. Tente novamente.";
@@ -39,9 +53,29 @@ export class SupabaseClient {
   }
 
   readStoredSession() {
+    let localValue = null;
     try {
-      const value = window.sessionStorage.getItem(SESSION_KEY);
-      return value ? JSON.parse(value) : null;
+      localValue = window.localStorage.getItem(SESSION_KEY);
+    } catch { /* armazenamento persistente indisponível */ }
+
+    if (localValue) {
+      try {
+        const session = JSON.parse(localValue);
+        if (session) return session;
+      } catch { /* tenta migrar uma sessão antiga */ }
+    }
+
+    let sessionValue = null;
+    try { sessionValue = window.sessionStorage.getItem(SESSION_KEY); } catch { /* armazenamento temporário indisponível */ }
+    if (!sessionValue) return null;
+
+    try {
+      const session = JSON.parse(sessionValue);
+      if (session) {
+        try { window.localStorage.setItem(SESSION_KEY, JSON.stringify(session)); } catch { /* mantém o fallback da sessão atual */ }
+      }
+      try { window.sessionStorage.removeItem(SESSION_KEY); } catch { /* migração tolerante */ }
+      return session;
     } catch {
       return null;
     }
@@ -49,12 +83,17 @@ export class SupabaseClient {
 
   storeSession(session) {
     this.session = session;
+    let persisted = false;
     try {
-      if (session) window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+      if (session) window.localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+      else window.localStorage.removeItem(SESSION_KEY);
+      persisted = Boolean(session);
+    } catch { /* tenta manter a sessão até o fim da navegação */ }
+
+    try {
+      if (session && !persisted) window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
       else window.sessionStorage.removeItem(SESSION_KEY);
-    } catch {
-      // A sessão permanece em memória durante a navegação atual.
-    }
+    } catch { /* a sessão permanece em memória se o navegador bloquear armazenamento */ }
   }
 
   async googleProviderEnabled() {
@@ -140,11 +179,11 @@ export class SupabaseClient {
     return session;
   }
 
-  async authRequest(path, body, accessToken = "") {
+  async authRequest(path, body, accessToken = "", method = "POST") {
     let response;
     try {
       response = await fetch(`${SUPABASE_URL}/auth/v1/${path}`, {
-        method: "POST",
+        method,
         headers: {
           apikey: SUPABASE_PUBLISHABLE_KEY,
           "Content-Type": "application/json",
@@ -189,6 +228,122 @@ export class SupabaseClient {
     const session = this.normalizeSession(payload);
     if (session) this.storeSession(session);
     return { session, user: payload.user ?? null };
+  }
+
+  async requestAvatarUpload(file, userId) {
+    const extension = AVATAR_TYPES[file?.type];
+    if (!extension || Number(file?.size) > MAX_AVATAR_BYTES) {
+      throw new Error("Escolha uma foto JPG, PNG ou WebP de até 3 MB.");
+    }
+
+    const token = await this.getAccessToken();
+    const randomBytes = new Uint8Array(6);
+    globalThis.crypto?.getRandomValues?.(randomBytes);
+    const suffix = Array.from(randomBytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+    const path = `${encodeURIComponent(userId)}/${Date.now()}-${suffix}.${extension}`;
+    let response;
+    try {
+      response = await fetch(`${SUPABASE_URL}/storage/v1/object/${AVATAR_BUCKET}/${path}`, {
+        method: "POST",
+        headers: {
+          apikey: SUPABASE_PUBLISHABLE_KEY,
+          Authorization: `Bearer ${token}`,
+          "Content-Type": file.type,
+          "Cache-Control": "3600",
+        },
+        body: file,
+      });
+    } catch {
+      throw new Error("Não foi possível enviar a foto. Verifique sua conexão e tente novamente.");
+    }
+
+    if (!response.ok) {
+      let details = {};
+      try { details = await response.json(); } catch { /* resposta sem JSON */ }
+      const missingBucket = response.status === 404 || /bucket.*not found/i.test(String(details.message ?? details.error ?? ""));
+      throw new Error(missingBucket
+        ? "O armazenamento de fotos ainda não está configurado. Aplique a migration de avatares do projeto e tente novamente."
+        : "Não foi possível enviar a foto. Verifique o formato, o tamanho e tente novamente.");
+    }
+
+    const publicUrl = `${SUPABASE_URL}/storage/v1/object/public/${AVATAR_BUCKET}/${path}`;
+    return { path, url: `${publicUrl}?v=${Date.now()}` };
+  }
+
+  async deleteAvatar(path, userId) {
+    if (!path || !userId || !String(path).startsWith(`${userId}/`)) return;
+    try {
+      const token = await this.getAccessToken();
+      await fetch(`${SUPABASE_URL}/storage/v1/object/${AVATAR_BUCKET}`, {
+        method: "DELETE",
+        headers: {
+          apikey: SUPABASE_PUBLISHABLE_KEY,
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ prefixes: [path] }),
+      });
+    } catch {
+      // Uma imagem antiga órfã não deve invalidar a atualização do perfil.
+    }
+  }
+
+  async updateProfile({ displayName, email, avatarFile = null, removeAvatar = false } = {}) {
+    await this.getAccessToken();
+    const initialUserId = this.session?.user?.id;
+    if (!initialUserId) throw sessionExpiredError();
+
+    const cleanName = String(displayName ?? "").trim().slice(0, 80);
+    const cleanEmail = String(email ?? "").trim().toLowerCase();
+    if (!cleanName) throw new Error("Informe seu nome de exibição.");
+    if (!cleanEmail) throw new Error("Informe um e-mail válido.");
+
+    let uploadedAvatar = null;
+    if (avatarFile) uploadedAvatar = await this.requestAvatarUpload(avatarFile, initialUserId);
+
+    try {
+      const accessToken = await this.getAccessToken();
+      const session = this.session;
+      const user = session?.user;
+      if (!user?.id) throw sessionExpiredError();
+
+      const metadata = { ...(user.user_metadata ?? {}) };
+      const previousAvatarPath = String(metadata.avatar_path ?? "");
+      const nextMetadata = {
+        ...metadata,
+        display_name: cleanName,
+        ...(uploadedAvatar ? { avatar_url: uploadedAvatar.url, avatar_path: uploadedAvatar.path } : {}),
+        ...(removeAvatar && !uploadedAvatar ? { avatar_url: null, avatar_path: null, picture: null } : {}),
+      };
+      const emailChanged = cleanEmail !== String(user.email ?? "").trim().toLowerCase();
+      const payload = await this.authRequest(
+        "user",
+        { data: nextMetadata, ...(emailChanged ? { email: cleanEmail } : {}) },
+        accessToken,
+        "PUT",
+      );
+
+      const responseUser = payload?.user ?? (payload?.id ? payload : null);
+      const updatedUser = {
+        ...user,
+        ...(responseUser ?? {}),
+        user_metadata: { ...nextMetadata, ...(responseUser?.user_metadata ?? {}) },
+      };
+      const updatedSession = { ...session, user: updatedUser };
+      this.storeSession(updatedSession);
+
+      const nextAvatarPath = uploadedAvatar?.path ?? (removeAvatar ? "" : previousAvatarPath);
+      if (previousAvatarPath && previousAvatarPath !== nextAvatarPath) {
+        await this.deleteAvatar(previousAvatarPath, user.id);
+      }
+
+      const emailChangePending = emailChanged
+        && String(updatedUser.email ?? "").trim().toLowerCase() !== cleanEmail;
+      return { session: updatedSession, emailChangePending };
+    } catch (error) {
+      if (uploadedAvatar) await this.deleteAvatar(uploadedAvatar.path, initialUserId);
+      throw error;
+    }
   }
 
   async refreshSession(session) {

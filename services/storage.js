@@ -13,6 +13,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   systemPrompt: "",
   temperature: 0.7,
   modelId: DEFAULT_MODEL_ID,
+  deviceMode: "auto",
 });
 
 function readJson(key, fallback) {
@@ -49,6 +50,7 @@ function normalizeSettings(candidate = {}) {
     systemPrompt: String(settings.systemPrompt ?? DEFAULT_SETTINGS.systemPrompt).slice(0, 10000),
     temperature: Math.round(clampNumber(settings.temperature, 0, 2, DEFAULT_SETTINGS.temperature) * 10) / 10,
     modelId: isSupportedModelId(settings.modelId) ? settings.modelId : DEFAULT_SETTINGS.modelId,
+    deviceMode: settings.deviceMode === "mobile" ? "mobile" : DEFAULT_SETTINGS.deviceMode,
   };
 }
 
@@ -65,11 +67,13 @@ export function clearLegacyRegistry() {
 export function loadSettings() {
   const stored = readJson(STORAGE_KEYS.settings, {});
   const settings = normalizeSettings(stored);
-  const allowedKeys = new Set(["theme", "systemPrompt", "temperature", "modelId"]);
+  const allowedKeys = new Set(["theme", "systemPrompt", "temperature", "modelId", "deviceMode"]);
   const storedModelId = stored && typeof stored === "object" ? stored.modelId : undefined;
+  const storedDeviceMode = stored && typeof stored === "object" ? stored.deviceMode : undefined;
   let shouldPersist = Boolean(stored && typeof stored === "object"
     && (Object.keys(stored).some((key) => !allowedKeys.has(key))
-      || (typeof storedModelId === "string" && storedModelId !== settings.modelId)));
+      || (typeof storedModelId === "string" && storedModelId !== settings.modelId)
+      || (typeof storedDeviceMode === "string" && storedDeviceMode !== settings.deviceMode)));
 
   try {
     const migrationVersion = window.localStorage.getItem(STORAGE_KEYS.modelSelectionMigration);

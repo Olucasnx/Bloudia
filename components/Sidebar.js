@@ -11,9 +11,9 @@ function dayGroup(timestamp) {
 }
 
 export class Sidebar {
-  constructor(root, { onNewChat, onSelectChat, onOpenSettings, onRenameChat, onTogglePin, onDeleteChat, onCloseDrawer, onSignOut }) {
+  constructor(root, { onNewChat, onSelectChat, onOpenSettings, onRenameChat, onTogglePin, onDeleteChat, onCloseDrawer, onEditProfile, onSignOut }) {
     this.root = root;
-    this.handlers = { onNewChat, onSelectChat, onOpenSettings, onRenameChat, onTogglePin, onDeleteChat, onCloseDrawer, onSignOut };
+    this.handlers = { onNewChat, onSelectChat, onOpenSettings, onRenameChat, onTogglePin, onDeleteChat, onCloseDrawer, onEditProfile, onSignOut };
     this.query = "";
     this.appShell = document.getElementById("app-shell");
 
@@ -42,7 +42,17 @@ export class Sidebar {
           </button>
           <div class="local-note"><span class="local-note-dot"></span><span>Salvo neste dispositivo</span></div>
           <div class="sidebar-account" id="sidebar-account" hidden>
-            <span class="sidebar-account-email" id="sidebar-account-email"></span>
+            <div class="sidebar-account-identity">
+              <span class="sidebar-account-avatar" aria-hidden="true">
+                <img id="sidebar-account-avatar-image" alt="" hidden />
+                <span id="sidebar-account-avatar-fallback"></span>
+              </span>
+              <span class="sidebar-account-copy">
+                <span class="sidebar-account-name" id="sidebar-account-name"></span>
+                <span class="sidebar-account-email" id="sidebar-account-email"></span>
+              </span>
+            </div>
+            <button class="sidebar-profile-edit" type="button" data-action="edit-profile" aria-label="Editar perfil" title="Editar perfil">${icon("edit", 15)}</button>
             <button class="sidebar-signout" type="button" data-action="sign-out" aria-label="Sair da conta">Sair</button>
           </div>
         </footer>
@@ -60,16 +70,52 @@ export class Sidebar {
   }
 
   setOpen(open) {
+    const desktopLayout = document.documentElement.dataset.layoutMode === "desktop";
     this.appShell.classList.toggle("drawer-open", Boolean(open));
-    this.appShell.classList.toggle("sidebar-collapsed", !open && window.matchMedia("(min-width: 761px)").matches);
+    this.appShell.classList.toggle("sidebar-collapsed", !open && desktopLayout);
   }
 
-  setAccount(email) {
+  setAccount(session) {
     const account = this.root.querySelector("#sidebar-account");
-    const label = this.root.querySelector("#sidebar-account-email");
-    if (!account || !label) return;
-    account.hidden = !email;
-    label.textContent = String(email ?? "");
+    const name = this.root.querySelector("#sidebar-account-name");
+    const email = this.root.querySelector("#sidebar-account-email");
+    const image = this.root.querySelector("#sidebar-account-avatar-image");
+    const fallback = this.root.querySelector("#sidebar-account-avatar-fallback");
+    const editButton = this.root.querySelector("[data-action='edit-profile']");
+    if (!account || !name || !email || !image || !fallback) return;
+
+    const user = session?.user ?? {};
+    const metadata = user.user_metadata ?? {};
+    const displayName = String(metadata.display_name ?? metadata.full_name ?? metadata.name ?? "").trim();
+    const accountEmail = session?.demo ? "" : String(user.email ?? "");
+    const fallbackLabel = session?.demo ? "Demonstração local" : (accountEmail || "Conta autenticada");
+    const avatarUrl = session?.demo ? "" : String(metadata.avatar_url ?? metadata.picture ?? "");
+    account.hidden = !session;
+    name.textContent = displayName || fallbackLabel;
+    name.hidden = !displayName && !session?.demo;
+    email.textContent = accountEmail;
+    email.hidden = !accountEmail;
+    if (editButton) editButton.hidden = !session || Boolean(session.demo);
+
+    const initials = (displayName || fallbackLabel)
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => Array.from(part)[0] ?? "")
+      .join("")
+      .toLocaleUpperCase("pt-BR");
+    fallback.textContent = initials || "B";
+    image.hidden = true;
+    image.removeAttribute("src");
+    image.onerror = () => {
+      image.hidden = true;
+      fallback.hidden = false;
+    };
+    fallback.hidden = Boolean(avatarUrl);
+    if (avatarUrl) {
+      image.src = avatarUrl;
+      image.hidden = false;
+    }
   }
 
   renderChats(chats, activeChatId) {
@@ -140,8 +186,13 @@ export class Sidebar {
       return;
     }
     if (action === "open-settings") {
-      this.setOpen(false);
+      this.handlers.onCloseDrawer?.();
       this.handlers.onOpenSettings?.();
+      return;
+    }
+    if (action === "edit-profile") {
+      this.handlers.onCloseDrawer?.();
+      this.handlers.onEditProfile?.();
       return;
     }
     if (action === "sign-out") {

@@ -9,9 +9,9 @@ function formatTemperature(value) {
 }
 
 export class SettingsModal {
-  constructor(root, { onSave, onClose, onPreviewTheme, onClearHistory }) {
+  constructor(root, { onSave, onClose, onPreviewTheme, onPreviewDeviceMode, onClearHistory }) {
     this.root = root;
-    this.handlers = { onSave, onClose, onPreviewTheme, onClearHistory };
+    this.handlers = { onSave, onClose, onPreviewTheme, onPreviewDeviceMode, onClearHistory };
     this.root.className = "settings-root";
     this.previousFocus = null;
     this.root.addEventListener("click", (event) => this.handleClick(event));
@@ -23,6 +23,7 @@ export class SettingsModal {
     this.previousFocus = document.activeElement;
     this.draftSettings = clone(settings);
     this.originalTheme = settings.theme;
+    this.originalDeviceMode = settings.deviceMode === "mobile" ? "mobile" : "auto";
     this.render();
     this.root.querySelector(".settings-overlay").hidden = false;
     document.body.classList.add("modal-open");
@@ -34,7 +35,8 @@ export class SettingsModal {
     if (overlay) overlay.hidden = true;
     document.body.classList.remove("modal-open");
     if (restoreTheme && !saved) this.handlers.onPreviewTheme?.(this.originalTheme ?? "dark");
-    this.handlers.onClose?.();
+    if (!saved) this.handlers.onPreviewDeviceMode?.(this.originalDeviceMode ?? "auto");
+    this.handlers.onClose?.({ saved });
     this.previousFocus?.focus?.({ preventScroll: true });
   }
 
@@ -93,6 +95,17 @@ export class SettingsModal {
                 <button class="theme-option${settings.theme === "light" ? " is-selected" : ""}" type="button" data-action="theme-choice" data-theme="light" aria-pressed="${settings.theme === "light"}">Claro</button>
               </div>
             </section>
+
+            <section class="settings-section settings-device-section" aria-labelledby="device-mode-title">
+              <div class="settings-section-intro">
+                <h3 class="settings-section-title" id="device-mode-title">Apresentação</h3>
+                <p class="settings-section-copy">Automática se adapta à tela. Se o celular abrir em modo computador, escolha Celular.</p>
+              </div>
+              <div class="theme-options" role="group" aria-label="Modo de apresentação">
+                <button class="theme-option${settings.deviceMode !== "mobile" ? " is-selected" : ""}" type="button" data-action="device-mode-choice" data-mode="auto" aria-pressed="${settings.deviceMode !== "mobile"}">Automática</button>
+                <button class="theme-option${settings.deviceMode === "mobile" ? " is-selected" : ""}" type="button" data-action="device-mode-choice" data-mode="mobile" aria-pressed="${settings.deviceMode === "mobile"}">Celular</button>
+              </div>
+            </section>
           </div>
           <footer class="settings-footer">
             <div class="settings-footer-actions">
@@ -134,6 +147,13 @@ export class SettingsModal {
       this.handlers.onPreviewTheme?.(this.draftSettings.theme);
       this.render();
       this.root.querySelector(`[data-theme="${this.draftSettings.theme}"]`)?.focus({ preventScroll: true });
+      return;
+    }
+    if (action === "device-mode-choice") {
+      this.draftSettings.deviceMode = target.dataset.mode === "mobile" ? "mobile" : "auto";
+      this.handlers.onPreviewDeviceMode?.(this.draftSettings.deviceMode);
+      this.render();
+      this.root.querySelector(`[data-mode="${this.draftSettings.deviceMode}"]`)?.focus({ preventScroll: true });
     }
   }
 

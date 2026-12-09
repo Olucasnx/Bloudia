@@ -37,6 +37,7 @@ test("legacy settings migrate to the minimal preferences and default to Gemini F
       systemPrompt: "Seja objetivo.",
       temperature: 1.3,
       modelId: "gemini-3.5-flash-lite",
+      deviceMode: "auto",
     });
     const persisted = entries.get("bloudia:settings:v1");
     assert.equal(persisted.includes("old-profile"), false);
@@ -59,7 +60,7 @@ test("saved preferences clamp creativity and discard unrelated model or credenti
     assert.equal(settings.temperature, 2);
     assert.equal(settings.systemPrompt.length, 10000);
     assert.equal(settings.modelId, "gemini-3.5-flash-lite");
-    assert.deepEqual(Object.keys(settings).sort(), ["modelId", "systemPrompt", "temperature", "theme"]);
+    assert.deepEqual(Object.keys(settings).sort(), ["deviceMode", "modelId", "systemPrompt", "temperature", "theme"]);
     const persisted = entries.get("bloudia:settings:v1");
     assert.equal(persisted.includes("never-store-this"), false);
     assert.equal(persisted.includes("untrusted-route"), false);
@@ -100,6 +101,14 @@ test("the Gemini model selection is persisted", () => {
     const settings = saveSettings({ modelId: "gemini-3.5-flash-lite" });
     assert.equal(settings.modelId, "gemini-3.5-flash-lite");
     assert.equal(JSON.parse(entries.get("bloudia:settings:v1")).modelId, "gemini-3.5-flash-lite");
+  });
+});
+
+test("the device presentation choice is saved and invalid values fall back to automatic", () => {
+  withLocalStorage({}, (entries) => {
+    assert.equal(saveSettings({ deviceMode: "mobile" }).deviceMode, "mobile");
+    assert.equal(JSON.parse(entries.get("bloudia:settings:v1")).deviceMode, "mobile");
+    assert.equal(saveSettings({ deviceMode: "desktop" }).deviceMode, "auto");
   });
 });
 

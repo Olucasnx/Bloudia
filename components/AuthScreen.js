@@ -86,7 +86,7 @@ export class AuthScreen {
           <div class="auth-brand"><span class="auth-brand-tile" aria-hidden="true"><span class="auth-brand-mark"></span></span><span><strong>Bloudia</strong><small>agente de ideias</small></span></div>
           <p class="auth-eyebrow">Acesso ao seu espaço</p>
           <h1 class="auth-title">${isSignup ? "Crie sua conta" : "Entre no Bloudia"}</h1>
-          <p class="auth-copy">${isSignup ? "Crie sua conta e comece." : "Acesse seu espaço de ideias."}</p>
+          <p class="auth-copy">${isSignup ? "Crie sua conta e comece." : "Acesse seu espaço de ideias. A sessão fica neste navegador até você sair."}</p>
           ${feedback}
           <form class="auth-form" data-auth-form>
             <label class="auth-field"><span>E-mail</span><input name="email" type="email" autocomplete="email" inputmode="email" required maxlength="254" placeholder="voce@exemplo.com" /></label>

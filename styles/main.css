@@ -430,21 +430,79 @@ button { background: none; border: 0; cursor: pointer; }
 .sidebar-account {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
+  gap: 5px;
+  padding: 8px 7px;
   border-radius: var(--radius-sm);
   background: var(--surface-1);
 }
 
-.sidebar-account-email {
+.sidebar-account-identity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   flex: 1;
   min-width: 0;
+}
+
+.sidebar-account-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--surface-3);
+  color: var(--text-soft);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.sidebar-account-avatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.sidebar-account-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.sidebar-account-name,
+.sidebar-account-email {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.sidebar-account-name {
   font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-soft);
+}
+
+.sidebar-account-email {
+  font-size: 10.5px;
   color: var(--muted);
 }
+
+.sidebar-profile-edit {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 7px;
+  color: var(--muted);
+}
+
+.sidebar-profile-edit:hover { background: var(--surface-2); color: var(--text); }
 
 .sidebar-signout {
   padding: 4px 8px;
@@ -2332,4 +2390,98 @@ body { background: var(--bg); }
   .composer-quota { margin-top: 6px; }
   .composer-quota-header { margin-bottom: 4px; }
   .composer-quota-pot { width: 20px; height: 24px; }
+}
+
+/* ----------------------------------------------------------- profiles -- */
+
+.profile-root { display: contents; }
+.profile-content { display: flex; flex-direction: column; gap: 18px; }
+
+.profile-avatar-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.profile-avatar-preview {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  flex: none;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text-soft);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.profile-avatar-preview img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.profile-avatar-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.profile-avatar-controls .settings-section-copy { flex-basis: 100%; margin-top: 0; }
+.profile-remove-avatar { min-height: 30px; padding: 0 8px; border-radius: 6px; color: var(--muted); font-size: 12px; }
+.profile-remove-avatar:hover { color: var(--danger); background: var(--danger-soft); }
+.profile-form { display: flex; flex-direction: column; gap: 12px; }
+.profile-field { margin: 0; }
+.profile-field input { width: 100%; min-height: 42px; padding: 0 11px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-1); color: var(--text); font-size: 13px; }
+.profile-field input:focus { outline: none; border-color: var(--accent-line); }
+.profile-email-note { margin-top: -3px; }
+.profile-feedback { padding: 10px 11px; border-radius: var(--radius-sm); background: var(--danger-soft); color: var(--danger); font-size: 12px; line-height: 1.5; }
+
+.settings-device-section { display: block; }
+.settings-device-section .theme-options { margin-top: 12px; }
+
+/* Keep the app usable on phones whose browser reports a desktop-width viewport. */
+@media (min-width: 761px) {
+  :root[data-layout-mode="mobile"] .sidebar {
+    width: min(82vw, 280px);
+    padding: calc(var(--safe-top) + 12px) 10px calc(var(--safe-bottom) + 10px);
+    background: var(--bg-deep);
+    border-right: 1px solid var(--line);
+    transform: translateX(-102%);
+  }
+
+  :root[data-layout-mode="mobile"] .app-shell.drawer-open .sidebar { transform: none; }
+  :root[data-layout-mode="mobile"] .app-shell.drawer-open .app-main { padding-left: 0; }
+  :root[data-layout-mode="mobile"] .drawer-backdrop { display: block; }
+  :root[data-layout-mode="mobile"] .sidebar-close { display: grid; }
+  :root[data-layout-mode="mobile"] .topbar {
+    height: calc(var(--header-h) + var(--safe-top));
+    padding-inline: calc(var(--safe-left) + 12px) calc(var(--safe-right) + 14px);
+  }
+  :root[data-layout-mode="mobile"] .message-column.is-welcome { padding: 22px 26px 26px; }
+  :root[data-layout-mode="mobile"] .model-picker-overlay,
+  :root[data-layout-mode="mobile"] .settings-overlay { align-items: flex-end; padding: 0; }
+  :root[data-layout-mode="mobile"] .model-picker-dialog {
+    width: 100%;
+    max-width: none;
+    max-height: min(84vh, 700px);
+    border-bottom: 1px solid var(--line);
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    padding: 8px 18px 18px;
+  }
+  :root[data-layout-mode="mobile"] .settings-dialog {
+    width: 100%;
+    max-width: none;
+    max-height: 90dvh;
+    border-bottom: 0;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    animation: sheet-up var(--motion) both;
+  }
+  :root[data-layout-mode="mobile"] .settings-content { padding: 4px 16px calc(var(--safe-bottom) + 8px); }
+  :root[data-layout-mode="mobile"] .settings-header { padding: 16px 16px 14px; }
+  :root[data-layout-mode="mobile"] .settings-footer { padding: 11px 14px calc(var(--safe-bottom) + 12px); }
+  :root[data-layout-mode="mobile"] .settings-footer-actions .button { flex: 1; min-width: 0; }
+  :root[data-layout-mode="mobile"] .settings-footer-actions { justify-content: stretch; }
+  :root[data-layout-mode="mobile"] .toast-viewport { bottom: calc(112px + var(--safe-bottom)); }
 }
