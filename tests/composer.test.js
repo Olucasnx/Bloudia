@@ -22,6 +22,19 @@ function makeComposer(quota = null) {
   return composer;
 }
 
+function attachQuotaStatus(composer) {
+  const classes = new Set();
+  composer.quotaStatusRoot = {
+    hidden: true,
+    classList: {
+      add: (name) => classes.add(name),
+      remove: (name) => classes.delete(name),
+    },
+  };
+  composer.quotaStatusMessage = { textContent: "" };
+  composer.quotaRetryButton = { hidden: true, disabled: false };
+}
+
 test("model picker renders all models without exposing a per-response quota cost", () => {
   const composer = makeComposer();
 
@@ -49,4 +62,45 @@ test("loading a daily quota updates the model picker without interrupting status
   assert.match(composer.modelOptions.innerHTML, /GPT-OSS 20B/);
   assert.doesNotMatch(composer.modelOptions.innerHTML, /DeepSeek/);
   assert.doesNotMatch(composer.modelOptions.innerHTML, /\d+ min por resposta/);
+});
+
+test("the remaining daily balance stays visible in the composer for signed-in users", () => {
+  const composer = makeComposer(dailyQuota);
+  composer.canAttemptChat = true;
+  composer.demoMode = false;
+  composer.statusReady = true;
+  attachQuotaStatus(composer);
+
+  composer.renderDailyQuotaStatus();
+  assert.equal(composer.quotaStatusRoot.hidden, false);
+  assert.equal(composer.quotaStatusMessage.textContent, "Uso hoje: 45 min usados · 15 min reservados · 240 min restantes de 300 min.");
+  assert.equal(composer.quotaRetryButton.hidden, true);
+
+  composer.demoMode = true;
+  composer.renderDailyQuotaStatus();
+  assert.equal(composer.quotaStatusRoot.hidden, true);
+});
+
+test("a missing daily balance is reported with a retry action instead of disappearing", async () => {
+  let finishRefresh;
+  const refreshRequest = new Promise((resolve) => { finishRefresh = resolve; });
+  const composer = makeComposer();
+  composer.canAttemptChat = true;
+  composer.demoMode = false;
+  composer.statusReady = true;
+  composer.handlers = { onRefreshQuota: () => refreshRequest };
+  attachQuotaStatus(composer);
+
+  composer.renderDailyQuotaStatus();
+  assert.equal(composer.quotaStatusRoot.hidden, false);
+  assert.equal(composer.quotaStatusMessage.textContent, "Não foi possível carregar o saldo de uso.");
+  assert.equal(composer.quotaRetryButton.hidden, false);
+
+  const refresh = composer.refreshQuotaStatus();
+  assert.equal(composer.quotaLoading, true);
+  assert.equal(composer.quotaStatusMessage.textContent, "Carregando saldo diário…");
+  finishRefresh();
+  await refresh;
+  assert.equal(composer.quotaLoading, false);
+  assert.equal(composer.quotaStatusMessage.textContent, "Não foi possível carregar o saldo de uso.");
 });

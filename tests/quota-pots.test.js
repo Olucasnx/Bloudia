@@ -48,6 +48,28 @@ test("the remaining balance is shown in the hamburger drawer and cleared without
   assert.equal(sidebar.quotaContentRoot.innerHTML, "");
 });
 
+test("an authenticated account sees a retryable usage state when the quota cannot be loaded", async () => {
+  const sidebar = Object.create(Sidebar.prototype);
+  sidebar.quotaRoot = { hidden: true };
+  sidebar.quotaContentRoot = { innerHTML: "" };
+  sidebar.hasAuthenticatedAccount = true;
+  sidebar.quotaLoading = false;
+  sidebar.quotaDetailRequestId = 0;
+  sidebar.handlers = { onRefreshQuota: async () => sidebar.setDailyQuota(quota) };
+
+  sidebar.setDailyQuota(null);
+  assert.equal(sidebar.quotaRoot.hidden, false);
+  assert.match(sidebar.quotaContentRoot.innerHTML, /Uso restante hoje/);
+  assert.match(sidebar.quotaContentRoot.innerHTML, /Não foi possível carregar o saldo diário/);
+  assert.match(sidebar.quotaContentRoot.innerHTML, /data-action="refresh-quota"/);
+
+  const retryButton = { dataset: { action: "refresh-quota" } };
+  sidebar.handleClick({ target: { closest: () => retryButton } });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.match(sidebar.quotaContentRoot.innerHTML, /240 min/);
+  assert.match(sidebar.quotaContentRoot.innerHTML, /role="meter"/);
+});
+
 test("the model-timing details button can be opened and closed", () => {
   const details = { hidden: true, textContent: "" };
   const attributes = new Map([["aria-expanded", "false"]]);

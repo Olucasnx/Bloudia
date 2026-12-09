@@ -11,9 +11,9 @@ function isTextFile(file) {
 }
 
 export class Composer {
-  constructor(root, { onSubmit, onStop, onFileError, onModelChange, selectedModelId = DEFAULT_MODEL_ID }) {
+  constructor(root, { onSubmit, onStop, onFileError, onModelChange, onRefreshQuota, selectedModelId = DEFAULT_MODEL_ID }) {
     this.root = root;
-    this.handlers = { onSubmit, onStop, onFileError, onModelChange };
+    this.handlers = { onSubmit, onStop, onFileError, onModelChange, onRefreshQuota };
     this.attachments = [];
     this.isGenerating = false;
     this.canChat = false;
@@ -23,6 +23,7 @@ export class Composer {
     this.assistantConfigured = false;
     this.availableModels = [...LOCAL_MODELS];
     this.dailyQuota = null;
+    this.quotaLoading = false;
     this.selectedModelId = normalizeModelId(selectedModelId);
 
     this.root.innerHTML = `
@@ -45,6 +46,10 @@ export class Composer {
             </div>
           </form>
           <div class="composer-hint" id="composer-hint">Enter para enviar · Shift + Enter para nova linha</div>
+          <div class="composer-quota-status" id="composer-quota-status" role="status" aria-live="polite" hidden>
+            <span class="composer-quota-message" id="composer-quota-message"></span>
+            <button class="composer-quota-retry" id="composer-quota-retry" type="button" data-action="refresh-quota" hidden>Atualizar</button>
+          </div>
         </div>
       </div>
       <div class="model-picker-overlay" id="model-picker-overlay" hidden>
@@ -73,6 +78,9 @@ export class Composer {
     this.modelLabel = this.root.querySelector("#composer-model-label");
     this.modelPicker = this.root.querySelector("#model-picker-overlay");
     this.modelOptions = this.root.querySelector("#model-picker-options");
+    this.quotaStatusRoot = this.root.querySelector("#composer-quota-status");
+    this.quotaStatusMessage = this.root.querySelector("#composer-quota-message");
+    this.quotaRetryButton = this.root.querySelector("#composer-quota-retry");
 
     this.form.addEventListener("submit", (event) => {
       event.preventDefault();
@@ -128,6 +136,7 @@ export class Composer {
     this.updateModelLabel();
     this.updateModelSelectorState();
     this.updateSubmitButton();
+    this.renderDailyQuotaStatus();
   }
 
   setAvailableModels(modelIds) {
@@ -147,6 +156,57 @@ export class Composer {
     this.dailyQuota = normalizeDailyQuota(value);
     this.renderModelOptions();
     this.updateSubmitButton();
+    this.renderDailyQuotaStatus();
+  }
+
+  renderDailyQuotaStatus() {
+    if (!this.quotaStatusRoot || !this.quotaStatusMessage) return;
+    const canShow = this.canAttemptChat && !this.demoMode;
+    this.quotaStatusRoot.hidden = !canShow;
+    if (!canShow) return;
+
+    if (this.dailyQuota) {
+      this.quotaStatusMessage.textContent = `Uso hoje: ${this.dailyQuota.usedMinutes} min usados · ${this.dailyQuota.reservedMinutes} min reservados · ${this.dailyQuota.remainingMinutes} min restantes de ${this.dailyQuota.dailyLimitMinutes} min.`;
+      this.quotaStatusRoot.classList?.remove?.("is-unavailable");
+      if (this.quotaRetryButton) {
+        this.quotaRetryButton.hidden = true;
+        this.quotaRetryButton.disabled = false;
+      }
+      return;
+    }
+
+    if (this.quotaLoading || !this.statusReady) {
+      this.quotaStatusMessage.textContent = "Carregando saldo diário…";
+      this.quotaStatusRoot.classList?.remove?.("is-unavailable");
+      if (this.quotaRetryButton) {
+        this.quotaRetryButton.hidden = true;
+        this.quotaRetryButton.disabled = this.quotaLoading;
+      }
+      return;
+    }
+
+    this.quotaStatusMessage.textContent = "Não foi possível carregar o saldo de uso.";
+    this.quotaStatusRoot.classList?.add?.("is-unavailable");
+    if (this.quotaRetryButton) {
+      this.quotaRetryButton.hidden = typeof this.handlers?.onRefreshQuota !== "function";
+      this.quotaRetryButton.disabled = false;
+    }
+  }
+
+  async refreshQuotaStatus() {
+    const refreshQuota = this.handlers?.onRefreshQuota;
+    if (this.quotaLoading || typeof refreshQuota !== "function") return;
+
+    this.quotaLoading = true;
+    this.renderDailyQuotaStatus();
+    try {
+      await refreshQuota();
+    } catch {
+      // O saldo permanece indisponível e pode ser solicitado novamente.
+    } finally {
+      this.quotaLoading = false;
+      this.renderDailyQuotaStatus();
+    }
   }
 
   setSelectedModelId(modelId) {
@@ -343,6 +403,10 @@ export class Composer {
     }
     if (target.dataset.action === "close-model-picker") {
       this.closeModelPicker({ restoreFocus: true });
+      return;
+    }
+    if (target.dataset.action === "refresh-quota") {
+      void this.refreshQuotaStatus();
       return;
     }
     if (target.dataset.action === "select-model") {

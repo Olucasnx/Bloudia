@@ -1231,6 +1231,24 @@ button { background: none; border: 0; cursor: pointer; }
   color: var(--subtle);
 }
 
+.composer-quota-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 5px;
+  min-height: 16px;
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 1.35;
+  text-align: center;
+}
+
+.composer-quota-status.is-unavailable { color: var(--subtle); }
+.composer-quota-retry { padding: 1px 2px; color: var(--accent-text); font: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.composer-quota-retry:hover { color: var(--text); }
+.composer-quota-retry:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; border-radius: 3px; }
+
 /* -------------------------------------------------------- model picker -- */
 
 .model-picker-overlay {
@@ -2381,6 +2399,11 @@ body { background: var(--bg); }
   font-size: 9.5px;
   line-height: 1.4;
 }
+
+.daily-quota-unavailable-message { margin: 0 0 6px; color: var(--subtle); font-size: 10px; line-height: 1.4; }
+.daily-quota-retry { padding: 1px 0; color: var(--accent-text); font-size: 10px; line-height: 1.3; }
+.daily-quota-retry:hover { color: var(--text); text-decoration: underline; }
+.daily-quota-retry:focus-visible { outline: 2px solid var(--brand-ink); outline-offset: 2px; border-radius: 3px; }
 
 @media (max-height: 560px) {
   .daily-quota { padding: 7px 9px; }

@@ -1,5 +1,5 @@
 import { renderDailyQuotaMarkup } from "./DailyQuota.js";
-import { normalizeDailyModelUsage } from "../services/assistantStatus.js";
+import { normalizeDailyModelUsage, normalizeDailyQuota } from "../services/assistantStatus.js";
 import { getModel } from "../services/groqModels.js";
 import { escapeHtml, icon } from "../utils/dom.js";
 
@@ -46,12 +46,29 @@ function formatDailyModelUsage(value) {
   return `Latência média observada hoje (UTC) por modelo: ${totals.join("; ")}. Medida do início da chamada ao fim do fluxo, incluindo latência de rede; não representa somente o processamento interno do modelo.`;
 }
 
+function renderDailyQuotaUnavailableMarkup({ loading, canRetry }) {
+  const message = loading ? "Verificando saldo diário…" : "Não foi possível carregar o saldo diário.";
+  const retry = !loading && canRetry
+    ? '<button class="daily-quota-retry" type="button" data-action="refresh-quota">Tentar novamente</button>'
+    : "";
+  return `
+    <div class="daily-quota daily-quota-unavailable" role="status">
+      <div class="daily-quota-header"><span class="daily-quota-title">Uso restante hoje</span></div>
+      <p class="daily-quota-unavailable-message">${message}</p>
+      ${retry}
+    </div>
+  `;
+}
+
 export class Sidebar {
-  constructor(root, { onNewChat, onSelectChat, onOpenSettings, onRenameChat, onTogglePin, onDeleteChat, onCloseDrawer, onEditProfile, onSignOut, onLoadModelUsage }) {
+  constructor(root, { onNewChat, onSelectChat, onOpenSettings, onRenameChat, onTogglePin, onDeleteChat, onCloseDrawer, onEditProfile, onSignOut, onLoadModelUsage, onRefreshQuota }) {
     this.root = root;
-    this.handlers = { onNewChat, onSelectChat, onOpenSettings, onRenameChat, onTogglePin, onDeleteChat, onCloseDrawer, onEditProfile, onSignOut, onLoadModelUsage };
+    this.handlers = { onNewChat, onSelectChat, onOpenSettings, onRenameChat, onTogglePin, onDeleteChat, onCloseDrawer, onEditProfile, onSignOut, onLoadModelUsage, onRefreshQuota };
     this.query = "";
     this.quotaDetailRequestId = 0;
+    this.dailyQuota = null;
+    this.quotaLoading = false;
+    this.hasAuthenticatedAccount = false;
     this.appShell = document.getElementById("app-shell");
 
     this.root.innerHTML = `
@@ -118,14 +135,53 @@ export class Sidebar {
   }
 
   setDailyQuota(value) {
-    if (!this.quotaRoot || !this.quotaContentRoot) return;
+    this.dailyQuota = normalizeDailyQuota(value);
     this.quotaDetailRequestId = (Number.isSafeInteger(this.quotaDetailRequestId) ? this.quotaDetailRequestId : 0) + 1;
-    const markup = renderDailyQuotaMarkup(value);
-    this.quotaContentRoot.innerHTML = markup;
-    this.quotaRoot.hidden = !markup;
+    this.renderDailyQuota();
+  }
+
+  setQuotaPending(pending) {
+    this.quotaLoading = Boolean(pending);
+    this.renderDailyQuota();
+  }
+
+  renderDailyQuota() {
+    if (!this.quotaRoot || !this.quotaContentRoot) return;
+    const markup = renderDailyQuotaMarkup(this.dailyQuota);
+    if (markup) {
+      this.quotaContentRoot.innerHTML = markup;
+      this.quotaRoot.hidden = false;
+      return;
+    }
+    if (!this.hasAuthenticatedAccount) {
+      this.quotaContentRoot.innerHTML = "";
+      this.quotaRoot.hidden = true;
+      return;
+    }
+
+    this.quotaContentRoot.innerHTML = renderDailyQuotaUnavailableMarkup({
+      loading: this.quotaLoading,
+      canRetry: typeof this.handlers?.onRefreshQuota === "function",
+    });
+    this.quotaRoot.hidden = false;
+  }
+
+  async refreshDailyQuota() {
+    const refreshQuota = this.handlers?.onRefreshQuota;
+    if (this.quotaLoading || typeof refreshQuota !== "function") return;
+
+    this.setQuotaPending(true);
+    try {
+      await refreshQuota();
+    } catch {
+      // Keep the visible retry state when the status request fails.
+    } finally {
+      this.setQuotaPending(false);
+    }
   }
 
   setAccount(session) {
+    this.hasAuthenticatedAccount = Boolean(session && !session.demo);
     const account = this.root.querySelector("#sidebar-account");
     const name = this.root.querySelector("#sidebar-account-name");
     const email = this.root.querySelector("#sidebar-account-email");
@@ -166,6 +222,7 @@ export class Sidebar {
       image.src = avatarUrl;
       image.hidden = false;
     }
+    this.renderDailyQuota();
   }
 
   renderChats(chats, activeChatId) {
@@ -257,6 +314,10 @@ export class Sidebar {
     if (!actionTarget) return;
     const { action, id } = actionTarget.dataset;
 
+    if (action === "refresh-quota") {
+      void this.refreshDailyQuota();
+      return;
+    }
     if (action === "quota-detail") {
       this.toggleQuotaDetail(actionTarget);
       return;

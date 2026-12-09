@@ -49,6 +49,7 @@ class BloudiaApp {
       onEditProfile: () => this.openProfileEditor(),
       onSignOut: () => this.signOut(),
       onLoadModelUsage: () => this.loadDailyModelUsage(),
+      onRefreshQuota: () => this.refreshAssistantStatus(),
     });
 
     this.chatArea = new ChatArea({
@@ -71,6 +72,7 @@ class BloudiaApp {
       onStop: () => this.stopGeneration(this.activeChatId),
       onFileError: (message) => this.showToast(message, "error"),
       onModelChange: (modelId) => this.selectModel(modelId),
+      onRefreshQuota: () => this.refreshAssistantStatus(),
     });
 
     this.settingsModal = new SettingsModal(document.getElementById("settings-root"), {
@@ -134,6 +136,7 @@ class BloudiaApp {
   async refreshAssistantStatus() {
     const authenticatedSession = this.authSession;
     if (!authenticatedSession || authenticatedSession.demo) return;
+    this.sidebar.setQuotaPending(true);
 
     try {
       const response = await this.supabaseClient.invokeFunction({ action: "status" });
@@ -151,6 +154,8 @@ class BloudiaApp {
       this.assistantStatus = normalizeAssistantStatus(false, null);
       this.setDailyQuota(null);
       this.composer.setAvailableModels(null);
+    } finally {
+      if (this.authSession === authenticatedSession) this.sidebar.setQuotaPending(false);
     }
 
     if (this.authSession === authenticatedSession) this.renderAll();
