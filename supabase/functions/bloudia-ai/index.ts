@@ -910,7 +910,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     return errorResponse("INVALID_REQUEST", "Não foi possível ler a mensagem.", 400, requestId);
   }
   if (!parsedInput || typeof parsedInput !== "object" || Array.isArray(parsedInput)) {
-    return errorResponse("INVALID_REQUEST", "Não foi possível ler a mensagem.", 400, requestId);
+    return errorResponse("INVALID_REQUEST", "A solicitação não foi reconhecida.", 400, requestId);
   }
   const input = parsedInput as Record<string, unknown>;
   const credential = getGroqCredential();
