@@ -1,6 +1,7 @@
 import { DEFAULT_MODEL_ID, LOCAL_MODELS, getModel, getProvider, getSelectableModels, groupModelsByProvider, normalizeModelId } from "../services/groqModels.js";
 import { normalizeDailyQuota, shouldDisableModelPicker } from "../services/assistantStatus.js";
 import { escapeHtml, icon, makeId } from "../utils/dom.js";
+import { formatQuotaMinutes } from "./DailyQuota.js";
 
 const MAX_FILE_BYTES = 80 * 1024;
 const TEXT_FILE_EXTENSIONS = new Set(["txt", "md", "markdown", "csv", "json", "log", "xml", "yaml", "yml", "ini", "js", "ts", "css", "html", "py", "java", "sql"]);

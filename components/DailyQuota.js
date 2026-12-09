@@ -7,7 +7,7 @@ function formatQuotaResetTime(value) {
   return new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" }).format(date);
 }
 
-function formatQuotaMinutes(value) {
+export function formatQuotaMinutes(value) {
   return `${Math.max(0, Math.ceil(Number(value) || 0))} min`;
 }
 

@@ -670,8 +670,16 @@ class BloudiaApp {
 
   registerServiceWorker() {
     if (!("serviceWorker" in navigator) || !/^https?:$/.test(window.location.protocol)) return;
+
+    let reloadPending = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (reloadPending) return;
+      reloadPending = true;
+      window.location.reload();
+    });
+
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("./service-worker.js").catch((error) => {
+      navigator.serviceWorker.register("./service-worker.js", { updateViaCache: "none" }).catch((error) => {
         console.info("O modo offline não está disponível nesta origem.", error);
       });
     }, { once: true });
