@@ -73,7 +73,6 @@ test("proxy forwards the authenticated chat to the fixed JWT-verified function a
         "Cache-Control": "no-store",
         "X-Request-Id": requestId,
         "sb-request-id": "sb-main-response-123",
-        "X-Bloudia-Handler": "bloudia-ai",
         "X-Chat-Quota-Remaining-Milliseconds": "18000000",
       },
     });

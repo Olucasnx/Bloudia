@@ -119,12 +119,14 @@ Deno.serve(async (request) => {
     }, 502, requestId);
   }
 
+  const handlerReached = upstream.headers.get("x-bloudia-handler") === "bloudia-ai"
+    || Boolean(requestId && upstream.headers.get("x-request-id") === requestId);
   if (!upstream.ok) {
     console.error("[bloudia-ai-proxy] upstream returned non-success", {
       requestId: requestId || undefined,
       status: upstream.status,
       elapsedMs: Math.max(0, Math.round(performance.now() - upstreamStartedAt)),
-      handlerReached: upstream.headers.get("x-bloudia-handler") === "bloudia-ai",
+      handlerReached,
       supabaseRequestId: safeLogId(upstream.headers.get("sb-request-id")) || undefined,
     });
   }
@@ -134,6 +136,7 @@ Deno.serve(async (request) => {
     const value = upstream.headers.get(headerName);
     if (value !== null) responseHeaders.set(headerName, value);
   }
+  if (handlerReached) responseHeaders.set("X-Bloudia-Handler", "bloudia-ai");
   if (!responseHeaders.has("x-request-id") && requestId) responseHeaders.set("X-Request-Id", requestId);
 
   const responseBody = [204, 205, 304].includes(upstream.status) ? null : upstream.body;

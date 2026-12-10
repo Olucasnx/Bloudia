@@ -358,7 +358,6 @@ test("CORS preflight is handled before the user authorization check", async () =
   assert.match(response.headers.get("access-control-allow-headers"), /apikey/i);
   assert.match(response.headers.get("access-control-allow-headers"), /x-client-info/i);
   assert.match(response.headers.get("access-control-allow-headers"), /x-client-request-id/i);
-  assert.equal(response.headers.get("x-bloudia-handler"), "bloudia-ai");
 });
 
 test("chat errors preserve a safe client request ID in the body and response headers", async () => {
@@ -370,9 +369,7 @@ test("chat errors preserve a safe client request ID in the body and response hea
   assert.equal(response.status, 400);
   assert.equal((await response.json()).error.requestId, requestId);
   assert.equal(response.headers.get("x-request-id"), requestId);
-  assert.equal(response.headers.get("x-bloudia-handler"), "bloudia-ai");
   assert.match(response.headers.get("access-control-expose-headers"), /x-request-id/i);
-  assert.match(response.headers.get("access-control-expose-headers"), /x-bloudia-handler/i);
 });
 
 test("a bearer token without an authenticated user ID is rejected before quota or provider calls", async () => {
