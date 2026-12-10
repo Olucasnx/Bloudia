@@ -1,5 +1,3 @@
-import { OpenRouter } from "@openrouter/sdk";
-
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-client-request-id",
@@ -169,7 +167,10 @@ function getGeminiCredential(): GeminiCredential {
   return normalizeGeminiCredential(Deno.env.get("GEMINI_API_KEY"));
 }
 
-function createOpenRouterClient(apiKey: string): OpenRouter {
+async function createOpenRouterClient(apiKey: string) {
+  // OpenRouter is disabled in OPENROUTER_MODELS; defer npm resolution so this
+  // optional provider cannot prevent Groq/Gemini requests from booting.
+  const { OpenRouter } = await import("npm:@openrouter/sdk@1.5.197");
   return new OpenRouter({
     apiKey,
     appTitle: "Bloudia",
@@ -569,9 +570,9 @@ async function getOpenRouterModelStatus(
   request: Request,
   requestId: string,
 ): Promise<{ configured: boolean; modelIds: string[] }> {
-  if (!apiKey) return { configured: false, modelIds: [] };
+  if (!apiKey || Object.keys(OPENROUTER_MODELS).length === 0) return { configured: false, modelIds: [] };
 
-  const client = createOpenRouterClient(apiKey);
+  const client = await createOpenRouterClient(apiKey);
   const modelIds: string[] = [];
   for (const modelId of Object.keys(OPENROUTER_MODELS)) {
     const separator = modelId.indexOf("/");
@@ -1335,7 +1336,6 @@ async function sendOpenRouterChat({
   temperature: number;
   responseStartedAt: number;
 }): Promise<Response> {
-  const client = createOpenRouterClient(apiKey);
   const sdkMessages = [
     ...(systemPrompt ? [{ role: "system" as const, content: systemPrompt }] : []),
     ...messages,
@@ -1343,6 +1343,7 @@ async function sendOpenRouterChat({
 
   let stream: AsyncIterable<unknown>;
   try {
+    const client = await createOpenRouterClient(apiKey);
     stream = await client.chat.send({
       chatRequest: {
         model: modelId,
