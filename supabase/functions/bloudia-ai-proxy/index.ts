@@ -1,0 +1,127 @@
+// This thin relay exists so browser OPTIONS requests can receive CORS headers
+// before authentication. Its gateway JWT check is disabled; every POST is
+// forwarded to bloudia-ai, which still has verify_jwt=true and validates the
+// user's original bearer token before running any chat or quota logic.
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-client-request-id",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Max-Age": "86400",
+  "Access-Control-Expose-Headers": "X-Request-Id, sb-request-id, X-Chat-Quota-Limit-Milliseconds, X-Chat-Quota-Used-Milliseconds, X-Chat-Quota-Reserved-Milliseconds, X-Chat-Quota-Remaining-Milliseconds, X-Chat-Quota-Request-Reservation-Milliseconds, X-Chat-Quota-Limit-Minutes, X-Chat-Quota-Used-Minutes, X-Chat-Quota-Reserved-Minutes, X-Chat-Quota-Remaining-Minutes, X-Chat-Quota-Request-Cost-Minutes, X-Chat-Quota-Reset, X-Chat-Quota-Day",
+};
+
+const MAX_REQUEST_BYTES = 700000;
+const FORWARDED_RESPONSE_HEADERS = [
+  "cache-control",
+  "content-type",
+  "x-request-id",
+  "sb-request-id",
+  "x-chat-quota-limit-milliseconds",
+  "x-chat-quota-used-milliseconds",
+  "x-chat-quota-reserved-milliseconds",
+  "x-chat-quota-remaining-milliseconds",
+  "x-chat-quota-request-reservation-milliseconds",
+  "x-chat-quota-limit-minutes",
+  "x-chat-quota-used-minutes",
+  "x-chat-quota-reserved-minutes",
+  "x-chat-quota-remaining-minutes",
+  "x-chat-quota-request-cost-minutes",
+  "x-chat-quota-reset",
+  "x-chat-quota-day",
+];
+
+function requestIdFromRequest(request) {
+  const directId = request.headers.get("x-client-request-id")?.trim() ?? "";
+  if (/^[A-Za-z0-9_-]{1,80}$/.test(directId)) return directId;
+
+  const clientInfoId = (request.headers.get("x-client-info") ?? "")
+    .split(/[;,]/)
+    .map((part) => part.trim())
+    .find((part) => /^request-id=[A-Za-z0-9_-]{1,80}$/i.test(part))
+    ?.slice("request-id=".length) ?? "";
+  return /^[A-Za-z0-9_-]{1,80}$/.test(clientInfoId) ? clientInfoId : "";
+}
+
+function jsonResponse(payload, status, requestId = "") {
+  const headers = new Headers(CORS_HEADERS);
+  headers.set("Content-Type", "application/json; charset=utf-8");
+  headers.set("Cache-Control", "no-store");
+  if (requestId) headers.set("X-Request-Id", requestId);
+  return new Response(JSON.stringify(payload), { status, headers });
+}
+
+Deno.serve(async (request) => {
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
+
+  const requestId = requestIdFromRequest(request);
+  if (request.method !== "POST") {
+    return jsonResponse({ error: { code: "METHOD_NOT_ALLOWED", message: "Use POST para enviar uma mensagem." } }, 405, requestId);
+  }
+
+  if (!request.headers.get("authorization")?.startsWith("Bearer ")) {
+    return jsonResponse({ error: { code: "AUTH_REQUIRED", message: "Entre ou crie uma conta para conversar." } }, 401, requestId);
+  }
+  if (!request.headers.get("apikey")?.trim()) {
+    return jsonResponse({ error: { code: "AUTH_REQUIRED", message: "A solicitação não contém a chave pública do projeto." } }, 401, requestId);
+  }
+
+  const contentLength = Number(request.headers.get("content-length") ?? 0);
+  if (contentLength > MAX_REQUEST_BYTES) {
+    return jsonResponse({ error: { code: "REQUEST_TOO_LARGE", message: "A mensagem é muito grande." } }, 413, requestId);
+  }
+
+  let body;
+  try {
+    body = await request.arrayBuffer();
+  } catch {
+    return jsonResponse({ error: { code: "INVALID_REQUEST", message: "Não foi possível ler a mensagem." } }, 400, requestId);
+  }
+  if (body.byteLength > MAX_REQUEST_BYTES) {
+    return jsonResponse({ error: { code: "REQUEST_TOO_LARGE", message: "A mensagem é muito grande." } }, 413, requestId);
+  }
+
+  const upstreamHeaders = new Headers();
+  for (const headerName of ["authorization", "apikey", "content-type", "x-client-info"]) {
+    const value = request.headers.get(headerName);
+    if (value) upstreamHeaders.set(headerName, value);
+  }
+  if (requestId) upstreamHeaders.set("x-client-request-id", requestId);
+
+  const baseUrl = (Deno.env.get("SUPABASE_URL") || new URL(request.url).origin).replace(/\/+$/, "");
+  let upstream;
+  try {
+    upstream = await fetch(`${baseUrl}/functions/v1/bloudia-ai`, {
+      method: "POST",
+      headers: upstreamHeaders,
+      body,
+      signal: request.signal,
+    });
+  } catch (error) {
+    if (request.signal.aborted || error?.name === "AbortError") throw error;
+    console.error("[bloudia-ai-proxy] upstream request failed", {
+      requestId: requestId || undefined,
+      cause: error instanceof Error ? error.name : "UnknownError",
+    });
+    return jsonResponse({
+      error: {
+        code: "EDGE_UPSTREAM_UNAVAILABLE",
+        message: "Não foi possível conectar ao serviço de chat. Tente novamente.",
+        ...(requestId ? { requestId } : {}),
+      },
+    }, 502, requestId);
+  }
+
+  const responseHeaders = new Headers(CORS_HEADERS);
+  for (const headerName of FORWARDED_RESPONSE_HEADERS) {
+    const value = upstream.headers.get(headerName);
+    if (value !== null) responseHeaders.set(headerName, value);
+  }
+  if (!responseHeaders.has("x-request-id") && requestId) responseHeaders.set("X-Request-Id", requestId);
+
+  const responseBody = [204, 205, 304].includes(upstream.status) ? null : upstream.body;
+  return new Response(responseBody, {
+    status: upstream.status,
+    statusText: upstream.statusText,
+    headers: responseHeaders,
+  });
+});
