@@ -52,6 +52,7 @@ test("proxy answers browser preflight before requiring an authorization header",
   assert.equal(response.status, 204);
   assert.equal(response.headers.get("access-control-allow-origin"), "*");
   assert.match(response.headers.get("access-control-allow-headers"), /x-client-info/i);
+  assert.equal(response.headers.get("x-bloudia-proxy"), "bloudia-ai-proxy");
   assert.equal(upstreamCalls, 0);
 });
 
@@ -71,6 +72,8 @@ test("proxy forwards the authenticated chat to the fixed JWT-verified function a
         "Content-Type": "text/event-stream; charset=utf-8",
         "Cache-Control": "no-store",
         "X-Request-Id": requestId,
+        "sb-request-id": "sb-main-response-123",
+        "X-Bloudia-Handler": "bloudia-ai",
         "X-Chat-Quota-Remaining-Milliseconds": "18000000",
       },
     });
@@ -85,7 +88,11 @@ test("proxy forwards the authenticated chat to the fixed JWT-verified function a
   assert.deepEqual(upstreamBody, requestBody);
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("access-control-allow-origin"), "*");
+  assert.equal(response.headers.get("x-bloudia-proxy"), "bloudia-ai-proxy");
+  assert.equal(response.headers.get("x-bloudia-handler"), "bloudia-ai");
+  assert.equal(response.headers.get("sb-request-id"), "sb-main-response-123");
   assert.match(response.headers.get("access-control-expose-headers"), /x-request-id/i);
+  assert.match(response.headers.get("access-control-expose-headers"), /x-bloudia-handler/i);
   assert.equal(response.headers.get("x-request-id"), requestId);
   assert.equal(response.headers.get("x-chat-quota-remaining-milliseconds"), "18000000");
   assert.match(await response.text(), /\[DONE\]/);
@@ -100,6 +107,7 @@ test("proxy rejects a POST without a bearer token with a CORS-readable error", a
 
   assert.equal(response.status, 401);
   assert.equal(response.headers.get("access-control-allow-origin"), "*");
+  assert.equal(response.headers.get("x-bloudia-proxy"), "bloudia-ai-proxy");
   assert.equal((await response.json()).error.code, "AUTH_REQUIRED");
   assert.equal(upstreamCalls, 0);
 });
@@ -113,10 +121,41 @@ test("proxy returns safe CORS-readable diagnostics when the upstream gateway is 
 
   assert.equal(response.status, 502);
   assert.equal(response.headers.get("access-control-allow-origin"), "*");
+  assert.equal(response.headers.get("x-bloudia-proxy"), "bloudia-ai-proxy");
   assert.equal(response.headers.get("x-request-id"), requestId);
   assert.equal(payload.error.code, "EDGE_UPSTREAM_UNAVAILABLE");
   assert.equal(payload.error.requestId, requestId);
   assert.equal(JSON.stringify(payload).includes("private network detail"), false);
+});
+
+test("proxy logs only safe correlation and routing fields for an upstream 503", async () => {
+  const requestId = "req_proxy_2026_abc123";
+  const originalConsoleError = console.error;
+  const logEntries = [];
+  console.error = (...args) => logEntries.push(args);
+  let response;
+  try {
+    response = await invoke(async () => Response.json({
+      error: { code: "GATEWAY_UNAVAILABLE", message: "private prompt or credential detail" },
+    }, {
+      status: 503,
+      headers: { "sb-request-id": "sb-gateway-123" },
+    }), makeRequest());
+  } finally {
+    console.error = originalConsoleError;
+  }
+
+  assert.equal(response.status, 503);
+  assert.equal(response.headers.get("x-bloudia-proxy"), "bloudia-ai-proxy");
+  assert.equal(response.headers.get("x-bloudia-handler"), null);
+  assert.equal(logEntries.length, 1);
+  assert.equal(logEntries[0][0], "[bloudia-ai-proxy] upstream returned non-success");
+  assert.equal(logEntries[0][1].requestId, requestId);
+  assert.equal(logEntries[0][1].status, 503);
+  assert.equal(logEntries[0][1].handlerReached, false);
+  assert.equal(logEntries[0][1].supabaseRequestId, "sb-gateway-123");
+  assert.equal(JSON.stringify(logEntries).includes("private prompt or credential detail"), false);
+  assert.equal(JSON.stringify(logEntries).includes("user-session-token"), false);
 });
 
 test("proxy rejects oversized requests before contacting the chat function", async () => {

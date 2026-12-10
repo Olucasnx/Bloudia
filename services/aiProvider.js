@@ -93,24 +93,55 @@ function quotaRenewalText(quota) {
 function errorReference(details) {
   const references = [];
   if (details.requestId) references.push(`referência ${details.requestId}`);
+  if (details.platformRequestId && details.platformRequestId !== details.requestId) references.push(`Supabase ${details.platformRequestId}`);
   if (details.providerRequestId) references.push(`${providerLabel(details.provider)} ${details.providerRequestId}`);
   return references.length ? ` Identificador: ${references.join(" · ")}.` : "";
 }
 
 function responseRequestId(response) {
-  return safeDiagnostic(response.headers?.get("X-Request-Id") ?? response.headers?.get("sb-request-id") ?? "");
+  return safeDiagnostic(response.headers?.get("X-Request-Id") ?? "");
+}
+
+function responsePlatformRequestId(response) {
+  return safeDiagnostic(response.headers?.get("sb-request-id") ?? "");
+}
+
+function responseRequestReferences(response) {
+  const references = [];
+  const requestId = responseRequestId(response);
+  const platformRequestId = responsePlatformRequestId(response);
+  if (requestId) references.push(`referência ${requestId}`);
+  if (platformRequestId && platformRequestId !== requestId) references.push(`Supabase ${platformRequestId}`);
+  return references;
 }
 
 function responseRequestReference(response) {
-  const requestId = responseRequestId(response);
-  return requestId ? ` Identificador: ${requestId}.` : "";
+  const references = responseRequestReferences(response);
+  return references.length ? ` Identificador: ${references.join(" · ")}.` : "";
+}
+
+function responseRouteDetails(response) {
+  return {
+    proxyHandled: response.headers?.get("X-Bloudia-Proxy") === "bloudia-ai-proxy",
+    handlerHandled: response.headers?.get("X-Bloudia-Handler") === "bloudia-ai",
+  };
+}
+
+function edgeRouteDiagnostic(details) {
+  if (details.proxyHandled && details.handlerHandled) return "Diagnóstico: proxy e função principal responderam.";
+  if (details.proxyHandled) return "Diagnóstico: o proxy respondeu; a função principal não confirmou uma resposta.";
+  return "Diagnóstico: a resposta não confirmou a origem no proxy.";
 }
 
 function withResponseRequestId(error, response) {
-  const requestId = responseRequestId(response);
-  if (!requestId || String(error?.message ?? "").includes(requestId)) return error;
+  const references = responseRequestReferences(response);
   const message = error instanceof Error ? error.message : "A conexão foi interrompida antes da conclusão da resposta. Tente novamente.";
-  const diagnosticError = new Error(`${message} Identificador: ${requestId}.`);
+  const missingReferences = references.filter((reference) => {
+    const id = reference.split(" ").at(-1);
+    return id && !message.includes(id);
+  });
+  if (missingReferences.length === 0) return error;
+  const diagnosticError = new Error(`${message} Identificador: ${missingReferences.join(" · ")}.`);
   if (error instanceof Error) {
     diagnosticError.name = error.name;
     diagnosticError.cause = error;
@@ -187,13 +218,22 @@ function responseError(status, details = {}) {
       : `${providerWithArticle(details.provider).replace(/^o /, "O ")} não conseguiu concluir a solicitação`;
     return new Error(`${reason}${providerDiagnostic}. Tente novamente.${reference}`);
   }
-  if (status === 503) return new Error(`O assistente está indisponível no momento. Tente novamente mais tarde.${diagnostic}${reference}`);
+  if (status === 503) {
+    const codeHint = safeDiagnostic(code);
+    const codeDiagnostic = !diagnostic && codeHint ? ` (código ${codeHint})` : diagnostic;
+    return new Error(`O assistente está indisponível no momento. Tente novamente mais tarde.${codeDiagnostic}${reference} ${edgeRouteDiagnostic(details)}`);
+  }
   if (status >= 500) return new Error(`O serviço do assistente falhou${diagnostic || ` (HTTP ${status})`}. Tente novamente.${reference}`);
   return new Error(`Não foi possível gerar uma resposta${diagnostic || ` (HTTP ${status})`}. Tente novamente.${reference}`);
 }
 
 async function getResponseErrorDetails(response) {
   const headerRequestId = responseRequestId(response);
+  const baseDetails = {
+    requestId: headerRequestId,
+    platformRequestId: responsePlatformRequestId(response),
+    ...responseRouteDetails(response),
+  };
   try {
     const payload = await response.json();
     const error = payload?.error && typeof payload.error === "object" && !Array.isArray(payload.error)
@@ -201,9 +241,10 @@ async function getResponseErrorDetails(response) {
       : payload && typeof payload === "object" && !Array.isArray(payload)
         ? payload
         : null;
-    if (!error) return { requestId: headerRequestId };
+    if (!error) return baseDetails;
     const upstreamStatus = Number(error.upstreamStatus);
     return {
+      ...baseDetails,
       code: safeDiagnostic(error.code),
       requestId: safeDiagnostic(error.requestId) || headerRequestId,
       upstreamStatus: Number.isInteger(upstreamStatus) && upstreamStatus >= 100 && upstreamStatus <= 599 ? upstreamStatus : null,
@@ -215,7 +256,7 @@ async function getResponseErrorDetails(response) {
       dailyQuota: normalizeDailyQuota(error.dailyQuota),
     };
   } catch {
-    return { requestId: headerRequestId };
+    return baseDetails;
   }
 }
 

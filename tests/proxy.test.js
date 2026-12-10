@@ -346,6 +346,59 @@ test("upstream failures are translated into short, non-technical messages", asyn
   }
 });
 
+test("unstructured 503s identify the confirmed edge path and preserve platform request IDs", async () => {
+  await assert.rejects(
+    streamChat({
+      supabaseClient: {
+        async invokeFunction() {
+          return new Response(JSON.stringify({
+            error: { code: "GATEWAY_UNAVAILABLE", message: "private platform detail" },
+          }), {
+            status: 503,
+            headers: {
+              "content-type": "application/json",
+              "X-Request-Id": "req-client-123",
+              "sb-request-id": "sb-platform-456",
+              "X-Bloudia-Proxy": "bloudia-ai-proxy",
+            },
+          });
+        },
+      },
+      messages: [{ role: "user", content: "teste" }],
+    }),
+    (error) => {
+      assert.match(error.message, /assistente está indisponível/i);
+      assert.match(error.message, /código GATEWAY_UNAVAILABLE/i);
+      assert.match(error.message, /proxy respondeu; a função principal não confirmou uma resposta/i);
+      assert.match(error.message, /req-client-123/);
+      assert.match(error.message, /sb-platform-456/);
+      assert.equal(error.message.includes("private platform detail"), false);
+      return true;
+    },
+  );
+});
+
+test("a tagged application 503 confirms both proxy and main handler", async () => {
+  await assert.rejects(
+    streamChat({
+      supabaseClient: {
+        async invokeFunction() {
+          return Response.json({ error: { code: "INTERNAL_FAILURE", message: "private detail" } }, {
+            status: 503,
+            headers: {
+              "X-Request-Id": "req-client-789",
+              "X-Bloudia-Proxy": "bloudia-ai-proxy",
+              "X-Bloudia-Handler": "bloudia-ai",
+            },
+          });
+        },
+      },
+      messages: [{ role: "user", content: "teste" }],
+    }),
+    (error) => /proxy e função principal responderam/i.test(error.message) && /código INTERNAL_FAILURE/i.test(error.message),
+  );
+});
+
 test("server-side model diagnostics become safe, useful client messages", async (context) => {
   await context.test("unavailable model", async () => {
     await assert.rejects(

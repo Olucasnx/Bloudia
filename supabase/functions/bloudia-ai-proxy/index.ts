@@ -7,7 +7,8 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-client-request-id",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Max-Age": "86400",
-  "Access-Control-Expose-Headers": "X-Request-Id, sb-request-id, X-Chat-Quota-Limit-Milliseconds, X-Chat-Quota-Used-Milliseconds, X-Chat-Quota-Reserved-Milliseconds, X-Chat-Quota-Remaining-Milliseconds, X-Chat-Quota-Request-Reservation-Milliseconds, X-Chat-Quota-Limit-Minutes, X-Chat-Quota-Used-Minutes, X-Chat-Quota-Reserved-Minutes, X-Chat-Quota-Remaining-Minutes, X-Chat-Quota-Request-Cost-Minutes, X-Chat-Quota-Reset, X-Chat-Quota-Day",
+  "Access-Control-Expose-Headers": "X-Request-Id, sb-request-id, X-Bloudia-Proxy, X-Bloudia-Handler, X-Chat-Quota-Limit-Milliseconds, X-Chat-Quota-Used-Milliseconds, X-Chat-Quota-Reserved-Milliseconds, X-Chat-Quota-Remaining-Milliseconds, X-Chat-Quota-Request-Reservation-Milliseconds, X-Chat-Quota-Limit-Minutes, X-Chat-Quota-Used-Minutes, X-Chat-Quota-Reserved-Minutes, X-Chat-Quota-Remaining-Minutes, X-Chat-Quota-Request-Cost-Minutes, X-Chat-Quota-Reset, X-Chat-Quota-Day",
+  "X-Bloudia-Proxy": "bloudia-ai-proxy",
 };
 
 const MAX_REQUEST_BYTES = 700000;
@@ -16,6 +17,7 @@ const FORWARDED_RESPONSE_HEADERS = [
   "content-type",
   "x-request-id",
   "sb-request-id",
+  "x-bloudia-handler",
   "x-chat-quota-limit-milliseconds",
   "x-chat-quota-used-milliseconds",
   "x-chat-quota-reserved-milliseconds",
@@ -40,6 +42,10 @@ function requestIdFromRequest(request) {
     .find((part) => /^request-id=[A-Za-z0-9_-]{1,80}$/i.test(part))
     ?.slice("request-id=".length) ?? "";
   return /^[A-Za-z0-9_-]{1,80}$/.test(clientInfoId) ? clientInfoId : "";
+}
+
+function safeLogId(value) {
+  return typeof value === "string" && /^[A-Za-z0-9_.:-]{1,80}$/.test(value) ? value : "";
 }
 
 function jsonResponse(payload, status, requestId = "") {
@@ -88,6 +94,7 @@ Deno.serve(async (request) => {
   if (requestId) upstreamHeaders.set("x-client-request-id", requestId);
 
   const baseUrl = (Deno.env.get("SUPABASE_URL") || new URL(request.url).origin).replace(/\/+$/, "");
+  const upstreamStartedAt = performance.now();
   let upstream;
   try {
     upstream = await fetch(`${baseUrl}/functions/v1/bloudia-ai`, {
@@ -100,6 +107,7 @@ Deno.serve(async (request) => {
     if (request.signal.aborted || error?.name === "AbortError") throw error;
     console.error("[bloudia-ai-proxy] upstream request failed", {
       requestId: requestId || undefined,
+      elapsedMs: Math.max(0, Math.round(performance.now() - upstreamStartedAt)),
       cause: error instanceof Error ? error.name : "UnknownError",
     });
     return jsonResponse({
@@ -109,6 +117,16 @@ Deno.serve(async (request) => {
         ...(requestId ? { requestId } : {}),
       },
     }, 502, requestId);
+  }
+
+  if (!upstream.ok) {
+    console.error("[bloudia-ai-proxy] upstream returned non-success", {
+      requestId: requestId || undefined,
+      status: upstream.status,
+      elapsedMs: Math.max(0, Math.round(performance.now() - upstreamStartedAt)),
+      handlerReached: upstream.headers.get("x-bloudia-handler") === "bloudia-ai",
+      supabaseRequestId: safeLogId(upstream.headers.get("sb-request-id")) || undefined,
+    });
   }
 
   const responseHeaders = new Headers(CORS_HEADERS);
