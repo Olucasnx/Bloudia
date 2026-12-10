@@ -95,7 +95,7 @@ function makeAuthorizedRequest(body = { action: "chat", messages: [{ role: "user
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
       Origin: "https://app.test",
-      ...(requestId ? { "X-Client-Request-Id": requestId } : {}),
+      ...(requestId ? { "X-Client-Info": `bloudia-web; request-id=${requestId}` } : {}),
     },
     body: JSON.stringify(body),
   });
@@ -350,12 +350,13 @@ test("status fails closed when model availability cannot be verified", async (co
 test("CORS preflight is handled before the user authorization check", async () => {
   const response = await handler(new Request("https://supabase.test/functions/v1/bloudia-ai", {
     method: "OPTIONS",
-    headers: { Origin: "https://app.test", "Access-Control-Request-Headers": "authorization, apikey, content-type" },
+    headers: { Origin: "https://app.test", "Access-Control-Request-Headers": "authorization, apikey, content-type, x-client-info" },
   }));
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("access-control-allow-origin"), "*");
   assert.match(response.headers.get("access-control-allow-headers"), /authorization/i);
   assert.match(response.headers.get("access-control-allow-headers"), /apikey/i);
+  assert.match(response.headers.get("access-control-allow-headers"), /x-client-info/i);
   assert.match(response.headers.get("access-control-allow-headers"), /x-client-request-id/i);
 });
 

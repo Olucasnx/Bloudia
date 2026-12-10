@@ -437,7 +437,7 @@ export class SupabaseClient {
           apikey: SUPABASE_PUBLISHABLE_KEY,
           Authorization: `Bearer ${accessToken}`,
           "Content-Type": "application/json",
-          "X-Client-Request-Id": requestId,
+          "X-Client-Info": `bloudia-web; request-id=${requestId}`,
         },
         body: JSON.stringify(payload),
         signal,

@@ -658,7 +658,9 @@ test("authenticated chat transport adds a safe client request ID and preserves i
 
   try {
     globalThis.fetch = async (_url, init) => {
-      requestId = new Headers(init.headers).get("X-Client-Request-Id") ?? "";
+      const clientInfo = new Headers(init.headers).get("X-Client-Info") ?? "";
+      requestId = clientInfo.match(/request-id=([A-Za-z0-9_-]{1,80})/)?.[1] ?? "";
+      assert.match(clientInfo, /^bloudia-web; request-id=[A-Za-z0-9_-]{1,80}$/);
       return Response.json({ ok: true });
     };
     const response = await client.invokeFunction({ action: "chat" });
@@ -666,7 +668,8 @@ test("authenticated chat transport adds a safe client request ID and preserves i
     assert.match(requestId, /^[A-Za-z0-9_-]{1,80}$/);
 
     globalThis.fetch = async (_url, init) => {
-      requestId = new Headers(init.headers).get("X-Client-Request-Id") ?? "";
+      const clientInfo = new Headers(init.headers).get("X-Client-Info") ?? "";
+      requestId = clientInfo.match(/request-id=([A-Za-z0-9_-]{1,80})/)?.[1] ?? "";
       throw new TypeError("Failed to fetch");
     };
     await assert.rejects(

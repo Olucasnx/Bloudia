@@ -109,6 +109,9 @@ function errorResponse(
 function makeRequestId(request: Request): string {
   const clientRequestId = request.headers.get("x-client-request-id")?.trim() ?? "";
   if (/^[A-Za-z0-9_-]{1,80}$/.test(clientRequestId)) return clientRequestId;
+  const clientInfoRequestId = request.headers.get("x-client-info")
+    ?.match(/(?:^|[;,\s])request-id=([A-Za-z0-9_-]{1,80})(?=$|[;,\s])/i)?.[1] ?? "";
+  if (/^[A-Za-z0-9_-]{1,80}$/.test(clientInfoRequestId)) return clientInfoRequestId;
   try {
     return crypto.randomUUID();
   } catch {
