@@ -12,6 +12,14 @@ const AVATAR_TYPES = Object.freeze({
   "image/webp": "webp",
 });
 
+function makeClientRequestId() {
+  try {
+    return globalThis.crypto.randomUUID();
+  } catch {
+    return `req-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  }
+}
+
 function base64UrlEncode(bytes) {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
@@ -421,15 +429,25 @@ export class SupabaseClient {
 
   async invokeFunction(payload, signal) {
     const accessToken = await this.getAccessToken();
-    return fetch(`${SUPABASE_URL}/functions/v1/${EDGE_FUNCTION_NAME}`, {
-      method: "POST",
-      headers: {
-        apikey: SUPABASE_PUBLISHABLE_KEY,
-        Authorization: `Bearer ${accessToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(payload),
-      signal,
-    });
+    const requestId = makeClientRequestId();
+    try {
+      return await fetch(`${SUPABASE_URL}/functions/v1/${EDGE_FUNCTION_NAME}`, {
+        method: "POST",
+        headers: {
+          apikey: SUPABASE_PUBLISHABLE_KEY,
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+          "X-Client-Request-Id": requestId,
+        },
+        body: JSON.stringify(payload),
+        signal,
+      });
+    } catch (cause) {
+      if (signal?.aborted || cause?.name === "AbortError") throw cause;
+      const error = new Error("edge_function_request_failed");
+      error.code = "EDGE_FUNCTION_REQUEST_FAILED";
+      error.requestId = requestId;
+      throw error;
+    }
   }
 }

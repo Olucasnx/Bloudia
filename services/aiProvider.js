@@ -97,6 +97,27 @@ function errorReference(details) {
   return references.length ? ` Identificador: ${references.join(" · ")}.` : "";
 }
 
+function responseRequestId(response) {
+  return safeDiagnostic(response.headers?.get("X-Request-Id") ?? response.headers?.get("sb-request-id") ?? "");
+}
+
+function responseRequestReference(response) {
+  const requestId = responseRequestId(response);
+  return requestId ? ` Identificador: ${requestId}.` : "";
+}
+
+function withResponseRequestId(error, response) {
+  const requestId = responseRequestId(response);
+  if (!requestId || String(error?.message ?? "").includes(requestId)) return error;
+  const message = error instanceof Error ? error.message : "A conexão foi interrompida antes da conclusão da resposta. Tente novamente.";
+  const diagnosticError = new Error(`${message} Identificador: ${requestId}.`);
+  if (error instanceof Error) {
+    diagnosticError.name = error.name;
+    diagnosticError.cause = error;
+  }
+  return diagnosticError;
+}
+
 function upstreamDiagnostic(details) {
   const status = Number(details.upstreamStatus);
   const hasStatus = Number.isInteger(status) && status >= 100 && status <= 599;
@@ -172,14 +193,19 @@ function responseError(status, details = {}) {
 }
 
 async function getResponseErrorDetails(response) {
+  const headerRequestId = responseRequestId(response);
   try {
     const payload = await response.json();
-    const error = payload?.error;
-    if (!error || typeof error !== "object" || Array.isArray(error)) return {};
+    const error = payload?.error && typeof payload.error === "object" && !Array.isArray(payload.error)
+      ? payload.error
+      : payload && typeof payload === "object" && !Array.isArray(payload)
+        ? payload
+        : null;
+    if (!error) return { requestId: headerRequestId };
     const upstreamStatus = Number(error.upstreamStatus);
     return {
       code: safeDiagnostic(error.code),
-      requestId: safeDiagnostic(error.requestId),
+      requestId: safeDiagnostic(error.requestId) || headerRequestId,
       upstreamStatus: Number.isInteger(upstreamStatus) && upstreamStatus >= 100 && upstreamStatus <= 599 ? upstreamStatus : null,
       provider: safeDiagnostic(error.provider),
       providerCode: safeDiagnostic(error.providerCode),
@@ -189,7 +215,7 @@ async function getResponseErrorDetails(response) {
       dailyQuota: normalizeDailyQuota(error.dailyQuota),
     };
   } catch {
-    return {};
+    return { requestId: headerRequestId };
   }
 }
 
@@ -240,7 +266,7 @@ async function readJsonResponse(response, onDelta, signal) {
   try {
     payload = await response.json();
   } catch {
-    throw new Error("A resposta não pôde ser interpretada. Tente novamente.");
+    throw new Error(`A resposta não pôde ser interpretada. Tente novamente.${responseRequestReference(response)}`);
   }
   assertNotAborted(signal);
   const text = extractText(payload);
@@ -315,7 +341,7 @@ async function readEventStream(response, onDelta, onQuota, signal) {
   } catch (error) {
     try { await reader.cancel(error); } catch { /* fluxo já encerrado */ }
     if (signal?.aborted || error?.name === "AbortError") throw createAbortError();
-    throw error;
+    throw withResponseRequestId(error, response);
   } finally {
     reader.releaseLock?.();
   }
@@ -327,10 +353,14 @@ async function sendChatRequest(supabaseClient, payload, signal) {
   } catch (error) {
     if (signal?.aborted || error?.name === "AbortError") throw createAbortError();
     if (error?.code === "SESSION_EXPIRED" || error?.code === "AUTH_REQUIRED") throw error;
-    if (typeof navigator !== "undefined" && navigator.onLine === false) {
-      throw new Error("Sem conexão com a internet. Verifique sua rede e tente novamente.");
-    }
-    throw new Error("Não foi possível conectar. Verifique sua conexão e tente novamente.");
+    const requestId = safeDiagnostic(error?.requestId);
+    const message = typeof navigator !== "undefined" && navigator.onLine === false
+      ? "Sem conexão com a internet. Verifique sua rede e tente novamente."
+      : "Não foi possível conectar. Verifique sua conexão e tente novamente.";
+    const connectionError = new Error(`${message}${requestId ? ` Identificador: ${requestId}.` : ""}`);
+    connectionError.code = "EDGE_CONNECTION_FAILED";
+    if (requestId) connectionError.requestId = requestId;
+    throw connectionError;
   }
 }
 
@@ -370,6 +400,6 @@ export async function streamChat({
   const answer = contentType.includes("text/event-stream")
     ? await readEventStream(response, onDelta, onQuota, signal)
     : await readJsonResponse(response, onDelta, signal);
-  if (!answer.trim()) throw new Error("O provedor terminou sem enviar texto. Tente novamente ou escolha outro modelo.");
+  if (!answer.trim()) throw new Error(`O provedor terminou sem enviar texto. Tente novamente ou escolha outro modelo.${responseRequestReference(response)}`);
   return answer;
 }

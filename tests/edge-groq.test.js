@@ -82,7 +82,7 @@ function defaultQuotaRpc(functionName, payload, init) {
   return Response.json({ message: "unknown quota RPC" }, { status: 404 });
 }
 
-function makeAuthorizedRequest(body = { action: "chat", messages: [{ role: "user", content: "hello" }] }, userId = testUserId) {
+function makeAuthorizedRequest(body = { action: "chat", messages: [{ role: "user", content: "hello" }] }, userId = testUserId, requestId = "") {
   const payload = Buffer.from(JSON.stringify({
     sub: userId,
     email: "anyone@example.test",
@@ -95,6 +95,7 @@ function makeAuthorizedRequest(body = { action: "chat", messages: [{ role: "user
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
       Origin: "https://app.test",
+      ...(requestId ? { "X-Client-Request-Id": requestId } : {}),
     },
     body: JSON.stringify(body),
   });
@@ -355,6 +356,19 @@ test("CORS preflight is handled before the user authorization check", async () =
   assert.equal(response.headers.get("access-control-allow-origin"), "*");
   assert.match(response.headers.get("access-control-allow-headers"), /authorization/i);
   assert.match(response.headers.get("access-control-allow-headers"), /apikey/i);
+  assert.match(response.headers.get("access-control-allow-headers"), /x-client-request-id/i);
+});
+
+test("chat errors preserve a safe client request ID in the body and response headers", async () => {
+  const requestId = "req_client_20261206_abc123";
+  const response = await invokeWithFetch(
+    async () => assert.fail("invalid action should be rejected before provider calls"),
+    makeAuthorizedRequest({ action: "not-a-real-action" }, testUserId, requestId),
+  );
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).error.requestId, requestId);
+  assert.equal(response.headers.get("x-request-id"), requestId);
+  assert.match(response.headers.get("access-control-expose-headers"), /x-request-id/i);
 });
 
 test("a bearer token without an authenticated user ID is rejected before quota or provider calls", async () => {

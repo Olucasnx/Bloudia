@@ -2,10 +2,10 @@ import { OpenRouter } from "@openrouter/sdk";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-client-request-id",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Max-Age": "86400",
-  "Access-Control-Expose-Headers": "X-Chat-Quota-Limit-Milliseconds, X-Chat-Quota-Used-Milliseconds, X-Chat-Quota-Reserved-Milliseconds, X-Chat-Quota-Remaining-Milliseconds, X-Chat-Quota-Request-Reservation-Milliseconds, X-Chat-Quota-Limit-Minutes, X-Chat-Quota-Used-Minutes, X-Chat-Quota-Reserved-Minutes, X-Chat-Quota-Remaining-Minutes, X-Chat-Quota-Request-Cost-Minutes, X-Chat-Quota-Reset, X-Chat-Quota-Day",
+  "Access-Control-Expose-Headers": "X-Request-Id, sb-request-id, X-Chat-Quota-Limit-Milliseconds, X-Chat-Quota-Used-Milliseconds, X-Chat-Quota-Reserved-Milliseconds, X-Chat-Quota-Remaining-Milliseconds, X-Chat-Quota-Request-Reservation-Milliseconds, X-Chat-Quota-Limit-Minutes, X-Chat-Quota-Used-Minutes, X-Chat-Quota-Reserved-Minutes, X-Chat-Quota-Remaining-Minutes, X-Chat-Quota-Request-Cost-Minutes, X-Chat-Quota-Reset, X-Chat-Quota-Day",
 };
 
 const GROQ_CHAT_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
@@ -77,13 +77,14 @@ const GROQ_MODELS: Record<string, GroqModelConfig> = Object.freeze({
 // OpenRouter models are temporarily disabled while the Muse response issue is investigated.
 const OPENROUTER_MODELS: Record<string, OpenRouterModelConfig> = Object.freeze({});
 
-function jsonResponse(payload: unknown, status = 200): Response {
+function jsonResponse(payload: unknown, status = 200, requestId?: string): Response {
   return new Response(JSON.stringify(payload), {
     status,
     headers: {
       ...CORS_HEADERS,
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store",
+      ...(requestId ? { "X-Request-Id": requestId } : {}),
     },
   });
 }
@@ -102,10 +103,12 @@ function errorResponse(
       message,
       ...(requestId ? { requestId } : {}),
     },
-  }, status);
+  }, status, requestId);
 }
 
-function makeRequestId(): string {
+function makeRequestId(request: Request): string {
+  const clientRequestId = request.headers.get("x-client-request-id")?.trim() ?? "";
+  if (/^[A-Za-z0-9_-]{1,80}$/.test(clientRequestId)) return clientRequestId;
   try {
     return crypto.randomUUID();
   } catch {
@@ -1397,12 +1400,12 @@ async function sendOpenRouterChat({
 
 Deno.serve(async (request: Request): Promise<Response> => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: CORS_HEADERS });
-  if (request.method !== "POST") return errorResponse("METHOD_NOT_ALLOWED", "Use POST para enviar uma mensagem.", 405);
+  const requestId = makeRequestId(request);
+  if (request.method !== "POST") return errorResponse("METHOD_NOT_ALLOWED", "Use POST para enviar uma mensagem.", 405, requestId);
   if (!request.headers.get("Authorization")?.startsWith("Bearer ")) {
-    return errorResponse("AUTH_REQUIRED", "Entre ou crie uma conta para conversar.", 401);
+    return errorResponse("AUTH_REQUIRED", "Entre ou crie uma conta para conversar.", 401, requestId);
   }
 
-  const requestId = makeRequestId();
   const userId = getAuthenticatedUserId(request);
   if (!userId) return errorResponse("AUTH_REQUIRED", "Entre ou crie uma conta para conversar.", 401, requestId);
 
@@ -1432,7 +1435,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
   if (input.action === "usage") {
     try {
       const modelUsage = await getDailyModelUsage(request, userId);
-      return jsonResponse({ modelUsage });
+      return jsonResponse({ modelUsage }, 200, requestId);
     } catch (error) {
       logQuotaFailure("model_usage", requestId, error);
       return errorResponse("USAGE_SERVICE_UNAVAILABLE", "Não foi possível carregar seus tempos de resposta por modelo agora. Tente novamente.", 503, requestId);
@@ -1464,7 +1467,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
       }),
     ]);
     const modelIds = [...groqStatus.modelIds, ...openRouterStatus.modelIds, ...geminiStatus.modelIds];
-    return jsonResponse({ configured: modelIds.length > 0, modelIds, dailyQuota: dailyQuota ? quotaPayload(dailyQuota) : null });
+    return jsonResponse({ configured: modelIds.length > 0, modelIds, dailyQuota: dailyQuota ? quotaPayload(dailyQuota) : null }, 200, requestId);
   }
   if (input.action !== "chat") {
     return errorResponse("UNKNOWN_ACTION", "A solicitação não foi reconhecida.", 400, requestId);

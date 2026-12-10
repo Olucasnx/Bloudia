@@ -256,32 +256,32 @@ test("stream failure accepts a server refund update and exposes a safe request r
   });
 });
 
-test("an empty successful HTTP stream is surfaced as an error instead of a blank answer", async () => {
+test("an empty successful HTTP stream is surfaced as an error with the server request ID", async () => {
   await assert.rejects(streamChat({
     supabaseClient: {
       async invokeFunction() {
         return new Response("data: [DONE]\n\n", {
           status: 200,
-          headers: { "content-type": "text/event-stream" },
+          headers: { "content-type": "text/event-stream", "X-Request-Id": "req-empty-123" },
         });
       },
     },
     messages: [{ role: "user", content: "teste" }],
-  }), /sem enviar texto/i);
+  }), (error) => /sem enviar texto/i.test(error.message) && /req-empty-123/.test(error.message));
 });
 
-test("an interrupted stream without a completion marker is never treated as a completed answer", async () => {
+test("an interrupted stream without a completion marker preserves its server request ID", async () => {
   await assert.rejects(streamChat({
     supabaseClient: {
       async invokeFunction() {
         return new Response('data: {"choices":[{"delta":{"content":"resposta parcial"}}]}\n\n', {
           status: 200,
-          headers: { "content-type": "text/event-stream" },
+          headers: { "content-type": "text/event-stream", "X-Request-Id": "req-stream-123" },
         });
       },
     },
     messages: [{ role: "user", content: "teste" }],
-  }), /encerrada antes da conclusão/i);
+  }), (error) => /encerrada antes da conclusão/i.test(error.message) && /req-stream-123/.test(error.message));
 });
 
 test("local demo never calls Supabase and remains cancellable", async () => {
@@ -582,6 +582,45 @@ test("provider failures include safe HTTP details and request references", async
       },
     );
   });
+
+  await context.test("Supabase gateway errors recover their request ID from response headers", async () => {
+    await assert.rejects(
+      streamChat({
+        supabaseClient: {
+          async invokeFunction() {
+            return new Response("upstream gateway unavailable", {
+              status: 502,
+              headers: { "sb-request-id": "sb-request-safe-123" },
+            });
+          },
+        },
+        messages: [{ role: "user", content: "teste" }],
+      }),
+      (error) => /HTTP 502/.test(error.message) && /sb-request-safe-123/.test(error.message),
+    );
+  });
+});
+
+test("failed chat transport preserves a safe request identifier from the Supabase client", async () => {
+  await assert.rejects(
+    streamChat({
+      supabaseClient: {
+        async invokeFunction() {
+          const error = new Error("edge_function_request_failed");
+          error.code = "EDGE_FUNCTION_REQUEST_FAILED";
+          error.requestId = "req-20261206-transport123";
+          throw error;
+        },
+      },
+      messages: [{ role: "user", content: "teste" }],
+    }),
+    (error) => {
+      assert.equal(error.code, "EDGE_CONNECTION_FAILED");
+      assert.match(error.message, /não foi possível conectar/i);
+      assert.match(error.message, /req-20261206-transport123/);
+      return true;
+    },
+  );
 });
 
 test("session refresh failures keep an actionable login error instead of becoming a network error", async () => {
@@ -609,6 +648,34 @@ test("missing Supabase access token is identified as an expired session", async 
     client.getAccessToken(),
     (error) => error?.code === "SESSION_EXPIRED" && /sessão expirou/i.test(error.message),
   );
+});
+
+test("authenticated chat transport adds a safe client request ID and preserves it on network failure", async () => {
+  const priorFetch = globalThis.fetch;
+  const client = new SupabaseClient();
+  client.session = { access_token: "test-access-token", expires_at: Date.now() + 3_600_000 };
+  let requestId = "";
+
+  try {
+    globalThis.fetch = async (_url, init) => {
+      requestId = new Headers(init.headers).get("X-Client-Request-Id") ?? "";
+      return Response.json({ ok: true });
+    };
+    const response = await client.invokeFunction({ action: "chat" });
+    assert.equal(response.status, 200);
+    assert.match(requestId, /^[A-Za-z0-9_-]{1,80}$/);
+
+    globalThis.fetch = async (_url, init) => {
+      requestId = new Headers(init.headers).get("X-Client-Request-Id") ?? "";
+      throw new TypeError("Failed to fetch");
+    };
+    await assert.rejects(
+      client.invokeFunction({ action: "chat" }),
+      (error) => error?.code === "EDGE_FUNCTION_REQUEST_FAILED" && error.requestId === requestId,
+    );
+  } finally {
+    globalThis.fetch = priorFetch;
+  }
 });
 
 test("chat stays unavailable without an authenticated client", async () => {
