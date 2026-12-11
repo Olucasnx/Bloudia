@@ -106,17 +106,28 @@ test("the voice screen stays minimal and never renders live transcript messages"
     assert.doesNotMatch(root.innerHTML, /voice-conversation-transcript|voice-transcript-line|Transcrição recente/);
     assert.doesNotMatch(root.innerHTML, /texto reconhecido|resposta da Bloudia/);
     assert.equal(nodes.status.textContent, "Ouvindo você");
+    assert.equal(nodes.indicator.textContent, "Ouvindo");
+
+    view.update({ state: "thinking" });
+    assert.equal(nodes.indicator.textContent, "Pensando");
 
     view.update({ state: "preparing-audio" });
     assert.equal(nodes.status.textContent, "Gerando áudio");
+    assert.equal(nodes.indicator.textContent, "Preparando");
     assert.equal(nodes.description.hidden, true);
 
+    view.update({ state: "preparing-browser-audio" });
+    assert.equal(nodes.status.textContent, "Tentando voz do aparelho");
+    assert.equal(nodes.indicator.textContent, "Alternativa");
+
     view.update({ state: "speaking" });
-    assert.equal(nodes.status.textContent, "Falando agora");
+    assert.equal(nodes.status.textContent, "Reprodução iniciada");
+    assert.equal(nodes.indicator.textContent, "Reproduzindo");
     assert.equal(nodes.description.hidden, true);
 
     view.update({ state: "error", error: "Permissão do microfone negada" });
     assert.equal(nodes.status.textContent, "Voz pausada");
+    assert.equal(nodes.indicator.textContent, "Pausada");
     assert.equal(nodes.error.textContent, "Permissão do microfone negada");
     assert.equal(nodes.error.hidden, false);
     assert.equal(nodes.retry.hidden, false);
@@ -134,6 +145,7 @@ test("successful browser-voice fallback does not show a toast over the voice scr
 
   app.handleVoiceError("ai-speech-fallback");
   assert.deepEqual(toasts, []);
+  assert.equal(app.voiceConversation.state, "preparing-browser-audio");
 
   app.voiceConversation.active = false;
   app.handleVoiceError("ai-speech-fallback");

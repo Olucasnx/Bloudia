@@ -5,26 +5,32 @@ const VOICE_STATES = {
   listening: {
     title: "Ouvindo você",
     description: "Pode falar naturalmente.",
-    badge: "Ao vivo",
+    badge: "Ouvindo",
     orbLabel: "Bloudia está ouvindo",
   },
   thinking: {
     title: "Preparando resposta",
     description: "Só um instante.",
-    badge: "Ao vivo",
+    badge: "Pensando",
     orbLabel: "Bloudia está preparando uma resposta",
   },
   "preparing-audio": {
     title: "Gerando áudio",
     description: "",
-    badge: "Ao vivo",
+    badge: "Preparando",
     orbLabel: "Bloudia está preparando o áudio da resposta",
   },
-  speaking: {
-    title: "Falando agora",
+  "preparing-browser-audio": {
+    title: "Tentando voz do aparelho",
     description: "",
-    badge: "Ao vivo",
-    orbLabel: "Bloudia está falando",
+    badge: "Alternativa",
+    orbLabel: "Bloudia está tentando a voz do aparelho",
+  },
+  speaking: {
+    title: "Reprodução iniciada",
+    description: "",
+    badge: "Reproduzindo",
+    orbLabel: "Bloudia iniciou a reprodução de áudio",
   },
   error: {
     title: "Voz pausada",

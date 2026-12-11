@@ -22,6 +22,8 @@ import {
 } from "./services/storage.js";
 import { icon, makeId } from "./utils/dom.js";
 
+const VOICE_RESPONSE_STYLE_INSTRUCTION = "Para esta conversa por voz, responda de forma direta e concisa: normalmente em uma a três frases curtas. Aprofunde quando a pergunta pedir detalhes e evite introduções ou listas desnecessárias.";
+
 export class BloudiaApp {
   constructor() {
     clearLegacyRegistry();
@@ -465,7 +467,9 @@ export class BloudiaApp {
 
   handleVoiceError(code) {
     if (code === "ai-speech-fallback") {
-      if (!this.voiceConversation?.active) {
+      if (this.voiceConversation?.active) {
+        this.setVoiceConversationState("preparing-browser-audio", { error: "" });
+      } else {
         this.showToast("A voz do Gemini está indisponível; tentando a voz do navegador.", "error");
       }
       return;
@@ -729,6 +733,11 @@ export class BloudiaApp {
   }
 
   async runGeneration(chat, history, assistantMessage, controller, modelId = DEFAULT_MODEL_ID) {
+    const voiceTurnActive = this.isVoiceConversationActiveFor(chat.id);
+    const voiceStyleInstruction = voiceTurnActive ? VOICE_RESPONSE_STYLE_INSTRUCTION : "";
+    const availablePromptLength = Math.max(0, 10_000 - voiceStyleInstruction.length - (voiceStyleInstruction ? 2 : 0));
+    const configuredSystemPrompt = this.settings.systemPrompt.trim().slice(0, availablePromptLength);
+    const systemPrompt = [configuredSystemPrompt, voiceStyleInstruction].filter(Boolean).join("\n\n");
     let lastPersistAt = Date.now();
     const onDelta = (delta) => {
       assistantMessage.content += delta;
@@ -744,7 +753,7 @@ export class BloudiaApp {
       demoMode: Boolean(this.authSession?.demo),
       messages: history,
       modelId: selectedModelId,
-      systemPrompt: this.settings.systemPrompt.trim(),
+      systemPrompt,
       temperature: this.settings.temperature,
       signal: controller.signal,
       onQuota: (quota) => this.updateDailyQuota(quota),

@@ -2651,6 +2651,11 @@ body { background: var(--bg); }
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
+.voice-conversation[data-state="listening"] .voice-conversation-live-dot,
+.voice-conversation[data-state="speaking"] .voice-conversation-live-dot { background: var(--success); }
+.voice-conversation[data-state="thinking"] .voice-conversation-live-dot,
+.voice-conversation[data-state="preparing-audio"] .voice-conversation-live-dot,
+.voice-conversation[data-state="preparing-browser-audio"] .voice-conversation-live-dot { background: var(--accent); }
 .voice-conversation[data-state="error"] .voice-conversation-live-dot { background: var(--danger); }
 
 .voice-conversation-main {
@@ -2694,7 +2699,8 @@ body { background: var(--bg); }
 }
 
 .voice-conversation[data-state="thinking"] .voice-visualizer-ring--middle,
-.voice-conversation[data-state="preparing-audio"] .voice-visualizer-ring--middle {
+.voice-conversation[data-state="preparing-audio"] .voice-visualizer-ring--middle,
+.voice-conversation[data-state="preparing-browser-audio"] .voice-visualizer-ring--middle {
   animation: voice-ring-breathe 1.8s ease-in-out infinite reverse;
 }
 
@@ -2756,7 +2762,8 @@ body { background: var(--bg); }
 }
 
 .voice-conversation[data-state="thinking"] .voice-conversation-wave-bar,
-.voice-conversation[data-state="preparing-audio"] .voice-conversation-wave-bar {
+.voice-conversation[data-state="preparing-audio"] .voice-conversation-wave-bar,
+.voice-conversation[data-state="preparing-browser-audio"] .voice-conversation-wave-bar {
   animation: voice-wave-thinking 1.6s ease-in-out infinite;
   animation-delay: var(--wave-delay);
   opacity: .36;
@@ -2776,7 +2783,8 @@ body { background: var(--bg); }
 .voice-conversation[data-state="listening"] .voice-visualizer-core,
 .voice-conversation[data-state="speaking"] .voice-visualizer-core { animation: voice-core-breathe 2.2s ease-in-out infinite; }
 .voice-conversation[data-state="thinking"] .voice-visualizer-core,
-.voice-conversation[data-state="preparing-audio"] .voice-visualizer-core { animation: voice-core-think 1.65s ease-in-out infinite; }
+.voice-conversation[data-state="preparing-audio"] .voice-visualizer-core,
+.voice-conversation[data-state="preparing-browser-audio"] .voice-visualizer-core { animation: voice-core-think 1.65s ease-in-out infinite; }
 
 @keyframes voice-ring-breathe {
   0%, 100% { transform: scale(.97); opacity: .46; }
