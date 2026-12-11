@@ -131,11 +131,11 @@ test("a voice conversation speaks completed answers and resumes listening after 
       chatId: chat.id,
       state: "thinking",
       userText: "Olá",
-      responseText: "",
       error: "",
       listenTimer: null,
     };
-    app.voiceConversationView = { update: () => {} };
+    const voiceViewUpdates = [];
+    app.voiceConversationView = { update: (state) => voiceViewUpdates.push(state) };
     app.voiceChat = {
       speak: async (text, options) => { spoken.push({ text, options }); return true; },
     };
@@ -145,9 +145,10 @@ test("a voice conversation speaks completed answers and resumes listening after 
 
     assert.deepEqual(spoken, [{ text: "Resposta da Groq.", options: { waitForEnd: true } }]);
     assert.equal(app.voiceConversation.state, "speaking");
-    assert.equal(app.voiceConversation.responseText, "Resposta da Groq.");
+    assert.ok(voiceViewUpdates.every((state) => !Object.hasOwn(state, "userText") && !Object.hasOwn(state, "responseText")));
     assert.deepEqual(listeningDelays, [420]);
     assert.equal(assistantMessage.status, "complete");
+    assert.equal(assistantMessage.content, "Resposta da Groq.");
   });
 });
 

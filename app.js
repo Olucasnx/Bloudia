@@ -39,7 +39,6 @@ export class BloudiaApp {
       chatId: null,
       state: "idle",
       userText: "",
-      responseText: "",
       error: "",
       listenTimer: null,
     };
@@ -337,12 +336,11 @@ export class BloudiaApp {
       chatId: this.activeChatId,
       state: "listening",
       userText: String(initialText).trim(),
-      responseText: "",
       error: "",
       listenTimer: null,
     };
     this.composer?.setVoiceConversationActive(true);
-    this.voiceConversationView?.show({ state: "listening", userText: initialText });
+    this.voiceConversationView?.show({ state: "listening" });
 
     const started = this.voiceChat.startListening({ initialText, autoSubmit: true });
     if (!started && this.voiceConversation.active && this.voiceConversation.state !== "error") {
@@ -402,8 +400,6 @@ export class BloudiaApp {
     Object.assign(this.voiceConversation, updates, { state });
     this.voiceConversationView?.update({
       state: this.voiceConversation.state,
-      userText: this.voiceConversation.userText,
-      responseText: this.voiceConversation.responseText,
       error: this.voiceConversation.error,
     });
   }
@@ -426,12 +422,6 @@ export class BloudiaApp {
     this.composer?.setDraft(text, { focus: false });
     if (!this.voiceConversation?.active) return;
     this.voiceConversation.userText = String(text ?? "");
-    this.voiceConversationView?.update({
-      state: this.voiceConversation.state,
-      userText: this.voiceConversation.userText,
-      responseText: this.voiceConversation.responseText,
-      error: this.voiceConversation.error,
-    });
   }
 
   handleVoiceRecognitionSubmit() {
@@ -441,7 +431,7 @@ export class BloudiaApp {
     }
     const userText = this.composer?.textarea?.value?.trim() ?? this.voiceConversation.userText;
     this.clearVoiceConversationListenTimer();
-    this.setVoiceConversationState("thinking", { userText, responseText: "", error: "" });
+    this.setVoiceConversationState("thinking", { userText, error: "" });
     this.composer?.submit();
     if (this.voiceConversation.active && !this.generations.has(this.voiceConversation.chatId)) {
       this.scheduleVoiceConversationListening(450);
@@ -469,7 +459,9 @@ export class BloudiaApp {
 
   handleVoiceError(code) {
     if (code === "ai-speech-fallback") {
-      this.showToast("A voz do Gemini está indisponível; tentando a voz do navegador.", "error");
+      if (!this.voiceConversation?.active) {
+        this.showToast("A voz do Gemini está indisponível; tentando a voz do navegador.", "error");
+      }
       return;
     }
     if (code === "ai-speech-interrupted") {
@@ -810,10 +802,7 @@ export class BloudiaApp {
         && this.activeChatId === chat.id
         && (this.settings.voiceMode || activeVoiceConversation);
       if (shouldSpeak && activeVoiceConversation) {
-        this.setVoiceConversationState("speaking", {
-          responseText: assistantMessage.content,
-          error: "",
-        });
+        this.setVoiceConversationState("speaking", { error: "" });
         try {
           await this.voiceChat?.speak(assistantMessage.content, { waitForEnd: true });
         } catch {

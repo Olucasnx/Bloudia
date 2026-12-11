@@ -3,6 +3,7 @@ import test from "node:test";
 
 globalThis.window = { addEventListener() {}, localStorage: { setItem() {} } };
 const { BloudiaApp } = await import("../app.js");
+const { VoiceConversation } = await import("../components/VoiceConversation.js");
 
 function createAppStub() {
   const chat = { id: "voice-chat", title: "Conversa por voz", messages: [] };
@@ -61,6 +62,79 @@ function createAppStub() {
   app.authScreen = { show() {} };
   return { app, chat, composerEvents, listeningOptions, submittedTexts, viewEvents };
 }
+
+test("the voice screen stays minimal and never renders live transcript messages", () => {
+  const nodes = {
+    status: { textContent: "" },
+    description: { textContent: "", hidden: false },
+    visualizer: { setAttribute(name, value) { this[name] = value; } },
+    indicator: { textContent: "" },
+    error: { textContent: "", hidden: true },
+    retry: { hidden: true },
+  };
+  const panel = {
+    dataset: {},
+    querySelector(selector) {
+      const selectors = {
+        ".voice-conversation-status": nodes.status,
+        ".voice-conversation-description": nodes.description,
+        ".voice-conversation-visualizer": nodes.visualizer,
+        ".voice-conversation-indicator-label": nodes.indicator,
+        ".voice-conversation-error": nodes.error,
+        ".voice-conversation-retry": nodes.retry,
+      };
+      return selectors[selector] ?? null;
+    },
+  };
+  const root = {
+    hidden: true,
+    innerHTML: "",
+    addEventListener() {},
+    querySelector(selector) {
+      if (selector === ".voice-conversation") return panel;
+      if (selector === "[data-action='end']") return { focus() {} };
+      return null;
+    },
+  };
+  const previousAnimationFrame = globalThis.requestAnimationFrame;
+  globalThis.requestAnimationFrame = (callback) => callback();
+
+  try {
+    const view = new VoiceConversation(root);
+    view.show({ state: "listening", userText: "texto reconhecido", responseText: "resposta da Bloudia" });
+
+    assert.doesNotMatch(root.innerHTML, /voice-conversation-transcript|voice-transcript-line|Transcrição recente/);
+    assert.doesNotMatch(root.innerHTML, /texto reconhecido|resposta da Bloudia/);
+    assert.equal(nodes.status.textContent, "Ouvindo você");
+
+    view.update({ state: "speaking" });
+    assert.equal(nodes.status.textContent, "Falando agora");
+    assert.equal(nodes.description.hidden, true);
+
+    view.update({ state: "error", error: "Permissão do microfone negada" });
+    assert.equal(nodes.status.textContent, "Voz pausada");
+    assert.equal(nodes.error.textContent, "Permissão do microfone negada");
+    assert.equal(nodes.error.hidden, false);
+    assert.equal(nodes.retry.hidden, false);
+  } finally {
+    if (previousAnimationFrame === undefined) delete globalThis.requestAnimationFrame;
+    else globalThis.requestAnimationFrame = previousAnimationFrame;
+  }
+});
+
+test("successful browser-voice fallback does not show a toast over the voice screen", () => {
+  const { app } = createAppStub();
+  const toasts = [];
+  app.voiceConversation.active = true;
+  app.showToast = (message) => toasts.push(message);
+
+  app.handleVoiceError("ai-speech-fallback");
+  assert.deepEqual(toasts, []);
+
+  app.voiceConversation.active = false;
+  app.handleVoiceError("ai-speech-fallback");
+  assert.equal(toasts.length, 1);
+});
 
 test("audio playback failures notify the user without ending the voice conversation", () => {
   const { app, chat } = createAppStub();
