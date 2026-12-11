@@ -6,6 +6,33 @@ function getRecognitionConstructor(environment) {
   return environment?.SpeechRecognition ?? environment?.webkitSpeechRecognition ?? null;
 }
 
+function getAudioContextConstructor(environment) {
+  return environment?.AudioContext ?? environment?.webkitAudioContext ?? null;
+}
+
+function decodeAudioData(context, arrayBuffer) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const succeed = (buffer) => {
+      if (settled) return;
+      settled = true;
+      resolve(buffer);
+    };
+    const fail = (error) => {
+      if (settled) return;
+      settled = true;
+      reject(error);
+    };
+
+    try {
+      const decoded = context.decodeAudioData(arrayBuffer, succeed, fail);
+      if (decoded && typeof decoded.then === "function") decoded.then(succeed, fail);
+    } catch (error) {
+      fail(error);
+    }
+  });
+}
+
 function joinDraft(initialText, recognizedText) {
   const initial = String(initialText ?? "").trim();
   const recognized = String(recognizedText ?? "").trim();
@@ -78,6 +105,7 @@ export class VoiceChat {
     this.activeSession = null;
     this.activeSpeech = null;
     this.activeBrowserSpeech = null;
+    this.audioContext = null;
   }
 
   get supportsInput() {
@@ -89,14 +117,42 @@ export class VoiceChat {
       && typeof this.environment?.speechSynthesis?.speak === "function";
   }
 
-  get supportsAiOutput() {
-    return Boolean(this.synthesizeSpeech)
-      && typeof this.environment?.Audio === "function"
+  get supportsAudioContext() {
+    return typeof getAudioContextConstructor(this.environment) === "function";
+  }
+
+  get supportsAudioElement() {
+    return typeof this.environment?.Audio === "function"
       && typeof this.environment?.URL?.createObjectURL === "function";
+  }
+
+  get supportsAiOutput() {
+    return Boolean(this.synthesizeSpeech) && (this.supportsAudioContext || this.supportsAudioElement);
   }
 
   get supportsOutput() {
     return this.supportsAiOutput || this.supportsBrowserOutput;
+  }
+
+  preparePlayback() {
+    const AudioContext = getAudioContextConstructor(this.environment);
+    if (typeof AudioContext === "function") {
+      try {
+        if (!this.audioContext || this.audioContext.state === "closed") this.audioContext = new AudioContext();
+        const resume = this.audioContext.resume?.();
+        if (resume && typeof resume.catch === "function") resume.catch(() => {});
+        return true;
+      } catch {
+        this.audioContext = null;
+      }
+    }
+
+    try {
+      this.environment?.speechSynthesis?.resume?.();
+    } catch {
+      // Some browsers need no explicit resume; playback will report failures separately.
+    }
+    return false;
   }
 
   get isListening() {
@@ -210,13 +266,16 @@ export class VoiceChat {
 
     this.cancelSpeech();
     if (this.supportsAiOutput) return this.speakWithAi(text, { waitForBrowserEnd: waitForEnd });
-    return this.speakWithBrowser(text, { waitForEnd });
+    const played = await this.speakWithBrowser(text, { waitForEnd });
+    if (!played) this.handlers.onError("browser-speech-failed");
+    return played;
   }
 
   async speakWithAi(text, { waitForBrowserEnd = false } = {}) {
     const session = {
       controller: new AbortController(),
       audio: null,
+      audioSource: null,
       objectUrl: "",
       finishPlayback: null,
       cancelled: false,
@@ -226,6 +285,7 @@ export class VoiceChat {
     this.activeSpeech = session;
 
     const chunks = splitSpeechText(text, AI_SPEECH_CHUNK_LIMIT);
+    let completedChunks = 0;
     const requestChunk = (chunk) => Promise.resolve()
       .then(() => this.synthesizeSpeech(chunk, session.controller.signal))
       .then((blob) => ({ blob, error: null }), (error) => ({ blob: null, error }));
@@ -243,6 +303,7 @@ export class VoiceChat {
         if (session.cancelled || session.controller.signal.aborted) return false;
         if (!played) throw new Error("speech_audio_playback_failed");
         session.playedAny = true;
+        completedChunks = index + 1;
       }
       if (this.activeSpeech === session) this.activeSpeech = null;
       return true;
@@ -252,9 +313,11 @@ export class VoiceChat {
       if (this.activeSpeech === session) this.activeSpeech = null;
       this.releaseAudioSession(session);
 
-      if (!session.playedAny && this.supportsBrowserOutput) {
-        const fallback = this.speakWithBrowser(text, { waitForEnd: session.waitForBrowserEnd });
+      const remainingText = chunks.slice(completedChunks).join(" ").trim();
+      if (remainingText && this.supportsBrowserOutput) {
         this.handlers.onError("ai-speech-fallback");
+        const fallback = await this.speakWithBrowser(remainingText, { waitForEnd: session.waitForBrowserEnd });
+        if (!fallback) this.handlers.onError("browser-speech-failed");
         return fallback;
       }
       this.handlers.onError(session.playedAny ? "ai-speech-interrupted" : "ai-speech-failed");
@@ -265,7 +328,65 @@ export class VoiceChat {
     }
   }
 
-  playAudioBlob(blob, session) {
+  async playAudioBlob(blob, session) {
+    if (this.supportsAudioContext) {
+      const played = await this.playAudioWithContext(blob, session);
+      if (played || session.cancelled || session.controller.signal.aborted) return played;
+    }
+    return this.playAudioWithElement(blob, session);
+  }
+
+  async playAudioWithContext(blob, session) {
+    let context = this.audioContext;
+    if (!context || context.state === "closed") {
+      this.preparePlayback();
+      context = this.audioContext;
+    }
+    if (!context || context.state === "closed") return false;
+
+    try {
+      if (context.state !== "running") await context.resume();
+      if (session.cancelled || session.controller.signal.aborted || context.state === "closed") return false;
+      const encodedAudio = await blob.arrayBuffer();
+      const decodedAudio = await decodeAudioData(context, encodedAudio);
+      if (session.cancelled || session.controller.signal.aborted) return false;
+
+      return new Promise((resolve) => {
+        let settled = false;
+        let source;
+        const finish = (played) => {
+          if (settled) return;
+          settled = true;
+          if (session.finishPlayback === finish) session.finishPlayback = null;
+          if (session.audioSource === source) session.audioSource = null;
+          if (source) {
+            source.onended = null;
+            if (!played) {
+              try { source.stop?.(); } catch { /* source may not have started or may already have ended */ }
+            }
+            try { source.disconnect?.(); } catch { /* audio source may already be disconnected */ }
+          }
+          resolve(Boolean(played));
+        };
+
+        try {
+          source = context.createBufferSource();
+          source.buffer = decodedAudio;
+          source.connect(context.destination);
+          session.audioSource = source;
+          session.finishPlayback = finish;
+          source.onended = () => finish(true);
+          source.start(0);
+        } catch {
+          finish(false);
+        }
+      });
+    } catch {
+      return false;
+    }
+  }
+
+  playAudioWithElement(blob, session) {
     return new Promise((resolve) => {
       let objectUrl = "";
       try {
@@ -306,6 +427,12 @@ export class VoiceChat {
   }
 
   releaseAudioSession(session) {
+    if (session?.audioSource) {
+      session.audioSource.onended = null;
+      try { session.audioSource.stop?.(); } catch { /* source may have already ended */ }
+      try { session.audioSource.disconnect?.(); } catch { /* source may already be disconnected */ }
+      session.audioSource = null;
+    }
     if (session?.audio) {
       session.audio.onended = null;
       session.audio.onerror = null;
@@ -350,11 +477,22 @@ export class VoiceChat {
     }
 
     return new Promise((resolve) => {
-      const session = { utterances, remaining: utterances.length, finish: null };
+      const session = { utterances, remaining: utterances.length, finish: null, timeoutId: null };
+      const clearPlaybackTimer = () => {
+        if (!session.timeoutId) return;
+        clearTimeout(session.timeoutId);
+        session.timeoutId = null;
+      };
+      const schedulePlaybackTimeout = (duration) => {
+        clearPlaybackTimer();
+        session.timeoutId = setTimeout(fail, duration);
+      };
       const finish = (played) => {
         if (!session.finish) return;
         session.finish = null;
+        clearPlaybackTimer();
         for (const utterance of utterances) {
+          utterance.onstart = null;
           utterance.onend = null;
           utterance.onerror = null;
         }
@@ -370,7 +508,12 @@ export class VoiceChat {
       };
 
       try {
+        schedulePlaybackTimeout(12_000);
         for (const utterance of utterances) {
+          utterance.onstart = () => {
+            const expectedDuration = Math.max(12_000, Math.min(45_000, String(utterance.text ?? "").length * 80 + 5_000));
+            schedulePlaybackTimeout(expectedDuration);
+          };
           utterance.onend = () => {
             session.remaining -= 1;
             if (session.remaining <= 0) finish(true);
@@ -410,5 +553,7 @@ export class VoiceChat {
   dispose() {
     this.cancelListening();
     this.cancelSpeech();
+    try { this.audioContext?.close?.(); } catch { /* audio context may already be closed */ }
+    this.audioContext = null;
   }
 }

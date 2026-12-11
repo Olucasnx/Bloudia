@@ -185,6 +185,44 @@ test("browser speech can be awaited for voice turn-taking and cancellation unblo
   assert.equal(cancellations, 3);
 });
 
+test("AI voice primes Web Audio during the user gesture and plays generated audio without an Audio element", async () => {
+  const sources = [];
+  class FakeAudioContext {
+    constructor() {
+      this.state = "suspended";
+      this.destination = {};
+    }
+
+    async resume() { this.state = "running"; }
+    async decodeAudioData(arrayBuffer) { return { byteLength: arrayBuffer.byteLength }; }
+    createBufferSource() {
+      const source = {
+        connect() {},
+        disconnect() {},
+        start() {
+          this.started = true;
+          sources.push(this);
+          queueMicrotask(() => this.onended?.());
+        },
+        stop() { this.stopped = true; },
+      };
+      return source;
+    }
+  }
+  const voice = new VoiceChat({
+    environment: { AudioContext: FakeAudioContext },
+    synthesizeSpeech: async () => new Blob(["x".repeat(80)], { type: "audio/wav" }),
+  });
+
+  assert.equal(voice.supportsAiOutput, true);
+  assert.equal(voice.preparePlayback(), true);
+  assert.equal(await voice.speak("Resposta preparada.", { waitForEnd: true }), true);
+  assert.equal(sources.length, 1);
+  assert.equal(sources[0].started, true);
+  assert.equal(sources[0].stopped, undefined);
+  voice.dispose();
+});
+
 test("AI voice uses generated audio first and releases its object URL after playback", async () => {
   const audioInstances = [];
   const revokedUrls = [];

@@ -62,6 +62,24 @@ function createAppStub() {
   return { app, chat, composerEvents, listeningOptions, submittedTexts, viewEvents };
 }
 
+test("audio playback failures notify the user without ending the voice conversation", () => {
+  const { app, chat } = createAppStub();
+  const toasts = [];
+  let cancelledListening = false;
+  app.voiceConversation.active = true;
+  app.voiceConversation.chatId = chat.id;
+  app.showToast = (message, type) => toasts.push({ message, type });
+  app.voiceChat.cancelListening = () => { cancelledListening = true; };
+
+  app.handleVoiceError("browser-speech-failed");
+
+  assert.equal(app.voiceConversation.active, true);
+  assert.equal(app.voiceConversation.state, "idle");
+  assert.equal(cancelledListening, false);
+  assert.match(toasts[0].message, /confira o volume/i);
+  assert.equal(toasts[0].type, "error");
+});
+
 test("the microphone opens a dedicated turn-taking voice screen and submits transcripts into chat", () => {
   const { app, chat, composerEvents, listeningOptions, submittedTexts, viewEvents } = createAppStub();
 

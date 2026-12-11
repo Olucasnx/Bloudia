@@ -325,6 +325,7 @@ export class BloudiaApp {
       return false;
     }
     if (!this.voiceChat?.supportsInput || !this.voiceChat?.supportsOutput) return false;
+    this.voiceChat.preparePlayback?.();
 
     if (!this.getActiveChat()) this.createChat();
     if (this.generations.has(this.activeChatId)) return false;
@@ -468,7 +469,7 @@ export class BloudiaApp {
 
   handleVoiceError(code) {
     if (code === "ai-speech-fallback") {
-      this.showToast("A voz do Gemini está indisponível agora; usei temporariamente a voz do navegador.", "error");
+      this.showToast("A voz do Gemini está indisponível; tentando a voz do navegador.", "error");
       return;
     }
     if (code === "ai-speech-interrupted") {
@@ -484,12 +485,14 @@ export class BloudiaApp {
       network: "O reconhecimento de voz está indisponível. Verifique sua conexão e tente novamente.",
       "already-started": "O microfone já está ativo.",
       "start-failed": "Não foi possível iniciar o microfone. Verifique a permissão do navegador.",
-      "ai-speech-failed": "Não consegui gerar a voz do Gemini agora. A resposta continua disponível em texto.",
+      "ai-speech-failed": "Não consegui reproduzir a resposta em voz. O texto continua no chat; confira o volume do aparelho.",
+      "browser-speech-failed": "A voz não foi reproduzida neste aparelho. Confira o volume e tente novamente.",
     };
     const message = messages[code] ?? "Não foi possível reconhecer sua fala. Tente novamente.";
+    const isSpeechOutputError = code.startsWith("ai-speech-") || code === "browser-speech-failed";
 
     if (this.voiceConversation?.active && code === "no-speech") return;
-    if (this.voiceConversation?.active && !code.startsWith("ai-speech-")) {
+    if (this.voiceConversation?.active && !isSpeechOutputError) {
       this.clearVoiceConversationListenTimer();
       this.setVoiceConversationState("error", { error: message });
       this.voiceChat?.cancelListening();

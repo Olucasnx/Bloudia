@@ -1,24 +1,25 @@
+import { brandMarkMarkup } from "./BrandMark.js";
 import { escapeHtml, icon } from "../utils/dom.js";
 
 const VOICE_STATES = {
   listening: {
     title: "Ouvindo você",
-    description: "Fale naturalmente. Sua fala e as respostas ficam registradas nesta conversa.",
-    orbLabel: "Onda de voz ouvindo",
+    description: "Fale naturalmente. Quando terminar, a Bloudia responde em voz e texto.",
+    orbLabel: "Animação de voz ouvindo",
   },
   thinking: {
-    title: "Pensando…",
-    description: "Já ouvi você. Estou preparando uma resposta em voz alta.",
-    orbLabel: "Bloudia preparando uma resposta",
+    title: "Preparando resposta",
+    description: "Sua fala foi enviada. Já estou preparando a resposta.",
+    orbLabel: "Animação de voz preparando uma resposta",
   },
   speaking: {
-    title: "Bloudia está falando",
-    description: "A resposta também aparece no chat desta conversa.",
-    orbLabel: "Onda de voz falando",
+    title: "Falando agora",
+    description: "A resposta também fica no histórico do chat.",
+    orbLabel: "Animação de voz falando",
   },
   error: {
     title: "Microfone pausado",
-    description: "Verifique a permissão do microfone e tente novamente.",
+    description: "Confira a permissão do microfone e tente novamente.",
     orbLabel: "Microfone pausado",
   },
 };
@@ -28,10 +29,10 @@ const WAVE_BARS = [16, 27, 39, 23, 50, 33, 19, 42, 25, 54, 31, 18, 44, 26, 36, 2
 function transcriptMarkup(label, text, className) {
   if (!text) return "";
   return `
-    <div class="voice-transcript-line ${className}">
-      <span class="voice-transcript-speaker">${label}</span>
+    <article class="voice-transcript-line ${className}">
+      <span class="voice-transcript-speaker">${escapeHtml(label)}</span>
       <p>${escapeHtml(text)}</p>
-    </div>
+    </article>
   `;
 }
 
@@ -71,8 +72,13 @@ export class VoiceConversation {
     this.root.innerHTML = `
       <section class="voice-conversation" role="dialog" aria-modal="true" aria-labelledby="voice-conversation-title" aria-describedby="voice-conversation-description" data-state="${escapeHtml(this.state)}">
         <header class="voice-conversation-header">
-          <div class="voice-conversation-wordmark"><span class="voice-conversation-mark" aria-hidden="true">b</span><span>Bloudia</span></div>
-          <button class="voice-conversation-close" type="button" data-action="end" aria-label="Encerrar conversa por voz" title="Voltar ao chat">${icon("close", 20)}</button>
+          <div class="voice-conversation-brand">
+            ${brandMarkMarkup({ className: "voice-conversation-brandmark", decorative: true })}
+            <span class="voice-conversation-brand-name">Bloudia</span>
+            <span class="voice-conversation-header-divider" aria-hidden="true"></span>
+            <span class="voice-conversation-header-context"><span class="voice-conversation-live-dot" aria-hidden="true"></span>Conversa por voz</span>
+          </div>
+          <button class="icon-button voice-conversation-close" type="button" data-action="end" aria-label="Voltar ao chat" title="Voltar ao chat">${icon("close", 20)}</button>
         </header>
 
         <main class="voice-conversation-main">
@@ -84,22 +90,25 @@ export class VoiceConversation {
           </div>
 
           <div class="voice-conversation-copy">
-            <p class="voice-conversation-eyebrow" id="voice-conversation-title">Conversa por voz</p>
-            <h1 class="voice-conversation-status" role="status" aria-live="polite"></h1>
+            <h1 class="voice-conversation-status" id="voice-conversation-title" role="status" aria-live="polite"></h1>
             <p class="voice-conversation-description" id="voice-conversation-description"></p>
           </div>
 
-          <div class="voice-conversation-transcript" aria-live="polite" aria-relevant="text">
-            <div class="voice-transcript-lines"></div>
-            <p class="voice-transcript-empty">O que você disser e as respostas da Bloudia aparecerão aqui e no chat.</p>
+          <section class="voice-conversation-transcript" aria-label="Transcrição recente">
+            <header class="voice-transcript-header">
+              <span>Transcrição recente</span>
+              <span class="voice-transcript-saved">Salva no chat</span>
+            </header>
+            <div class="voice-transcript-lines" aria-live="polite" aria-relevant="text"></div>
+            <p class="voice-transcript-empty">Fale para iniciar. Suas falas e respostas aparecem nesta conversa.</p>
             <p class="voice-conversation-error" role="alert" hidden></p>
-          </div>
+          </section>
         </main>
 
         <footer class="voice-conversation-footer">
-          <button class="voice-conversation-retry" type="button" data-action="retry" hidden>${icon("refresh", 17)}<span>Tentar novamente</span></button>
-          <button class="voice-conversation-end" type="button" data-action="end"><span class="voice-conversation-end-icon">${icon("stop", 19)}</span><span>Encerrar conversa</span></button>
-          <p class="voice-conversation-footer-note">Toque em encerrar para voltar à conversa escrita.</p>
+          <button class="button button-primary voice-conversation-end" type="button" data-action="end">${icon("chat", 17)}<span>Voltar ao chat</span></button>
+          <button class="voice-conversation-retry" type="button" data-action="retry" hidden>${icon("refresh", 16)}<span>Tentar novamente</span></button>
+          <p class="voice-conversation-footer-note">A conversa completa fica no histórico escrito.</p>
         </footer>
       </section>
     `;
