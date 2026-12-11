@@ -736,6 +736,58 @@ test("authenticated chat transport adds a safe client request ID and preserves i
   }
 });
 
+test("Gemini speech uses the authenticated proxy and returns the WAV response", async () => {
+  const priorFetch = globalThis.fetch;
+  const client = new SupabaseClient();
+  client.session = { access_token: "test-access-token", expires_at: Date.now() + 3_600_000 };
+  const pcmWav = new Uint8Array(48).fill(1);
+  let requestBody;
+  let requestHeaders;
+
+  try {
+    globalThis.fetch = async (url, init) => {
+      assert.equal(String(url), "https://xzvuihlchawfpskumukw.supabase.co/functions/v1/bloudia-ai-proxy");
+      requestBody = JSON.parse(init.body);
+      requestHeaders = new Headers(init.headers);
+      return new Response(pcmWav, { status: 200, headers: { "content-type": "audio/wav" } });
+    };
+    const audio = await client.synthesizeSpeech("Resposta limpa.");
+
+    assert.deepEqual(requestBody, { action: "speech", text: "Resposta limpa." });
+    assert.equal(requestHeaders.get("authorization"), "Bearer test-access-token");
+    assert.equal(requestHeaders.get("apikey"), "sb_publishable_FLq1NnCUGebQpKCH4kylOQ_fwQGXF2v");
+    assert.equal(audio.type, "audio/wav");
+    assert.deepEqual(new Uint8Array(await audio.arrayBuffer()), pcmWav);
+  } finally {
+    globalThis.fetch = priorFetch;
+  }
+});
+
+test("Gemini speech errors are translated to safe voice-specific messages", async () => {
+  const priorFetch = globalThis.fetch;
+  const client = new SupabaseClient();
+  client.session = { access_token: "test-access-token", expires_at: Date.now() + 3_600_000 };
+
+  try {
+    globalThis.fetch = async () => Response.json({
+      error: {
+        code: "SPEECH_PROVIDER_UNAVAILABLE",
+        message: "private provider detail",
+        requestId: "req-speech-safe-123",
+      },
+    }, { status: 429 });
+    await assert.rejects(client.synthesizeSpeech("Resposta limpa."), (error) => {
+      assert.equal(error.code, "SPEECH_PROVIDER_UNAVAILABLE");
+      assert.match(error.message, /voz está ocupado/i);
+      assert.equal(error.message.includes("private provider detail"), false);
+      assert.equal(error.requestId, "req-speech-safe-123");
+      return true;
+    });
+  } finally {
+    globalThis.fetch = priorFetch;
+  }
+});
+
 test("chat stays unavailable without an authenticated client", async () => {
   await assert.rejects(
     streamChat({ messages: [{ role: "user", content: "sem sessão" }] }),

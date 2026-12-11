@@ -97,6 +97,42 @@ test("proxy forwards the authenticated chat to the fixed JWT-verified function a
   assert.match(await response.text(), /\[DONE\]/);
 });
 
+test("proxy routes authenticated speech requests to the JWT-verified Gemini TTS function", async () => {
+  const requestId = "req_speech_2026_abc123";
+  const requestBody = { action: "speech", text: "Olá, mundo." };
+  let upstreamUrl = "";
+  let upstreamHeaders;
+  let forwardedBody;
+  const audio = Uint8Array.from([82, 73, 70, 70, 0, 0, 0, 0]);
+  const response = await invoke(async (url, init) => {
+    upstreamUrl = String(url);
+    upstreamHeaders = new Headers(init.headers);
+    forwardedBody = JSON.parse(new TextDecoder().decode(init.body));
+    return new Response(audio, {
+      status: 200,
+      headers: {
+        "Content-Type": "audio/wav",
+        "Cache-Control": "no-store",
+        "X-Request-Id": requestId,
+        "X-Bloudia-Handler": "bloudia-speech",
+      },
+    });
+  }, makeRequest({
+    body: JSON.stringify(requestBody),
+    headers: { "X-Client-Info": `bloudia-web; request-id=${requestId}` },
+  }));
+
+  assert.equal(upstreamUrl, "https://supabase.test/functions/v1/bloudia-speech");
+  assert.equal(upstreamHeaders.get("authorization"), "Bearer user-session-token");
+  assert.equal(upstreamHeaders.get("x-client-request-id"), requestId);
+  assert.deepEqual(forwardedBody, requestBody);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("content-type"), "audio/wav");
+  assert.equal(response.headers.get("x-bloudia-handler"), "bloudia-speech");
+  assert.equal(response.headers.get("x-bloudia-proxy"), "bloudia-ai-proxy");
+  assert.deepEqual(new Uint8Array(await response.arrayBuffer()), audio);
+});
+
 test("proxy rejects a POST without a bearer token with a CORS-readable error", async () => {
   let upstreamCalls = 0;
   const response = await invoke(async () => {

@@ -450,4 +450,39 @@ export class SupabaseClient {
       throw error;
     }
   }
+
+  async synthesizeSpeech(text, signal) {
+    const response = await this.invokeFunction({
+      action: "speech",
+      text: String(text ?? "").trim(),
+    }, signal);
+    if (!response.ok) {
+      let payload = null;
+      try { payload = await response.json(); } catch { /* resposta sem JSON */ }
+      const code = typeof payload?.error?.code === "string" ? payload.error.code : "SPEECH_GENERATION_FAILED";
+      const message = code === "SPEECH_TEXT_TOO_LONG"
+        ? "Esta parte da resposta ficou longa demais para a leitura por voz."
+        : response.status === 429
+          ? "O serviço de voz está ocupado. Tente novamente em instantes."
+          : "Não foi possível gerar a voz com IA agora.";
+      const error = new Error(message);
+      error.code = code;
+      error.requestId = typeof payload?.error?.requestId === "string" ? payload.error.requestId : "";
+      throw error;
+    }
+
+    const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
+    if (!contentType.startsWith("audio/wav")) {
+      const error = new Error("O serviço de voz retornou um formato de áudio incompatível.");
+      error.code = "SPEECH_AUDIO_INVALID";
+      throw error;
+    }
+    const audio = await response.blob();
+    if (audio.size <= 44) {
+      const error = new Error("O serviço de voz retornou um áudio vazio.");
+      error.code = "SPEECH_AUDIO_EMPTY";
+      throw error;
+    }
+    return audio;
+  }
 }

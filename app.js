@@ -34,6 +34,7 @@ export class BloudiaApp {
     this.streamRenderScheduled = false;
     this.toastTimers = new Set();
     this.voiceChat = new VoiceChat({
+      synthesizeSpeech: (text, signal) => this.supabaseClient.synthesizeSpeech(text, signal),
       onState: (state) => this.composer?.setVoiceListening(state === "listening"),
       onDraft: (text) => this.composer?.setDraft(text, { focus: false }),
       onSubmit: () => this.composer?.submit(),
@@ -272,7 +273,7 @@ export class BloudiaApp {
     this.settings = saveSettings({ ...this.settings, voiceMode });
     this.composer?.setVoiceMode(voiceMode);
     if (voiceMode) {
-      this.showToast("Modo voz ativado: sua fala será enviada ao terminar e as respostas serão faladas. O Bloudia não armazena o áudio.");
+      this.showToast("Modo voz ativado: as respostas usam voz natural do Gemini. O texto é enviado ao Gemini para síntese; o áudio não fica salvo no Bloudia.");
     } else {
       this.voiceChat?.cancelListening();
       this.voiceChat?.cancelSpeech();
@@ -301,6 +302,14 @@ export class BloudiaApp {
   }
 
   handleVoiceError(code) {
+    if (code === "ai-speech-fallback") {
+      this.showToast("A voz do Gemini está indisponível agora; usei temporariamente a voz do navegador.", "error");
+      return;
+    }
+    if (code === "ai-speech-interrupted") {
+      this.showToast("A voz IA parou antes de concluir. A resposta completa continua disponível em texto.", "error");
+      return;
+    }
     const messages = {
       unsupported: "O reconhecimento de voz não é compatível com este navegador. Experimente Chrome ou Safari.",
       "not-allowed": "Permita o acesso ao microfone nas configurações do navegador para falar com a Bloudia.",
@@ -310,6 +319,7 @@ export class BloudiaApp {
       network: "O reconhecimento de voz está indisponível. Verifique sua conexão e tente novamente.",
       "already-started": "O microfone já está ativo.",
       "start-failed": "Não foi possível iniciar o microfone. Verifique a permissão do navegador.",
+      "ai-speech-failed": "Não consegui gerar a voz do Gemini agora. A resposta continua disponível em texto.",
     };
     this.showToast(messages[code] ?? "Não foi possível reconhecer sua fala. Tente novamente.", "error");
   }
@@ -610,7 +620,7 @@ export class BloudiaApp {
       chat.updatedAt = Date.now();
       saveChats(this.chats);
       if (assistantMessage.status === "complete" && this.settings.voiceMode && this.activeChatId === chat.id) {
-        this.voiceChat?.speak(assistantMessage.content);
+        void this.voiceChat?.speak(assistantMessage.content);
       }
       if (this.activeChatId === chat.id) this.renderAll();
       else this.sidebar.renderChats(this.chats, this.activeChatId);

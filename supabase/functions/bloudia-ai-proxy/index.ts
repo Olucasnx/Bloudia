@@ -1,7 +1,7 @@
 // This thin relay exists so browser OPTIONS requests can receive CORS headers
 // before authentication. Its gateway JWT check is disabled; every POST is
-// forwarded to bloudia-ai, which still has verify_jwt=true and validates the
-// user's original bearer token before running any chat or quota logic.
+// forwarded to a JWT-verified function, which validates the user's original
+// bearer token before running chat or speech generation.
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-client-request-id",
@@ -86,6 +86,14 @@ Deno.serve(async (request) => {
     return jsonResponse({ error: { code: "REQUEST_TOO_LARGE", message: "A mensagem é muito grande." } }, 413, requestId);
   }
 
+  let targetFunction = "bloudia-ai";
+  try {
+    const payload = JSON.parse(new TextDecoder().decode(body));
+    if (payload?.action === "speech") targetFunction = "bloudia-speech";
+  } catch {
+    // Let the main handler return its existing structured invalid-request error.
+  }
+
   const upstreamHeaders = new Headers();
   for (const headerName of ["authorization", "apikey", "content-type", "x-client-info"]) {
     const value = request.headers.get(headerName);
@@ -93,11 +101,12 @@ Deno.serve(async (request) => {
   }
   if (requestId) upstreamHeaders.set("x-client-request-id", requestId);
 
-  const baseUrl = (Deno.env.get("SUPABASE_URL") || new URL(request.url).origin).replace(/\/+$/, "");
+  let baseUrl = Deno.env.get("SUPABASE_URL") || new URL(request.url).origin;
+  while (baseUrl.endsWith("/")) baseUrl = baseUrl.slice(0, -1);
   const upstreamStartedAt = performance.now();
   let upstream;
   try {
-    upstream = await fetch(`${baseUrl}/functions/v1/bloudia-ai`, {
+    upstream = await fetch(`${baseUrl}/functions/v1/${targetFunction}`, {
       method: "POST",
       headers: upstreamHeaders,
       body,
@@ -107,23 +116,26 @@ Deno.serve(async (request) => {
     if (request.signal.aborted || error?.name === "AbortError") throw error;
     console.error("[bloudia-ai-proxy] upstream request failed", {
       requestId: requestId || undefined,
+      targetFunction,
       elapsedMs: Math.max(0, Math.round(performance.now() - upstreamStartedAt)),
       cause: error instanceof Error ? error.name : "UnknownError",
     });
     return jsonResponse({
       error: {
         code: "EDGE_UPSTREAM_UNAVAILABLE",
-        message: "Não foi possível conectar ao serviço de chat. Tente novamente.",
+        message: "Não foi possível conectar ao serviço de IA. Tente novamente.",
         ...(requestId ? { requestId } : {}),
       },
     }, 502, requestId);
   }
 
-  const handlerReached = upstream.headers.get("x-bloudia-handler") === "bloudia-ai"
+  const expectedHandler = targetFunction === "bloudia-speech" ? "bloudia-speech" : "bloudia-ai";
+  const handlerReached = upstream.headers.get("x-bloudia-handler") === expectedHandler
     || Boolean(requestId && upstream.headers.get("x-request-id") === requestId);
   if (!upstream.ok) {
     console.error("[bloudia-ai-proxy] upstream returned non-success", {
       requestId: requestId || undefined,
+      targetFunction,
       status: upstream.status,
       elapsedMs: Math.max(0, Math.round(performance.now() - upstreamStartedAt)),
       handlerReached,
@@ -136,7 +148,7 @@ Deno.serve(async (request) => {
     const value = upstream.headers.get(headerName);
     if (value !== null) responseHeaders.set(headerName, value);
   }
-  if (handlerReached) responseHeaders.set("X-Bloudia-Handler", "bloudia-ai");
+  if (handlerReached) responseHeaders.set("X-Bloudia-Handler", expectedHandler);
   if (!responseHeaders.has("x-request-id") && requestId) responseHeaders.set("X-Request-Id", requestId);
 
   const responseBody = [204, 205, 304].includes(upstream.status) ? null : upstream.body;

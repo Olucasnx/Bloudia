@@ -33,9 +33,11 @@ Para habilitar a Gemini, configure `GEMINI_API_KEY` nas secrets da Edge Function
 
 ## Modo de voz
 
-No campo de mensagem, o botão **Voz** ativa a leitura em voz alta das respostas; o microfone dita uma mensagem. Com o modo ativo, a fala reconhecida é enviada automaticamente ao terminar. Com o modo desligado, a transcrição fica no campo para revisão antes do envio. A opção fica salva neste dispositivo.
+No campo de mensagem, o botão **Voz IA** ativa a leitura das respostas com a voz natural do Gemini; o microfone dita uma mensagem. Com o modo ativo, a fala reconhecida é enviada automaticamente ao terminar. Com o modo desligado, a transcrição fica no campo para revisão antes do envio. A opção fica salva neste dispositivo.
 
-O reconhecimento usa a API de voz do navegador e requer permissão para o microfone; o suporte varia entre navegadores e dispositivos. O Bloudia envia ao chat o texto reconhecido, não armazena o áudio, e usa a voz disponível em português brasileiro quando o navegador oferece uma.
+A leitura usa Gemini 2.5 Flash TTS com a voz `Aoede`, e funciona com respostas de qualquer modelo de chat. Para sintetizar o áudio, o texto da resposta é enviado ao Gemini; o Bloudia não salva o arquivo de áudio. A geração depende da configuração `GEMINI_API_KEY` e está sujeita aos limites e às condições de cobrança da conta Google. Se a voz IA estiver temporariamente indisponível, o app tenta usar a voz de leitura do navegador como alternativa.
+
+O reconhecimento de fala usa a API do navegador e requer permissão para o microfone; o suporte varia entre navegadores e dispositivos. O Bloudia envia ao chat o texto reconhecido e não grava nem armazena a fala original.
 
 ## Testes
 

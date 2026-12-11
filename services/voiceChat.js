@@ -1,5 +1,6 @@
 const DEFAULT_SPEECH_LANGUAGE = "pt-BR";
 const SPEECH_CHUNK_LIMIT = 280;
+const AI_SPEECH_CHUNK_LIMIT = 3000;
 
 function getRecognitionConstructor(environment) {
   return environment?.SpeechRecognition ?? environment?.webkitSpeechRecognition ?? null;
@@ -64,6 +65,7 @@ export class VoiceChat {
   constructor({
     environment = globalThis,
     language = DEFAULT_SPEECH_LANGUAGE,
+    synthesizeSpeech = null,
     onState = () => {},
     onDraft = () => {},
     onSubmit = () => {},
@@ -71,17 +73,29 @@ export class VoiceChat {
   } = {}) {
     this.environment = environment;
     this.language = language;
+    this.synthesizeSpeech = typeof synthesizeSpeech === "function" ? synthesizeSpeech : null;
     this.handlers = { onState, onDraft, onSubmit, onError };
     this.activeSession = null;
+    this.activeSpeech = null;
   }
 
   get supportsInput() {
     return typeof getRecognitionConstructor(this.environment) === "function";
   }
 
-  get supportsOutput() {
+  get supportsBrowserOutput() {
     return typeof this.environment?.SpeechSynthesisUtterance === "function"
       && typeof this.environment?.speechSynthesis?.speak === "function";
+  }
+
+  get supportsAiOutput() {
+    return Boolean(this.synthesizeSpeech)
+      && typeof this.environment?.Audio === "function"
+      && typeof this.environment?.URL?.createObjectURL === "function";
+  }
+
+  get supportsOutput() {
+    return this.supportsAiOutput || this.supportsBrowserOutput;
   }
 
   get isListening() {
@@ -189,15 +203,127 @@ export class VoiceChat {
     return true;
   }
 
-  speak(value) {
-    if (!this.supportsOutput) return false;
+  async speak(value) {
+    const text = cleanTextForSpeech(value);
+    if (!text) return false;
+
+    this.cancelSpeech();
+    if (this.supportsAiOutput) return this.speakWithAi(text);
+    return this.speakWithBrowser(text);
+  }
+
+  async speakWithAi(text) {
+    const session = {
+      controller: new AbortController(),
+      audio: null,
+      objectUrl: "",
+      finishPlayback: null,
+      cancelled: false,
+      playedAny: false,
+    };
+    this.activeSpeech = session;
+
+    const chunks = splitSpeechText(text, AI_SPEECH_CHUNK_LIMIT);
+    const requestChunk = (chunk) => Promise.resolve()
+      .then(() => this.synthesizeSpeech(chunk, session.controller.signal))
+      .then((blob) => ({ blob, error: null }), (error) => ({ blob: null, error }));
+
+    try {
+      let audioResult = requestChunk(chunks[0]);
+      for (let index = 0; index < chunks.length; index += 1) {
+        const result = await audioResult;
+        if (session.cancelled || session.controller.signal.aborted || this.activeSpeech !== session) return false;
+        if (result.error) throw result.error;
+        if (!result.blob || Number(result.blob.size) <= 44) throw new Error("speech_audio_empty");
+
+        if (index + 1 < chunks.length) audioResult = requestChunk(chunks[index + 1]);
+        const played = await this.playAudioBlob(result.blob, session);
+        if (session.cancelled || session.controller.signal.aborted) return false;
+        if (!played) throw new Error("speech_audio_playback_failed");
+        session.playedAny = true;
+      }
+      if (this.activeSpeech === session) this.activeSpeech = null;
+      return true;
+    } catch (error) {
+      if (session.cancelled || session.controller.signal.aborted) return false;
+      session.controller.abort();
+      if (this.activeSpeech === session) this.activeSpeech = null;
+      this.releaseAudioSession(session);
+
+      if (!session.playedAny && this.supportsBrowserOutput) {
+        this.speakWithBrowser(text);
+        this.handlers.onError("ai-speech-fallback");
+        return true;
+      }
+      this.handlers.onError(session.playedAny ? "ai-speech-interrupted" : "ai-speech-failed");
+      return false;
+    } finally {
+      if (this.activeSpeech === session) this.activeSpeech = null;
+      this.releaseAudioSession(session);
+    }
+  }
+
+  playAudioBlob(blob, session) {
+    return new Promise((resolve) => {
+      let objectUrl = "";
+      try {
+        objectUrl = this.environment.URL.createObjectURL(blob);
+        session.objectUrl = objectUrl;
+        session.audio = new this.environment.Audio(objectUrl);
+      } catch {
+        if (objectUrl) {
+          try { this.environment.URL.revokeObjectURL?.(objectUrl); } catch { /* URL revocation is best-effort */ }
+        }
+        session.objectUrl = "";
+        session.audio = null;
+        resolve(false);
+        return;
+      }
+
+      let settled = false;
+      const finish = (played) => {
+        if (settled) return;
+        settled = true;
+        session.finishPlayback = null;
+        this.releaseAudioSession(session);
+        resolve(played);
+      };
+      session.finishPlayback = finish;
+      session.audio.onended = () => finish(true);
+      session.audio.onerror = () => finish(false);
+
+      try {
+        const playback = session.audio.play();
+        if (playback && typeof playback.then === "function") {
+          playback.catch(() => finish(false));
+        }
+      } catch {
+        finish(false);
+      }
+    });
+  }
+
+  releaseAudioSession(session) {
+    if (session?.audio) {
+      session.audio.onended = null;
+      session.audio.onerror = null;
+      try { session.audio.pause?.(); } catch { /* playback may already be stopped */ }
+      session.audio = null;
+    }
+    if (session?.objectUrl) {
+      try { this.environment.URL?.revokeObjectURL?.(session.objectUrl); } catch { /* URL revocation is best-effort */ }
+      session.objectUrl = "";
+    }
+  }
+
+  speakWithBrowser(value) {
+    if (!this.supportsBrowserOutput) return false;
     const speechSynthesis = this.environment.speechSynthesis;
     const Utterance = this.environment.SpeechSynthesisUtterance;
-    const chunks = splitSpeechText(cleanTextForSpeech(value));
+    const chunks = splitSpeechText(value);
     if (!chunks.length) return false;
 
     try {
-      speechSynthesis.cancel();
       const voices = typeof speechSynthesis.getVoices === "function" ? speechSynthesis.getVoices() : [];
       const selectedVoice = voices.find((voice) => voice.lang?.toLowerCase() === this.language.toLowerCase())
         ?? voices.find((voice) => voice.lang?.toLowerCase().startsWith("pt-"));
@@ -214,6 +340,18 @@ export class VoiceChat {
   }
 
   cancelSpeech() {
+    const session = this.activeSpeech;
+    this.activeSpeech = null;
+    if (session) {
+      session.cancelled = true;
+      try { session.controller.abort(); } catch { /* request may already be complete */ }
+      try { session.finishPlayback?.(false); } catch { /* playback may already have ended */ }
+      this.releaseAudioSession(session);
+    }
+    this.cancelBrowserSpeech();
+  }
+
+  cancelBrowserSpeech() {
     try {
       this.environment?.speechSynthesis?.cancel?.();
     } catch {

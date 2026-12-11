@@ -153,8 +153,8 @@ export class Composer {
         : "Ouvindo… a transcrição aparecerá aqui para você revisar."
       : this.voiceMode
         ? this.voiceCapabilities.recognition
-          ? "Modo voz ativo · fale no microfone; a mensagem será enviada ao terminar e a resposta será falada."
-          : "Modo voz ativo · escreva para ouvir as respostas."
+          ? "Modo voz ativo · fale no microfone; a resposta será narrada com voz IA do Gemini."
+          : "Modo voz ativo · escreva para ouvir a resposta com voz IA."
         : defaultHint;
   }
 
@@ -192,7 +192,7 @@ export class Composer {
 
   updateVoiceControls() {
     if (this.voiceModeButton) {
-      const label = this.voiceMode ? "Desativar respostas faladas" : "Ativar respostas faladas";
+      const label = this.voiceMode ? "Desativar voz IA" : "Ativar voz IA do Gemini";
       this.voiceModeButton.disabled = !this.voiceCapabilities.speech;
       this.voiceModeButton.setAttribute("aria-label", label);
       this.voiceModeButton.setAttribute("title", this.voiceCapabilities.speech
@@ -200,7 +200,7 @@ export class Composer {
         : "A leitura em voz alta não é compatível com este navegador");
       this.voiceModeButton.setAttribute("aria-pressed", String(this.voiceMode));
       this.voiceModeButton.classList.toggle("is-active", this.voiceMode);
-      this.voiceModeButton.innerHTML = `${icon(this.voiceMode ? "volume" : "volumeOff", 17)}<span class="voice-mode-label">Voz</span>`;
+      this.voiceModeButton.innerHTML = `${icon(this.voiceMode ? "volume" : "volumeOff", 17)}<span class="voice-mode-label">Voz IA</span>`;
     }
 
     if (this.voiceInputButton) {

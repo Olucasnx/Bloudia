@@ -123,7 +123,7 @@ test("unsupported recognition reports a recoverable error", () => {
   assert.deepEqual(errors, ["unsupported"]);
 });
 
-test("spoken replies strip markdown, prefer a Brazilian Portuguese voice, and stop old audio first", () => {
+test("browser speech remains a fallback, strips markdown, and prefers a Brazilian Portuguese voice", async () => {
   const utterances = [];
   let cancellations = 0;
   const brazilianVoice = { lang: "pt-BR", name: "Português brasileiro" };
@@ -141,12 +141,156 @@ test("spoken replies strip markdown, prefer a Brazilian Portuguese voice, and st
   const voice = new VoiceChat({ environment });
 
   assert.equal(voice.supportsOutput, true);
-  assert.equal(voice.speak("## Olá\n\nResponda **assim**. `código`.\n\n```js\nconsole.log('x')\n```"), true);
+  assert.equal(await voice.speak("## Olá\n\nResponda **assim**. `código`.\n\n```js\nconsole.log('x')\n```"), true);
   assert.equal(cancellations, 1);
   assert.equal(utterances.length, 1);
   assert.equal(utterances[0].lang, "pt-BR");
   assert.equal(utterances[0].voice, brazilianVoice);
   assert.equal(utterances[0].text, "Olá. Responda assim. código. trecho de código omitido");
+});
+
+test("AI voice uses generated audio first and releases its object URL after playback", async () => {
+  const audioInstances = [];
+  const revokedUrls = [];
+  const requestedTexts = [];
+  class FakeAudio {
+    constructor(source) {
+      this.source = source;
+      this.played = false;
+      audioInstances.push(this);
+    }
+
+    play() {
+      this.played = true;
+      queueMicrotask(() => this.onended?.());
+      return Promise.resolve();
+    }
+
+    pause() { this.paused = true; }
+  }
+  const environment = {
+    Audio: FakeAudio,
+    URL: {
+      createObjectURL(blob) {
+        assert.equal(blob.type, "audio/wav");
+        return `blob:test-${audioInstances.length + 1}`;
+      },
+      revokeObjectURL(url) { revokedUrls.push(url); },
+    },
+  };
+  const voice = new VoiceChat({
+    environment,
+    synthesizeSpeech: async (text, signal) => {
+      requestedTexts.push(text);
+      assert.equal(signal.aborted, false);
+      return new Blob(["x".repeat(80)], { type: "audio/wav" });
+    },
+  });
+
+  assert.equal(voice.supportsAiOutput, true);
+  assert.equal(voice.supportsOutput, true);
+  assert.equal(await voice.speak("## Olá\n\nResponda **assim**."), true);
+  assert.deepEqual(requestedTexts, ["Olá. Responda assim."]);
+  assert.equal(audioInstances.length, 1);
+  assert.equal(audioInstances[0].played, true);
+  assert.deepEqual(revokedUrls, ["blob:test-1"]);
+});
+
+test("AI voice splits long replies into bounded requests and overlaps synthesis with playback", async () => {
+  const chunks = [];
+  const playbackOrder = [];
+  const audioPromises = [];
+  class FakeAudio {
+    constructor(source) { this.source = source; }
+    play() {
+      playbackOrder.push(this.source);
+      queueMicrotask(() => this.onended?.());
+      return Promise.resolve();
+    }
+    pause() {}
+  }
+  const voice = new VoiceChat({
+    environment: {
+      Audio: FakeAudio,
+      URL: {
+        createObjectURL: (_blob) => `blob:${chunks.length}`,
+        revokeObjectURL() {},
+      },
+    },
+    synthesizeSpeech: async (text) => {
+      chunks.push(text);
+      const pending = Promise.resolve(new Blob(["x".repeat(80)], { type: "audio/wav" }));
+      audioPromises.push(pending);
+      return pending;
+    },
+  });
+  const text = Array.from({ length: 430 }, (_, index) => `Frase ${index + 1}.`).join(" ");
+
+  assert.equal(await voice.speak(text), true);
+  assert.ok(chunks.length > 1);
+  assert.ok(chunks.every((chunk) => chunk.length <= 3001));
+  assert.equal(audioPromises.length, chunks.length);
+  assert.equal(playbackOrder.length, chunks.length);
+});
+
+test("cancelling AI speech aborts its pending request without a fallback error", async () => {
+  const errors = [];
+  let signal;
+  class FakeAudio {
+    constructor() {}
+    play() { return Promise.resolve(); }
+    pause() {}
+  }
+  const voice = new VoiceChat({
+    environment: {
+      Audio: FakeAudio,
+      URL: { createObjectURL: () => "blob:pending", revokeObjectURL() {} },
+    },
+    synthesizeSpeech: (_text, requestSignal) => new Promise((_resolve, reject) => {
+      signal = requestSignal;
+      requestSignal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
+    }),
+    onError: (error) => errors.push(error),
+  });
+
+  const speech = voice.speak("Resposta cancelável.");
+  await Promise.resolve();
+  voice.cancelSpeech();
+  assert.equal(await speech, false);
+  assert.equal(signal.aborted, true);
+  assert.deepEqual(errors, []);
+});
+
+test("browser speech is used only when Gemini audio generation fails", async () => {
+  const errors = [];
+  const spoken = [];
+  class FakeUtterance {
+    constructor(text) { this.text = text; }
+  }
+  class FakeAudio {
+    constructor() {}
+    play() { return Promise.resolve(); }
+    pause() {}
+  }
+  const voice = new VoiceChat({
+    environment: {
+      Audio: FakeAudio,
+      URL: { createObjectURL: () => "blob:failed", revokeObjectURL() {} },
+      SpeechSynthesisUtterance: FakeUtterance,
+      speechSynthesis: {
+        cancel() {},
+        getVoices: () => [{ lang: "pt-BR", name: "Voz local" }],
+        speak: (utterance) => spoken.push(utterance),
+      },
+    },
+    synthesizeSpeech: async () => { throw new Error("provider unavailable"); },
+    onError: (error) => errors.push(error),
+  });
+
+  assert.equal(await voice.speak("Resposta natural."), true);
+  assert.deepEqual(errors, ["ai-speech-fallback"]);
+  assert.equal(spoken.length, 1);
+  assert.equal(spoken[0].text, "Resposta natural.");
 });
 
 test("speech text is split into bounded chunks and empty text produces no audio", () => {
