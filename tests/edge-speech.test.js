@@ -54,7 +54,7 @@ test("Gemini TTS validates the user's JWT before calling the provider", async ()
   assert.equal((await response.json()).error.code, "AUTH_REQUIRED");
 });
 
-test("Gemini TTS requests a masculine Brazilian Portuguese voice and returns a playable WAV", async () => {
+test("Gemini TTS restores the previous Brazilian Portuguese voice and returns a playable WAV", async () => {
   const pcm = Uint8Array.from([0, 0, 64, 0, 128, 0, 255, 0]);
   let requestedUrl = "";
   let requestHeaders;
@@ -82,9 +82,10 @@ test("Gemini TTS requests a masculine Brazilian Portuguese voice and returns a p
   assert.equal(requestHeaders.get("x-goog-api-key"), geminiKey);
   assert.equal(requestHeaders.get("authorization"), null);
   assert.equal(requestBody.generationConfig.responseModalities[0], "AUDIO");
-  assert.equal(requestBody.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName, "Charon");
+  assert.equal(requestBody.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName, "Aoede");
   assert.match(requestBody.contents[0].parts[0].text, /português brasileiro/i);
-  assert.match(requestBody.contents[0].parts[0].text, /voz masculina/i);
+  assert.match(requestBody.contents[0].parts[0].text, /voz natural/i);
+  assert.doesNotMatch(requestBody.contents[0].parts[0].text, /voz masculina/i);
   assert.match(requestBody.contents[0].parts[0].text, /Olá, mundo\./);
   assert.equal(response.headers.get("content-type"), "audio/wav");
   assert.equal(response.headers.get("x-request-id"), "req-speech-test-123");
