@@ -442,7 +442,7 @@ test("chat uses the selected allowlisted Groq model and ignores client route fie
   assert.match(await response.text(), /fixed route/);
 });
 
-test("Gemini 3.5 Flash-Lite uses the server key, maps chat history, and streams quota-managed text", async () => {
+test("Gemini 3.5 Flash-Lite grounds answers in Google Search and streams verified sources", async () => {
   const originalKey = secrets.get("GEMINI_API_KEY");
   secrets.set("GEMINI_API_KEY", ` ${geminiServerKey.slice(0, 8)}\r\n${geminiServerKey.slice(8)} `);
   let endpointSeen = "";
@@ -455,7 +455,16 @@ test("Gemini 3.5 Flash-Lite uses the server key, maps chat history, and streams 
       assert.equal(getAuthorization(init), null);
       const frames = [
         { candidates: [{ content: { role: "model", parts: [{ text: "Olá " }] } }] },
-        { candidates: [{ content: { role: "model", parts: [{ text: "do Gemini." }], finishReason: "STOP" } }] },
+        { candidates: [{
+          content: { role: "model", parts: [{ text: "do Gemini." }], finishReason: "STOP" },
+          groundingMetadata: {
+            groundingChunks: [
+              { web: { uri: "https://vertexaisearch.cloud.google.com/grounding-api-redirect/uefa", title: "UEFA" } },
+              { web: { uri: "javascript:alert(1)", title: "Unsafe result" } },
+            ],
+            searchEntryPoint: { renderedContent: '<a href="https://www.google.com/search?q=euro">More search results</a>' },
+          },
+        }] },
       ].map((frame) => `data: ${JSON.stringify(frame)}\n\n`).join("");
       return new Response(frames, { status: 200, headers: { "content-type": "text/event-stream" } });
     }, makeRequest({
@@ -480,6 +489,7 @@ test("Gemini 3.5 Flash-Lite uses the server key, maps chat history, and streams 
         { role: "user", parts: [{ text: "continue" }] },
       ],
       generationConfig: { maxOutputTokens: 4096 },
+      tools: [{ google_search: {} }],
       systemInstruction: { parts: [{ text: "Seja claro." }] },
     });
     assert.equal(JSON.stringify(upstreamBody).includes(geminiServerKey), false);
@@ -488,6 +498,10 @@ test("Gemini 3.5 Flash-Lite uses the server key, maps chat history, and streams 
     const stream = await response.text();
     assert.match(stream, /Olá /);
     assert.match(stream, /do Gemini\./);
+    assert.match(stream, /event: sources/);
+    assert.match(stream, /UEFA/);
+    assert.match(stream, /More search results/);
+    assert.doesNotMatch(stream, /Unsafe result/);
     assert.match(stream, /event: quota/);
     assert.equal(stream.includes(geminiServerKey), false);
   } finally {

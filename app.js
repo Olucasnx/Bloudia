@@ -22,7 +22,9 @@ import {
 } from "./services/storage.js";
 import { icon, makeId } from "./utils/dom.js";
 
-const VOICE_RESPONSE_STYLE_INSTRUCTION = "Para esta conversa por voz, responda de forma direta e concisa: normalmente em uma a três frases curtas. Aprofunde quando a pergunta pedir detalhes e evite introduções ou listas desnecessárias.";
+const DEFAULT_RESPONSE_STYLE_INSTRUCTION = "Responda primeiro ao que foi perguntado, com clareza, concisão e precisão. Aprofunde quando pedirem detalhes. Não invente fatos, estatísticas, referências ou URLs e explicite incertezas relevantes.";
+const WEB_RESEARCH_STYLE_INSTRUCTION = "Para informações atuais ou que exijam verificação, use a pesquisa na web disponível e priorize fontes confiáveis. Baseie as afirmações nos resultados e não invente citações.";
+const VOICE_RESPONSE_STYLE_INSTRUCTION = "Para esta conversa por voz, responda normalmente em uma a três frases curtas. Aprofunde quando a pergunta pedir detalhes e evite introduções ou listas desnecessárias.";
 
 export class BloudiaApp {
   constructor() {
@@ -34,6 +36,7 @@ export class BloudiaApp {
     this.assistantStatus = null;
     this.generations = new Map();
     this.pendingStreamUpdates = new Map();
+    this.searchSuggestionsByMessage = new Map();
     this.streamRenderScheduled = false;
     this.toastTimers = new Set();
     this.voiceConversation = {
@@ -526,7 +529,12 @@ export class BloudiaApp {
 
     this.sidebar.setOpen(this.drawerOpen);
     this.sidebar.renderChats(this.chats, this.activeChatId);
-    this.chatArea.render({ chat, ...state, forceScrollToBottom });
+    this.chatArea.render({
+      chat,
+      ...state,
+      forceScrollToBottom,
+      searchSuggestionsByMessage: this.searchSuggestionsByMessage,
+    });
     this.composer.setSelectedModelId(this.settings.modelId);
     this.composer.setAssistantStatus(state);
     this.composer.setGenerating(Boolean(chat && this.generations.has(chat.id)));
@@ -543,7 +551,12 @@ export class BloudiaApp {
       this.pendingStreamUpdates.clear();
       for (const update of updates) {
         if (this.activeChatId === update.chat.id) {
-          this.chatArea.updateStreamingMessage(update.assistantMessage.id, update.assistantMessage.content);
+          this.chatArea.updateStreamingMessage(
+            update.assistantMessage.id,
+            update.assistantMessage.content,
+            update.assistantMessage.sources,
+            this.searchSuggestionsByMessage.get(update.assistantMessage.id) ?? "",
+          );
         }
       }
     });
@@ -631,6 +644,8 @@ export class BloudiaApp {
 
   deleteChat(id) {
     this.stopGeneration(id);
+    const deletedChat = this.chats.find((chat) => chat.id === id);
+    for (const message of deletedChat?.messages ?? []) this.searchSuggestionsByMessage?.delete(message.id);
     if (this.activeChatId === id) {
       if (this.voiceConversation?.active) this.endVoiceConversation();
       else {
@@ -651,6 +666,7 @@ export class BloudiaApp {
     this.chats = [];
     this.activeChatId = null;
     this.pendingStreamUpdates.clear();
+    this.searchSuggestionsByMessage?.clear();
     this.persist();
     this.renderAll();
     this.showToast("Histórico apagado.");
@@ -734,10 +750,18 @@ export class BloudiaApp {
 
   async runGeneration(chat, history, assistantMessage, controller, modelId = DEFAULT_MODEL_ID) {
     const voiceTurnActive = this.isVoiceConversationActiveFor(chat.id);
-    const voiceStyleInstruction = voiceTurnActive ? VOICE_RESPONSE_STYLE_INSTRUCTION : "";
-    const availablePromptLength = Math.max(0, 10_000 - voiceStyleInstruction.length - (voiceStyleInstruction ? 2 : 0));
-    const configuredSystemPrompt = this.settings.systemPrompt.trim().slice(0, availablePromptLength);
-    const systemPrompt = [configuredSystemPrompt, voiceStyleInstruction].filter(Boolean).join("\n\n");
+    const buildSystemPrompt = (selectedModelId) => {
+      const responseStyleInstructions = [
+        DEFAULT_RESPONSE_STYLE_INSTRUCTION,
+        ...(selectedModelId === DEFAULT_MODEL_ID && !this.authSession?.demo ? [WEB_RESEARCH_STYLE_INSTRUCTION] : []),
+        ...(voiceTurnActive ? [VOICE_RESPONSE_STYLE_INSTRUCTION] : []),
+      ];
+      const additionalSystemPrompt = responseStyleInstructions.join("\n\n");
+      const promptSeparatorLength = this.settings.systemPrompt.trim() ? 2 : 0;
+      const availablePromptLength = Math.max(0, 10_000 - additionalSystemPrompt.length - promptSeparatorLength);
+      const configuredSystemPrompt = this.settings.systemPrompt.trim().slice(0, availablePromptLength);
+      return [configuredSystemPrompt, ...responseStyleInstructions].filter(Boolean).join("\n\n");
+    };
     let lastPersistAt = Date.now();
     const onDelta = (delta) => {
       assistantMessage.content += delta;
@@ -753,11 +777,20 @@ export class BloudiaApp {
       demoMode: Boolean(this.authSession?.demo),
       messages: history,
       modelId: selectedModelId,
-      systemPrompt,
+      systemPrompt: buildSystemPrompt(selectedModelId),
       temperature: this.settings.temperature,
       signal: controller.signal,
       onQuota: (quota) => this.updateDailyQuota(quota),
       onDelta,
+      onSources: (sources, { searchSuggestionsHtml = "" } = {}) => {
+        this.searchSuggestionsByMessage ??= new Map();
+        if (sources.length) assistantMessage.sources = sources;
+        else delete assistantMessage.sources;
+        this.searchSuggestionsByMessage.delete(assistantMessage.id);
+        if (searchSuggestionsHtml) this.searchSuggestionsByMessage.set(assistantMessage.id, searchSuggestionsHtml);
+        chat.updatedAt = Date.now();
+        this.scheduleStreamRender(chat, assistantMessage);
+      },
     });
 
     try {
@@ -768,6 +801,8 @@ export class BloudiaApp {
         } catch (error) {
           if (controller.signal.aborted || error?.name === "AbortError") throw error;
           assistantMessage.content = "";
+          delete assistantMessage.sources;
+          this.searchSuggestionsByMessage?.delete(assistantMessage.id);
           this.scheduleStreamRender(chat, assistantMessage);
           saveChats(this.chats);
           try {
@@ -802,6 +837,10 @@ export class BloudiaApp {
       }
     } finally {
       const current = this.generations.get(chat.id);
+      if (assistantMessage.status !== "complete") {
+        delete assistantMessage.sources;
+        this.searchSuggestionsByMessage?.delete(assistantMessage.id);
+      }
       if (current?.controller === controller) {
         clearInterval(current.timerId);
         this.generations.delete(chat.id);

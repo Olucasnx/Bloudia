@@ -1,5 +1,6 @@
 import { escapeHtml, icon } from "../utils/dom.js";
 import { renderMarkdown } from "../utils/markdown.js";
+import { normalizeSources } from "../utils/sourceLinks.js";
 import { brandMarkMarkup } from "./BrandMark.js";
 
 const SUGGESTIONS = [
@@ -46,7 +47,35 @@ function renderUserMessage(message) {
   `;
 }
 
-function renderAssistantMessage(message, chatId) {
+function renderSources(sources) {
+  const normalized = normalizeSources(sources);
+  if (normalized.length === 0) return "";
+  return `
+    <section class="message-sources" aria-label="Fontes consultadas">
+      <span class="message-sources-label">Fontes</span>
+      <ul>${normalized.map((source) => `
+        <li><a href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${escapeHtml(source.title)}</a></li>
+      `).join("")}</ul>
+    </section>
+  `;
+}
+
+function renderSearchSuggestions(html) {
+  if (typeof html !== "string" || !html || html.length > 30_000) return "";
+  return `
+    <div class="google-search-suggestions">
+      <iframe
+        title="Sugestões de pesquisa do Google"
+        sandbox="allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation"
+        referrerpolicy="no-referrer"
+        loading="eager"
+        srcdoc="${escapeHtml(html)}"
+      ></iframe>
+    </div>
+  `;
+}
+
+function renderAssistantMessage(message, chatId, searchSuggestionsHtml = "") {
   const isStreaming = message.status === "streaming";
   const body = message.content
     ? renderMarkdown(message.content)
@@ -66,6 +95,8 @@ function renderAssistantMessage(message, chatId) {
         <span class="message-avatar">${icon("chat", 13)}</span><span>Bloudia</span>${formatStatus(message)}
       </div>
       <div class="assistant-message-body">${body}${streamingIndicator}${error}</div>
+      ${renderSources(message.sources)}
+      ${renderSearchSuggestions(searchSuggestionsHtml)}
       <div class="message-actions">${actions}</div>
     </article>
   `;
@@ -126,7 +157,15 @@ export class ChatArea {
     `;
   }
 
-  renderMessages({ chat, assistantConfigured = false, statusReady = false, canAttemptChat = false, demoMode = false, forceScrollToBottom = false }) {
+  renderMessages({
+    chat,
+    assistantConfigured = false,
+    statusReady = false,
+    canAttemptChat = false,
+    demoMode = false,
+    forceScrollToBottom = false,
+    searchSuggestionsByMessage = new Map(),
+  }) {
     const scroll = this.chatRoot.querySelector(".message-scroll");
     const wasNearBottom = !scroll || scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 150;
     const messages = chat?.messages ?? [];
@@ -134,7 +173,9 @@ export class ChatArea {
     this.chatRoot.classList.toggle("is-welcome", isWelcome);
     const body = isWelcome
       ? renderWelcome(assistantConfigured, statusReady, canAttemptChat, demoMode)
-      : messages.map((message) => message.role === "user" ? renderUserMessage(message) : renderAssistantMessage(message, chat.id)).join("");
+      : messages.map((message) => message.role === "user"
+        ? renderUserMessage(message)
+        : renderAssistantMessage(message, chat.id, searchSuggestionsByMessage.get(message.id))).join("");
 
     this.chatRoot.innerHTML = `
       <div class="message-scroll" id="message-scroll" role="log" aria-label="Mensagens da conversa" aria-live="off">
@@ -155,7 +196,7 @@ export class ChatArea {
     this.renderMessages(state);
   }
 
-  updateStreamingMessage(messageId, content) {
+  updateStreamingMessage(messageId, content, sources, searchSuggestionsHtml = "") {
     const article = [...this.chatRoot.querySelectorAll("[data-message-id]")]
       .find((item) => item.dataset.messageId === messageId);
     const body = article?.querySelector(".assistant-message-body");
@@ -164,6 +205,26 @@ export class ChatArea {
     const wasNearBottom = !scroll || scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 150;
     const typing = `<div class="typing-indicator" role="status">Gerando resposta<span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>`;
     body.innerHTML = content ? `${renderMarkdown(content)}${typing}` : `<div class="typing-indicator" role="status">Pensando<span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>`;
+    const existingSources = article.querySelector(".message-sources");
+    const nextSources = normalizeSources(sources);
+    if (nextSources.length) {
+      if (existingSources) existingSources.outerHTML = renderSources(nextSources);
+      else body.insertAdjacentHTML("afterend", renderSources(nextSources));
+    } else {
+      existingSources?.remove();
+    }
+
+    const existingSuggestions = article.querySelector(".google-search-suggestions");
+    const nextSuggestions = renderSearchSuggestions(searchSuggestionsHtml);
+    if (nextSuggestions) {
+      if (existingSuggestions) existingSuggestions.outerHTML = nextSuggestions;
+      else {
+        const anchor = article.querySelector(".message-sources") ?? body;
+        anchor.insertAdjacentHTML("afterend", nextSuggestions);
+      }
+    } else {
+      existingSuggestions?.remove();
+    }
     if (wasNearBottom && scroll) scroll.scrollTop = scroll.scrollHeight;
   }
 

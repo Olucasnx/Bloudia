@@ -1,4 +1,5 @@
 import { DEFAULT_GROQ_MODEL_ID, DEFAULT_MODEL_ID, isSupportedModelId } from "./groqModels.js";
+import { normalizeSources } from "../utils/sourceLinks.js";
 
 const STORAGE_KEYS = Object.freeze({
   legacyRegistry: "bloudia:registry:v1",
@@ -108,6 +109,7 @@ function normalizeMessage(message) {
   const status = ["streaming", "stopped", "error", "complete"].includes(message.status)
     ? message.status
     : undefined;
+  const sources = normalizeSources(message.sources);
   return {
     id: String(message.id ?? ""),
     role: message.role,
@@ -116,6 +118,7 @@ function normalizeMessage(message) {
     ...(Array.isArray(message.attachments)
       ? { attachments: message.attachments.map((item) => String(item?.name ?? item)).filter(Boolean).slice(0, 12) }
       : {}),
+    ...(sources.length ? { sources } : {}),
     createdAt: Number(message.createdAt) || Date.now(),
     ...(status ? { status: status === "streaming" ? "stopped" : status } : {}),
     ...(message.error ? { error: String(message.error) } : {}),

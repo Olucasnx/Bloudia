@@ -1,5 +1,6 @@
 import { DEFAULT_MODEL_ID, normalizeModelId } from "./groqModels.js";
 import { formatQuotaHours, normalizeDailyQuota } from "./assistantStatus.js";
+import { normalizeSources } from "../utils/sourceLinks.js";
 
 function createAbortError() {
   if (typeof DOMException !== "undefined") return new DOMException("A geração foi interrompida.", "AbortError");
@@ -302,7 +303,16 @@ function extractText(payload, eventName = "") {
   return extractContent(content);
 }
 
-async function readJsonResponse(response, onDelta, signal) {
+function emitSources(payload, onSources) {
+  const sources = normalizeSources(payload?.sources);
+  const searchSuggestionsHtml = typeof payload?.searchSuggestionsHtml === "string"
+    && payload.searchSuggestionsHtml.length <= 30_000
+    ? payload.searchSuggestionsHtml
+    : "";
+  if (sources.length || searchSuggestionsHtml) onSources(sources, { searchSuggestionsHtml });
+}
+
+async function readJsonResponse(response, onDelta, signal, onSources = () => {}) {
   let payload;
   try {
     payload = await response.json();
@@ -310,13 +320,14 @@ async function readJsonResponse(response, onDelta, signal) {
     throw new Error(`A resposta não pôde ser interpretada. Tente novamente.${responseRequestReference(response)}`);
   }
   assertNotAborted(signal);
+  emitSources(payload, onSources);
   const text = extractText(payload);
   if (text) onDelta(text);
   return text;
 }
 
-async function readEventStream(response, onDelta, onQuota, signal) {
-  if (!response.body?.getReader) return readJsonResponse(response, onDelta, signal);
+async function readEventStream(response, onDelta, onQuota, signal, onSources) {
+  if (!response.body?.getReader) return readJsonResponse(response, onDelta, signal, onSources);
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
@@ -349,6 +360,10 @@ async function readEventStream(response, onDelta, onQuota, signal) {
     if (currentEvent === "quota") {
       const quota = normalizeDailyQuota(payload?.dailyQuota);
       if (quota) onQuota(quota);
+      return;
+    }
+    if (currentEvent === "sources") {
+      emitSources(payload, onSources);
       return;
     }
     const delta = extractText(payload, currentEvent);
@@ -415,6 +430,7 @@ export async function streamChat({
   signal,
   onDelta = () => {},
   onQuota = () => {},
+  onSources = () => {},
 }) {
   assertNotAborted(signal);
   const normalized = normalizedMessages(messages);
@@ -439,8 +455,8 @@ export async function streamChat({
   }
   const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
   const answer = contentType.includes("text/event-stream")
-    ? await readEventStream(response, onDelta, onQuota, signal)
-    : await readJsonResponse(response, onDelta, signal);
+    ? await readEventStream(response, onDelta, onQuota, signal, onSources)
+    : await readJsonResponse(response, onDelta, signal, onSources);
   if (!answer.trim()) throw new Error(`O provedor terminou sem enviar texto. Tente novamente ou escolha outro modelo.${responseRequestReference(response)}`);
   return answer;
 }

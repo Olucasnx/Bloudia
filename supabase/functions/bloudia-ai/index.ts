@@ -14,7 +14,7 @@ const OPENROUTER_REQUEST_TIMEOUT_MS = 60000;
 const MAX_REQUEST_BYTES = 700000;
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
-type GeminiModelConfig = { maxOutputTokens: number };
+type GeminiModelConfig = { maxOutputTokens: number; googleSearch?: boolean };
 type OpenRouterModelConfig = { maxCompletionTokens: number };
 type GroqModelConfig = {
   maxCompletionTokens: number;
@@ -58,6 +58,7 @@ const SUPPORTED_QUOTA_MODELS = new Set([
 const GEMINI_MODELS: Record<string, GeminiModelConfig> = Object.freeze({
   "gemini-3.5-flash-lite": {
     maxOutputTokens: 4096,
+    googleSearch: true,
   },
   "gemma-4-31b-it": {
     maxOutputTokens: 4096,
@@ -743,6 +744,53 @@ function geminiChunkText(payload: Record<string, unknown>): string {
   }).join("");
 }
 
+function geminiGroundingPayload(payload: Record<string, unknown>): {
+  sources: Array<{ title: string; url: string }>;
+  searchSuggestionsHtml?: string;
+} | null {
+  const candidates = Array.isArray(payload.candidates) ? payload.candidates : [];
+  const firstCandidate = candidates[0];
+  if (!firstCandidate || typeof firstCandidate !== "object" || Array.isArray(firstCandidate)) return null;
+  const metadata = (firstCandidate as Record<string, unknown>).groundingMetadata;
+  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return null;
+  const grounding = metadata as Record<string, unknown>;
+  const chunks = Array.isArray(grounding.groundingChunks) ? grounding.groundingChunks : [];
+  const sources: Array<{ title: string; url: string }> = [];
+  const seen = new Set<string>();
+
+  for (const chunk of chunks) {
+    if (!chunk || typeof chunk !== "object" || Array.isArray(chunk)) continue;
+    const web = (chunk as Record<string, unknown>).web;
+    if (!web || typeof web !== "object" || Array.isArray(web)) continue;
+    const record = web as Record<string, unknown>;
+    const rawUrl = typeof record.uri === "string" ? record.uri.trim() : "";
+    if (!rawUrl || rawUrl.length > 2048) continue;
+    let parsedUrl: URL;
+    try {
+      parsedUrl = new URL(rawUrl);
+    } catch {
+      continue;
+    }
+    if (!["https:", "http:"].includes(parsedUrl.protocol) || parsedUrl.username || parsedUrl.password) continue;
+    const url = parsedUrl.href;
+    if (seen.has(url)) continue;
+    seen.add(url);
+    const title = typeof record.title === "string" ? record.title.replace(/\s+/g, " ").trim().slice(0, 180) : "";
+    sources.push({ title: title || parsedUrl.hostname, url });
+    if (sources.length >= 6) break;
+  }
+
+  const entryPoint = grounding.searchEntryPoint;
+  const renderedContent = entryPoint && typeof entryPoint === "object" && !Array.isArray(entryPoint)
+    ? (entryPoint as Record<string, unknown>).renderedContent
+    : undefined;
+  const searchSuggestionsHtml = typeof renderedContent === "string" && renderedContent.length <= 30_000
+    ? renderedContent
+    : undefined;
+  if (sources.length === 0 && !searchSuggestionsHtml) return null;
+  return { sources, ...(searchSuggestionsHtml ? { searchSuggestionsHtml } : {}) };
+}
+
 function makeGeminiEventStream(source: ReadableStream<Uint8Array>): ReadableStream<Uint8Array> {
   const reader = source.getReader();
   const encoder = new TextEncoder();
@@ -801,6 +849,9 @@ function makeGeminiEventStream(source: ReadableStream<Uint8Array>): ReadableStre
       closeWithError(controller);
       return "terminal";
     }
+
+    const grounding = geminiGroundingPayload(record);
+    if (grounding) controller.enqueue(encoder.encode(`event: sources\ndata: ${JSON.stringify(grounding)}\n\n`));
 
     const content = geminiChunkText(record);
     if (!content) return null;
@@ -1222,6 +1273,7 @@ async function sendGeminiChat({
       maxOutputTokens: modelConfig.maxOutputTokens,
     },
   };
+  if (modelConfig.googleSearch) body.tools = [{ google_search: {} }];
   if (systemPrompt) body.systemInstruction = { parts: [{ text: systemPrompt }] };
 
   let upstream: Response;

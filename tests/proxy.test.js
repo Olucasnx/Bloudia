@@ -44,6 +44,39 @@ test("chat sends only the selected model ID and conversation preferences through
   assert.equal(JSON.stringify(requestPayload).includes("attacker.example"), false);
 });
 
+test("streaming transports verified source links and the Google search suggestions widget", async () => {
+  let answer = "";
+  const sourceUpdates = [];
+  await streamChat({
+    supabaseClient: {
+      async invokeFunction() {
+        const text = JSON.stringify({ choices: [{ delta: { content: "Pesquisado." } }] });
+        const grounding = JSON.stringify({
+          sources: [
+            { title: "Fonte oficial", url: "https://example.com/fonte" },
+            { title: "Link inseguro", url: "javascript:alert(1)" },
+          ],
+          searchSuggestionsHtml: '<a href="https://google.com/search?q=teste">Google</a>',
+        });
+        return new Response([
+          `data: ${text}\n\n`,
+          `event: sources\ndata: ${grounding}\n\n`,
+          "data: [DONE]\n\n",
+        ].join(""), { status: 200, headers: { "content-type": "text/event-stream" } });
+      },
+    },
+    messages: [{ role: "user", content: "teste" }],
+    onDelta: (delta) => { answer += delta; },
+    onSources: (sources, metadata) => sourceUpdates.push({ sources, metadata }),
+  });
+
+  assert.equal(answer, "Pesquisado.");
+  assert.deepEqual(sourceUpdates, [{
+    sources: [{ title: "Fonte oficial", url: "https://example.com/fonte" }],
+    metadata: { searchSuggestionsHtml: '<a href="https://google.com/search?q=teste">Google</a>' },
+  }]);
+});
+
 test("retired Muse model IDs safely fall back to the Gemini default", async () => {
   let requestPayload;
   let streamedText = "";

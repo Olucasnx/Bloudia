@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DEFAULT_GROQ_MODEL_ID, GEMMA_MODEL_ID, MODEL_CATALOG } from "../services/groqModels.js";
+import { DEFAULT_GROQ_MODEL_ID, DEFAULT_MODEL_ID, GEMMA_MODEL_ID, MODEL_CATALOG } from "../services/groqModels.js";
 
 globalThis.window = { addEventListener() {}, localStorage: { setItem() {} } };
 const { BloudiaApp } = await import("../app.js");
@@ -16,6 +16,7 @@ function makeApp({ invokeFunction, controller = new AbortController() }) {
   app.chats = [chat];
   app.activeChatId = chat.id;
   app.generations = new Map([[chat.id, { controller, messageId: assistantMessage.id }]]);
+  app.searchSuggestionsByMessage = new Map();
   app.composer = { availableModels: MODEL_CATALOG };
   app.toasts = [];
   app.selectedModelId = GEMMA_MODEL_ID;
@@ -39,6 +40,15 @@ const groqStreamResponse = () => new Response([
   "data: [DONE]\n\n",
 ].join(""), { status: 200, headers: { "content-type": "text/event-stream" } });
 
+const groundedStreamResponse = () => new Response([
+  `data: ${JSON.stringify({ choices: [{ delta: { content: "Resposta pesquisada." } }] })}\n\n`,
+  `event: sources\ndata: ${JSON.stringify({
+    sources: [{ title: "Fonte oficial", url: "https://example.com/fonte" }],
+    searchSuggestionsHtml: "<a>Google</a>",
+  })}\n\n`,
+  "data: [DONE]\n\n",
+].join(""), { status: 200, headers: { "content-type": "text/event-stream" } });
+
 const partialGemmaFailureResponse = () => {
   const partial = JSON.stringify({ choices: [{ delta: { content: "Gemma parcial." } }] });
   const failure = JSON.stringify({ error: { code: "PROVIDER_UNAVAILABLE" } });
@@ -50,9 +60,15 @@ const partialGemmaFailureResponse = () => {
 
 async function withLocalStorage(callback) {
   const originalWindow = globalThis.window;
-  globalThis.window = { localStorage: { setItem() {} } };
+  const entries = new Map();
+  globalThis.window = {
+    localStorage: {
+      getItem: (key) => entries.get(key) ?? null,
+      setItem: (key, value) => entries.set(key, String(value)),
+    },
+  };
   try {
-    await callback();
+    await callback(entries);
   } finally {
     if (originalWindow === undefined) delete globalThis.window;
     else globalThis.window = originalWindow;
@@ -121,6 +137,29 @@ test("failed Groq fallback reports both the original model failure and fallback 
   });
 });
 
+test("completed Gemini responses retain source links and keep Search widgets out of saved chats", async () => {
+  await withLocalStorage(async (entries) => {
+    let capturedSystemPrompt = "";
+    const { app, chat, assistantMessage, controller } = makeApp({
+      invokeFunction: async ({ systemPrompt }) => {
+        capturedSystemPrompt = systemPrompt;
+        return groundedStreamResponse();
+      },
+    });
+
+    await app.runGeneration(chat, [{ role: "user", content: "Pesquise isso" }], assistantMessage, controller, DEFAULT_MODEL_ID);
+
+    assert.equal(assistantMessage.status, "complete");
+    assert.equal(assistantMessage.content, "Resposta pesquisada.");
+    assert.match(capturedSystemPrompt, /pesquisa na web disponível/i);
+    assert.deepEqual(assistantMessage.sources, [{ title: "Fonte oficial", url: "https://example.com/fonte" }]);
+    assert.equal(app.searchSuggestionsByMessage.get(assistantMessage.id), "<a>Google</a>");
+    const savedChat = JSON.parse(entries.get("bloudia:chats:v1"))[0];
+    assert.deepEqual(savedChat.messages[0].sources, [{ title: "Fonte oficial", url: "https://example.com/fonte" }]);
+    assert.equal(JSON.stringify(savedChat).includes("searchSuggestionsHtml"), false);
+  });
+});
+
 test("a voice conversation speaks completed answers and resumes listening after playback", async () => {
   await withLocalStorage(async () => {
     let capturedSystemPrompt = "";
@@ -162,6 +201,7 @@ test("a voice conversation speaks completed answers and resumes listening after 
     assert.deepEqual(spoken, [{ text: "Resposta da Groq.", options: { waitForEnd: true } }]);
     assert.match(capturedSystemPrompt, /conversa por voz/i);
     assert.match(capturedSystemPrompt, /uma a três frases curtas/i);
+    assert.match(capturedSystemPrompt, /Não invente fatos/i);
     assert.equal(app.voiceConversation.state, "speaking");
     assert.ok(voiceViewUpdates.every((state) => !Object.hasOwn(state, "userText") && !Object.hasOwn(state, "responseText")));
     assert.deepEqual(listeningDelays, [420]);
@@ -213,7 +253,8 @@ test("voice mode speaks a completed response only while its conversation is acti
     await app.runGeneration(chat, [{ role: "user", content: "Olá" }], assistantMessage, controller, DEFAULT_GROQ_MODEL_ID);
 
     assert.deepEqual(spoken, ["Resposta da Groq."]);
-    assert.equal(capturedSystemPrompt, "");
+    assert.match(capturedSystemPrompt, /Não invente fatos/i);
+    assert.match(capturedSystemPrompt, /não invente.*URLs/i);
     assert.equal(assistantMessage.status, "complete");
   });
 });
