@@ -25,6 +25,7 @@ export class Composer {
     this.handlers = { onSubmit, onStop, onFileError, onModelChange, onRefreshQuota, onToggleVoiceMode, onVoiceInput };
     this.voiceMode = false;
     this.voiceListening = false;
+    this.voiceConversationActive = false;
     this.voiceCapabilities = { recognition: false, speech: false };
     this.attachments = [];
     this.isGenerating = false;
@@ -147,11 +148,13 @@ export class Composer {
           : !this.assistantConfigured
             ? "Não foi possível confirmar agora. Você ainda pode tentar enviar."
             : "Enter envia · Shift + Enter quebra linha";
-    hint.textContent = this.voiceListening
-      ? this.voiceMode
-        ? "Ouvindo… termine sua fala ou toque no microfone para concluir."
-        : "Ouvindo… a transcrição aparecerá aqui para você revisar."
-      : this.voiceMode
+    hint.textContent = this.voiceConversationActive
+      ? "Conversa por voz ativa · fale naturalmente; as falas ficam no chat."
+      : this.voiceListening
+        ? this.voiceMode
+          ? "Ouvindo… termine sua fala ou toque no microfone para concluir."
+          : "Ouvindo… a transcrição aparecerá aqui para você revisar."
+        : this.voiceMode
         ? this.voiceCapabilities.recognition
           ? "Modo voz ativo · fale no microfone; a resposta será narrada com voz IA do Gemini."
           : "Modo voz ativo · escreva para ouvir a resposta com voz IA."
@@ -190,6 +193,12 @@ export class Composer {
     this.updateAssistantStatus();
   }
 
+  setVoiceConversationActive(active) {
+    this.voiceConversationActive = Boolean(active);
+    this.updateVoiceControls();
+    this.updateAssistantStatus();
+  }
+
   updateVoiceControls() {
     if (this.voiceModeButton) {
       const label = this.voiceMode ? "Desativar voz IA" : "Ativar voz IA do Gemini";
@@ -205,20 +214,20 @@ export class Composer {
 
     if (this.voiceInputButton) {
       const unsupported = !this.voiceCapabilities.recognition;
+      const label = this.voiceConversationActive ? "Encerrar conversa por voz" : "Iniciar conversa por voz";
       this.voiceInputButton.disabled = unsupported || !this.canAttemptChat || this.isGenerating;
       this.voiceInputButton.classList.toggle("is-listening", this.voiceListening);
-      this.voiceInputButton.setAttribute("aria-pressed", String(this.voiceListening));
-      this.voiceInputButton.setAttribute("aria-label", this.voiceListening ? "Concluir gravação de voz" : "Falar mensagem");
+      this.voiceInputButton.classList.toggle("is-conversation-active", this.voiceConversationActive);
+      this.voiceInputButton.setAttribute("aria-pressed", String(this.voiceConversationActive));
+      this.voiceInputButton.setAttribute("aria-label", this.voiceConversationActive ? label : this.voiceListening ? "Microfone ativo" : label);
       this.voiceInputButton.setAttribute("title", unsupported
         ? "O reconhecimento de voz não é compatível com este navegador"
         : !this.canAttemptChat
           ? "Entre para usar o microfone"
           : this.isGenerating
             ? "Aguarde a resposta terminar para falar"
-            : this.voiceListening
-              ? "Concluir gravação de voz"
-              : "Falar mensagem");
-      this.voiceInputButton.innerHTML = icon(this.voiceListening ? "stop" : "mic", this.voiceListening ? 16 : 18);
+            : label);
+      this.voiceInputButton.innerHTML = icon(this.voiceConversationActive ? "stop" : "mic", this.voiceConversationActive ? 16 : 18);
     }
   }
 

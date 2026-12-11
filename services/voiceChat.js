@@ -77,6 +77,7 @@ export class VoiceChat {
     this.handlers = { onState, onDraft, onSubmit, onError };
     this.activeSession = null;
     this.activeSpeech = null;
+    this.activeBrowserSpeech = null;
   }
 
   get supportsInput() {
@@ -203,16 +204,16 @@ export class VoiceChat {
     return true;
   }
 
-  async speak(value) {
+  async speak(value, { waitForEnd = false } = {}) {
     const text = cleanTextForSpeech(value);
     if (!text) return false;
 
     this.cancelSpeech();
-    if (this.supportsAiOutput) return this.speakWithAi(text);
-    return this.speakWithBrowser(text);
+    if (this.supportsAiOutput) return this.speakWithAi(text, { waitForBrowserEnd: waitForEnd });
+    return this.speakWithBrowser(text, { waitForEnd });
   }
 
-  async speakWithAi(text) {
+  async speakWithAi(text, { waitForBrowserEnd = false } = {}) {
     const session = {
       controller: new AbortController(),
       audio: null,
@@ -220,6 +221,7 @@ export class VoiceChat {
       finishPlayback: null,
       cancelled: false,
       playedAny: false,
+      waitForBrowserEnd,
     };
     this.activeSpeech = session;
 
@@ -251,9 +253,9 @@ export class VoiceChat {
       this.releaseAudioSession(session);
 
       if (!session.playedAny && this.supportsBrowserOutput) {
-        this.speakWithBrowser(text);
+        const fallback = this.speakWithBrowser(text, { waitForEnd: session.waitForBrowserEnd });
         this.handlers.onError("ai-speech-fallback");
-        return true;
+        return fallback;
       }
       this.handlers.onError(session.playedAny ? "ai-speech-interrupted" : "ai-speech-failed");
       return false;
@@ -316,27 +318,70 @@ export class VoiceChat {
     }
   }
 
-  speakWithBrowser(value) {
+  speakWithBrowser(value, { waitForEnd = false } = {}) {
     if (!this.supportsBrowserOutput) return false;
     const speechSynthesis = this.environment.speechSynthesis;
     const Utterance = this.environment.SpeechSynthesisUtterance;
     const chunks = splitSpeechText(value);
     if (!chunks.length) return false;
 
+    let utterances;
     try {
       const voices = typeof speechSynthesis.getVoices === "function" ? speechSynthesis.getVoices() : [];
       const selectedVoice = voices.find((voice) => voice.lang?.toLowerCase() === this.language.toLowerCase())
         ?? voices.find((voice) => voice.lang?.toLowerCase().startsWith("pt-"));
-      for (const chunk of chunks) {
+      utterances = chunks.map((chunk) => {
         const utterance = new Utterance(chunk);
         utterance.lang = this.language;
         if (selectedVoice) utterance.voice = selectedVoice;
-        speechSynthesis.speak(utterance);
-      }
-      return true;
+        return utterance;
+      });
     } catch {
       return false;
     }
+
+    if (!waitForEnd) {
+      try {
+        for (const utterance of utterances) speechSynthesis.speak(utterance);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    return new Promise((resolve) => {
+      const session = { utterances, remaining: utterances.length, finish: null };
+      const finish = (played) => {
+        if (!session.finish) return;
+        session.finish = null;
+        for (const utterance of utterances) {
+          utterance.onend = null;
+          utterance.onerror = null;
+        }
+        if (this.activeBrowserSpeech === session) this.activeBrowserSpeech = null;
+        resolve(Boolean(played));
+      };
+      session.finish = finish;
+      this.activeBrowserSpeech = session;
+
+      const fail = () => {
+        finish(false);
+        try { speechSynthesis.cancel?.(); } catch { /* playback may already be stopped */ }
+      };
+
+      try {
+        for (const utterance of utterances) {
+          utterance.onend = () => {
+            session.remaining -= 1;
+            if (session.remaining <= 0) finish(true);
+          };
+          utterance.onerror = fail;
+          speechSynthesis.speak(utterance);
+        }
+      } catch {
+        fail();
+      }
+    });
   }
 
   cancelSpeech() {
@@ -352,6 +397,9 @@ export class VoiceChat {
   }
 
   cancelBrowserSpeech() {
+    const session = this.activeBrowserSpeech;
+    this.activeBrowserSpeech = null;
+    try { session?.finish?.(false); } catch { /* speech session may already have ended */ }
     try {
       this.environment?.speechSynthesis?.cancel?.();
     } catch {

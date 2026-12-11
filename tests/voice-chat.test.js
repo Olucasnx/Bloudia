@@ -149,6 +149,42 @@ test("browser speech remains a fallback, strips markdown, and prefers a Brazilia
   assert.equal(utterances[0].text, "Olá. Responda assim. código. trecho de código omitido");
 });
 
+test("browser speech can be awaited for voice turn-taking and cancellation unblocks it", async () => {
+  const utterances = [];
+  let cancellations = 0;
+  class FakeUtterance {
+    constructor(text) { this.text = text; }
+  }
+  const voice = new VoiceChat({
+    environment: {
+      SpeechSynthesisUtterance: FakeUtterance,
+      speechSynthesis: {
+        getVoices: () => [{ lang: "pt-BR" }],
+        speak: (utterance) => utterances.push(utterance),
+        cancel: () => { cancellations += 1; },
+      },
+    },
+  });
+
+  let completedResult = null;
+  const completed = voice.speak("Primeira resposta.", { waitForEnd: true }).then((result) => {
+    completedResult = result;
+    return result;
+  });
+  assert.equal(utterances.length, 1);
+  await Promise.resolve();
+  assert.equal(completedResult, null);
+  utterances[0].onend();
+  assert.equal(await completed, true);
+  assert.equal(cancellations, 1);
+
+  const cancelled = voice.speak("Resposta interrompida.", { waitForEnd: true });
+  assert.equal(utterances.length, 2);
+  voice.cancelSpeech();
+  assert.equal(await cancelled, false);
+  assert.equal(cancellations, 3);
+});
+
 test("AI voice uses generated audio first and releases its object URL after playback", async () => {
   const audioInstances = [];
   const revokedUrls = [];
