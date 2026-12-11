@@ -137,7 +137,7 @@ test("failed Groq fallback reports both the original model failure and fallback 
   });
 });
 
-test("completed Gemini responses retain source links and keep Search widgets out of saved chats", async () => {
+test("completed Gemini responses display sources but keep Google grounding out of saved chats", async () => {
   await withLocalStorage(async (entries) => {
     let capturedSystemPrompt = "";
     const { app, chat, assistantMessage, controller } = makeApp({
@@ -155,7 +155,7 @@ test("completed Gemini responses retain source links and keep Search widgets out
     assert.deepEqual(assistantMessage.sources, [{ title: "Fonte oficial", url: "https://example.com/fonte" }]);
     assert.equal(app.searchSuggestionsByMessage.get(assistantMessage.id), "<a>Google</a>");
     const savedChat = JSON.parse(entries.get("bloudia:chats:v1"))[0];
-    assert.deepEqual(savedChat.messages[0].sources, [{ title: "Fonte oficial", url: "https://example.com/fonte" }]);
+    assert.equal(Object.hasOwn(savedChat.messages[0], "sources"), false);
     assert.equal(JSON.stringify(savedChat).includes("searchSuggestionsHtml"), false);
   });
 });

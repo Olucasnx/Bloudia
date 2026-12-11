@@ -63,15 +63,11 @@ function renderSources(sources) {
 function renderSearchSuggestions(html) {
   if (typeof html !== "string" || !html || html.length > 30_000) return "";
   return `
-    <div class="google-search-suggestions">
-      <iframe
-        title="Sugestões de pesquisa do Google"
-        sandbox="allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation"
-        referrerpolicy="no-referrer"
-        loading="eager"
-        srcdoc="${escapeHtml(html)}"
-      ></iframe>
-    </div>
+    <section
+      class="google-search-suggestions"
+      aria-label="Sugestões de pesquisa do Google"
+      data-search-suggestions-html="${escapeHtml(html)}"
+    ></section>
   `;
 }
 
@@ -144,6 +140,22 @@ export class ChatArea {
     this.chatRoot.addEventListener("click", (event) => this.handleChatClick(event));
   }
 
+  mountSearchSuggestions(root = this.chatRoot) {
+    const placeholders = root?.querySelectorAll?.(".google-search-suggestions[data-search-suggestions-html]") ?? [];
+    for (const placeholder of placeholders) {
+      const html = placeholder.getAttribute("data-search-suggestions-html");
+      placeholder.removeAttribute("data-search-suggestions-html");
+      if (!html || typeof placeholder.attachShadow !== "function") continue;
+      try {
+        const shadowRoot = placeholder.attachShadow({ mode: "closed" });
+        // Google supplies this snippet for direct display. Keep it isolated without framing or restyling it.
+        shadowRoot.innerHTML = html;
+      } catch (error) {
+        console.warn("Não foi possível exibir as sugestões de pesquisa do Google.", error);
+      }
+    }
+  }
+
   renderHeader({ demoMode }) {
     const plan = demoMode ? "Demonstração" : "Plano gratuito";
     this.headerRoot.innerHTML = `
@@ -182,6 +194,7 @@ export class ChatArea {
         <div class="message-column${isWelcome ? " is-welcome" : ""}">${body}</div>
       </div>
     `;
+    this.mountSearchSuggestions(this.chatRoot);
     if (forceScrollToBottom || wasNearBottom || isWelcome) {
       requestAnimationFrame(() => {
         const nextScroll = this.chatRoot.querySelector(".message-scroll");
@@ -225,6 +238,7 @@ export class ChatArea {
     } else {
       existingSuggestions?.remove();
     }
+    this.mountSearchSuggestions(article);
     if (wasNearBottom && scroll) scroll.scrollTop = scroll.scrollHeight;
   }
 

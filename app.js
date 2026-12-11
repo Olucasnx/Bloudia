@@ -253,6 +253,7 @@ export class BloudiaApp {
   }
 
   async exitDemoMode() {
+    this.clearAllGroundingData();
     this.endVoiceConversation();
     this.voiceChat?.dispose();
     const session = await this.supabaseClient.restoreSession();
@@ -269,6 +270,7 @@ export class BloudiaApp {
   }
 
   async signOut() {
+    this.clearAllGroundingData();
     for (const chatId of this.generations.keys()) this.stopGeneration(chatId);
     this.endVoiceConversation();
     this.voiceChat?.dispose();
@@ -568,6 +570,19 @@ export class BloudiaApp {
     this.persistUiState();
   }
 
+  clearGroundingData(chatId) {
+    const chat = this.chats.find((item) => item.id === chatId);
+    for (const message of chat?.messages ?? []) {
+      delete message.sources;
+      this.searchSuggestionsByMessage?.delete(message.id);
+    }
+  }
+
+  clearAllGroundingData() {
+    for (const chat of this.chats) this.clearGroundingData(chat.id);
+    this.searchSuggestionsByMessage?.clear();
+  }
+
   persistUiState() {
     saveUiState({ activeChatId: this.activeChatId });
   }
@@ -582,6 +597,7 @@ export class BloudiaApp {
   }
 
   createChat() {
+    this.clearGroundingData(this.activeChatId);
     if (this.voiceConversation?.active) this.endVoiceConversation();
     else {
       this.voiceChat?.cancelListening();
@@ -612,6 +628,7 @@ export class BloudiaApp {
     const chat = this.chats.find((item) => item.id === id);
     if (!chat) return;
     if (id !== this.activeChatId) {
+      this.clearGroundingData(this.activeChatId);
       if (this.voiceConversation?.active) this.endVoiceConversation();
       else {
         this.voiceChat?.cancelListening();
@@ -784,12 +801,16 @@ export class BloudiaApp {
       onDelta,
       onSources: (sources, { searchSuggestionsHtml = "" } = {}) => {
         this.searchSuggestionsByMessage ??= new Map();
-        if (sources.length) assistantMessage.sources = sources;
-        else delete assistantMessage.sources;
         this.searchSuggestionsByMessage.delete(assistantMessage.id);
-        if (searchSuggestionsHtml) this.searchSuggestionsByMessage.set(assistantMessage.id, searchSuggestionsHtml);
-        chat.updatedAt = Date.now();
-        this.scheduleStreamRender(chat, assistantMessage);
+        if (this.activeChatId === chat.id) {
+          if (sources.length) assistantMessage.sources = sources;
+          else delete assistantMessage.sources;
+          if (searchSuggestionsHtml) this.searchSuggestionsByMessage.set(assistantMessage.id, searchSuggestionsHtml);
+          chat.updatedAt = Date.now();
+          this.scheduleStreamRender(chat, assistantMessage);
+        } else {
+          delete assistantMessage.sources;
+        }
       },
     });
 
