@@ -121,6 +121,36 @@ test("failed Groq fallback reports both the original model failure and fallback 
   });
 });
 
+test("voice mode speaks a completed response only while its conversation is active", async () => {
+  await withLocalStorage(async () => {
+    const { app, chat, assistantMessage, controller } = makeApp({ invokeFunction: async () => groqStreamResponse() });
+    const spoken = [];
+    app.settings.voiceMode = true;
+    app.voiceChat = { speak: (text) => spoken.push(text) };
+
+    await app.runGeneration(chat, [{ role: "user", content: "Olá" }], assistantMessage, controller, DEFAULT_GROQ_MODEL_ID);
+
+    assert.deepEqual(spoken, ["Resposta da Groq."]);
+    assert.equal(assistantMessage.status, "complete");
+  });
+});
+
+test("voice mode does not read failed or stopped responses aloud", async () => {
+  await withLocalStorage(async () => {
+    const { app, chat, assistantMessage, controller } = makeApp({
+      invokeFunction: async () => Response.json({ error: { message: "temporarily unavailable" } }, { status: 502 }),
+    });
+    const spoken = [];
+    app.settings.voiceMode = true;
+    app.voiceChat = { speak: (text) => spoken.push(text) };
+
+    await app.runGeneration(chat, [{ role: "user", content: "Olá" }], assistantMessage, controller, DEFAULT_GROQ_MODEL_ID);
+
+    assert.equal(assistantMessage.status, "error");
+    assert.deepEqual(spoken, []);
+  });
+});
+
 test("stopping a Gemma request does not start a Groq fallback", async () => {
   await withLocalStorage(async () => {
     const modelIds = [];

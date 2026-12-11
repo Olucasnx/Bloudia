@@ -14,6 +14,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   temperature: 0.7,
   modelId: DEFAULT_MODEL_ID,
   deviceMode: "auto",
+  voiceMode: false,
 });
 
 function readJson(key, fallback) {
@@ -51,6 +52,7 @@ function normalizeSettings(candidate = {}) {
     temperature: Math.round(clampNumber(settings.temperature, 0, 2, DEFAULT_SETTINGS.temperature) * 10) / 10,
     modelId: isSupportedModelId(settings.modelId) ? settings.modelId : DEFAULT_SETTINGS.modelId,
     deviceMode: settings.deviceMode === "mobile" ? "mobile" : DEFAULT_SETTINGS.deviceMode,
+    voiceMode: settings.voiceMode === true,
   };
 }
 
@@ -67,7 +69,7 @@ export function clearLegacyRegistry() {
 export function loadSettings() {
   const stored = readJson(STORAGE_KEYS.settings, {});
   const settings = normalizeSettings(stored);
-  const allowedKeys = new Set(["theme", "systemPrompt", "temperature", "modelId", "deviceMode"]);
+  const allowedKeys = new Set(["theme", "systemPrompt", "temperature", "modelId", "deviceMode", "voiceMode"]);
   const storedModelId = stored && typeof stored === "object" ? stored.modelId : undefined;
   const storedDeviceMode = stored && typeof stored === "object" ? stored.deviceMode : undefined;
   let shouldPersist = Boolean(stored && typeof stored === "object"

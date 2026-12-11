@@ -31,6 +31,12 @@ A cota interna compartilhada é de **5 horas por usuário/dia**, renovada à mei
 
 Para habilitar a Gemini, configure `GEMINI_API_KEY` nas secrets da Edge Function do projeto Supabase (Dashboard → Edge Functions → Secrets). Para a Groq, configure `GROQ_API_KEY`; secrets antigas `GROQ_API_KEY_1` a `GROQ_API_KEY_10` também são aceitas, usando apenas a primeira chave disponível. A chave Gemini para a API é separada do OAuth Google usado no login. As credenciais ficam no servidor; nunca as inclua no navegador, no `.env` versionado, no `localStorage` ou no Git.
 
+## Modo de voz
+
+No campo de mensagem, o botão **Voz** ativa a leitura em voz alta das respostas; o microfone dita uma mensagem. Com o modo ativo, a fala reconhecida é enviada automaticamente ao terminar. Com o modo desligado, a transcrição fica no campo para revisão antes do envio. A opção fica salva neste dispositivo.
+
+O reconhecimento usa a API de voz do navegador e requer permissão para o microfone; o suporte varia entre navegadores e dispositivos. O Bloudia envia ao chat o texto reconhecido, não armazena o áudio, e usa a voz disponível em português brasileiro quando o navegador oferece uma.
+
 ## Testes
 
 ```bash

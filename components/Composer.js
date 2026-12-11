@@ -17,10 +17,15 @@ export class Composer {
     onFileError,
     onModelChange,
     onRefreshQuota,
+    onToggleVoiceMode,
+    onVoiceInput,
     selectedModelId = DEFAULT_MODEL_ID,
   }) {
     this.root = root;
-    this.handlers = { onSubmit, onStop, onFileError, onModelChange, onRefreshQuota };
+    this.handlers = { onSubmit, onStop, onFileError, onModelChange, onRefreshQuota, onToggleVoiceMode, onVoiceInput };
+    this.voiceMode = false;
+    this.voiceListening = false;
+    this.voiceCapabilities = { recognition: false, speech: false };
     this.attachments = [];
     this.isGenerating = false;
     this.canChat = false;
@@ -48,6 +53,10 @@ export class Composer {
                 <span class="composer-model-label" id="composer-model-label">${escapeHtml(getModel(this.selectedModelId).label)}</span>
                 ${icon("chevron", 14, "composer-model-chevron")}
               </button>
+              <button class="composer-voice-mode" type="button" data-action="toggle-voice-mode" id="composer-voice-mode" aria-label="Ativar respostas faladas" aria-pressed="false" title="Ativar respostas faladas">
+                ${icon("volumeOff", 17)}<span class="voice-mode-label">Voz</span>
+              </button>
+              <button class="composer-mic-button" type="button" data-action="voice-input" id="composer-voice-input" aria-label="Falar mensagem" aria-pressed="false" title="Falar mensagem" disabled>${icon("mic", 18)}</button>
               <span class="composer-assistant-status" id="composer-assistant-status">Preparando</span>
               <button class="composer-submit" type="submit" id="composer-submit" aria-label="Enviar mensagem" title="Enviar mensagem">${icon("arrowUp", 20)}</button>
             </div>
@@ -81,6 +90,8 @@ export class Composer {
     this.attachmentsRoot = this.root.querySelector("#composer-attachments");
     this.assistantStatus = this.root.querySelector("#composer-assistant-status");
     this.modelSelector = this.root.querySelector("#composer-model-selector");
+    this.voiceModeButton = this.root.querySelector("#composer-voice-mode");
+    this.voiceInputButton = this.root.querySelector("#composer-voice-input");
     this.modelProviderIcon = this.root.querySelector("#composer-model-provider-icon");
     this.modelLabel = this.root.querySelector("#composer-model-label");
     this.modelPicker = this.root.querySelector("#model-picker-overlay");
@@ -127,7 +138,7 @@ export class Composer {
 
     const hint = this.root.querySelector("#composer-hint");
     if (!hint) return;
-    hint.textContent = this.demoMode
+    const defaultHint = this.demoMode
       ? "Enter envia · Shift + Enter quebra linha"
       : !this.canAttemptChat
         ? "Entre para enviar mensagens."
@@ -136,6 +147,15 @@ export class Composer {
           : !this.assistantConfigured
             ? "Não foi possível confirmar agora. Você ainda pode tentar enviar."
             : "Enter envia · Shift + Enter quebra linha";
+    hint.textContent = this.voiceListening
+      ? this.voiceMode
+        ? "Ouvindo… termine sua fala ou toque no microfone para concluir."
+        : "Ouvindo… a transcrição aparecerá aqui para você revisar."
+      : this.voiceMode
+        ? this.voiceCapabilities.recognition
+          ? "Modo voz ativo · fale no microfone; a mensagem será enviada ao terminar e a resposta será falada."
+          : "Modo voz ativo · escreva para ouvir as respostas."
+        : defaultHint;
   }
 
   setAssistantStatus({ assistantConfigured = false, statusReady = false, canAttemptChat = false, demoMode = false } = {}) {
@@ -148,7 +168,58 @@ export class Composer {
     this.updateModelLabel();
     this.updateModelSelectorState();
     this.updateSubmitButton();
+    this.updateVoiceControls();
     this.renderDailyQuotaStatus();
+  }
+
+  setVoiceCapabilities({ recognition = false, speech = false } = {}) {
+    this.voiceCapabilities = { recognition: Boolean(recognition), speech: Boolean(speech) };
+    this.updateVoiceControls();
+    this.updateAssistantStatus();
+  }
+
+  setVoiceMode(enabled) {
+    this.voiceMode = Boolean(enabled);
+    this.updateVoiceControls();
+    this.updateAssistantStatus();
+  }
+
+  setVoiceListening(listening) {
+    this.voiceListening = Boolean(listening);
+    this.updateVoiceControls();
+    this.updateAssistantStatus();
+  }
+
+  updateVoiceControls() {
+    if (this.voiceModeButton) {
+      const label = this.voiceMode ? "Desativar respostas faladas" : "Ativar respostas faladas";
+      this.voiceModeButton.disabled = !this.voiceCapabilities.speech;
+      this.voiceModeButton.setAttribute("aria-label", label);
+      this.voiceModeButton.setAttribute("title", this.voiceCapabilities.speech
+        ? label
+        : "A leitura em voz alta não é compatível com este navegador");
+      this.voiceModeButton.setAttribute("aria-pressed", String(this.voiceMode));
+      this.voiceModeButton.classList.toggle("is-active", this.voiceMode);
+      this.voiceModeButton.innerHTML = `${icon(this.voiceMode ? "volume" : "volumeOff", 17)}<span class="voice-mode-label">Voz</span>`;
+    }
+
+    if (this.voiceInputButton) {
+      const unsupported = !this.voiceCapabilities.recognition;
+      this.voiceInputButton.disabled = unsupported || !this.canAttemptChat || this.isGenerating;
+      this.voiceInputButton.classList.toggle("is-listening", this.voiceListening);
+      this.voiceInputButton.setAttribute("aria-pressed", String(this.voiceListening));
+      this.voiceInputButton.setAttribute("aria-label", this.voiceListening ? "Concluir gravação de voz" : "Falar mensagem");
+      this.voiceInputButton.setAttribute("title", unsupported
+        ? "O reconhecimento de voz não é compatível com este navegador"
+        : !this.canAttemptChat
+          ? "Entre para usar o microfone"
+          : this.isGenerating
+            ? "Aguarde a resposta terminar para falar"
+            : this.voiceListening
+              ? "Concluir gravação de voz"
+              : "Falar mensagem");
+      this.voiceInputButton.innerHTML = icon(this.voiceListening ? "stop" : "mic", this.voiceListening ? 16 : 18);
+    }
   }
 
   setAvailableModels(modelIds) {
@@ -300,12 +371,14 @@ export class Composer {
     this.isGenerating = Boolean(isGenerating);
     this.updateModelSelectorState();
     this.updateSubmitButton();
+    this.updateVoiceControls();
   }
 
-  setDraft(text) {
+  setDraft(text, { focus = true } = {}) {
     this.textarea.value = String(text ?? "");
     this.resizeTextarea();
     this.updateSubmitButton();
+    if (!focus) return;
     this.textarea.focus({ preventScroll: true });
     const end = this.textarea.value.length;
     this.textarea.setSelectionRange(end, end);
@@ -396,6 +469,14 @@ export class Composer {
     }
     if (target.dataset.action === "attach-file") {
       this.fileInput.click();
+      return;
+    }
+    if (target.dataset.action === "toggle-voice-mode") {
+      if (!target.disabled) this.handlers.onToggleVoiceMode?.();
+      return;
+    }
+    if (target.dataset.action === "voice-input") {
+      if (!target.disabled) this.handlers.onVoiceInput?.();
       return;
     }
     if (target.dataset.action === "remove-attachment") {

@@ -2517,3 +2517,52 @@ body { background: var(--bg); }
   :root[data-layout-mode="mobile"] .settings-footer-actions { justify-content: stretch; }
   :root[data-layout-mode="mobile"] .toast-viewport { bottom: calc(112px + var(--safe-bottom)); }
 }
+
+/* ---------------------------------------------------------- voice chat -- */
+.composer-voice-mode,
+.composer-mic-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 34px;
+  flex: none;
+  padding: 0 8px;
+  border-radius: 10px;
+  color: var(--muted);
+  transition: background var(--motion-fast), color var(--motion-fast), opacity var(--motion-fast);
+}
+
+.composer-voice-mode:hover:not(:disabled),
+.composer-mic-button:hover:not(:disabled) { background: var(--surface-3); color: var(--text); }
+.composer-voice-mode:disabled,
+.composer-mic-button:disabled { opacity: .42; cursor: not-allowed; }
+.composer-voice-mode.is-active { background: var(--accent-soft); color: var(--accent-text); }
+.composer-voice-mode.is-active:hover:not(:disabled) { background: var(--accent-soft); color: var(--accent-text); }
+.composer-voice-mode:focus-visible,
+.composer-mic-button:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }
+.voice-mode-label { font-size: 11px; font-weight: 500; }
+
+.composer-mic-button.is-listening {
+  background: var(--danger-soft);
+  color: var(--danger);
+  animation: voice-listening-pulse 1.35s ease-in-out infinite;
+}
+
+.composer-mic-button.is-listening:hover { background: var(--danger-soft); color: var(--danger); }
+
+@keyframes voice-listening-pulse {
+  50% { box-shadow: 0 0 0 5px var(--danger-soft); }
+}
+
+@media (max-width: 420px) {
+  .composer-voice-mode { width: 34px; padding: 0; }
+  .voice-mode-label { display: none; }
+  .composer-assistant-status { width: 5px; overflow: hidden; font-size: 0; }
+  .composer-assistant-status::before { width: 5px; height: 5px; }
+  .composer-model-selector { max-width: min(50vw, calc(100vw - 200px)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .composer-mic-button.is-listening { animation: none; }
+}

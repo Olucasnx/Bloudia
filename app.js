@@ -5,6 +5,7 @@ import { Composer } from "./components/Composer.js";
 import { SettingsModal } from "./components/SettingsModal.js";
 import { ProfileModal } from "./components/ProfileModal.js";
 import { streamChat } from "./services/aiProvider.js";
+import { VoiceChat } from "./services/voiceChat.js";
 import { SupabaseClient } from "./services/supabaseClient.js";
 import { canAttemptChat, isAssistantConfigured, normalizeAssistantStatus, normalizeDailyQuota } from "./services/assistantStatus.js";
 import { DEFAULT_GROQ_MODEL_ID, DEFAULT_MODEL_ID, GEMMA_MODEL_ID, isSupportedModelId } from "./services/groqModels.js";
@@ -32,6 +33,12 @@ export class BloudiaApp {
     this.pendingStreamUpdates = new Map();
     this.streamRenderScheduled = false;
     this.toastTimers = new Set();
+    this.voiceChat = new VoiceChat({
+      onState: (state) => this.composer?.setVoiceListening(state === "listening"),
+      onDraft: (text) => this.composer?.setDraft(text, { focus: false }),
+      onSubmit: () => this.composer?.submit(),
+      onError: (error) => this.handleVoiceError(error),
+    });
 
     const uiState = loadUiState();
     this.activeChatId = this.chats.some((chat) => chat.id === uiState.activeChatId) ? uiState.activeChatId : null;
@@ -73,7 +80,17 @@ export class BloudiaApp {
       onFileError: (message) => this.showToast(message, "error"),
       onModelChange: (modelId) => this.selectModel(modelId),
       onRefreshQuota: () => this.refreshDailyQuota(),
+      onToggleVoiceMode: () => this.toggleVoiceMode(),
+      onVoiceInput: () => this.toggleVoiceInput(),
     });
+    this.composer.setVoiceCapabilities({
+      recognition: this.voiceChat.supportsInput,
+      speech: this.voiceChat.supportsOutput,
+    });
+    if (this.settings.voiceMode && !this.voiceChat.supportsOutput) {
+      this.settings = saveSettings({ ...this.settings, voiceMode: false });
+    }
+    this.composer.setVoiceMode(this.settings.voiceMode);
 
     this.settingsModal = new SettingsModal(document.getElementById("settings-root"), {
       onSave: ({ settings }) => this.saveConfiguration(settings),
@@ -216,6 +233,7 @@ export class BloudiaApp {
   }
 
   async exitDemoMode() {
+    this.voiceChat?.dispose();
     const session = await this.supabaseClient.restoreSession();
     if (session) {
       this.onAuthenticated(session);
@@ -231,6 +249,7 @@ export class BloudiaApp {
 
   async signOut() {
     for (const chatId of this.generations.keys()) this.stopGeneration(chatId);
+    this.voiceChat?.dispose();
     await this.supabaseClient.signOut();
     this.authSession = null;
     this.assistantStatus = null;
@@ -242,6 +261,57 @@ export class BloudiaApp {
 
   hasConfiguredAssistant() {
     return isAssistantConfigured(this.assistantStatus);
+  }
+
+  toggleVoiceMode() {
+    if (!this.voiceChat?.supportsOutput) {
+      this.showToast("A leitura em voz alta não é compatível com este navegador.", "error");
+      return false;
+    }
+    const voiceMode = !this.settings.voiceMode;
+    this.settings = saveSettings({ ...this.settings, voiceMode });
+    this.composer?.setVoiceMode(voiceMode);
+    if (voiceMode) {
+      this.showToast("Modo voz ativado: sua fala será enviada ao terminar e as respostas serão faladas. O Bloudia não armazena o áudio.");
+    } else {
+      this.voiceChat?.cancelListening();
+      this.voiceChat?.cancelSpeech();
+      this.showToast("Modo voz desativado.");
+    }
+    return true;
+  }
+
+  toggleVoiceInput() {
+    if (this.voiceChat?.isListening) {
+      this.voiceChat.stopListening();
+      return true;
+    }
+    if (!canAttemptChat(this.authSession)) {
+      this.authScreen.show("signin");
+      return false;
+    }
+    if (!this.voiceChat?.supportsInput) {
+      this.handleVoiceError("unsupported");
+      return false;
+    }
+    return this.voiceChat.startListening({
+      initialText: this.composer?.textarea?.value ?? "",
+      autoSubmit: Boolean(this.settings.voiceMode),
+    });
+  }
+
+  handleVoiceError(code) {
+    const messages = {
+      unsupported: "O reconhecimento de voz não é compatível com este navegador. Experimente Chrome ou Safari.",
+      "not-allowed": "Permita o acesso ao microfone nas configurações do navegador para falar com a Bloudia.",
+      "service-not-allowed": "O navegador bloqueou o reconhecimento de voz.",
+      "no-speech": "Não ouvi nenhuma fala. Toque no microfone e tente novamente.",
+      "audio-capture": "Não encontrei um microfone disponível neste dispositivo.",
+      network: "O reconhecimento de voz está indisponível. Verifique sua conexão e tente novamente.",
+      "already-started": "O microfone já está ativo.",
+      "start-failed": "Não foi possível iniciar o microfone. Verifique a permissão do navegador.",
+    };
+    this.showToast(messages[code] ?? "Não foi possível reconhecer sua fala. Tente novamente.", "error");
   }
 
   setDailyQuota(value) {
@@ -315,6 +385,8 @@ export class BloudiaApp {
   }
 
   createChat() {
+    this.voiceChat?.cancelListening();
+    this.voiceChat?.cancelSpeech();
     const chat = {
       id: makeId("chat"),
       title: "Nova conversa",
@@ -339,6 +411,10 @@ export class BloudiaApp {
   selectChat(id) {
     const chat = this.chats.find((item) => item.id === id);
     if (!chat) return;
+    if (id !== this.activeChatId) {
+      this.voiceChat?.cancelListening();
+      this.voiceChat?.cancelSpeech();
+    }
     this.activeChatId = id;
     this.closeDrawerOnMobile();
     this.persist();
@@ -365,6 +441,10 @@ export class BloudiaApp {
 
   deleteChat(id) {
     this.stopGeneration(id);
+    if (this.activeChatId === id) {
+      this.voiceChat?.cancelListening();
+      this.voiceChat?.cancelSpeech();
+    }
     this.chats = this.chats.filter((chat) => chat.id !== id);
     if (this.activeChatId === id) this.activeChatId = this.chats[0]?.id ?? null;
     this.persist();
@@ -373,6 +453,7 @@ export class BloudiaApp {
 
   clearHistory() {
     for (const chatId of [...this.generations.keys()]) this.stopGeneration(chatId);
+    this.voiceChat?.dispose();
     this.chats = [];
     this.activeChatId = null;
     this.pendingStreamUpdates.clear();
@@ -396,6 +477,7 @@ export class BloudiaApp {
     const cleanText = String(text ?? "").trim();
     const safeAttachments = Array.isArray(attachments) ? attachments.slice(0, 5) : [];
     if (!cleanText && safeAttachments.length === 0) return false;
+    this.voiceChat?.cancelSpeech();
 
     const displayContent = cleanText || "Analise o conteúdo dos arquivos anexados.";
     const fileContext = safeAttachments.map((attachment) => `Conteúdo do arquivo “${attachment.name}”:\n${attachment.text}`).join("\n\n");
@@ -527,6 +609,9 @@ export class BloudiaApp {
       }
       chat.updatedAt = Date.now();
       saveChats(this.chats);
+      if (assistantMessage.status === "complete" && this.settings.voiceMode && this.activeChatId === chat.id) {
+        this.voiceChat?.speak(assistantMessage.content);
+      }
       if (this.activeChatId === chat.id) this.renderAll();
       else this.sidebar.renderChats(this.chats, this.activeChatId);
     }

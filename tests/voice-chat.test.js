@@ -1,0 +1,160 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { cleanTextForSpeech, splitSpeechText, VoiceChat } from "../services/voiceChat.js";
+
+function createRecognitionEnvironment() {
+  class FakeRecognition {
+    constructor() {
+      this.started = false;
+      this.stopped = false;
+      this.aborted = false;
+      FakeRecognition.instance = this;
+    }
+
+    start() { this.started = true; }
+    stop() { this.stopped = true; }
+    abort() { this.aborted = true; }
+  }
+
+  return { SpeechRecognition: FakeRecognition, FakeRecognition };
+}
+
+function speechResult(transcript, isFinal) {
+  const alternatives = [{ transcript }];
+  alternatives.isFinal = isFinal;
+  return alternatives;
+}
+
+test("voice input requests Brazilian Portuguese and auto-sends a final utterance in voice mode", () => {
+  const { SpeechRecognition, FakeRecognition } = createRecognitionEnvironment();
+  const states = [];
+  const drafts = [];
+  let submits = 0;
+  const voice = new VoiceChat({
+    environment: { SpeechRecognition },
+    onState: (state) => states.push(state),
+    onDraft: (draft) => drafts.push(draft),
+    onSubmit: () => { submits += 1; },
+  });
+
+  assert.equal(voice.supportsInput, true);
+  assert.equal(voice.startListening({ initialText: "Oi", autoSubmit: true }), true);
+  const recognition = FakeRecognition.instance;
+  assert.equal(recognition.lang, "pt-BR");
+  assert.equal(recognition.continuous, false);
+  assert.equal(recognition.interimResults, true);
+  assert.equal(recognition.started, true);
+  assert.equal(voice.isListening, true);
+
+  recognition.onresult({ results: [speechResult("Bloudia", false)] });
+  assert.equal(drafts.at(-1), "Oi Bloudia");
+  recognition.onresult({ results: [speechResult("Bloudia, tudo bem?", true)] });
+  recognition.onend();
+
+  assert.equal(drafts.at(-1), "Oi Bloudia, tudo bem?");
+  assert.deepEqual(states, ["listening", "idle"]);
+  assert.equal(submits, 1);
+  assert.equal(voice.isListening, false);
+});
+
+test("dictation mode leaves recognized text in the draft for review instead of sending", () => {
+  const { SpeechRecognition, FakeRecognition } = createRecognitionEnvironment();
+  const drafts = [];
+  let submits = 0;
+  const voice = new VoiceChat({
+    environment: { SpeechRecognition },
+    onDraft: (draft) => drafts.push(draft),
+    onSubmit: () => { submits += 1; },
+  });
+
+  voice.startListening();
+  FakeRecognition.instance.onresult({ results: [speechResult("Uma mensagem ditada.", true)] });
+  FakeRecognition.instance.onend();
+
+  assert.equal(drafts.at(-1), "Uma mensagem ditada.");
+  assert.equal(submits, 0);
+});
+
+test("cancelling voice recognition never auto-sends a partial transcript", () => {
+  const { SpeechRecognition, FakeRecognition } = createRecognitionEnvironment();
+  const states = [];
+  let submits = 0;
+  const voice = new VoiceChat({
+    environment: { SpeechRecognition },
+    onState: (state) => states.push(state),
+    onSubmit: () => { submits += 1; },
+  });
+
+  voice.startListening({ autoSubmit: true });
+  const recognition = FakeRecognition.instance;
+  recognition.onresult({ results: [speechResult("Não enviar", true)] });
+  assert.equal(voice.cancelListening(), true);
+  recognition.onend();
+
+  assert.equal(recognition.aborted, true);
+  assert.equal(submits, 0);
+  assert.deepEqual(states, ["listening", "idle"]);
+});
+
+test("recognition errors are surfaced and do not send the draft", () => {
+  const { SpeechRecognition, FakeRecognition } = createRecognitionEnvironment();
+  const errors = [];
+  let submits = 0;
+  const voice = new VoiceChat({
+    environment: { SpeechRecognition },
+    onError: (error) => errors.push(error),
+    onSubmit: () => { submits += 1; },
+  });
+
+  voice.startListening({ autoSubmit: true });
+  FakeRecognition.instance.onerror({ error: "not-allowed" });
+  FakeRecognition.instance.onend();
+
+  assert.deepEqual(errors, ["not-allowed"]);
+  assert.equal(submits, 0);
+});
+
+test("unsupported recognition reports a recoverable error", () => {
+  const errors = [];
+  const voice = new VoiceChat({ environment: {}, onError: (error) => errors.push(error) });
+
+  assert.equal(voice.supportsInput, false);
+  assert.equal(voice.startListening(), false);
+  assert.deepEqual(errors, ["unsupported"]);
+});
+
+test("spoken replies strip markdown, prefer a Brazilian Portuguese voice, and stop old audio first", () => {
+  const utterances = [];
+  let cancellations = 0;
+  const brazilianVoice = { lang: "pt-BR", name: "Português brasileiro" };
+  class FakeUtterance {
+    constructor(text) { this.text = text; }
+  }
+  const environment = {
+    SpeechSynthesisUtterance: FakeUtterance,
+    speechSynthesis: {
+      cancel() { cancellations += 1; },
+      getVoices() { return [{ lang: "en-US" }, brazilianVoice]; },
+      speak(utterance) { utterances.push(utterance); },
+    },
+  };
+  const voice = new VoiceChat({ environment });
+
+  assert.equal(voice.supportsOutput, true);
+  assert.equal(voice.speak("## Olá\n\nResponda **assim**. `código`.\n\n```js\nconsole.log('x')\n```"), true);
+  assert.equal(cancellations, 1);
+  assert.equal(utterances.length, 1);
+  assert.equal(utterances[0].lang, "pt-BR");
+  assert.equal(utterances[0].voice, brazilianVoice);
+  assert.equal(utterances[0].text, "Olá. Responda assim. código. trecho de código omitido");
+});
+
+test("speech text is split into bounded chunks and empty text produces no audio", () => {
+  const text = Array.from({ length: 35 }, (_, index) => `Frase ${index + 1}.`).join(" ");
+  const chunks = splitSpeechText(text, 60);
+
+  assert.ok(chunks.length > 1);
+  assert.ok(chunks.every((chunk) => chunk.length <= 61));
+  assert.deepEqual(splitSpeechText("   "), []);
+  assert.equal(cleanTextForSpeech(""), "");
+});
