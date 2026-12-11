@@ -136,8 +136,8 @@ test("successful browser-voice fallback does not show a toast over the voice scr
   assert.equal(toasts.length, 1);
 });
 
-test("audio playback failures notify the user without ending the voice conversation", () => {
-  const { app, chat } = createAppStub();
+test("audio playback failures appear on the voice screen and leave retry available", () => {
+  const { app, chat, viewEvents } = createAppStub();
   const toasts = [];
   let cancelledListening = false;
   app.voiceConversation.active = true;
@@ -148,10 +148,11 @@ test("audio playback failures notify the user without ending the voice conversat
   app.handleVoiceError("browser-speech-failed");
 
   assert.equal(app.voiceConversation.active, true);
-  assert.equal(app.voiceConversation.state, "idle");
-  assert.equal(cancelledListening, false);
-  assert.match(toasts[0].message, /confira o volume/i);
-  assert.equal(toasts[0].type, "error");
+  assert.equal(app.voiceConversation.state, "error");
+  assert.match(app.voiceConversation.error, /confira o volume/i);
+  assert.equal(cancelledListening, true);
+  assert.deepEqual(toasts, []);
+  assert.ok(viewEvents.some(([event, state]) => event === "update" && state?.state === "error"));
 });
 
 test("the microphone opens a dedicated turn-taking voice screen and submits transcripts into chat", () => {

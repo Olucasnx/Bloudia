@@ -152,6 +152,33 @@ test("a voice conversation speaks completed answers and resumes listening after 
   });
 });
 
+test("a failed voice playback stays visible instead of silently resuming microphone listening", async () => {
+  await withLocalStorage(async () => {
+    const { app, chat, assistantMessage, controller } = makeApp({ invokeFunction: async () => groqStreamResponse() });
+    const listeningDelays = [];
+    app.voiceConversation = {
+      active: true,
+      chatId: chat.id,
+      state: "thinking",
+      userText: "Olá",
+      error: "",
+      listenTimer: null,
+    };
+    const voiceViewUpdates = [];
+    app.voiceConversationView = { update: (state) => voiceViewUpdates.push(state) };
+    app.voiceChat = { speak: async () => false };
+    app.scheduleVoiceConversationListening = (delay) => listeningDelays.push(delay);
+
+    await app.runGeneration(chat, [{ role: "user", content: "Olá" }], assistantMessage, controller, DEFAULT_GROQ_MODEL_ID);
+
+    assert.equal(assistantMessage.content, "Resposta da Groq.");
+    assert.equal(app.voiceConversation.state, "error");
+    assert.match(app.voiceConversation.error, /não consegui reproduzir/i);
+    assert.deepEqual(listeningDelays, []);
+    assert.ok(voiceViewUpdates.some((state) => state.state === "error"));
+  });
+});
+
 test("voice mode speaks a completed response only while its conversation is active", async () => {
   await withLocalStorage(async () => {
     const { app, chat, assistantMessage, controller } = makeApp({ invokeFunction: async () => groqStreamResponse() });

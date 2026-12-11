@@ -1,6 +1,35 @@
 const DEFAULT_SPEECH_LANGUAGE = "pt-BR";
 const SPEECH_CHUNK_LIMIT = 280;
 const AI_SPEECH_CHUNK_LIMIT = 3000;
+const AUDIO_PREPARE_TIMEOUT_MS = 8000;
+const MIN_AUDIO_PLAYBACK_TIMEOUT_MS = 15000;
+const MAX_AUDIO_PLAYBACK_TIMEOUT_MS = 240000;
+
+function withTimeout(promise, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const timeoutId = setTimeout(() => {
+      settled = true;
+      reject(new Error("voice_audio_timeout"));
+    }, Math.max(1, Number(timeoutMs) || AUDIO_PREPARE_TIMEOUT_MS));
+    Promise.resolve(promise).then((value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeoutId);
+      resolve(value);
+    }, (error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeoutId);
+      reject(error);
+    });
+  });
+}
+
+function audioPlaybackTimeout(value) {
+  const estimatedDuration = 8000 + String(value ?? "").length * 105;
+  return Math.max(MIN_AUDIO_PLAYBACK_TIMEOUT_MS, Math.min(MAX_AUDIO_PLAYBACK_TIMEOUT_MS, estimatedDuration));
+}
 
 function getRecognitionConstructor(environment) {
   return environment?.SpeechRecognition ?? environment?.webkitSpeechRecognition ?? null;
@@ -135,23 +164,40 @@ export class VoiceChat {
   }
 
   preparePlayback() {
+    try {
+      this.environment?.speechSynthesis?.resume?.();
+    } catch {
+      // Some browsers need no explicit resume; playback will report failures separately.
+    }
+
     const AudioContext = getAudioContextConstructor(this.environment);
     if (typeof AudioContext === "function") {
       try {
         if (!this.audioContext || this.audioContext.state === "closed") this.audioContext = new AudioContext();
-        const resume = this.audioContext.resume?.();
+        const context = this.audioContext;
+        const resume = context.resume?.();
         if (resume && typeof resume.catch === "function") resume.catch(() => {});
+        try {
+          const source = context.createBufferSource?.();
+          const buffer = context.createBuffer?.(1, 1, context.sampleRate || 24000);
+          if (source && buffer) {
+            source.buffer = buffer;
+            source.connect(context.destination);
+            source.onended = () => {
+              source.onended = null;
+              try { source.disconnect?.(); } catch { /* source may already be disconnected */ }
+            };
+            source.start(0);
+          }
+        } catch {
+          // Resuming the context is still useful even if the silent priming buffer is unsupported.
+        }
         return true;
       } catch {
         this.audioContext = null;
       }
     }
 
-    try {
-      this.environment?.speechSynthesis?.resume?.();
-    } catch {
-      // Some browsers need no explicit resume; playback will report failures separately.
-    }
     return false;
   }
 
@@ -299,7 +345,7 @@ export class VoiceChat {
         if (!result.blob || Number(result.blob.size) <= 44) throw new Error("speech_audio_empty");
 
         if (index + 1 < chunks.length) audioResult = requestChunk(chunks[index + 1]);
-        const played = await this.playAudioBlob(result.blob, session);
+        const played = await this.playAudioBlob(result.blob, session, audioPlaybackTimeout(chunks[index]));
         if (session.cancelled || session.controller.signal.aborted) return false;
         if (!played) throw new Error("speech_audio_playback_failed");
         session.playedAny = true;
@@ -328,15 +374,15 @@ export class VoiceChat {
     }
   }
 
-  async playAudioBlob(blob, session) {
+  async playAudioBlob(blob, session, timeoutMs = MIN_AUDIO_PLAYBACK_TIMEOUT_MS) {
     if (this.supportsAudioContext) {
-      const played = await this.playAudioWithContext(blob, session);
+      const played = await this.playAudioWithContext(blob, session, timeoutMs);
       if (played || session.cancelled || session.controller.signal.aborted) return played;
     }
-    return this.playAudioWithElement(blob, session);
+    return this.playAudioWithElement(blob, session, timeoutMs);
   }
 
-  async playAudioWithContext(blob, session) {
+  async playAudioWithContext(blob, session, timeoutMs = MIN_AUDIO_PLAYBACK_TIMEOUT_MS) {
     let context = this.audioContext;
     if (!context || context.state === "closed") {
       this.preparePlayback();
@@ -345,18 +391,26 @@ export class VoiceChat {
     if (!context || context.state === "closed") return false;
 
     try {
-      if (context.state !== "running") await context.resume();
-      if (session.cancelled || session.controller.signal.aborted || context.state === "closed") return false;
-      const encodedAudio = await blob.arrayBuffer();
-      const decodedAudio = await decodeAudioData(context, encodedAudio);
+      if (context.state !== "running") {
+        const resumed = context.resume?.();
+        if (resumed && typeof resumed.then === "function") {
+          await withTimeout(resumed, Math.min(AUDIO_PREPARE_TIMEOUT_MS, timeoutMs));
+        }
+      }
+      if (session.cancelled || session.controller.signal.aborted || context.state !== "running") return false;
+      const prepareTimeout = Math.min(AUDIO_PREPARE_TIMEOUT_MS, timeoutMs);
+      const encodedAudio = await withTimeout(blob.arrayBuffer(), prepareTimeout);
+      const decodedAudio = await withTimeout(decodeAudioData(context, encodedAudio), prepareTimeout);
       if (session.cancelled || session.controller.signal.aborted) return false;
 
       return new Promise((resolve) => {
         let settled = false;
         let source;
+        let playbackTimeoutId = null;
         const finish = (played) => {
           if (settled) return;
           settled = true;
+          if (playbackTimeoutId) clearTimeout(playbackTimeoutId);
           if (session.finishPlayback === finish) session.finishPlayback = null;
           if (session.audioSource === source) session.audioSource = null;
           if (source) {
@@ -376,6 +430,7 @@ export class VoiceChat {
           session.audioSource = source;
           session.finishPlayback = finish;
           source.onended = () => finish(true);
+          playbackTimeoutId = setTimeout(() => finish(false), timeoutMs);
           source.start(0);
         } catch {
           finish(false);
@@ -386,7 +441,7 @@ export class VoiceChat {
     }
   }
 
-  playAudioWithElement(blob, session) {
+  playAudioWithElement(blob, session, timeoutMs = MIN_AUDIO_PLAYBACK_TIMEOUT_MS) {
     return new Promise((resolve) => {
       let objectUrl = "";
       try {
@@ -404,9 +459,11 @@ export class VoiceChat {
       }
 
       let settled = false;
+      let playbackTimeoutId = null;
       const finish = (played) => {
         if (settled) return;
         settled = true;
+        if (playbackTimeoutId) clearTimeout(playbackTimeoutId);
         session.finishPlayback = null;
         this.releaseAudioSession(session);
         resolve(played);
@@ -414,6 +471,7 @@ export class VoiceChat {
       session.finishPlayback = finish;
       session.audio.onended = () => finish(true);
       session.audio.onerror = () => finish(false);
+      playbackTimeoutId = setTimeout(() => finish(false), timeoutMs);
 
       try {
         const playback = session.audio.play();
@@ -449,6 +507,7 @@ export class VoiceChat {
     if (!this.supportsBrowserOutput) return false;
     const speechSynthesis = this.environment.speechSynthesis;
     const Utterance = this.environment.SpeechSynthesisUtterance;
+    try { speechSynthesis.resume?.(); } catch { /* speech may already be active */ }
     const chunks = splitSpeechText(value);
     if (!chunks.length) return false;
 

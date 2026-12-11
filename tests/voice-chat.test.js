@@ -223,6 +223,56 @@ test("AI voice primes Web Audio during the user gesture and plays generated audi
   voice.dispose();
 });
 
+test("AI audio falls back to HTML Audio when Web Audio cannot resume", async () => {
+  const audioInstances = [];
+  class HangingAudioContext {
+    constructor() {
+      this.state = "suspended";
+      this.destination = {};
+    }
+
+    resume() { return new Promise(() => {}); }
+  }
+  class FakeAudio {
+    constructor(source) {
+      this.source = source;
+      audioInstances.push(this);
+    }
+
+    play() {
+      this.played = true;
+      queueMicrotask(() => this.onended?.());
+      return Promise.resolve();
+    }
+
+    pause() {}
+  }
+  const voice = new VoiceChat({
+    environment: {
+      AudioContext: HangingAudioContext,
+      Audio: FakeAudio,
+      URL: {
+        createObjectURL: () => "blob:voice-timeout-test",
+        revokeObjectURL() {},
+      },
+    },
+    synthesizeSpeech: async () => new Blob(["x".repeat(80)], { type: "audio/wav" }),
+  });
+  voice.audioContext = new HangingAudioContext();
+  const session = {
+    controller: new AbortController(),
+    cancelled: false,
+    audio: null,
+    audioSource: null,
+    objectUrl: "",
+    finishPlayback: null,
+  };
+
+  assert.equal(await voice.playAudioBlob(new Blob(["x".repeat(80)]), session, 20), true);
+  assert.equal(audioInstances.length, 1);
+  assert.equal(audioInstances[0].played, true);
+});
+
 test("AI voice uses generated audio first and releases its object URL after playback", async () => {
   const audioInstances = [];
   const revokedUrls = [];

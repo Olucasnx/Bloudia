@@ -464,10 +464,6 @@ export class BloudiaApp {
       }
       return;
     }
-    if (code === "ai-speech-interrupted") {
-      this.showToast("A voz IA parou antes de concluir. A resposta completa continua disponível em texto.", "error");
-      return;
-    }
     const messages = {
       unsupported: "O reconhecimento de voz não é compatível com este navegador. Experimente Chrome ou Safari.",
       "not-allowed": "Permita o acesso ao microfone nas configurações do navegador para falar com a Bloudia.",
@@ -477,17 +473,17 @@ export class BloudiaApp {
       network: "O reconhecimento de voz está indisponível. Verifique sua conexão e tente novamente.",
       "already-started": "O microfone já está ativo.",
       "start-failed": "Não foi possível iniciar o microfone. Verifique a permissão do navegador.",
+      "ai-speech-interrupted": "A resposta falada parou antes de terminar. O texto completo continua no chat.",
       "ai-speech-failed": "Não consegui reproduzir a resposta em voz. O texto continua no chat; confira o volume do aparelho.",
       "browser-speech-failed": "A voz não foi reproduzida neste aparelho. Confira o volume e tente novamente.",
     };
     const message = messages[code] ?? "Não foi possível reconhecer sua fala. Tente novamente.";
-    const isSpeechOutputError = code.startsWith("ai-speech-") || code === "browser-speech-failed";
-
     if (this.voiceConversation?.active && code === "no-speech") return;
-    if (this.voiceConversation?.active && !isSpeechOutputError) {
+    if (this.voiceConversation?.active) {
       this.clearVoiceConversationListenTimer();
       this.setVoiceConversationState("error", { error: message });
-      this.voiceChat?.cancelListening();
+      this.voiceChat?.cancelListening?.();
+      return;
     }
     this.showToast(message, "error");
   }
@@ -804,14 +800,19 @@ export class BloudiaApp {
       if (shouldSpeak && activeVoiceConversation) {
         this.setVoiceConversationState("speaking", { error: "" });
         try {
-          await this.voiceChat?.speak(assistantMessage.content, { waitForEnd: true });
+          const played = await this.voiceChat?.speak(assistantMessage.content, { waitForEnd: true });
+          if (played === false && this.isVoiceConversationActiveFor(chat.id) && this.voiceConversation.state === "speaking") {
+            this.handleVoiceError("ai-speech-failed");
+          }
         } catch {
-          // A resposta em texto continua no chat caso a reprodução falhe.
+          if (this.isVoiceConversationActiveFor(chat.id)) this.handleVoiceError("ai-speech-failed");
         }
       } else if (shouldSpeak) {
         void this.voiceChat?.speak(assistantMessage.content);
       }
-      if (this.isVoiceConversationActiveFor(chat.id)) this.scheduleVoiceConversationListening(420);
+      if (this.isVoiceConversationActiveFor(chat.id) && this.voiceConversation.state !== "error") {
+        this.scheduleVoiceConversationListening(420);
+      }
       if (this.activeChatId === chat.id) this.renderAll();
       else this.sidebar.renderChats(this.chats, this.activeChatId);
     }
