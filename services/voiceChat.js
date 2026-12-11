@@ -2,6 +2,7 @@ const DEFAULT_SPEECH_LANGUAGE = "pt-BR";
 const SPEECH_CHUNK_LIMIT = 280;
 const AI_SPEECH_CHUNK_LIMIT = 3000;
 const AUDIO_PREPARE_TIMEOUT_MS = 8000;
+const SPEECH_GENERATION_TIMEOUT_MS = 45000;
 const MIN_AUDIO_PLAYBACK_TIMEOUT_MS = 15000;
 const MAX_AUDIO_PLAYBACK_TIMEOUT_MS = 240000;
 
@@ -122,15 +123,18 @@ export class VoiceChat {
     environment = globalThis,
     language = DEFAULT_SPEECH_LANGUAGE,
     synthesizeSpeech = null,
+    speechGenerationTimeoutMs = SPEECH_GENERATION_TIMEOUT_MS,
     onState = () => {},
     onDraft = () => {},
     onSubmit = () => {},
     onError = () => {},
+    onPlaybackState = () => {},
   } = {}) {
     this.environment = environment;
     this.language = language;
     this.synthesizeSpeech = typeof synthesizeSpeech === "function" ? synthesizeSpeech : null;
-    this.handlers = { onState, onDraft, onSubmit, onError };
+    this.speechGenerationTimeoutMs = Math.max(1, Number(speechGenerationTimeoutMs) || SPEECH_GENERATION_TIMEOUT_MS);
+    this.handlers = { onState, onDraft, onSubmit, onError, onPlaybackState };
     this.activeSession = null;
     this.activeSpeech = null;
     this.activeBrowserSpeech = null;
@@ -199,6 +203,12 @@ export class VoiceChat {
     }
 
     return false;
+  }
+
+  notifyPlaybackStarted(session) {
+    if (!session || session.cancelled || session.playbackStarted) return;
+    session.playbackStarted = true;
+    try { this.handlers.onPlaybackState("started"); } catch { /* UI updates must not interrupt audio output */ }
   }
 
   get isListening() {
@@ -326,27 +336,48 @@ export class VoiceChat {
       finishPlayback: null,
       cancelled: false,
       playedAny: false,
+      playbackStarted: false,
       waitForBrowserEnd,
     };
     this.activeSpeech = session;
 
     const chunks = splitSpeechText(text, AI_SPEECH_CHUNK_LIMIT);
     let completedChunks = 0;
-    const requestChunk = (chunk) => Promise.resolve()
-      .then(() => this.synthesizeSpeech(chunk, session.controller.signal))
-      .then((blob) => ({ blob, error: null }), (error) => ({ blob: null, error }));
+    const requestChunk = (chunk) => {
+      const requestController = new AbortController();
+      const abortFromSession = () => requestController.abort();
+      if (session.controller.signal.aborted) requestController.abort();
+      else session.controller.signal.addEventListener("abort", abortFromSession, { once: true });
+      let timeoutId = null;
+      const request = Promise.resolve().then(() => this.synthesizeSpeech(chunk, requestController.signal));
+      const timeout = new Promise((_resolve, reject) => {
+        timeoutId = setTimeout(() => {
+          const error = new Error("speech_generation_timeout");
+          error.code = "SPEECH_GENERATION_TIMEOUT";
+          requestController.abort();
+          reject(error);
+        }, this.speechGenerationTimeoutMs);
+      });
+
+      return Promise.race([request, timeout])
+        .then((blob) => ({ blob, error: null }), (error) => ({ blob: null, error }))
+        .finally(() => {
+          if (timeoutId) clearTimeout(timeoutId);
+          session.controller.signal.removeEventListener("abort", abortFromSession);
+        });
+    };
 
     try {
       let audioResult = requestChunk(chunks[0]);
       for (let index = 0; index < chunks.length; index += 1) {
         const result = await audioResult;
-        if (session.cancelled || session.controller.signal.aborted || this.activeSpeech !== session) return false;
+        if (session.cancelled || this.activeSpeech !== session) return false;
         if (result.error) throw result.error;
         if (!result.blob || Number(result.blob.size) <= 44) throw new Error("speech_audio_empty");
 
         if (index + 1 < chunks.length) audioResult = requestChunk(chunks[index + 1]);
         const played = await this.playAudioBlob(result.blob, session, audioPlaybackTimeout(chunks[index]));
-        if (session.cancelled || session.controller.signal.aborted) return false;
+        if (session.cancelled) return false;
         if (!played) throw new Error("speech_audio_playback_failed");
         session.playedAny = true;
         completedChunks = index + 1;
@@ -432,6 +463,7 @@ export class VoiceChat {
           source.onended = () => finish(true);
           playbackTimeoutId = setTimeout(() => finish(false), timeoutMs);
           source.start(0);
+          this.notifyPlaybackStarted(session);
         } catch {
           finish(false);
         }
@@ -469,6 +501,7 @@ export class VoiceChat {
         resolve(played);
       };
       session.finishPlayback = finish;
+      session.audio.onplaying = () => this.notifyPlaybackStarted(session);
       session.audio.onended = () => finish(true);
       session.audio.onerror = () => finish(false);
       playbackTimeoutId = setTimeout(() => finish(false), timeoutMs);
@@ -476,7 +509,7 @@ export class VoiceChat {
       try {
         const playback = session.audio.play();
         if (playback && typeof playback.then === "function") {
-          playback.catch(() => finish(false));
+          playback.then(() => this.notifyPlaybackStarted(session), () => finish(false));
         }
       } catch {
         finish(false);
@@ -492,6 +525,7 @@ export class VoiceChat {
       session.audioSource = null;
     }
     if (session?.audio) {
+      session.audio.onplaying = null;
       session.audio.onended = null;
       session.audio.onerror = null;
       try { session.audio.pause?.(); } catch { /* playback may already be stopped */ }
@@ -527,8 +561,12 @@ export class VoiceChat {
     }
 
     if (!waitForEnd) {
+      const session = { playbackStarted: false };
       try {
-        for (const utterance of utterances) speechSynthesis.speak(utterance);
+        for (const utterance of utterances) {
+          utterance.onstart = () => this.notifyPlaybackStarted(session);
+          speechSynthesis.speak(utterance);
+        }
         return true;
       } catch {
         return false;
@@ -536,7 +574,7 @@ export class VoiceChat {
     }
 
     return new Promise((resolve) => {
-      const session = { utterances, remaining: utterances.length, finish: null, timeoutId: null };
+      const session = { utterances, remaining: utterances.length, finish: null, timeoutId: null, playbackStarted: false };
       const clearPlaybackTimer = () => {
         if (!session.timeoutId) return;
         clearTimeout(session.timeoutId);
@@ -570,6 +608,7 @@ export class VoiceChat {
         schedulePlaybackTimeout(12_000);
         for (const utterance of utterances) {
           utterance.onstart = () => {
+            this.notifyPlaybackStarted(session);
             const expectedDuration = Math.max(12_000, Math.min(45_000, String(utterance.text ?? "").length * 80 + 5_000));
             schedulePlaybackTimeout(expectedDuration);
           };
@@ -601,6 +640,7 @@ export class VoiceChat {
   cancelBrowserSpeech() {
     const session = this.activeBrowserSpeech;
     this.activeBrowserSpeech = null;
+    if (session) session.cancelled = true;
     try { session?.finish?.(false); } catch { /* speech session may already have ended */ }
     try {
       this.environment?.speechSynthesis?.cancel?.();

@@ -14,6 +14,12 @@ const VOICE_STATES = {
     badge: "Ao vivo",
     orbLabel: "Bloudia está preparando uma resposta",
   },
+  "preparing-audio": {
+    title: "Gerando áudio",
+    description: "",
+    badge: "Ao vivo",
+    orbLabel: "Bloudia está preparando o áudio da resposta",
+  },
   speaking: {
     title: "Falando agora",
     description: "",

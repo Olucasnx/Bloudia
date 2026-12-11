@@ -107,6 +107,10 @@ test("the voice screen stays minimal and never renders live transcript messages"
     assert.doesNotMatch(root.innerHTML, /texto reconhecido|resposta da Bloudia/);
     assert.equal(nodes.status.textContent, "Ouvindo você");
 
+    view.update({ state: "preparing-audio" });
+    assert.equal(nodes.status.textContent, "Gerando áudio");
+    assert.equal(nodes.description.hidden, true);
+
     view.update({ state: "speaking" });
     assert.equal(nodes.status.textContent, "Falando agora");
     assert.equal(nodes.description.hidden, true);

@@ -2693,7 +2693,8 @@ body { background: var(--bg); }
   animation: voice-ring-breathe 2.8s ease-in-out infinite;
 }
 
-.voice-conversation[data-state="thinking"] .voice-visualizer-ring--middle {
+.voice-conversation[data-state="thinking"] .voice-visualizer-ring--middle,
+.voice-conversation[data-state="preparing-audio"] .voice-visualizer-ring--middle {
   animation: voice-ring-breathe 1.8s ease-in-out infinite reverse;
 }
 
@@ -2754,7 +2755,8 @@ body { background: var(--bg); }
   opacity: .88;
 }
 
-.voice-conversation[data-state="thinking"] .voice-conversation-wave-bar {
+.voice-conversation[data-state="thinking"] .voice-conversation-wave-bar,
+.voice-conversation[data-state="preparing-audio"] .voice-conversation-wave-bar {
   animation: voice-wave-thinking 1.6s ease-in-out infinite;
   animation-delay: var(--wave-delay);
   opacity: .36;
@@ -2773,7 +2775,8 @@ body { background: var(--bg); }
 
 .voice-conversation[data-state="listening"] .voice-visualizer-core,
 .voice-conversation[data-state="speaking"] .voice-visualizer-core { animation: voice-core-breathe 2.2s ease-in-out infinite; }
-.voice-conversation[data-state="thinking"] .voice-visualizer-core { animation: voice-core-think 1.65s ease-in-out infinite; }
+.voice-conversation[data-state="thinking"] .voice-visualizer-core,
+.voice-conversation[data-state="preparing-audio"] .voice-visualizer-core { animation: voice-core-think 1.65s ease-in-out infinite; }
 
 @keyframes voice-ring-breathe {
   0%, 100% { transform: scale(.97); opacity: .46; }

@@ -136,8 +136,18 @@ test("a voice conversation speaks completed answers and resumes listening after 
     };
     const voiceViewUpdates = [];
     app.voiceConversationView = { update: (state) => voiceViewUpdates.push(state) };
+    let responseRenderedBeforeSpeech = false;
+    app.renderAll = () => {
+      if (assistantMessage.status === "complete" && assistantMessage.content) responseRenderedBeforeSpeech = true;
+    };
     app.voiceChat = {
-      speak: async (text, options) => { spoken.push({ text, options }); return true; },
+      speak: async (text, options) => {
+        spoken.push({ text, options });
+        assert.equal(app.voiceConversation.state, "preparing-audio");
+        assert.equal(responseRenderedBeforeSpeech, true);
+        app.handleVoicePlaybackState("started");
+        return true;
+      },
     };
     app.scheduleVoiceConversationListening = (delay) => listeningDelays.push(delay);
 
@@ -173,7 +183,7 @@ test("a failed voice playback stays visible instead of silently resuming microph
 
     assert.equal(assistantMessage.content, "Resposta da Groq.");
     assert.equal(app.voiceConversation.state, "error");
-    assert.match(app.voiceConversation.error, /não consegui reproduzir/i);
+    assert.match(app.voiceConversation.error, /não consegui iniciar o áudio/i);
     assert.deepEqual(listeningDelays, []);
     assert.ok(voiceViewUpdates.some((state) => state.state === "error"));
   });

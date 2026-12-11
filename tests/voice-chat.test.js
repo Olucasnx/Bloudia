@@ -223,6 +223,65 @@ test("AI voice primes Web Audio during the user gesture and plays generated audi
   voice.dispose();
 });
 
+test("a stalled AI speech request times out instead of leaving the voice screen waiting", async () => {
+  const errors = [];
+  const requestSignals = [];
+  class FakeAudio {
+    constructor() {}
+    play() { return Promise.resolve(); }
+    pause() {}
+  }
+  const voice = new VoiceChat({
+    environment: {
+      Audio: FakeAudio,
+      URL: { createObjectURL: () => "blob:timeout", revokeObjectURL() {} },
+    },
+    speechGenerationTimeoutMs: 15,
+    synthesizeSpeech: (_text, signal) => {
+      requestSignals.push(signal);
+      return new Promise(() => {});
+    },
+    onError: (error) => errors.push(error),
+  });
+
+  assert.equal(await voice.speak("Resposta que não chega.", { waitForEnd: true }), false);
+  assert.equal(requestSignals[0].aborted, true);
+  assert.deepEqual(errors, ["ai-speech-failed"]);
+});
+
+test("AI playback is reported only after the audio element actually starts", async () => {
+  const playbackStates = [];
+  let audioInstance;
+  class DeferredAudio {
+    constructor() { audioInstance = this; }
+    play() {
+      return new Promise((resolve) => {
+        this.resolvePlay = () => {
+          resolve();
+          queueMicrotask(() => this.onended?.());
+        };
+      });
+    }
+    pause() {}
+  }
+  const voice = new VoiceChat({
+    environment: {
+      Audio: DeferredAudio,
+      URL: { createObjectURL: () => "blob:deferred", revokeObjectURL() {} },
+    },
+    synthesizeSpeech: async () => new Blob(["x".repeat(80)], { type: "audio/wav" }),
+    onPlaybackState: (state) => playbackStates.push(state),
+  });
+  const speech = voice.speak("Resposta curta.", { waitForEnd: true });
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.ok(audioInstance);
+  assert.deepEqual(playbackStates, []);
+  audioInstance.resolvePlay();
+  assert.equal(await speech, true);
+  assert.deepEqual(playbackStates, ["started"]);
+});
+
 test("AI audio falls back to HTML Audio when Web Audio cannot resume", async () => {
   const audioInstances = [];
   class HangingAudioContext {
