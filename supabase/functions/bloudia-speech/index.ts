@@ -7,7 +7,7 @@ const CORS_HEADERS = {
 };
 
 const GEMINI_API_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent";
-const GEMINI_SPEECH_VOICE = "Aoede";
+const GEMINI_SPEECH_VOICE = "Charon";
 const MAX_REQUEST_BYTES = 40000;
 const MAX_SPEECH_TEXT_LENGTH = 3200;
 const MAX_AUDIO_BYTES = 12 * 1024 * 1024;
@@ -190,7 +190,7 @@ async function synthesizeSpeech(text, apiKey, request, requestId) {
       body: JSON.stringify({
         contents: [{
           parts: [{
-            text: `Leia em português brasileiro, com voz natural, acolhedora e conversacional, somente este texto sem acrescentar comentários: ${text}`,
+            text: `Leia em português brasileiro com voz masculina natural, acolhedora e conversacional, somente este texto sem acrescentar comentários: ${text}`,
           }],
         }],
         generationConfig: {

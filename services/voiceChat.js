@@ -71,6 +71,22 @@ function joinDraft(initialText, recognizedText) {
   return `${initial} ${recognized}`;
 }
 
+function hasMasculineVoiceHint(voice) {
+  const hints = [voice?.gender, voice?.name, voice?.voiceURI].filter(Boolean).join(" ");
+  return /\b(?:male|masculine|masculino|masculina|homem|man)\b/i.test(hints);
+}
+
+function selectBrowserSpeechVoice(voices, language) {
+  const requestedLanguage = String(language ?? DEFAULT_SPEECH_LANGUAGE).toLowerCase();
+  const portugueseVoices = voices.filter((voice) => String(voice?.lang ?? "").toLowerCase().startsWith("pt-"));
+  const exactLanguageVoices = portugueseVoices.filter((voice) => String(voice?.lang ?? "").toLowerCase() === requestedLanguage);
+  const otherPortugueseVoices = portugueseVoices.filter((voice) => !exactLanguageVoices.includes(voice));
+  return [...exactLanguageVoices, ...otherPortugueseVoices].find(hasMasculineVoiceHint)
+    ?? exactLanguageVoices[0]
+    ?? otherPortugueseVoices[0]
+    ?? null;
+}
+
 export function cleanTextForSpeech(value) {
   return String(value ?? "")
     .replace(/```[\s\S]*?```/g, " trecho de código omitido ")
@@ -240,6 +256,8 @@ export class VoiceChat {
       autoSubmit: Boolean(autoSubmit),
       error: "",
       cancelled: false,
+      stopRequested: false,
+      submitted: false,
     };
     this.activeSession = session;
 
@@ -248,7 +266,7 @@ export class VoiceChat {
     recognition.interimResults = true;
     recognition.maxAlternatives = 1;
     recognition.onresult = (event) => {
-      if (this.activeSession !== session) return;
+      if (this.activeSession !== session || session.submitted) return;
       const finalParts = [];
       const interimParts = [];
       for (const result of Array.from(event?.results ?? [])) {
@@ -259,6 +277,11 @@ export class VoiceChat {
       session.finalText = finalParts.join(" ").trim();
       session.interimText = interimParts.join(" ").trim();
       this.handlers.onDraft(joinDraft(session.initialText, [session.finalText, session.interimText].filter(Boolean).join(" ")));
+
+      if (session.autoSubmit && session.finalText && !session.interimText && !session.error && !session.cancelled && !session.stopRequested) {
+        session.stopRequested = true;
+        try { recognition.stop(); } catch { /* recognition may already be finishing */ }
+      }
     };
     recognition.onerror = (event) => {
       if (this.activeSession !== session) return;
@@ -270,9 +293,12 @@ export class VoiceChat {
       if (this.activeSession !== session) return;
       this.activeSession = null;
       this.handlers.onState("idle");
-      const recognizedText = session.finalText || session.interimText;
+      if (session.submitted) return;
+
+      const recognizedText = [session.finalText, session.interimText].filter(Boolean).join(" ");
       this.handlers.onDraft(joinDraft(session.initialText, recognizedText));
       if (session.autoSubmit && session.finalText && !session.error && !session.cancelled) {
+        session.submitted = true;
         this.handlers.onSubmit();
       }
     };
@@ -548,8 +574,7 @@ export class VoiceChat {
     let utterances;
     try {
       const voices = typeof speechSynthesis.getVoices === "function" ? speechSynthesis.getVoices() : [];
-      const selectedVoice = voices.find((voice) => voice.lang?.toLowerCase() === this.language.toLowerCase())
-        ?? voices.find((voice) => voice.lang?.toLowerCase().startsWith("pt-"));
+      const selectedVoice = selectBrowserSpeechVoice(voices, this.language);
       utterances = chunks.map((chunk) => {
         const utterance = new Utterance(chunk);
         utterance.lang = this.language;

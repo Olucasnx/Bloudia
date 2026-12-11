@@ -49,11 +49,17 @@ test("voice input requests Brazilian Portuguese and auto-sends a final utterance
   recognition.onresult({ results: [speechResult("Bloudia", false)] });
   assert.equal(drafts.at(-1), "Oi Bloudia");
   recognition.onresult({ results: [speechResult("Bloudia, tudo bem?", true)] });
+  assert.equal(submits, 0, "wait for the recognizer to close so a user cancellation can still discard the turn");
+  assert.equal(recognition.stopped, true, "request stop as soon as the browser marks the utterance final");
   recognition.onend();
 
   assert.equal(drafts.at(-1), "Oi Bloudia, tudo bem?");
   assert.deepEqual(states, ["listening", "idle"]);
   assert.equal(submits, 1);
+  const draftsAfterEnd = drafts.length;
+  recognition.onend();
+  assert.equal(drafts.length, draftsAfterEnd);
+  assert.equal(submits, 1, "the final end event must not submit the same utterance twice");
   assert.equal(voice.isListening, false);
 });
 
@@ -147,6 +153,51 @@ test("browser speech remains a fallback, strips markdown, and prefers a Brazilia
   assert.equal(utterances[0].lang, "pt-BR");
   assert.equal(utterances[0].voice, brazilianVoice);
   assert.equal(utterances[0].text, "Olá. Responda assim. código. trecho de código omitido");
+});
+
+test("browser speech prefers a Brazilian Portuguese voice explicitly marked masculine", async () => {
+  const utterances = [];
+  const feminineVoice = { lang: "pt-BR", name: "Português brasileiro feminino", gender: "female" };
+  const masculineVoice = { lang: "pt-BR", name: "Português brasileiro masculino", gender: "male" };
+  class FakeUtterance {
+    constructor(text) { this.text = text; }
+  }
+  const voice = new VoiceChat({
+    environment: {
+      SpeechSynthesisUtterance: FakeUtterance,
+      speechSynthesis: {
+        getVoices: () => [{ lang: "en-US", gender: "male" }, feminineVoice, masculineVoice],
+        speak: (utterance) => utterances.push(utterance),
+        cancel() {},
+      },
+    },
+  });
+
+  assert.equal(await voice.speak("Olá, sou a Bloudia."), true);
+  assert.equal(utterances[0].voice, masculineVoice);
+});
+
+test("voice mode submits combined finalized and pending speech once recognition ends", () => {
+  const { SpeechRecognition, FakeRecognition } = createRecognitionEnvironment();
+  const drafts = [];
+  let submits = 0;
+  const voice = new VoiceChat({
+    environment: { SpeechRecognition },
+    onDraft: (draft) => drafts.push(draft),
+    onSubmit: () => { submits += 1; },
+  });
+
+  voice.startListening({ initialText: "", autoSubmit: true });
+  const recognition = FakeRecognition.instance;
+  recognition.onresult({ results: [
+    speechResult("A resposta é", true),
+    speechResult("quarenta e dois", false),
+  ] });
+  assert.equal(submits, 0, "do not submit while recognition still has an interim segment");
+  recognition.onend();
+
+  assert.equal(drafts.at(-1), "A resposta é quarenta e dois");
+  assert.equal(submits, 1);
 });
 
 test("browser speech can be awaited for voice turn-taking and cancellation unblocks it", async () => {
