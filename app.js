@@ -4,6 +4,7 @@ import { ChatArea } from "./components/ChatArea.js";
 import { Composer } from "./components/Composer.js";
 import { VoiceConversation } from "./components/VoiceConversation.js";
 import { SettingsModal } from "./components/SettingsModal.js";
+import { ConnectorsModal } from "./components/ConnectorsModal.js";
 import { ProfileModal } from "./components/ProfileModal.js";
 import { streamChat } from "./services/aiProvider.js";
 import { VoiceChat } from "./services/voiceChat.js";
@@ -69,6 +70,7 @@ export class BloudiaApp {
       onNewChat: () => this.createNewChat(),
       onSelectChat: (id) => this.selectChat(id),
       onOpenSettings: () => this.openSettings(),
+      onOpenConnectors: () => this.openConnectors(),
       onRenameChat: (id, title) => this.renameChat(id, title),
       onTogglePin: (id) => this.togglePin(id),
       onDeleteChat: (id) => this.deleteChat(id),
@@ -123,6 +125,9 @@ export class BloudiaApp {
       onPreviewTheme: (theme) => this.applyTheme(theme),
       onPreviewDeviceMode: (mode) => this.applyDeviceMode(mode),
       onClearHistory: () => this.clearHistory(),
+    });
+    this.connectorsModal = new ConnectorsModal(document.getElementById("connectors-root"), {
+      onClose: () => this.onConnectorsModalClose(),
       onLoadIntegrations: () => this.loadIntegrations(),
       onConnectIntegration: (provider) => this.connectIntegration(provider),
       onDisconnectIntegration: (provider) => this.disconnectIntegration(provider),
@@ -1220,10 +1225,7 @@ export class BloudiaApp {
   openSettings() {
     this.closeDrawerOnMobile();
     this.drawerOpenBeforeSettings = this.drawerOpen;
-    this.settingsModal.open({
-      settings: this.settings,
-      canManageIntegrations: Boolean(this.authSession && !this.authSession.demo),
-    });
+    this.settingsModal.open({ settings: this.settings });
   }
 
   onSettingsModalClose(saved) {
@@ -1231,6 +1233,21 @@ export class BloudiaApp {
       this.setDrawerOpen(this.drawerOpenBeforeSettings);
     }
     this.drawerOpenBeforeSettings = null;
+  }
+
+  openConnectors() {
+    this.closeDrawerOnMobile();
+    this.drawerOpenBeforeConnectors = this.drawerOpen;
+    this.connectorsModal.open({
+      canManageIntegrations: Boolean(this.authSession && !this.authSession.demo),
+    });
+  }
+
+  onConnectorsModalClose() {
+    if (typeof this.drawerOpenBeforeConnectors === "boolean") {
+      this.setDrawerOpen(this.drawerOpenBeforeConnectors);
+    }
+    this.drawerOpenBeforeConnectors = null;
   }
 
   openProfileEditor() {

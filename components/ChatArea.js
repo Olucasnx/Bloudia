@@ -211,7 +211,7 @@ export class ChatArea {
     const plan = demoMode ? "Demonstração" : "Plano gratuito";
     this.headerRoot.innerHTML = `
       <div class="topbar">
-        <button class="icon-button topbar-menu" type="button" data-action="toggle-drawer" aria-label="Abrir conversas">${icon("menu", 20)}</button>
+        <button class="icon-button topbar-menu" type="button" id="topbar-menu-button" data-action="toggle-drawer" aria-label="Abrir conversas">${icon("menu", 20)}</button>
         <span class="topbar-plan">${escapeHtml(plan)}</span>
         <span class="topbar-spacer"></span>
         <button class="icon-button topbar-new-chat" type="button" data-action="new-chat" aria-label="Iniciar novo chat" title="Novo chat">${icon("edit", 18)}</button>

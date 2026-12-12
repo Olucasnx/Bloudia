@@ -1,5 +1,4 @@
 import { escapeHtml, icon } from "../utils/dom.js";
-import { normalizeIntegrationConnections } from "../services/integrationStatus.js";
 
 function clone(value) {
   return JSON.parse(JSON.stringify(value));
@@ -9,29 +8,6 @@ function formatTemperature(value) {
   return Number(value ?? 0.7).toFixed(1);
 }
 
-function renderIntegrationCard(provider, label, connection, { canManage, loading }) {
-  const connected = Boolean(connection?.connected);
-  const accountLabel = typeof connection?.accountLabel === "string" ? connection.accountLabel : "";
-  const status = loading
-    ? "Verificando conexão…"
-    : connected
-      ? `Conectado${accountLabel ? ` como ${escapeHtml(accountLabel)}` : ""}`
-      : "Não conectado";
-  const buttonLabel = loading ? "Aguarde" : connected ? "Reconectar" : "Conectar";
-  return `
-    <article class="integration-card">
-      <div class="integration-card-copy">
-        <span class="integration-card-title">${label}</span>
-        <span class="integration-card-status${connected ? " is-connected" : ""}" role="status">${status}</span>
-      </div>
-      <div class="integration-card-actions">
-        <button class="button button-small${connected ? "" : " button-primary"}" type="button" data-action="connect-integration" data-provider="${provider}" ${!canManage || loading ? "disabled" : ""}>${buttonLabel}</button>
-        ${connected ? `<button class="integration-disconnect" type="button" data-action="disconnect-integration" data-provider="${provider}" ${!canManage || loading ? "disabled" : ""}>Desconectar</button>` : ""}
-      </div>
-    </article>
-  `;
-}
-
 export class SettingsModal {
   constructor(root, {
     onSave,
@@ -39,9 +15,6 @@ export class SettingsModal {
     onPreviewTheme,
     onPreviewDeviceMode,
     onClearHistory,
-    onLoadIntegrations,
-    onConnectIntegration,
-    onDisconnectIntegration,
   }) {
     this.root = root;
     this.handlers = {
@@ -50,93 +23,23 @@ export class SettingsModal {
       onPreviewTheme,
       onPreviewDeviceMode,
       onClearHistory,
-      onLoadIntegrations,
-      onConnectIntegration,
-      onDisconnectIntegration,
     };
     this.root.className = "settings-root";
     this.previousFocus = null;
-    this.integrations = { gmail: null, github: null };
-    this.integrationsLoading = false;
-    this.integrationsError = "";
-    this.canManageIntegrations = false;
     this.root.addEventListener("click", (event) => this.handleClick(event));
     this.root.addEventListener("input", (event) => this.handleInput(event));
     this.root.addEventListener("keydown", (event) => this.handleKeydown(event));
   }
 
-  open({ settings, canManageIntegrations = false }) {
+  open({ settings }) {
     this.previousFocus = document.activeElement;
     this.draftSettings = clone(settings);
     this.originalTheme = settings.theme;
     this.originalDeviceMode = settings.deviceMode === "mobile" ? "mobile" : "auto";
-    this.canManageIntegrations = Boolean(canManageIntegrations);
-    this.integrationsError = "";
-    this.integrationsLoading = this.canManageIntegrations;
-    if (!this.canManageIntegrations) this.integrations = { gmail: null, github: null };
     this.render();
-    if (this.canManageIntegrations) void this.loadIntegrations();
     this.root.querySelector(".settings-overlay").hidden = false;
     document.body.classList.add("modal-open");
     requestAnimationFrame(() => this.root.querySelector("[data-action='close-settings']")?.focus({ preventScroll: true }));
-  }
-
-  setIntegrations(connections = {}) {
-    this.integrations = normalizeIntegrationConnections(connections);
-    this.renderIfOpen();
-  }
-
-  renderIfOpen() {
-    if (this.root.querySelector(".settings-overlay") && !this.root.querySelector(".settings-overlay").hidden) this.render();
-  }
-
-  async loadIntegrations() {
-    if (!this.canManageIntegrations || typeof this.handlers.onLoadIntegrations !== "function") return;
-    this.integrationsLoading = true;
-    this.integrationsError = "";
-    this.renderIfOpen();
-    try {
-      const result = await this.handlers.onLoadIntegrations();
-      this.integrations = normalizeIntegrationConnections(result?.connections);
-    } catch (error) {
-      this.integrationsError = error instanceof Error ? error.message : "Não foi possível carregar as conexões.";
-    } finally {
-      this.integrationsLoading = false;
-      this.renderIfOpen();
-    }
-  }
-
-  async connectIntegration(provider) {
-    if (!this.canManageIntegrations || typeof this.handlers.onConnectIntegration !== "function") return;
-    this.integrationsError = "";
-    this.integrationsLoading = true;
-    this.renderIfOpen();
-    try {
-      await this.handlers.onConnectIntegration(provider);
-    } catch (error) {
-      this.integrationsError = error instanceof Error ? error.message : "Não foi possível iniciar a conexão.";
-    } finally {
-      this.integrationsLoading = false;
-      this.renderIfOpen();
-    }
-  }
-
-  async disconnectIntegration(provider) {
-    if (!this.canManageIntegrations || typeof this.handlers.onDisconnectIntegration !== "function") return;
-    const label = provider === "gmail" ? "Gmail" : "GitHub";
-    if (!window.confirm(`Desconectar ${label} do Bloudia?`)) return;
-    this.integrationsError = "";
-    this.integrationsLoading = true;
-    this.renderIfOpen();
-    try {
-      const result = await this.handlers.onDisconnectIntegration(provider);
-      this.integrations = normalizeIntegrationConnections(result?.connections);
-    } catch (error) {
-      this.integrationsError = error instanceof Error ? error.message : "Não foi possível desconectar o app.";
-    } finally {
-      this.integrationsLoading = false;
-      this.renderIfOpen();
-    }
   }
 
   close({ restoreTheme = true, saved = false } = {}) {
@@ -154,11 +57,6 @@ export class SettingsModal {
     const shouldRemainOpen = Boolean(currentOverlay && !currentOverlay.hidden);
     const settings = this.draftSettings;
     const temperature = formatTemperature(settings.temperature);
-    const integrationsNotice = this.integrationsError
-      ? `<p class="integration-error" role="alert">${escapeHtml(this.integrationsError)}</p>`
-      : !this.canManageIntegrations
-        ? `<p class="settings-section-copy">Entre na sua conta para conectar apps.</p>`
-        : "";
 
     this.root.innerHTML = `
       <div class="settings-overlay" hidden>
@@ -190,18 +88,6 @@ export class SettingsModal {
                 <output class="settings-range-value" id="settings-temperature-output" for="settings-temperature">${temperature}</output>
                 <span class="settings-range-caption">Criativa</span>
               </div>
-            </section>
-
-            <section class="settings-section integrations-section" aria-labelledby="integrations-title">
-              <div class="settings-section-intro">
-                <h3 class="settings-section-title" id="integrations-title">Apps conectados</h3>
-                <p class="settings-section-copy">Conecte suas contas para o agente consultar informações. Ele pedirá sua aprovação antes de enviar ou alterar algo.</p>
-              </div>
-              <div class="integration-list">
-                ${renderIntegrationCard("gmail", "Gmail", this.integrations.gmail, { canManage: this.canManageIntegrations, loading: this.integrationsLoading })}
-                ${renderIntegrationCard("github", "GitHub", this.integrations.github, { canManage: this.canManageIntegrations, loading: this.integrationsLoading })}
-              </div>
-              ${integrationsNotice}
             </section>
 
             <section class="settings-section settings-history-section" aria-labelledby="history-title">
@@ -266,16 +152,6 @@ export class SettingsModal {
       if (window.confirm("Apagar todas as conversas? Esta ação não pode ser desfeita.")) {
         this.handlers.onClearHistory?.();
       }
-      return;
-    }
-    if (action === "connect-integration") {
-      const provider = target.dataset.provider;
-      if (provider === "gmail" || provider === "github") void this.connectIntegration(provider);
-      return;
-    }
-    if (action === "disconnect-integration") {
-      const provider = target.dataset.provider;
-      if (provider === "gmail" || provider === "github") void this.disconnectIntegration(provider);
       return;
     }
     if (action === "theme-choice") {

@@ -61,9 +61,9 @@ function renderDailyQuotaUnavailableMarkup({ loading, canRetry }) {
 }
 
 export class Sidebar {
-  constructor(root, { onNewChat, onSelectChat, onOpenSettings, onRenameChat, onTogglePin, onDeleteChat, onCloseDrawer, onEditProfile, onSignOut, onLoadModelUsage, onRefreshQuota }) {
+  constructor(root, { onNewChat, onSelectChat, onOpenSettings, onOpenConnectors, onRenameChat, onTogglePin, onDeleteChat, onCloseDrawer, onEditProfile, onSignOut, onLoadModelUsage, onRefreshQuota }) {
     this.root = root;
-    this.handlers = { onNewChat, onSelectChat, onOpenSettings, onRenameChat, onTogglePin, onDeleteChat, onCloseDrawer, onEditProfile, onSignOut, onLoadModelUsage, onRefreshQuota };
+    this.handlers = { onNewChat, onSelectChat, onOpenSettings, onOpenConnectors, onRenameChat, onTogglePin, onDeleteChat, onCloseDrawer, onEditProfile, onSignOut, onLoadModelUsage, onRefreshQuota };
     this.query = "";
     this.quotaDetailRequestId = 0;
     this.dailyQuota = null;
@@ -94,6 +94,14 @@ export class Sidebar {
           <div class="daily-quota" id="sidebar-quota-content" aria-live="polite" aria-atomic="true"></div>
         </section>
         <footer class="sidebar-footer">
+          <button class="sidebar-settings sidebar-connectors" type="button" data-action="open-connectors" aria-label="Abrir conectores do Gmail e GitHub" title="Conectar contas do Gmail ou GitHub">
+            ${icon("link", 18)}
+            <span class="sidebar-connector-copy">
+              <span class="sidebar-settings-label">Conectores</span>
+              <span class="sidebar-connector-providers">Gmail · GitHub</span>
+            </span>
+            ${icon("chevron", 16)}
+          </button>
           <button class="sidebar-settings" type="button" data-action="open-settings">
             ${icon("settings", 18)}<span class="sidebar-settings-label">Configurações</span>${icon("chevron", 16)}
           </button>
@@ -333,6 +341,11 @@ export class Sidebar {
     }
     if (action === "new-chat") {
       this.handlers.onNewChat?.();
+      return;
+    }
+    if (action === "open-connectors") {
+      this.handlers.onCloseDrawer?.();
+      this.handlers.onOpenConnectors?.();
       return;
     }
     if (action === "open-settings") {
