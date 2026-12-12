@@ -90,6 +90,8 @@ Deno.serve(async (request) => {
   try {
     const payload = JSON.parse(new TextDecoder().decode(body));
     if (payload?.action === "speech") targetFunction = "bloudia-speech";
+    else if (payload?._route === "integrations") targetFunction = "bloudia-integrations";
+    else if (payload?._route === "agent") targetFunction = "bloudia-agent";
   } catch {
     // Let the main handler return its existing structured invalid-request error.
   }
@@ -129,7 +131,7 @@ Deno.serve(async (request) => {
     }, 502, requestId);
   }
 
-  const expectedHandler = targetFunction === "bloudia-speech" ? "bloudia-speech" : "bloudia-ai";
+  const expectedHandler = targetFunction;
   const handlerReached = upstream.headers.get("x-bloudia-handler") === expectedHandler
     || Boolean(requestId && upstream.headers.get("x-request-id") === requestId);
   if (!upstream.ok) {

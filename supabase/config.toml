@@ -4,3 +4,12 @@ import_map = "./functions/bloudia-ai/deno.json"
 
 [functions.bloudia-ai-proxy]
 verify_jwt = false
+
+[functions.bloudia-integrations]
+verify_jwt = true
+
+[functions.bloudia-agent]
+verify_jwt = true
+
+[functions.bloudia-oauth-callback]
+verify_jwt = false

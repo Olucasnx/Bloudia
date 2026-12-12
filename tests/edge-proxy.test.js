@@ -133,6 +133,44 @@ test("proxy routes authenticated speech requests to the JWT-verified Gemini TTS 
   assert.deepEqual(new Uint8Array(await response.arrayBuffer()), audio);
 });
 
+test("proxy routes app-connection requests only to the JWT-verified integrations function", async () => {
+  const requestId = "req_integration_2026_abc123";
+  const requestBody = { _route: "integrations", action: "status" };
+  let upstreamUrl = "";
+  let forwardedBody;
+  const response = await invoke(async (url, init) => {
+    upstreamUrl = String(url);
+    forwardedBody = JSON.parse(new TextDecoder().decode(init.body));
+    return Response.json({ connections: { gmail: { connected: false }, github: { connected: false } } }, {
+      status: 200,
+      headers: { "X-Bloudia-Handler": "bloudia-integrations", "X-Request-Id": requestId },
+    });
+  }, makeRequest({ body: JSON.stringify(requestBody) }));
+
+  assert.equal(upstreamUrl, "https://supabase.test/functions/v1/bloudia-integrations");
+  assert.deepEqual(forwardedBody, requestBody);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("x-bloudia-handler"), "bloudia-integrations");
+  assert.equal(response.headers.get("x-bloudia-proxy"), "bloudia-ai-proxy");
+  assert.deepEqual(await response.json(), { connections: { gmail: { connected: false }, github: { connected: false } } });
+});
+
+test("proxy routes agent requests to the JWT-verified tool runner", async () => {
+  const requestBody = { _route: "agent", action: "run", messages: [{ role: "user", content: "list my repos" }] };
+  let upstreamUrl = "";
+  const response = await invoke(async (url) => {
+    upstreamUrl = String(url);
+    return Response.json({ text: "Não há repositórios conectados.", pendingActions: [] }, {
+      headers: { "X-Bloudia-Handler": "bloudia-agent" },
+    });
+  }, makeRequest({ body: JSON.stringify(requestBody) }));
+
+  assert.equal(upstreamUrl, "https://supabase.test/functions/v1/bloudia-agent");
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("x-bloudia-handler"), "bloudia-agent");
+  assert.deepEqual(await response.json(), { text: "Não há repositórios conectados.", pendingActions: [] });
+});
+
 test("proxy rejects a POST without a bearer token with a CORS-readable error", async () => {
   let upstreamCalls = 0;
   const response = await invoke(async () => {

@@ -131,6 +131,34 @@ test("daily quota is requested from the JWT-scoped Supabase RPC with the current
   }
 });
 
+test("agent requests route through the authenticated AI proxy with an explicit agent route tag", async () => {
+  const browser = installBrowser();
+  const client = new SupabaseClient();
+  client.storeSession(makeSession());
+  let requestUrl = "";
+  let requestInit = null;
+  globalThis.fetch = async (url, init) => {
+    requestUrl = String(url);
+    requestInit = init;
+    return Response.json({ text: "resposta", pendingActions: [] });
+  };
+  try {
+    const response = await client.invokeAgentFunction({ action: "run", messages: [{ role: "user", content: "Liste meus repositórios." }] });
+    assert.equal(response.ok, true);
+    assert.equal(new URL(requestUrl).pathname, "/functions/v1/bloudia-ai-proxy");
+    assert.equal(requestInit.method, "POST");
+    assert.equal(requestInit.headers.Authorization, "Bearer access-token");
+    assert.match(requestInit.headers.apikey, /^sb_publishable_/);
+    assert.deepEqual(JSON.parse(requestInit.body), {
+      action: "run",
+      messages: [{ role: "user", content: "Liste meus repositórios." }],
+      _route: "agent",
+    });
+  } finally {
+    browser.restore();
+  }
+});
+
 test("existing tab-only sessions migrate to persistent storage", () => {
   const session = makeSession();
   const browser = installBrowser({ sessionEntries: { [SESSION_KEY]: JSON.stringify(session) } });

@@ -35,6 +35,41 @@ function attachQuotaStatus(composer) {
   composer.quotaRetryButton = { hidden: true, disabled: false };
 }
 
+test("agent mode toggles a clear composer hint and is sent as a distinct submission mode", () => {
+  const composer = makeComposer();
+  let pressed = "false";
+  let active = false;
+  let submission;
+  composer.agentMode = false;
+  composer.demoMode = false;
+  composer.canAttemptChat = true;
+  composer.isGenerating = false;
+  composer.voiceConversationActive = false;
+  composer.agentModeButton = {
+    disabled: false,
+    classList: { toggle: (_name, value) => { active = value; } },
+    setAttribute: (_name, value) => { pressed = value; },
+  };
+  composer.textarea = { value: "Consulte meu Gmail", placeholder: "", focus() {}, setSelectionRange() {} };
+  composer.handlers = { onSubmit: (...args) => { submission = args; } };
+  composer.updateAssistantStatus = () => {};
+  composer.resizeTextarea = () => {};
+  composer.updateSubmitButton = () => {};
+  composer.renderAttachments = () => {};
+  composer.attachments = [];
+
+  assert.equal(composer.setAgentMode(true), true);
+  assert.equal(pressed, "true");
+  assert.equal(active, true);
+  assert.match(composer.textarea.placeholder, /Gmail ou GitHub/);
+  composer.submit();
+  assert.equal(submission[0], "Consulte meu Gmail");
+  assert.equal(submission[3], "agent");
+
+  composer.demoMode = true;
+  assert.equal(composer.setAgentMode(true), false);
+});
+
 test("model picker renders all models without exposing a per-response quota cost", () => {
   const composer = makeComposer();
 

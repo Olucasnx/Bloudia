@@ -31,6 +31,18 @@ A cota interna compartilhada é de **5 horas por usuário/dia**, renovada à mei
 
 Para habilitar a Gemini, configure `GEMINI_API_KEY` nas secrets da Edge Function do projeto Supabase (Dashboard → Edge Functions → Secrets). Para a Groq, configure `GROQ_API_KEY`; secrets antigas `GROQ_API_KEY_1` a `GROQ_API_KEY_10` também são aceitas, usando apenas a primeira chave disponível. A chave Gemini para a API é separada do OAuth Google usado no login. As credenciais ficam no servidor; nunca as inclua no navegador, no `.env` versionado, no `localStorage` ou no Git.
 
+## Apps conectados e modo Agente
+
+O modo **Agente** consulta Gmail, issues e pull requests dos repositórios autorizados. Ele pode preparar um e-mail, uma nova issue ou um comentário, mas nenhuma escrita é executada automaticamente: a conversa mostra o destinatário/repositório, o assunto/título e o conteúdo; é preciso selecionar **Aprovar e executar** e confirmar no navegador. Pedidos pendentes expiram em 10 minutos e só podem ser usados pela conta que os criou.
+
+Para habilitar as conexões na implantação:
+
+1. Aplique as migrations do projeto (`supabase db push`) e publique as Edge Functions `bloudia-ai-proxy`, `bloudia-integrations`, `bloudia-oauth-callback` e `bloudia-agent`. O proxy encaminha o modo Agente para uma função com JWT obrigatório; o callback OAuth é público apenas para consumir estado de uso único.
+2. Cadastre nas secrets do Supabase, somente no servidor: `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GITHUB_APP_SLUG`, `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` e `BLOUDIA_INTEGRATION_ENCRYPTION_KEY`. Configure também `BLOUDIA_ALLOWED_ORIGINS` com as origens exatas permitidas, separadas por vírgula. `SUPABASE_SERVICE_ROLE_KEY` e `GEMINI_API_KEY` precisam estar disponíveis às Edge Functions. Nunca coloque esses valores no navegador, em `.env` versionado, no `localStorage`, no Git ou no chat.
+3. No Google Cloud, use um OAuth Client Web e adicione `https://xzvuihlchawfpskumukw.supabase.co/functions/v1/bloudia-oauth-callback` como URI de redirecionamento. O Client OAuth precisa permitir os escopos Gmail de leitura e envio solicitados pelo fluxo; grants que não incluam ambos não são armazenados. A chave de integração deve ser uma chave aleatória de 32 bytes codificada em Base64 (por exemplo, gerada com `openssl rand -base64 32`).
+4. Crie uma GitHub App e configure o **Setup URL** para o mesmo callback do Supabase. Conceda `Metadata: read`, `Issues: write` e `Pull requests: read`; publique o slug, ID e chave privada correspondente nas secrets do Supabase. A instalação permite escolher quais repositórios a App pode acessar.
+5. No Bloudia, entre em **Configurações → Apps conectados**, conecte as contas e ative **Agente** no compositor para fazer consultas. O histórico e a prévia da aprovação ficam salvos localmente no dispositivo; tokens OAuth permanecem cifrados no servidor.
+
 ## Modo de voz
 
 O botão de microfone abre uma **tela dedicada de conversa por voz**, com animação de ondas e estados de escuta, resposta e fala. A conversa segue por turnos: o que você disser é transcrito e enviado automaticamente; a resposta aparece no histórico escrito e é narrada; em seguida, o microfone volta a ouvir. Toque em **Encerrar conversa** para voltar ao chat. A conversa continua salva no histórico local do dispositivo.

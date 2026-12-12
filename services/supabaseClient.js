@@ -427,6 +427,54 @@ export class SupabaseClient {
     });
   }
 
+  async invokeIntegrationFunction(payload, signal) {
+    const accessToken = await this.getAccessToken();
+    const requestId = makeClientRequestId();
+    try {
+      return await fetch(`${SUPABASE_URL}/functions/v1/${EDGE_FUNCTION_NAME}`, {
+        method: "POST",
+        headers: {
+          apikey: SUPABASE_PUBLISHABLE_KEY,
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+          "X-Client-Info": `bloudia-web; request-id=${requestId}`,
+        },
+        body: JSON.stringify({ ...payload, _route: "integrations" }),
+        signal,
+      });
+    } catch (cause) {
+      if (signal?.aborted || cause?.name === "AbortError") throw cause;
+      const error = new Error("Não foi possível conectar aos apps neste momento.");
+      error.code = "INTEGRATION_REQUEST_FAILED";
+      error.requestId = requestId;
+      throw error;
+    }
+  }
+
+  async invokeAgentFunction(payload, signal) {
+    const accessToken = await this.getAccessToken();
+    const requestId = makeClientRequestId();
+    try {
+      return await fetch(`${SUPABASE_URL}/functions/v1/${EDGE_FUNCTION_NAME}`, {
+        method: "POST",
+        headers: {
+          apikey: SUPABASE_PUBLISHABLE_KEY,
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+          "X-Client-Info": `bloudia-web; request-id=${requestId}`,
+        },
+        body: JSON.stringify({ ...payload, _route: "agent" }),
+        signal,
+      });
+    } catch (cause) {
+      if (signal?.aborted || cause?.name === "AbortError") throw cause;
+      const error = new Error("Não foi possível conectar ao agente neste momento.");
+      error.code = "AGENT_REQUEST_FAILED";
+      error.requestId = requestId;
+      throw error;
+    }
+  }
+
   async invokeFunction(payload, signal) {
     const accessToken = await this.getAccessToken();
     const requestId = makeClientRequestId();

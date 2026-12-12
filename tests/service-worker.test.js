@@ -7,10 +7,11 @@ const serviceWorkerSource = await readFile(new URL("../service-worker.js", impor
 
 test("the shell cache no longer precaches the retired provider logo", () => {
   assert.doesNotMatch(serviceWorkerSource, /deepseek/i);
-  assert.match(serviceWorkerSource, /bloudia-shell-v80/);
+  assert.match(serviceWorkerSource, /bloudia-shell-v82/);
   assert.match(serviceWorkerSource, /\.\/services\/voiceChat\.js/);
   assert.match(serviceWorkerSource, /\.\/components\/VoiceConversation\.js/);
   assert.match(serviceWorkerSource, /\.\/services\/supabaseClient\.js/);
+  assert.match(serviceWorkerSource, /\.\/services\/integrationStatus\.js/);
   assert.match(serviceWorkerSource, /\.\/utils\/sourceLinks\.js/);
 });
 

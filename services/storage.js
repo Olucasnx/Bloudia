@@ -102,6 +102,32 @@ export function saveSettings(settings) {
   return normalized;
 }
 
+function normalizePendingAgentAction(action) {
+  if (!action || typeof action !== "object" || Array.isArray(action)) return null;
+  const id = String(action.id ?? "");
+  const provider = action.provider === "gmail" || action.provider === "github" ? action.provider : "";
+  const actionType = ["gmail_send_email", "github_create_issue", "github_add_issue_comment"].includes(action.actionType)
+    ? action.actionType
+    : "";
+  const status = ["pending", "executing", "rejecting", "checking", "executed", "rejected", "failed", "expired", "uncertain", "unavailable"].includes(action.status)
+    ? action.status
+    : "pending";
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)
+    || !provider || !actionType
+    || (actionType.startsWith("gmail_") ? provider !== "gmail" : provider !== "github")) return null;
+  const source = action.preview && typeof action.preview === "object" && !Array.isArray(action.preview) ? action.preview : {};
+  const allowedFields = new Set(["to", "subject", "body", "repository", "issue", "title"]);
+  const preview = {};
+  let totalLength = 0;
+  for (const [key, value] of Object.entries(source)) {
+    if (!allowedFields.has(key) || typeof value !== "string") continue;
+    const text = value.slice(0, key === "body" ? 10_000 : 500);
+    totalLength += text.length;
+    if (totalLength <= 12_000) preview[key] = text;
+  }
+  return { id, provider, actionType, status, preview };
+}
+
 function normalizeMessage(message) {
   if (!message || typeof message !== "object") return null;
   if (message.role !== "user" && message.role !== "assistant") return null;
@@ -119,6 +145,10 @@ function normalizeMessage(message) {
     createdAt: Number(message.createdAt) || Date.now(),
     ...(status ? { status: status === "streaming" ? "stopped" : status } : {}),
     ...(message.error ? { error: String(message.error) } : {}),
+    ...(message.agentMode === true ? { agentMode: true } : {}),
+    ...(Array.isArray(message.pendingActions)
+      ? { pendingActions: message.pendingActions.map(normalizePendingAgentAction).filter(Boolean).slice(0, 5) }
+      : {}),
   };
 }
 

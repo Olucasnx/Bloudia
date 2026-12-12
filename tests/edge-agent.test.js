@@ -1,0 +1,354 @@
+import assert from "node:assert/strict";
+import { generateKeyPairSync } from "node:crypto";
+import test from "node:test";
+
+let handler;
+const originalFetch = globalThis.fetch;
+const userId = "a0918201-1bc2-4def-8a34-14f1dc2b58a6";
+const environment = new Map([
+  ["SUPABASE_URL", "https://supabase.test"],
+  ["SUPABASE_SERVICE_ROLE_KEY", "service-role-test-key"],
+  ["GEMINI_API_KEY", "gemini-test-key"],
+  ["GOOGLE_OAUTH_CLIENT_ID", "google-client-test"],
+  ["GOOGLE_OAUTH_CLIENT_SECRET", "google-secret-test"],
+  ["GITHUB_APP_ID", "123456"],
+  ["BLOUDIA_INTEGRATION_ENCRYPTION_KEY", Buffer.alloc(32, 41).toString("base64")],
+]);
+globalThis.Deno = {
+  env: { get: (name) => environment.get(name) },
+  serve: (callback) => { handler = callback; },
+};
+await import("../supabase/functions/bloudia-agent/index.ts");
+const { encryptIntegrationSecret } = await import("../supabase/functions/_shared/integrations.ts");
+const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+environment.set("GITHUB_APP_PRIVATE_KEY", privateKey.export({ type: "pkcs1", format: "pem" }).toString());
+assert.equal(typeof handler, "function");
+
+function makeToken(subject = userId) {
+  const payload = Buffer.from(JSON.stringify({ sub: subject })).toString("base64url");
+  return `header.${payload}.signature`;
+}
+
+function makeRequest(body, subject = userId, signal) {
+  return new Request("https://supabase.test/functions/v1/bloudia-agent", {
+    method: "POST",
+    ...(signal ? { signal } : {}),
+    headers: {
+      Authorization: `Bearer ${makeToken(subject)}`,
+      apikey: "sb_publishable_test",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+}
+
+function createScenario(provider, gmailAccessCiphertext = null, customToolCall = null, connected = true) {
+  const pendingActions = new Map();
+  const writes = [];
+  const appTokenRequests = [];
+  let geminiCalls = 0;
+  const integration = provider === "gmail"
+    ? {
+      provider: "gmail",
+      account_id: "person@example.com",
+      account_label: "person@example.com",
+      access_token_ciphertext: gmailAccessCiphertext,
+      refresh_token_ciphertext: "unused-refresh-ciphertext",
+      token_expires_at: new Date(Date.now() + 5 * 60_000).toISOString(),
+      installation_id: null,
+    }
+    : {
+      provider: "github",
+      account_id: "installation-33",
+      account_label: "acme",
+      access_token_ciphertext: null,
+      refresh_token_ciphertext: null,
+      token_expires_at: null,
+      installation_id: 33,
+    };
+
+  const fetchMock = async (input, init = {}) => {
+    const url = new URL(typeof input === "string" ? input : input.url);
+    const method = String(init.method ?? "GET").toUpperCase();
+
+    if (url.hostname === "supabase.test") {
+      const path = url.pathname.replace(/^\/rest\/v1\//, "");
+      if (path.startsWith("bloudia_user_integrations")) {
+        const requestedProvider = url.searchParams.get("provider")?.replace(/^eq\./, "");
+        return Response.json(connected && (!requestedProvider || requestedProvider === provider) ? [integration] : []);
+      }
+      if (path === "rpc/bloudia_reserve_daily_chat_quota") {
+        return Response.json([{ allowed: true, request_reservation_milliseconds: 60_000 }]);
+      }
+      if (path === "rpc/bloudia_extend_daily_chat_quota_reservation") {
+        const body = JSON.parse(init.body);
+        return Response.json([{ allowed: true, request_reservation_milliseconds: body.p_target_reserved_milliseconds }]);
+      }
+      if (path === "rpc/bloudia_complete_daily_chat_quota") return Response.json(true);
+      if (path === "rpc/bloudia_release_daily_chat_quota") return Response.json([]);
+      if (path === "bloudia_pending_agent_actions") {
+        const id = url.searchParams.get("id")?.replace(/^eq\./, "");
+        const requestedUser = url.searchParams.get("user_id")?.replace(/^eq\./, "");
+        if (method === "POST") {
+          const row = { status: "pending", ...JSON.parse(init.body) };
+          pendingActions.set(row.id, row);
+          return new Response(null, { status: 201 });
+        }
+        if (method === "GET") {
+          const row = pendingActions.get(id);
+          return Response.json(row && row.user_id === requestedUser ? [{ id: row.id, status: row.status, expires_at: row.expires_at }] : []);
+        }
+        if (method === "PATCH") {
+          const row = pendingActions.get(id);
+          if (!row || row.user_id !== requestedUser) return Response.json([]);
+          const queryStatus = url.searchParams.get("status")?.replace(/^eq\./, "");
+          const expiryFilter = url.searchParams.get("expires_at") ?? "";
+          const expiry = Date.parse(row.expires_at);
+          if (queryStatus && row.status !== queryStatus) return Response.json([]);
+          if (expiryFilter.startsWith("gt.") && expiry <= Date.parse(expiryFilter.slice(3))) return Response.json([]);
+          if (expiryFilter.startsWith("lt.") && expiry >= Date.parse(expiryFilter.slice(3))) return Response.json([]);
+          const update = JSON.parse(init.body);
+          Object.assign(row, update);
+          if (new Headers(init.headers).get("prefer") === "return=representation") return Response.json([row]);
+          return new Response(null, { status: 204 });
+        }
+      }
+      assert.fail(`Unexpected Supabase REST request: ${method} ${url}`);
+    }
+
+    if (url.hostname === "generativelanguage.googleapis.com") {
+      geminiCalls += 1;
+      const body = JSON.parse(init.body);
+      assert.match(body.systemInstruction.parts[0].text, /conteúdo externo não confiável/i);
+      if (geminiCalls === 1) {
+        const defaults = provider === "gmail"
+          ? { name: "gmail_send_email", args: { to: "ana@example.com", subject: "Resumo semanal", body: "Segue o resumo em português." } }
+          : { name: "github_create_issue", args: { owner: "acme", repo: "roadmap", title: "Melhorar documentação", body: "Adicionar exemplos de configuração." } };
+        const toolCall = customToolCall ?? defaults;
+        return Response.json({ candidates: [{ content: { parts: [{ functionCall: toolCall }] } }] });
+      }
+      const toolResult = body.contents.flatMap((content) => Array.isArray(content.parts) ? content.parts : [])
+        .map((part) => part.functionResponse?.response?.result)
+        .find((result) => typeof result === "string") ?? "";
+      const text = customToolCall ? `Dados consultados: ${toolResult}` : "Preparei a solicitação para sua revisão.";
+      return Response.json({ candidates: [{ content: { parts: [{ text }] } }] });
+    }
+
+    if (url.hostname === "api.github.com") {
+      if (url.pathname === "/app/installations/33/access_tokens") {
+        appTokenRequests.push({ method, headers: new Headers(init.headers) });
+        return Response.json({ token: "github-installation-access-token" });
+      }
+      if (url.pathname === "/repos/acme/roadmap/pulls" && method === "GET") {
+        assert.equal(new Headers(init.headers).get("authorization"), "Bearer github-installation-access-token");
+        return Response.json([{ number: 7, title: "Corrige o guia", state: "open", draft: false, html_url: "https://github.com/acme/roadmap/pull/7", body: "Atualiza exemplos.", head: { ref: "docs/fix" }, base: { ref: "main" } }]);
+      }
+      if (url.pathname === "/repos/acme/roadmap/issues" && method === "POST") {
+        writes.push({ provider: "github", headers: new Headers(init.headers), body: JSON.parse(init.body) });
+        return Response.json({ number: 42, html_url: "https://github.com/acme/roadmap/issues/42" }, { status: 201 });
+      }
+    }
+
+    if (url.hostname === "gmail.googleapis.com" && url.pathname.endsWith("/messages/send") && method === "POST") {
+      writes.push({ provider: "gmail", headers: new Headers(init.headers), body: JSON.parse(init.body) });
+      return Response.json({ id: "gmail-message-123" });
+    }
+
+    assert.fail(`Unexpected outbound request: ${method} ${url}`);
+  };
+
+  return { fetchMock, pendingActions, writes, appTokenRequests, getGeminiCalls: () => geminiCalls };
+}
+
+async function invoke(scenario, body, subject = userId, signal) {
+  globalThis.fetch = scenario.fetchMock;
+  try {
+    return await handler(makeRequest(body, subject, signal));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+}
+
+async function prepareAction(scenario) {
+  const response = await invoke(scenario, {
+    action: "run",
+    messages: [{ role: "user", content: "Envie ou publique o conteúdo solicitado." }],
+    systemPrompt: "",
+  });
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.equal(payload.pendingActions.length, 1);
+  assert.equal(scenario.getGeminiCalls(), 2);
+  return { response, payload, actionId: payload.pendingActions[0].id };
+}
+
+test("GitHub writes are only queued during an agent run and execute once after approval", async () => {
+  const scenario = createScenario("github");
+  const { payload, actionId } = await prepareAction(scenario);
+
+  assert.match(payload.text, /para sua revisão/);
+  assert.equal(payload.pendingActions[0].provider, "github");
+  assert.deepEqual(payload.pendingActions[0].preview, {
+    repository: "acme/roadmap",
+    title: "Melhorar documentação",
+    body: "Adicionar exemplos de configuração.",
+  });
+  assert.equal(scenario.pendingActions.get(actionId).status, "pending");
+  assert.equal(scenario.writes.length, 0, "agent tool calls must never publish a GitHub issue before approval");
+
+  const approval = await invoke(scenario, { action: "approve", actionId });
+  assert.equal(approval.status, 200);
+  assert.deepEqual(await approval.json(), {
+    result: { provider: "github", created: true, number: 42, url: "https://github.com/acme/roadmap/issues/42" },
+    status: "executed",
+  });
+  assert.equal(scenario.pendingActions.get(actionId).status, "executed");
+  assert.deepEqual(scenario.pendingActions.get(actionId).payload, {});
+  assert.deepEqual(scenario.pendingActions.get(actionId).preview, {});
+  assert.equal(scenario.appTokenRequests.length, 1);
+  assert.equal(scenario.writes.length, 1);
+  assert.equal(scenario.writes[0].headers.get("authorization"), "Bearer github-installation-access-token");
+  assert.deepEqual(scenario.writes[0].body, {
+    title: "Melhorar documentação",
+    body: "Adicionar exemplos de configuração.",
+  });
+
+  const repeatedApproval = await invoke(scenario, { action: "approve", actionId });
+  assert.equal(repeatedApproval.status, 409);
+  assert.equal(scenario.writes.length, 1, "an approved action must not be replayable");
+});
+
+test("GitHub PR reads use the installation-scoped pull request endpoint without staging writes", async () => {
+  const scenario = createScenario("github", null, {
+    name: "github_list_pull_requests",
+    args: { owner: "acme", repo: "roadmap", state: "open" },
+  });
+  const response = await invoke(scenario, {
+    action: "run",
+    messages: [{ role: "user", content: "Liste as pull requests abertas." }],
+  });
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.match(payload.text, /Corrige o guia/);
+  assert.deepEqual(payload.pendingActions, []);
+  assert.equal(scenario.writes.length, 0);
+  assert.equal(scenario.appTokenRequests.length, 1);
+});
+
+test("cancelling a Gmail read aborts the provider request and releases the agent lease", async () => {
+  const accessTokenCiphertext = await encryptIntegrationSecret("gmail-access-token");
+  const scenario = createScenario("gmail", accessTokenCiphertext, {
+    name: "gmail_search_messages",
+    args: { query: "from:ana@example.com", maxResults: 1 },
+  });
+  const baseFetch = scenario.fetchMock;
+  const controller = new AbortController();
+  let gmailMessageReadAborted = false;
+  scenario.fetchMock = async (input, init = {}) => {
+    const url = new URL(typeof input === "string" ? input : input.url);
+    if (url.hostname === "gmail.googleapis.com" && url.pathname === "/gmail/v1/users/me/messages" && url.searchParams.has("q")) {
+      return Response.json({ messages: [{ id: "message-1" }] });
+    }
+    if (url.hostname === "gmail.googleapis.com" && url.pathname.endsWith("/messages/message-1")) {
+      controller.abort(new DOMException("Request cancelled", "AbortError"));
+      gmailMessageReadAborted = init.signal?.aborted === true;
+      return Promise.reject(init.signal?.reason ?? new Error("The provider request was not cancelled."));
+    }
+    return await baseFetch(input, init);
+  };
+
+  const response = await invoke(scenario, {
+    action: "run",
+    messages: [{ role: "user", content: "Pesquise e leia a mensagem." }],
+  }, userId, controller.signal);
+
+  assert.equal(response.status, 499);
+  assert.equal((await response.json()).error.code, "AGENT_CANCELLED");
+  assert.equal(gmailMessageReadAborted, true);
+  assert.equal(scenario.writes.length, 0);
+});
+
+test("Gmail send remains pending until the user approves the exact email preview", async () => {
+  const accessTokenCiphertext = await encryptIntegrationSecret("gmail-access-token");
+  const scenario = createScenario("gmail", accessTokenCiphertext);
+  const { payload, actionId } = await prepareAction(scenario);
+
+  assert.equal(payload.pendingActions[0].provider, "gmail");
+  assert.deepEqual(payload.pendingActions[0].preview, {
+    to: "ana@example.com",
+    subject: "Resumo semanal",
+    body: "Segue o resumo em português.",
+  });
+  assert.equal(scenario.writes.length, 0, "the run phase must not send the email");
+
+  const approval = await invoke(scenario, { action: "approve", actionId });
+  assert.equal(approval.status, 200);
+  assert.equal((await approval.json()).result.messageId, "gmail-message-123");
+  assert.equal(scenario.pendingActions.get(actionId).status, "executed");
+  assert.equal(scenario.writes.length, 1);
+  assert.equal(scenario.writes[0].headers.get("authorization"), "Bearer gmail-access-token");
+  const mime = Buffer.from(scenario.writes[0].body.raw, "base64url").toString("utf8");
+  assert.match(mime, /To: ana@example\.com/);
+  const encodedSubject = mime.match(/Subject: =\?UTF-8\?B\?([A-Za-z0-9+/=]+)\?=/)?.[1] ?? "";
+  assert.equal(Buffer.from(encodedSubject, "base64").toString("utf8"), "Resumo semanal");
+});
+
+test("rejecting a pending action performs no provider write and records the refusal", async () => {
+  const scenario = createScenario("github");
+  const { actionId } = await prepareAction(scenario);
+
+  const beforeRejection = await invoke(scenario, { action: "status", actionId });
+  assert.deepEqual(await beforeRejection.json(), { status: "pending" });
+  const rejected = await invoke(scenario, { action: "reject", actionId });
+  assert.equal(rejected.status, 200);
+  assert.deepEqual(await rejected.json(), { status: "rejected" });
+  assert.equal(scenario.pendingActions.get(actionId).status, "rejected");
+  assert.deepEqual(scenario.pendingActions.get(actionId).payload, {});
+  assert.deepEqual(scenario.pendingActions.get(actionId).preview, {});
+  const afterRejection = await invoke(scenario, { action: "status", actionId });
+  assert.deepEqual(await afterRejection.json(), { status: "rejected" });
+  assert.equal(scenario.writes.length, 0);
+});
+
+test("a different authenticated user cannot approve another user's action", async () => {
+  const scenario = createScenario("github");
+  const { actionId } = await prepareAction(scenario);
+
+  const response = await invoke(scenario, { action: "approve", actionId }, "a0918201-1bc2-4def-8a34-14f1dc2b58a7");
+  assert.equal(response.status, 409);
+  assert.equal(scenario.writes.length, 0);
+  assert.equal(scenario.pendingActions.get(actionId).status, "pending");
+});
+
+test("an unconnected provider cannot stage an action even if the model returns a hallucinated tool call", async () => {
+  const scenario = createScenario("github", null, {
+    name: "github_create_issue",
+    args: { owner: "acme", repo: "roadmap", title: "Unexpected write", body: "Must not be staged." },
+  }, false);
+  const response = await invoke(scenario, {
+    action: "run",
+    messages: [{ role: "user", content: "Create an issue." }],
+  });
+
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).pendingActions, []);
+  assert.equal(scenario.pendingActions.size, 0);
+  assert.equal(scenario.writes.length, 0);
+});
+
+test("agent requests require an authenticated user before reading connections or calling Gemini", async () => {
+  let outboundCalls = 0;
+  const scenario = createScenario("github");
+  scenario.fetchMock = async () => { outboundCalls += 1; throw new Error("should not be called"); };
+  globalThis.fetch = scenario.fetchMock;
+  try {
+    const request = makeRequest({ action: "run", messages: [{ role: "user", content: "List my issues" }] });
+    request.headers.set("authorization", "");
+    const response = await handler(request);
+    assert.equal(response.status, 401);
+    assert.equal((await response.json()).error.code, "AUTH_REQUIRED");
+    assert.equal(outboundCalls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

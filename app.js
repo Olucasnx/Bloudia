@@ -25,6 +25,9 @@ import { icon, makeId } from "./utils/dom.js";
 const DEFAULT_RESPONSE_STYLE_INSTRUCTION = "Responda primeiro ao que foi perguntado, com clareza, concisão e precisão. Aprofunde quando pedirem detalhes. Não invente fatos, estatísticas, referências ou URLs e explicite incertezas relevantes.";
 const WEB_RESEARCH_STYLE_INSTRUCTION = "Para informações atuais ou que exijam verificação, use a pesquisa na web disponível e priorize fontes confiáveis. Baseie as afirmações nos resultados e não invente citações.";
 const VOICE_RESPONSE_STYLE_INSTRUCTION = "Para esta conversa por voz, responda normalmente em uma a três frases curtas. Aprofunde quando a pergunta pedir detalhes e evite introduções ou listas desnecessárias.";
+const MAX_AGENT_MESSAGES = 24;
+const MAX_AGENT_MESSAGE_CHARS = 20_000;
+const MAX_AGENT_CONTEXT_CHARS = 70_000;
 
 export class BloudiaApp {
   constructor() {
@@ -39,6 +42,7 @@ export class BloudiaApp {
     this.searchSuggestionsByMessage = new Map();
     this.streamRenderScheduled = false;
     this.toastTimers = new Set();
+    this.integrationReturnNotice = this.readIntegrationReturnNotice();
     this.voiceConversation = {
       active: false,
       chatId: null,
@@ -85,13 +89,14 @@ export class BloudiaApp {
       onCopyCode: (code, button) => this.copyCode(code, button),
       onRegenerate: (chatId, messageId) => this.regenerateResponse(chatId, messageId),
       onStop: (chatId) => this.stopGeneration(chatId),
+      onAgentAction: (chatId, messageId, actionId, action) => this.handleAgentAction(chatId, messageId, actionId, action),
       onOpenSettings: () => this.openSettings(),
       onExitDemo: () => this.exitDemoMode(),
     });
 
     this.composer = new Composer(document.getElementById("composer-root"), {
       selectedModelId: this.settings.modelId,
-      onSubmit: (text, attachments, modelId) => this.submitMessage(text, attachments, modelId),
+      onSubmit: (text, attachments, modelId, mode) => this.submitMessage(text, attachments, modelId, mode),
       onStop: () => this.stopGeneration(this.activeChatId),
       onFileError: (message) => this.showToast(message, "error"),
       onModelChange: (modelId) => this.selectModel(modelId),
@@ -118,6 +123,9 @@ export class BloudiaApp {
       onPreviewTheme: (theme) => this.applyTheme(theme),
       onPreviewDeviceMode: (mode) => this.applyDeviceMode(mode),
       onClearHistory: () => this.clearHistory(),
+      onLoadIntegrations: () => this.loadIntegrations(),
+      onConnectIntegration: (provider) => this.connectIntegration(provider),
+      onDisconnectIntegration: (provider) => this.disconnectIntegration(provider),
     });
 
     this.profileModal = new ProfileModal(document.getElementById("profile-root"), {
@@ -167,9 +175,27 @@ export class BloudiaApp {
     this.sidebar.setAccount(session);
     this.authScreen.hide();
     this.renderAll();
+    if (this.integrationReturnNotice) {
+      const notice = this.integrationReturnNotice;
+      this.integrationReturnNotice = null;
+      const provider = notice.provider === "gmail" ? "Gmail" : "GitHub";
+      if (notice.result === "connected") {
+        this.showToast(`${provider} conectado ao Bloudia.`);
+      } else {
+        const message = notice.reason === "permissions_insufficient"
+          ? notice.provider === "github"
+            ? "O GitHub App precisa das permissões solicitadas para conectar."
+            : "O Bloudia precisa de permissão de leitura e envio do Gmail para conectar."
+          : notice.reason === "refresh_token_missing"
+            ? "O Google não retornou autorização para manter a conexão. Tente conectar novamente."
+            : "A conexão foi cancelada ou não pôde ser concluída.";
+        this.showToast(message, "error");
+      }
+    }
     if (!session?.demo) {
       void this.refreshAssistantStatus();
       void this.refreshDailyQuota();
+      void this.refreshPendingAgentActionStatuses(this.activeChatId);
     }
   }
 
@@ -639,6 +665,7 @@ export class BloudiaApp {
     this.closeDrawerOnMobile();
     this.persist();
     this.renderAll();
+    void this.refreshPendingAgentActionStatuses(id);
   }
 
   renameChat(id, title) {
@@ -689,7 +716,7 @@ export class BloudiaApp {
     this.showToast("Histórico apagado.");
   }
 
-  submitMessage(text, attachments = [], modelId = this.settings.modelId) {
+  submitMessage(text, attachments = [], modelId = this.settings.modelId, mode = "chat") {
     if (!canAttemptChat(this.authSession)) {
       this.authScreen.show("signin");
       return false;
@@ -726,7 +753,7 @@ export class BloudiaApp {
       chat,
       chat.messages.map(({ role, content: messageContent }) => ({ role, content: messageContent })),
       isSupportedModelId(modelId) ? modelId : this.settings.modelId,
-      { forceScrollToBottom: true },
+      { forceScrollToBottom: true, mode: mode === "agent" && !this.authSession?.demo ? "agent" : "chat" },
     );
   }
 
@@ -736,7 +763,7 @@ export class BloudiaApp {
     return title.length > 43 ? `${title.slice(0, 40).trimEnd()}…` : title;
   }
 
-  beginGeneration(chat, history, modelId = this.settings.modelId, { forceScrollToBottom = false } = {}) {
+  beginGeneration(chat, history, modelId = this.settings.modelId, { forceScrollToBottom = false, mode = "chat" } = {}) {
     if (this.generations.has(chat.id)) return false;
     if (!canAttemptChat(this.authSession)) {
       this.authScreen.show("signin");
@@ -751,6 +778,7 @@ export class BloudiaApp {
       createdAt: startedAt,
       startedAt,
       status: "streaming",
+      ...(mode === "agent" ? { agentMode: true } : {}),
     };
     chat.messages.push(assistantMessage);
     chat.updatedAt = startedAt;
@@ -761,11 +789,11 @@ export class BloudiaApp {
     this.generations.set(chat.id, { controller, messageId: assistantMessage.id, modelId: selectedModelId, startedAt, timerId });
     this.persist();
     this.renderAll({ forceScrollToBottom });
-    this.runGeneration(chat, history, assistantMessage, controller, selectedModelId);
+    this.runGeneration(chat, history, assistantMessage, controller, selectedModelId, mode === "agent" ? "agent" : "chat");
     return true;
   }
 
-  async runGeneration(chat, history, assistantMessage, controller, modelId = DEFAULT_MODEL_ID) {
+  async runGeneration(chat, history, assistantMessage, controller, modelId = DEFAULT_MODEL_ID, mode = "chat") {
     const voiceTurnActive = this.isVoiceConversationActiveFor(chat.id);
     const buildSystemPrompt = (selectedModelId) => {
       const responseStyleInstructions = [
@@ -816,7 +844,13 @@ export class BloudiaApp {
 
     try {
       let result;
-      if (modelId === GEMMA_MODEL_ID && !this.authSession?.demo) {
+      if (mode === "agent") {
+        const agentResult = await this.requestAgent(history, controller.signal);
+        result = agentResult.text;
+        if (agentResult.pendingActions.length) assistantMessage.pendingActions = agentResult.pendingActions;
+        else delete assistantMessage.pendingActions;
+        void this.refreshDailyQuota().catch(() => null);
+      } else if (modelId === GEMMA_MODEL_ID && !this.authSession?.demo) {
         try {
           result = await cloudRequest(GEMMA_MODEL_ID);
         } catch (error) {
@@ -893,6 +927,199 @@ export class BloudiaApp {
     }
   }
 
+  normalizePendingAgentActions(value) {
+    if (!Array.isArray(value)) return [];
+    const titles = {
+      gmail_send_email: "Enviar e-mail",
+      github_create_issue: "Criar issue no GitHub",
+      github_add_issue_comment: "Comentar na issue",
+    };
+    const allowedFields = new Set(["to", "subject", "body", "repository", "issue", "title"]);
+    return value.slice(0, 5).flatMap((item) => {
+      if (!item || typeof item !== "object" || Array.isArray(item)) return [];
+      const id = typeof item.id === "string" ? item.id : "";
+      const provider = item.provider === "gmail" || item.provider === "github" ? item.provider : "";
+      const actionType = typeof item.actionType === "string" && titles[item.actionType] ? item.actionType : "";
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)
+        || !provider || !actionType
+        || (actionType.startsWith("gmail_") ? provider !== "gmail" : provider !== "github")) return [];
+      const rawPreview = item.preview && typeof item.preview === "object" && !Array.isArray(item.preview) ? item.preview : {};
+      const preview = {};
+      let totalLength = 0;
+      for (const [key, rawValue] of Object.entries(rawPreview)) {
+        if (!allowedFields.has(key) || typeof rawValue !== "string") continue;
+        const text = rawValue.slice(0, key === "body" ? 10_000 : 500);
+        totalLength += text.length;
+        if (totalLength <= 12_000) preview[key] = text;
+      }
+      return [{ id, provider, actionType, title: titles[actionType], preview, status: "pending" }];
+    });
+  }
+
+  async requestAgent(history, signal) {
+    if (!this.authSession || this.authSession.demo) throw new Error("O agente exige uma conta conectada ao Bloudia.");
+    let remainingChars = MAX_AGENT_CONTEXT_CHARS;
+    const boundedMessages = [];
+    const recentMessages = (Array.isArray(history) ? history : []).slice(-MAX_AGENT_MESSAGES).reverse();
+    for (const message of recentMessages) {
+      if ((message?.role !== "user" && message?.role !== "assistant") || typeof message.content !== "string") continue;
+      const source = message.content.trim();
+      if (!source || remainingChars <= 0) continue;
+      const maxLength = Math.min(MAX_AGENT_MESSAGE_CHARS, remainingChars);
+      const marker = "\n[conteúdo truncado]";
+      const content = source.length > maxLength
+        ? maxLength > marker.length ? `${source.slice(0, maxLength - marker.length).trimEnd()}${marker}` : source.slice(0, maxLength)
+        : source;
+      boundedMessages.push({ role: message.role, content });
+      remainingChars -= content.length;
+    }
+    const messages = boundedMessages.reverse();
+    if (!messages.some((message) => message.role === "user")) {
+      throw new Error("Não encontrei uma mensagem recente para enviar ao agente.");
+    }
+    let response;
+    try {
+      response = await this.supabaseClient.invokeAgentFunction({
+        action: "run",
+        messages,
+        systemPrompt: this.settings.systemPrompt,
+      }, signal);
+    } catch (cause) {
+      if (signal?.aborted || cause?.name === "AbortError") throw cause;
+      const error = new Error("Não foi possível conectar ao agente agora. Tente novamente.");
+      error.code = cause?.code ?? "AGENT_REQUEST_FAILED";
+      throw error;
+    }
+
+    let payload = null;
+    try { payload = await response.json(); } catch { /* handled below */ }
+    if (!response.ok) {
+      const code = typeof payload?.error?.code === "string" ? payload.error.code : "";
+      const messages = {
+        AUTH_REQUIRED: "Entre na sua conta do Bloudia para usar o agente.",
+        DAILY_QUOTA_EXCEEDED: "Sua cota diária está insuficiente para iniciar o agente.",
+        AGENT_NOT_CONFIGURED: "O modo Agente ainda está sendo configurado.",
+        AGENT_STORAGE_UNAVAILABLE: "O serviço do agente está indisponível. Tente novamente.",
+        MODEL_RATE_LIMITED: "O agente está ocupado agora. Aguarde um pouco e tente novamente.",
+      };
+      const error = new Error(messages[code] ?? "Não foi possível concluir a tarefa. Tente novamente.");
+      error.code = code || "AGENT_REQUEST_FAILED";
+      throw error;
+    }
+    if (typeof payload?.text !== "string") throw new Error("O agente retornou uma resposta inválida. Tente novamente.");
+    return {
+      text: payload.text.trim().slice(0, 30_000),
+      pendingActions: this.normalizePendingAgentActions(payload.pendingActions),
+    };
+  }
+
+  async refreshPendingAgentActionStatuses(chatId) {
+    if (!chatId || !this.authSession || this.authSession.demo) return;
+    const session = this.authSession;
+    const chat = this.chats.find((item) => item.id === chatId);
+    if (!chat) return;
+    const actions = chat.messages.flatMap((message) => Array.isArray(message.pendingActions)
+      ? message.pendingActions.map((action) => ({ message, action }))
+      : []).filter(({ action }) => ["pending", "executing", "checking", "uncertain"].includes(action.status)).slice(0, 10);
+    if (!actions.length) return;
+    let changed = false;
+    await Promise.all(actions.map(async ({ action }) => {
+      try {
+        const response = await this.supabaseClient.invokeAgentFunction({ action: "status", actionId: action.id });
+        let payload = null;
+        try { payload = await response.json(); } catch { /* ignored */ }
+        let status = "";
+        if (response.ok) {
+          const allowed = new Set(["pending", "executing", "executed", "rejected", "failed", "expired"]);
+          if (allowed.has(payload?.status)) status = payload.status;
+        } else if (response.status === 404) {
+          status = "unavailable";
+        }
+        if (status && status !== action.status) {
+          action.status = status;
+          changed = true;
+        }
+      } catch { /* o card mantém o estado salvo e pode ser conferido manualmente */ }
+    }));
+    if (!changed || this.authSession !== session) return;
+    this.persist();
+    if (this.activeChatId === chatId) this.renderAll();
+    else this.sidebar.renderChats(this.chats, this.activeChatId);
+  }
+
+  async handleAgentAction(chatId, messageId, actionId, action) {
+    const chat = this.chats.find((item) => item.id === chatId);
+    const message = chat?.messages.find((item) => item.id === messageId && item.role === "assistant");
+    const pendingAction = message?.pendingActions?.find((item) => item.id === actionId);
+    if (!pendingAction || this.authSession?.demo) return;
+    if (action !== "approve" && action !== "reject" && action !== "check") return;
+    const checkableStatuses = new Set(["executing", "checking", "uncertain"]);
+    if (action === "check" ? !checkableStatuses.has(pendingAction.status) : pendingAction.status !== "pending") return;
+
+    if (action === "approve") {
+      const preview = pendingAction.preview ?? {};
+      const lines = [
+        `Ação: ${pendingAction.title}`,
+        preview.to ? `Para: ${preview.to}` : "",
+        preview.repository ? `Repositório: ${preview.repository}` : "",
+        preview.issue ? `Issue: ${preview.issue}` : "",
+        preview.subject ? `Assunto: ${preview.subject}` : "",
+        preview.title ? `Título: ${preview.title}` : "",
+        preview.body ? `Conteúdo:\n${preview.body.slice(0, 1200)}${preview.body.length > 1200 ? "…" : ""}` : "",
+        "\nEsta ação será executada agora e não pode ser desfeita pelo Bloudia.",
+      ].filter(Boolean).join("\n");
+      if (typeof window.confirm !== "function" || !window.confirm(`Revisar e confirmar?\n\n${lines}`)) return;
+    }
+
+    pendingAction.status = action === "approve" ? "executing" : action === "reject" ? "rejecting" : "checking";
+    this.persist();
+    if (this.activeChatId === chat.id) this.renderAll();
+    else this.sidebar.renderChats(this.chats, this.activeChatId);
+
+    try {
+      const response = await this.supabaseClient.invokeAgentFunction({
+        action: action === "check" ? "status" : action,
+        actionId,
+      });
+      let payload = null;
+      try { payload = await response.json(); } catch { /* handled below */ }
+      if (!response.ok) {
+        if (response.status === 409 || payload?.error?.code === "ACTION_NOT_PENDING") {
+          pendingAction.status = payload?.status === "expired" ? "expired" : "unavailable";
+          this.showToast(payload?.error?.message ?? "Esta solicitação já não está disponível.", "error");
+        } else {
+          pendingAction.status = action === "approve" ? "uncertain" : "pending";
+          this.showToast(action === "approve"
+            ? "Não foi possível confirmar o resultado. Atualize o status antes de tentar novamente."
+            : "Não foi possível concluir esta solicitação. Tente novamente.", "error");
+        }
+      } else if (action === "reject") {
+        pendingAction.status = "rejected";
+        this.showToast("Ação recusada; nada foi enviado ou alterado.");
+      } else if (action === "check") {
+        const allowedStatuses = new Set(["pending", "executing", "executed", "rejected", "failed", "expired"]);
+        pendingAction.status = allowedStatuses.has(payload?.status) ? payload.status : "unavailable";
+        if (pendingAction.status === "pending") this.showToast("A ação continua aguardando sua aprovação.");
+        else if (pendingAction.status === "executed") this.showToast("A ação foi concluída.");
+        else if (pendingAction.status === "failed") this.showToast("A ação não foi concluída.", "error");
+      } else {
+        pendingAction.status = "executed";
+        const result = payload?.result ?? {};
+        if (result.url && typeof result.url === "string") pendingAction.resultUrl = result.url.slice(0, 500);
+        this.showToast("Ação aprovada e concluída.");
+        void this.refreshDailyQuota().catch(() => null);
+      }
+    } catch {
+      pendingAction.status = action === "approve" ? "uncertain" : "pending";
+      this.showToast(action === "approve"
+        ? "Não foi possível confirmar o resultado. Atualize o status antes de tentar novamente."
+        : "Não foi possível concluir esta solicitação. Tente novamente.", "error");
+    }
+    this.persist();
+    if (this.activeChatId === chat.id) this.renderAll();
+    else this.sidebar.renderChats(this.chats, this.activeChatId);
+  }
+
   stopGeneration(chatId) {
     if (!chatId) return;
     const generation = this.generations.get(chatId);
@@ -924,10 +1151,79 @@ export class BloudiaApp {
     return true;
   }
 
+  readIntegrationReturnNotice() {
+    if (typeof window === "undefined" || typeof window.location?.href !== "string") return null;
+    const url = new URL(window.location.href);
+    const result = url.searchParams.get("connections");
+    if (result !== "connected" && result !== "error") return null;
+    const provider = url.searchParams.get("provider");
+    if (provider !== "gmail" && provider !== "github") return null;
+    const notice = { result, provider, reason: url.searchParams.get("reason") ?? "" };
+    for (const key of ["connections", "provider", "reason"]) url.searchParams.delete(key);
+    try {
+      window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+    } catch {
+      // A conexão pode terminar mesmo quando o navegador não permite limpar a URL.
+    }
+    return notice;
+  }
+
+  async integrationRequest(payload) {
+    const response = await this.supabaseClient.invokeIntegrationFunction(payload);
+    let result = null;
+    try { result = await response.json(); } catch { /* resposta sem JSON */ }
+    if (!response.ok) {
+      const code = typeof result?.error?.code === "string" ? result.error.code : "";
+      const message = code === "AUTH_REQUIRED" || response.status === 401
+        ? "Entre na sua conta do Bloudia para conectar apps."
+        : code === "PROVIDER_NOT_CONFIGURED"
+          ? "A conexão ainda está sendo preparada. Tente novamente mais tarde."
+          : code === "UNTRUSTED_RETURN_ORIGIN"
+            ? "Este endereço de teste ainda não foi autorizado para conectar apps."
+            : "Não foi possível concluir a solicitação. Tente novamente.";
+      const error = new Error(message);
+      error.code = code || "INTEGRATION_REQUEST_FAILED";
+      throw error;
+    }
+    return result ?? {};
+  }
+
+  async loadIntegrations() {
+    return this.integrationRequest({ action: "status" });
+  }
+
+  async connectIntegration(provider) {
+    if (provider !== "gmail" && provider !== "github") throw new Error("App inválido.");
+    const result = await this.integrationRequest({
+      action: "connect",
+      provider,
+      returnOrigin: window.location.origin,
+    });
+    const authorizationUrl = typeof result.authorizationUrl === "string" ? result.authorizationUrl : "";
+    let url;
+    try { url = new URL(authorizationUrl); } catch { throw new Error("Não foi possível iniciar a autorização do app."); }
+    const trustedUrl = provider === "gmail"
+      ? url.protocol === "https:" && url.hostname === "accounts.google.com"
+      : url.protocol === "https:" && url.hostname === "github.com" && url.pathname.startsWith("/apps/");
+    if (!trustedUrl) throw new Error("O endereço de autorização não é válido.");
+    window.location.assign(url.toString());
+  }
+
+  async disconnectIntegration(provider) {
+    if (provider !== "gmail" && provider !== "github") throw new Error("App inválido.");
+    await this.integrationRequest({ action: "disconnect", provider });
+    const result = await this.loadIntegrations();
+    this.showToast(`${provider === "gmail" ? "Gmail" : "GitHub"} desconectado do Bloudia.`);
+    return result;
+  }
+
   openSettings() {
     this.closeDrawerOnMobile();
     this.drawerOpenBeforeSettings = this.drawerOpen;
-    this.settingsModal.open({ settings: this.settings });
+    this.settingsModal.open({
+      settings: this.settings,
+      canManageIntegrations: Boolean(this.authSession && !this.authSession.demo),
+    });
   }
 
   onSettingsModalClose(saved) {

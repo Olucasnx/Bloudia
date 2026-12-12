@@ -71,6 +71,56 @@ function renderSearchSuggestions(html) {
   `;
 }
 
+function renderPendingAgentAction(action, chatId, messageId) {
+  const preview = action?.preview && typeof action.preview === "object" ? action.preview : {};
+  const status = ["pending", "executing", "rejecting", "checking", "executed", "rejected", "failed", "expired", "uncertain", "unavailable"].includes(action?.status)
+    ? action.status
+    : "unavailable";
+  const labels = {
+    gmail_send_email: "Enviar e-mail",
+    github_create_issue: "Criar issue no GitHub",
+    github_add_issue_comment: "Comentar na issue",
+  };
+  const title = labels[action?.actionType] ?? "Ação externa";
+  const details = [
+    ["Para", preview.to],
+    ["Assunto", preview.subject],
+    ["Repositório", preview.repository],
+    ["Issue", preview.issue],
+    ["Título", preview.title],
+  ].filter(([, value]) => typeof value === "string" && value);
+  const body = typeof preview.body === "string" ? preview.body.slice(0, 10_000) : "";
+  const statusMessages = {
+    pending: "Nada será enviado ou alterado até você aprovar.",
+    executing: "A ação foi aprovada; verificando o resultado…",
+    rejecting: "Cancelando solicitação…",
+    checking: "Consultando o status da ação…",
+    executed: "Aprovada e concluída.",
+    rejected: "Recusada. Nada foi enviado ou alterado.",
+    failed: "A ação não pôde ser concluída.",
+    expired: "Esta solicitação expirou. Peça ao agente para prepará-la novamente.",
+    uncertain: "Não foi possível confirmar o resultado. Verifique o status antes de tentar novamente.",
+    unavailable: "Esta solicitação já não está disponível.",
+  };
+  const buttons = status === "pending"
+    ? `<div class="agent-approval-actions">
+         <button class="agent-approval-button is-approve" type="button" data-action="approve-agent-action" data-chat-id="${escapeHtml(chatId)}" data-message-id="${escapeHtml(messageId)}" data-id="${escapeHtml(action.id)}">${icon("check", 15)}<span>Aprovar e executar</span></button>
+         <button class="agent-approval-button is-reject" type="button" data-action="reject-agent-action" data-chat-id="${escapeHtml(chatId)}" data-message-id="${escapeHtml(messageId)}" data-id="${escapeHtml(action.id)}">${icon("close", 15)}<span>Recusar</span></button>
+       </div>`
+    : ["executing", "checking", "uncertain"].includes(status)
+      ? `<button class="agent-approval-button" type="button" data-action="check-agent-action" data-chat-id="${escapeHtml(chatId)}" data-message-id="${escapeHtml(messageId)}" data-id="${escapeHtml(action.id)}">Atualizar status</button>`
+      : "";
+  return `
+    <section class="agent-approval-card is-${status}" aria-label="Ação aguardando aprovação">
+      <div class="agent-approval-heading">${icon("shield", 17)}<strong>${escapeHtml(title)}</strong></div>
+      <dl class="agent-approval-details">${details.map(([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`).join("")}</dl>
+      ${body ? `<div class="agent-approval-body-label">Conteúdo</div><pre class="agent-approval-body">${escapeHtml(body)}</pre>` : ""}
+      <p class="agent-approval-status" role="status">${escapeHtml(statusMessages[status])}</p>
+      ${buttons}
+    </section>
+  `;
+}
+
 function renderAssistantMessage(message, chatId, searchSuggestionsHtml = "") {
   const isStreaming = message.status === "streaming";
   const body = message.content
@@ -83,14 +133,15 @@ function renderAssistantMessage(message, chatId, searchSuggestionsHtml = "") {
   const actions = isStreaming
     ? `<button class="message-action" type="button" data-action="stop-generation" data-chat-id="${escapeHtml(chatId)}">${icon("stop", 15)}<span>Parar geração</span></button>`
     : `<button class="message-action" type="button" data-action="copy-message" data-id="${escapeHtml(message.id)}" aria-label="Copiar resposta">${icon("copy", 15)}<span>Copiar</span></button>
-       <button class="message-action" type="button" data-action="regenerate-message" data-id="${escapeHtml(message.id)}" data-chat-id="${escapeHtml(chatId)}">${icon("refresh", 15)}<span>Regenerar</span></button>`;
+       ${message.agentMode ? "" : `<button class="message-action" type="button" data-action="regenerate-message" data-id="${escapeHtml(message.id)}" data-chat-id="${escapeHtml(chatId)}">${icon("refresh", 15)}<span>Regenerar</span></button>`}`;
 
   return `
     <article class="message message-assistant" data-message-id="${escapeHtml(message.id)}">
       <div class="message-head">
-        <span class="message-avatar">${icon("chat", 13)}</span><span>Bloudia</span>${formatStatus(message)}
+        <span class="message-avatar">${icon(message.agentMode ? "spark" : "chat", 13)}</span><span>${message.agentMode ? "Bloudia · agente" : "Bloudia"}</span>${formatStatus(message)}
       </div>
       <div class="assistant-message-body">${body}${streamingIndicator}${error}</div>
+      ${(Array.isArray(message.pendingActions) ? message.pendingActions : []).map((action) => renderPendingAgentAction(action, chatId, message.id)).join("")}
       ${renderSources(message.sources)}
       ${renderSearchSuggestions(searchSuggestionsHtml)}
       <div class="message-actions">${actions}</div>
@@ -131,10 +182,10 @@ function renderWelcome(assistantConfigured, statusReady, canAttemptChat, demoMod
 }
 
 export class ChatArea {
-  constructor({ headerRoot, chatRoot, onToggleDrawer, onNewChat, onSuggestion, onCopyMessage, onCopyCode, onRegenerate, onStop, onOpenSettings, onExitDemo }) {
+  constructor({ headerRoot, chatRoot, onToggleDrawer, onNewChat, onSuggestion, onCopyMessage, onCopyCode, onRegenerate, onStop, onAgentAction, onOpenSettings, onExitDemo }) {
     this.headerRoot = headerRoot;
     this.chatRoot = chatRoot;
-    this.handlers = { onToggleDrawer, onNewChat, onSuggestion, onCopyMessage, onCopyCode, onRegenerate, onStop, onOpenSettings, onExitDemo };
+    this.handlers = { onToggleDrawer, onNewChat, onSuggestion, onCopyMessage, onCopyCode, onRegenerate, onStop, onAgentAction, onOpenSettings, onExitDemo };
 
     this.headerRoot.addEventListener("click", (event) => this.handleHeaderClick(event));
     this.chatRoot.addEventListener("click", (event) => this.handleChatClick(event));
@@ -275,7 +326,10 @@ export class ChatArea {
 
     const target = event.target.closest("[data-action]");
     if (!target) return;
-    const { action, id, chatId } = target.dataset;
+    const { action, id, chatId, messageId } = target.dataset;
+    if (action === "approve-agent-action") this.handlers.onAgentAction?.(chatId, messageId, id, "approve");
+    if (action === "reject-agent-action") this.handlers.onAgentAction?.(chatId, messageId, id, "reject");
+    if (action === "check-agent-action") this.handlers.onAgentAction?.(chatId, messageId, id, "check");
     if (action === "suggestion") this.handlers.onSuggestion?.(target.dataset.prompt ?? "");
     if (action === "open-settings") this.handlers.onOpenSettings?.();
     if (action === "exit-demo") this.handlers.onExitDemo?.();

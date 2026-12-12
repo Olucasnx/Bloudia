@@ -24,6 +24,7 @@ export class Composer {
     this.root = root;
     this.handlers = { onSubmit, onStop, onFileError, onModelChange, onRefreshQuota, onToggleVoiceMode, onVoiceInput };
     this.voiceMode = false;
+    this.agentMode = false;
     this.voiceListening = false;
     this.voiceConversationActive = false;
     this.voiceCapabilities = { recognition: false, speech: false };
@@ -49,6 +50,7 @@ export class Composer {
             <div class="composer-toolbar">
               <input class="file-input-hidden" id="context-file-input" type="file" accept=".txt,.md,.markdown,.csv,.json,.log,.xml,.yaml,.yml,.ini,.js,.ts,.css,.html,.py,.java,.sql,text/*,application/json" multiple />
               <button class="composer-tool-button" type="button" data-action="attach-file" aria-label="Anexar arquivo de texto" title="Anexar arquivo">${icon("plus", 20)}<span class="attach-label">Anexar</span></button>
+              <button class="composer-agent-toggle" type="button" data-action="toggle-agent-mode" id="composer-agent-toggle" aria-pressed="false" title="Ativar agente com Gmail e GitHub">${icon("spark", 16)}<span>Agente</span></button>
               <button class="composer-model-selector" type="button" data-action="open-model-picker" id="composer-model-selector" aria-haspopup="dialog" aria-expanded="false" aria-controls="model-picker-overlay">
                 <img class="composer-model-provider-icon" id="composer-model-provider-icon" src="${escapeHtml(getProvider(getModel(this.selectedModelId).provider).logo)}" alt="" width="16" height="16" />
                 <span class="composer-model-label" id="composer-model-label">${escapeHtml(getModel(this.selectedModelId).label)}</span>
@@ -92,6 +94,7 @@ export class Composer {
     this.assistantStatus = this.root.querySelector("#composer-assistant-status");
     this.modelSelector = this.root.querySelector("#composer-model-selector");
     this.voiceModeButton = this.root.querySelector("#composer-voice-mode");
+    this.agentModeButton = this.root.querySelector("#composer-agent-toggle");
     this.voiceInputButton = this.root.querySelector("#composer-voice-input");
     this.modelProviderIcon = this.root.querySelector("#composer-model-provider-icon");
     this.modelLabel = this.root.querySelector("#composer-model-label");
@@ -122,6 +125,7 @@ export class Composer {
     this.setSelectedModelId(this.selectedModelId);
     this.updateSubmitButton();
     this.updateModelSelectorState();
+    this.updateAgentModeButton();
   }
 
   updateAssistantStatus() {
@@ -139,9 +143,11 @@ export class Composer {
 
     const hint = this.root.querySelector("#composer-hint");
     if (!hint) return;
-    const defaultHint = this.demoMode
-      ? "Enter envia · Shift + Enter quebra linha"
-      : !this.canAttemptChat
+    const defaultHint = this.agentMode
+      ? "Agente ativo · consulta apps conectados e pede aprovação antes de enviar ou alterar algo."
+      : this.demoMode
+        ? "Enter envia · Shift + Enter quebra linha"
+        : !this.canAttemptChat
         ? "Entre para enviar mensagens."
         : !this.statusReady
           ? "Você já pode enviar enquanto verificamos a disponibilidade."
@@ -161,10 +167,25 @@ export class Composer {
         : defaultHint;
   }
 
+  updateAgentModeButton() {
+    if (!this.agentModeButton) return;
+    const disabled = this.demoMode || !this.canAttemptChat || this.isGenerating || this.voiceConversationActive;
+    this.agentModeButton.disabled = disabled;
+    this.agentModeButton.setAttribute("aria-pressed", String(this.agentMode));
+    this.agentModeButton.classList.toggle("is-active", this.agentMode);
+    this.agentModeButton.title = this.agentMode
+      ? "Desativar agente e voltar ao chat normal"
+      : "Ativar agente com Gmail e GitHub";
+    this.textarea.placeholder = this.agentMode
+      ? "Peça ao agente para consultar Gmail ou GitHub…"
+      : "Escreva sua mensagem...";
+  }
+
   setAssistantStatus({ assistantConfigured = false, statusReady = false, canAttemptChat = false, demoMode = false } = {}) {
     this.canAttemptChat = Boolean(canAttemptChat || demoMode);
     this.canChat = this.canAttemptChat;
     this.demoMode = Boolean(demoMode);
+    if (!this.canAttemptChat || this.demoMode) this.agentMode = false;
     this.statusReady = Boolean(statusReady);
     this.assistantConfigured = Boolean(assistantConfigured);
     this.updateAssistantStatus();
@@ -172,6 +193,7 @@ export class Composer {
     this.updateModelSelectorState();
     this.updateSubmitButton();
     this.updateVoiceControls();
+    this.updateAgentModeButton();
     this.renderDailyQuotaStatus();
   }
 
@@ -195,7 +217,9 @@ export class Composer {
 
   setVoiceConversationActive(active) {
     this.voiceConversationActive = Boolean(active);
+    if (this.voiceConversationActive) this.agentMode = false;
     this.updateVoiceControls();
+    this.updateAgentModeButton();
     this.updateAssistantStatus();
   }
 
@@ -327,12 +351,13 @@ export class Composer {
 
   updateModelSelectorState() {
     if (!this.modelSelector) return;
-    this.modelSelector.disabled = shouldDisableModelPicker({
+    this.modelSelector.disabled = this.agentMode || shouldDisableModelPicker({
       demoMode: this.demoMode,
       canAttemptChat: this.canAttemptChat,
       isGenerating: this.isGenerating,
       availableModelCount: this.availableModels.length,
     });
+    this.modelSelector.title = this.agentMode ? "O agente usa o modelo integrado para ferramentas." : "";
   }
 
   renderModelOptions() {
@@ -381,6 +406,15 @@ export class Composer {
     this.updateModelSelectorState();
     this.updateSubmitButton();
     this.updateVoiceControls();
+    this.updateAgentModeButton();
+  }
+
+  setAgentMode(enabled) {
+    this.agentMode = Boolean(enabled) && !this.demoMode && this.canAttemptChat && !this.voiceConversationActive && !this.isGenerating;
+    this.updateAgentModeButton();
+    this.updateModelSelectorState();
+    this.updateAssistantStatus();
+    return this.agentMode;
   }
 
   setDraft(text, { focus = true } = {}) {
@@ -461,7 +495,7 @@ export class Composer {
     }
     const text = this.textarea.value.trim();
     if (!text && this.attachments.length === 0) return;
-    const accepted = this.handlers.onSubmit?.(text, [...this.attachments], this.selectedModelId);
+    const accepted = this.handlers.onSubmit?.(text, [...this.attachments], this.selectedModelId, this.agentMode ? "agent" : "chat");
     if (accepted === false) return;
     this.textarea.value = "";
     this.attachments = [];
@@ -478,6 +512,11 @@ export class Composer {
     }
     if (target.dataset.action === "attach-file") {
       this.fileInput.click();
+      return;
+    }
+    if (target.dataset.action === "toggle-agent-mode") {
+      if (target.disabled) return;
+      this.setAgentMode(!this.agentMode);
       return;
     }
     if (target.dataset.action === "toggle-voice-mode") {

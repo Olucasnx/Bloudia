@@ -25,6 +25,8 @@ function makeApp({ invokeFunction, controller = new AbortController() }) {
   app.selectModel = (modelId) => { app.selectedModelId = modelId; };
   app.showToast = (message, type) => app.toasts.push({ message, type });
   app.renderAll = () => {};
+  app.persist = () => {};
+  app.refreshDailyQuota = async () => null;
   app.sidebar = { renderChats: () => {} };
   return { app, chat, assistantMessage, controller };
 }
@@ -74,6 +76,108 @@ async function withLocalStorage(callback) {
     else globalThis.window = originalWindow;
   }
 }
+
+test("agent-mode generation calls the dedicated agent route and preserves pending approval cards", async () => {
+  await withLocalStorage(async () => {
+    const actionId = "00000000-0000-4000-8000-000000000001";
+    const { app, chat, assistantMessage, controller } = makeApp({
+      invokeFunction: async () => { assert.fail("agent mode must not call the normal chat route"); },
+    });
+    let request;
+    app.settings.systemPrompt = "Use respostas curtas.";
+    app.supabaseClient.invokeAgentFunction = async (payload, signal) => {
+      request = { payload, signal };
+      return Response.json({
+        text: "Preparei a solicitação para sua revisão.",
+        pendingActions: [{
+          id: actionId,
+          provider: "github",
+          actionType: "github_create_issue",
+          title: "ignored client title",
+          preview: { repository: "acme/roadmap", title: "Ajustar guia", body: "Adicionar detalhes." },
+        }],
+      });
+    };
+
+    await app.runGeneration(chat, [{ role: "user", content: "Crie uma issue." }], assistantMessage, controller, GEMMA_MODEL_ID, "agent");
+
+    assert.deepEqual(request.payload, {
+      action: "run",
+      messages: [{ role: "user", content: "Crie uma issue." }],
+      systemPrompt: "Use respostas curtas.",
+    });
+    assert.equal(request.signal, controller.signal);
+    assert.equal(assistantMessage.status, "complete");
+    assert.equal(assistantMessage.content, "Preparei a solicitação para sua revisão.");
+    assert.deepEqual(assistantMessage.pendingActions, [{
+      id: actionId,
+      provider: "github",
+      actionType: "github_create_issue",
+      title: "Criar issue no GitHub",
+      preview: { repository: "acme/roadmap", title: "Ajustar guia", body: "Adicionar detalhes." },
+      status: "pending",
+    }]);
+  });
+});
+
+test("agent requests cap long chat history to the backend message and context limits", async () => {
+  const { app } = makeApp({ invokeFunction: async () => Response.json({}) });
+  let request;
+  app.supabaseClient.invokeAgentFunction = async (payload) => {
+    request = payload;
+    return Response.json({ text: "context bounded", pendingActions: [] });
+  };
+  const history = Array.from({ length: 35 }, (_, index) => ({
+    role: index % 2 ? "assistant" : "user",
+    content: `${index}: ${"x".repeat(10_000)}`,
+  }));
+  history[history.length - 1].role = "user";
+
+  await app.requestAgent(history, new AbortController().signal);
+
+  assert.equal(request.messages.length <= 24, true);
+  assert.equal(request.messages.reduce((total, message) => total + message.content.length, 0) <= 70_000, true);
+  assert.equal(request.messages.every((message) => message.content.length <= 20_000), true);
+  assert.equal(request.messages.at(-1).role, "user");
+});
+
+test("agent writes require a second explicit browser confirmation before the approval API is called", async () => {
+  const previousConfirm = window.confirm;
+  const actionId = "00000000-0000-4000-8000-000000000002";
+  const { app, chat, assistantMessage } = makeApp({ invokeFunction: async () => Response.json({}) });
+  assistantMessage.status = "complete";
+  assistantMessage.pendingActions = [{
+    id: actionId,
+    provider: "gmail",
+    actionType: "gmail_send_email",
+    title: "Enviar e-mail",
+    preview: { to: "ana@example.com", subject: "Resumo", body: "Olá Ana" },
+    status: "pending",
+  }];
+  let confirmations = 0;
+  let apiCalls = 0;
+  window.confirm = () => ++confirmations > 1;
+  app.supabaseClient.invokeAgentFunction = async (payload) => {
+    apiCalls += 1;
+    assert.deepEqual(payload, { action: "approve", actionId });
+    return Response.json({ status: "executed", result: { provider: "gmail", sent: true } });
+  };
+
+  try {
+    await app.handleAgentAction(chat.id, assistantMessage.id, actionId, "approve");
+    assert.equal(confirmations, 1);
+    assert.equal(apiCalls, 0);
+    assert.equal(assistantMessage.pendingActions[0].status, "pending");
+
+    await app.handleAgentAction(chat.id, assistantMessage.id, actionId, "approve");
+    assert.equal(confirmations, 2);
+    assert.equal(apiCalls, 1);
+    assert.equal(assistantMessage.pendingActions[0].status, "executed");
+  } finally {
+    if (previousConfirm === undefined) delete window.confirm;
+    else window.confirm = previousConfirm;
+  }
+});
 
 test("Gemma rate limits automatically fall back to Groq and notify the user", async () => {
   await withLocalStorage(async () => {

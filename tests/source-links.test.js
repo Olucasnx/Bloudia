@@ -64,6 +64,92 @@ test("grounding links and Search Suggestions are excluded from persistent chat h
   }
 });
 
+test("pending approval cards survive a local-history reload without persisting a provider token", () => {
+  const priorWindow = globalThis.window;
+  const entries = new Map();
+  globalThis.window = {
+    localStorage: {
+      getItem: (key) => entries.get(key) ?? null,
+      setItem: (key, value) => entries.set(key, String(value)),
+    },
+  };
+  try {
+    saveChats([{
+      id: "chat-approval",
+      messages: [{
+        id: "assistant-approval",
+        role: "assistant",
+        content: "Revise antes de aprovar.",
+        status: "complete",
+        agentMode: true,
+        pendingActions: [{
+          id: "00000000-0000-4000-8000-000000000001",
+          provider: "gmail",
+          actionType: "gmail_send_email",
+          status: "pending",
+          preview: { to: "ana@example.com", subject: "Resumo", body: "Conteúdo" },
+          accessToken: "must-not-persist",
+        }],
+      }],
+    }]);
+
+    const stored = entries.get("bloudia:chats:v1");
+    assert.doesNotMatch(stored, /must-not-persist|accessToken/);
+    const message = loadChats()[0].messages[0];
+    assert.equal(message.agentMode, true);
+    assert.equal(message.pendingActions[0].status, "pending");
+    assert.deepEqual(message.pendingActions[0].preview, { to: "ana@example.com", subject: "Resumo", body: "Conteúdo" });
+  } finally {
+    if (priorWindow === undefined) delete globalThis.window;
+    else globalThis.window = priorWindow;
+  }
+});
+
+test("pending external actions show a safe preview and explicit approve or reject controls", () => {
+  const previousAnimationFrame = globalThis.requestAnimationFrame;
+  globalThis.requestAnimationFrame = (callback) => callback();
+  const scroll = { scrollHeight: 100, scrollTop: 0, clientHeight: 100 };
+  const root = {
+    classList: { toggle() {} },
+    addEventListener() {},
+    querySelector: (selector) => selector === ".message-scroll" ? scroll : null,
+    querySelectorAll: () => [],
+    innerHTML: "",
+  };
+  const actionId = "00000000-0000-4000-8000-000000000001";
+  try {
+    createChatArea(root).renderMessages({
+      chat: {
+        id: "chat-1",
+        messages: [{
+          id: "assistant-1",
+          role: "assistant",
+          content: "Revise e aprove se estiver correto.",
+          status: "complete",
+          agentMode: true,
+          pendingActions: [{
+            id: actionId,
+            provider: "gmail",
+            actionType: "gmail_send_email",
+            status: "pending",
+            preview: { to: "ana@example.com", subject: "Resumo", body: "<script>alert(1)</script>" },
+          }],
+        }],
+      },
+    });
+
+    assert.match(root.innerHTML, /Bloudia · agente/);
+    assert.match(root.innerHTML, /Aprovar e executar/);
+    assert.match(root.innerHTML, /Recusar/);
+    assert.match(root.innerHTML, /data-id="00000000-0000-4000-8000-000000000001"/);
+    assert.match(root.innerHTML, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+    assert.doesNotMatch(root.innerHTML, /<script>/);
+  } finally {
+    if (previousAnimationFrame === undefined) delete globalThis.requestAnimationFrame;
+    else globalThis.requestAnimationFrame = previousAnimationFrame;
+  }
+});
+
 test("Google Search suggestions are displayed unchanged in an isolated shadow root", () => {
   const markup = '<div><a href="https://google.com/search?q=example">Search for example</a></div>';
   let storedMarkup = "";
