@@ -50,7 +50,10 @@ export class Composer {
             <div class="composer-toolbar">
               <input class="file-input-hidden" id="context-file-input" type="file" accept=".txt,.md,.markdown,.csv,.json,.log,.xml,.yaml,.yml,.ini,.js,.ts,.css,.html,.py,.java,.sql,text/*,application/json" multiple />
               <button class="composer-tool-button" type="button" data-action="attach-file" aria-label="Anexar arquivo de texto" title="Anexar arquivo">${icon("plus", 20)}<span class="attach-label">Anexar</span></button>
-              <button class="composer-agent-toggle" type="button" data-action="toggle-agent-mode" id="composer-agent-toggle" aria-pressed="false" title="Ativar agente com Gmail e GitHub">${icon("spark", 16)}<span>Agente</span></button>
+              <div class="composer-mode-switch" role="group" aria-label="Modo da conversa">
+                <button class="composer-mode-option is-active" type="button" data-action="set-conversation-mode" data-mode="chat" id="composer-chat-mode" aria-pressed="true" title="Usar o chat normal">Chat</button>
+                <button class="composer-mode-option" type="button" data-action="set-conversation-mode" data-mode="agent" id="composer-agent-mode" aria-pressed="false" title="Ativar agente com Gmail e GitHub">Agente</button>
+              </div>
               <button class="composer-model-selector" type="button" data-action="open-model-picker" id="composer-model-selector" aria-haspopup="dialog" aria-expanded="false" aria-controls="model-picker-overlay">
                 <img class="composer-model-provider-icon" id="composer-model-provider-icon" src="${escapeHtml(getProvider(getModel(this.selectedModelId).provider).logo)}" alt="" width="16" height="16" />
                 <span class="composer-model-label" id="composer-model-label">${escapeHtml(getModel(this.selectedModelId).label)}</span>
@@ -94,7 +97,8 @@ export class Composer {
     this.assistantStatus = this.root.querySelector("#composer-assistant-status");
     this.modelSelector = this.root.querySelector("#composer-model-selector");
     this.voiceModeButton = this.root.querySelector("#composer-voice-mode");
-    this.agentModeButton = this.root.querySelector("#composer-agent-toggle");
+    this.chatModeButton = this.root.querySelector("#composer-chat-mode");
+    this.agentModeButton = this.root.querySelector("#composer-agent-mode");
     this.voiceInputButton = this.root.querySelector("#composer-voice-input");
     this.modelProviderIcon = this.root.querySelector("#composer-model-provider-icon");
     this.modelLabel = this.root.querySelector("#composer-model-label");
@@ -168,14 +172,21 @@ export class Composer {
   }
 
   updateAgentModeButton() {
-    if (!this.agentModeButton) return;
-    const disabled = this.demoMode || !this.canAttemptChat || this.isGenerating || this.voiceConversationActive;
-    this.agentModeButton.disabled = disabled;
-    this.agentModeButton.setAttribute("aria-pressed", String(this.agentMode));
-    this.agentModeButton.classList.toggle("is-active", this.agentMode);
-    this.agentModeButton.title = this.agentMode
-      ? "Desativar agente e voltar ao chat normal"
-      : "Ativar agente com Gmail e GitHub";
+    const agentDisabled = this.demoMode || !this.canAttemptChat || this.isGenerating || this.voiceConversationActive;
+    if (this.agentModeButton) {
+      this.agentModeButton.disabled = agentDisabled;
+      this.agentModeButton.setAttribute("aria-pressed", String(this.agentMode));
+      this.agentModeButton.classList.toggle("is-active", this.agentMode);
+      this.agentModeButton.title = this.agentMode
+        ? "O agente usa o modelo integrado para executar etapas e integrações autorizadas."
+        : "Ativar agente com Gmail e GitHub";
+    }
+    if (this.chatModeButton) {
+      this.chatModeButton.disabled = this.isGenerating || this.voiceConversationActive;
+      this.chatModeButton.setAttribute("aria-pressed", String(!this.agentMode));
+      this.chatModeButton.classList.toggle("is-active", !this.agentMode);
+      this.chatModeButton.title = this.agentMode ? "Voltar ao chat normal" : "O chat normal está ativo";
+    }
     this.textarea.placeholder = this.agentMode
       ? "Peça ao agente para consultar Gmail ou GitHub…"
       : "Escreva sua mensagem...";
@@ -514,9 +525,9 @@ export class Composer {
       this.fileInput.click();
       return;
     }
-    if (target.dataset.action === "toggle-agent-mode") {
+    if (target.dataset.action === "set-conversation-mode") {
       if (target.disabled) return;
-      this.setAgentMode(!this.agentMode);
+      this.setAgentMode(target.dataset.mode === "agent");
       return;
     }
     if (target.dataset.action === "toggle-voice-mode") {

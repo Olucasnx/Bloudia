@@ -35,21 +35,23 @@ function attachQuotaStatus(composer) {
   composer.quotaRetryButton = { hidden: true, disabled: false };
 }
 
-test("agent mode toggles a clear composer hint and is sent as a distinct submission mode", () => {
+test("Chat and Agente mode controls stay in sync with the submitted mode", () => {
   const composer = makeComposer();
-  let pressed = "false";
-  let active = false;
+  const pressed = { chat: "true", agent: "false" };
+  const active = { chat: true, agent: false };
   let submission;
+  const makeModeButton = (mode) => ({
+    disabled: false,
+    classList: { toggle: (_name, value) => { active[mode] = value; } },
+    setAttribute: (_name, value) => { pressed[mode] = value; },
+  });
   composer.agentMode = false;
   composer.demoMode = false;
   composer.canAttemptChat = true;
   composer.isGenerating = false;
   composer.voiceConversationActive = false;
-  composer.agentModeButton = {
-    disabled: false,
-    classList: { toggle: (_name, value) => { active = value; } },
-    setAttribute: (_name, value) => { pressed = value; },
-  };
+  composer.chatModeButton = makeModeButton("chat");
+  composer.agentModeButton = makeModeButton("agent");
   composer.textarea = { value: "Consulte meu Gmail", placeholder: "", focus() {}, setSelectionRange() {} };
   composer.handlers = { onSubmit: (...args) => { submission = args; } };
   composer.updateAssistantStatus = () => {};
@@ -59,12 +61,19 @@ test("agent mode toggles a clear composer hint and is sent as a distinct submiss
   composer.attachments = [];
 
   assert.equal(composer.setAgentMode(true), true);
-  assert.equal(pressed, "true");
-  assert.equal(active, true);
+  assert.deepEqual(pressed, { chat: "false", agent: "true" });
+  assert.deepEqual(active, { chat: false, agent: true });
   assert.match(composer.textarea.placeholder, /Gmail ou GitHub/);
   composer.submit();
   assert.equal(submission[0], "Consulte meu Gmail");
   assert.equal(submission[3], "agent");
+
+  composer.textarea.value = "Converse comigo";
+  assert.equal(composer.setAgentMode(false), false);
+  assert.deepEqual(pressed, { chat: "true", agent: "false" });
+  assert.deepEqual(active, { chat: true, agent: false });
+  composer.submit();
+  assert.equal(submission[3], "chat");
 
   composer.demoMode = true;
   assert.equal(composer.setAgentMode(true), false);
