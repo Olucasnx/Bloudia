@@ -37,10 +37,10 @@ test("static site proposals accept only the three safe root filenames and normal
   assert.equal(normalizeStaticProjectProposal({ ...project, files: project.files.map((file) => ({ ...file, content: "x".repeat(STATIC_PROJECT_MAX_TOTAL_CHARS) })) }), null);
 });
 
-test("preview HTML embeds the selected files behind a network-denying CSP", () => {
+test("preview HTML keeps self-contained imagery available behind a network-denying CSP", () => {
   const project = makeProject({
     files: [
-      { path: "index.html", content: '<!doctype html><html><head><title>Teste</title></head><body><main>Olá</main></body></html>' },
+      { path: "index.html", content: '<!doctype html><html><head><title>Teste</title></head><body><main>Olá<svg role="img" aria-label="Ilustração original" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" /></svg></main></body></html>' },
       { path: "styles.css", content: 'body { color: red; } /* </style> */' },
       { path: "script.js", content: 'const closing = "</script>";' },
     ],
@@ -48,11 +48,14 @@ test("preview HTML embeds the selected files behind a network-denying CSP", () =
   const preview = buildStaticProjectPreviewDocument(project);
   assert.match(preview, /^<!doctype html><meta http-equiv="Content-Security-Policy"/i);
   assert.match(preview, /default-src 'none'/);
+  assert.match(preview, /img-src data: blob:/);
+  assert.match(preview, /style-src 'unsafe-inline' data:/);
   assert.match(preview, /connect-src 'none'/);
   assert.match(preview, /frame-src 'none'/);
   assert.ok(preview.includes("/* <\\/style> */"));
   assert.ok(preview.includes('const closing = "<\\/script>";'));
-  assert.match(preview, /<main>Olá<\/main>/);
+  assert.match(preview, /<svg role="img" aria-label="Ilustração original"/);
+  assert.match(preview, /<main>Olá/);
   assert.equal(buildStaticProjectPreviewDocument({ title: "bad", files: [] }), "");
 });
 
