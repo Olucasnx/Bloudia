@@ -63,7 +63,7 @@ test("Chat and Agente mode controls stay in sync with the submitted mode", () =>
   assert.equal(composer.setAgentMode(true), true);
   assert.deepEqual(pressed, { chat: "false", agent: "true" });
   assert.deepEqual(active, { chat: false, agent: true });
-  assert.match(composer.textarea.placeholder, /Gmail ou GitHub/);
+  assert.match(composer.textarea.placeholder, /web ou consultar apps conectados/);
   composer.submit();
   assert.equal(submission[0], "Consulte meu Gmail");
   assert.equal(submission[3], "agent");

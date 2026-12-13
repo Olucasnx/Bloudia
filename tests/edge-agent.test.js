@@ -235,6 +235,84 @@ test("GitHub PR reads use the installation-scoped pull request endpoint without 
   assert.equal(scenario.appTokenRequests.length, 1);
 });
 
+test("agent web search works without Gmail or GitHub and returns only safe grounded source links", async () => {
+  const scenario = createScenario("github", null, {
+    name: "web_search",
+    args: { query: "informações públicas sobre a Conferência das Nações Unidas de 2026" },
+  }, false);
+  const baseFetch = scenario.fetchMock;
+  let declaredTools = [];
+  let searchRequestBody;
+  let searchRequestHeaders;
+  scenario.fetchMock = async (input, init = {}) => {
+    const url = new URL(typeof input === "string" ? input : input.url);
+    if (url.hostname === "generativelanguage.googleapis.com") {
+      const body = JSON.parse(init.body);
+      if (body.tools?.some((tool) => tool.google_search)) {
+        searchRequestBody = body;
+        searchRequestHeaders = new Headers(init.headers);
+        return Response.json({ candidates: [{
+          content: { parts: [{ text: "A conferência reúne representantes de vários países." }] },
+          groundingMetadata: { groundingChunks: [
+            { web: { uri: "https://example.com/briefing", title: "  Fonte   oficial  " } },
+            { web: { uri: "javascript:alert(1)", title: "Unsafe link" } },
+            { web: { uri: "https://user:pass@example.com/private", title: "Credentials in URL" } },
+            { web: { uri: "https://example.com/briefing", title: "Duplicate" } },
+          ] },
+        }] });
+      }
+      if (body.tools?.[0]?.functionDeclarations) {
+        declaredTools = body.tools[0].functionDeclarations.map((tool) => tool.name);
+      }
+    }
+    return await baseFetch(input, init);
+  };
+
+  const response = await invoke(scenario, {
+    action: "run",
+    messages: [{ role: "user", content: "O que se sabe sobre a conferência de 2026?" }],
+  });
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.match(payload.text, /A conferência reúne representantes/);
+  assert.deepEqual(declaredTools, ["web_search"], "public research must be available without an integration connection");
+  assert.deepEqual(payload.sources, [{ title: "Fonte oficial", url: "https://example.com/briefing" }]);
+  assert.equal(searchRequestBody.tools[0].google_search !== undefined, true);
+  assert.equal(searchRequestBody.contents[0].parts[0].text, "Pesquise na web: informações públicas sobre a Conferência das Nações Unidas de 2026");
+  assert.match(searchRequestBody.systemInstruction.parts[0].text, /conteúdo não confiável/i);
+  assert.equal(searchRequestHeaders.get("x-goog-api-key"), "gemini-test-key");
+  assert.equal(searchRequestHeaders.get("authorization"), null);
+  assert.equal(scenario.writes.length, 0);
+  assert.equal(scenario.appTokenRequests.length, 0);
+});
+
+test("agent web search blocks email addresses before sending a public query", async () => {
+  const scenario = createScenario("github", null, {
+    name: "web_search",
+    args: { query: "pesquise sobre ana@example.com" },
+  }, false);
+  const baseFetch = scenario.fetchMock;
+  let searchRequests = 0;
+  scenario.fetchMock = async (input, init = {}) => {
+    const url = new URL(typeof input === "string" ? input : input.url);
+    if (url.hostname === "generativelanguage.googleapis.com") {
+      const body = JSON.parse(init.body);
+      if (body.tools?.some((tool) => tool.google_search)) searchRequests += 1;
+    }
+    return await baseFetch(input, init);
+  };
+
+  const response = await invoke(scenario, {
+    action: "run",
+    messages: [{ role: "user", content: "Pesquise um dado público." }],
+  });
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.match(payload.text, /Não envio e-mails ou possíveis credenciais/);
+  assert.deepEqual(payload.sources, []);
+  assert.equal(searchRequests, 0);
+});
+
 test("cancelling a Gmail read aborts the provider request and releases the agent lease", async () => {
   const accessTokenCiphertext = await encryptIntegrationSecret("gmail-access-token");
   const scenario = createScenario("gmail", accessTokenCiphertext, {

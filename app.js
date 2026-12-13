@@ -22,6 +22,7 @@ import {
   saveUiState,
 } from "./services/storage.js";
 import { icon, makeId } from "./utils/dom.js";
+import { normalizeSources } from "./utils/sourceLinks.js";
 
 const DEFAULT_RESPONSE_STYLE_INSTRUCTION = "Responda primeiro ao que foi perguntado, com clareza, concisão e precisão. Aprofunde quando pedirem detalhes. Não invente fatos, estatísticas, referências ou URLs e explicite incertezas relevantes.";
 const WEB_RESEARCH_STYLE_INSTRUCTION = "Para informações atuais ou que exijam verificação, use a pesquisa na web disponível e priorize fontes confiáveis. Baseie as afirmações nos resultados e não invente citações.";
@@ -854,6 +855,8 @@ export class BloudiaApp {
         result = agentResult.text;
         if (agentResult.pendingActions.length) assistantMessage.pendingActions = agentResult.pendingActions;
         else delete assistantMessage.pendingActions;
+        if (agentResult.sources.length) assistantMessage.sources = agentResult.sources;
+        else delete assistantMessage.sources;
         void this.refreshDailyQuota().catch(() => null);
       } else if (modelId === GEMMA_MODEL_ID && !this.authSession?.demo) {
         try {
@@ -1015,6 +1018,7 @@ export class BloudiaApp {
     return {
       text: payload.text.trim().slice(0, 30_000),
       pendingActions: this.normalizePendingAgentActions(payload.pendingActions),
+      sources: normalizeSources(payload.sources),
     };
   }
 

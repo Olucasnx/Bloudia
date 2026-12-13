@@ -52,7 +52,7 @@ export class Composer {
               <button class="composer-tool-button" type="button" data-action="attach-file" aria-label="Anexar arquivo de texto" title="Anexar arquivo">${icon("plus", 20)}<span class="attach-label">Anexar</span></button>
               <div class="composer-mode-switch" role="group" aria-label="Modo da conversa">
                 <button class="composer-mode-option is-active" type="button" data-action="set-conversation-mode" data-mode="chat" id="composer-chat-mode" aria-pressed="true" title="Usar o chat normal">Chat</button>
-                <button class="composer-mode-option" type="button" data-action="set-conversation-mode" data-mode="agent" id="composer-agent-mode" aria-pressed="false" title="Ativar agente com Gmail e GitHub">Agente</button>
+                <button class="composer-mode-option" type="button" data-action="set-conversation-mode" data-mode="agent" id="composer-agent-mode" aria-pressed="false" title="Ativar agente com pesquisa na web e apps conectados">Agente</button>
               </div>
               <button class="composer-model-selector" type="button" data-action="open-model-picker" id="composer-model-selector" aria-haspopup="dialog" aria-expanded="false" aria-controls="model-picker-overlay">
                 <img class="composer-model-provider-icon" id="composer-model-provider-icon" src="${escapeHtml(getProvider(getModel(this.selectedModelId).provider).logo)}" alt="" width="16" height="16" />
@@ -148,7 +148,7 @@ export class Composer {
     const hint = this.root.querySelector("#composer-hint");
     if (!hint) return;
     const defaultHint = this.agentMode
-      ? "Agente ativo · consulta apps conectados e pede aprovação antes de enviar ou alterar algo."
+      ? "Agente ativo · pesquisa a web pública e consulta apps conectados; pede aprovação antes de enviar ou alterar algo."
       : this.demoMode
         ? "Enter envia · Shift + Enter quebra linha"
         : !this.canAttemptChat
@@ -178,8 +178,8 @@ export class Composer {
       this.agentModeButton.setAttribute("aria-pressed", String(this.agentMode));
       this.agentModeButton.classList.toggle("is-active", this.agentMode);
       this.agentModeButton.title = this.agentMode
-        ? "O agente usa o modelo integrado para executar etapas e integrações autorizadas."
-        : "Ativar agente com Gmail e GitHub";
+        ? "O agente pesquisa a web pública e usa integrações autorizadas."
+        : "Ativar agente com pesquisa na web e apps conectados";
     }
     if (this.chatModeButton) {
       this.chatModeButton.disabled = this.isGenerating || this.voiceConversationActive;
@@ -188,7 +188,7 @@ export class Composer {
       this.chatModeButton.title = this.agentMode ? "Voltar ao chat normal" : "O chat normal está ativo";
     }
     this.textarea.placeholder = this.agentMode
-      ? "Peça ao agente para consultar Gmail ou GitHub…"
+      ? "Peça ao agente para pesquisar na web ou consultar apps conectados…"
       : "Escreva sua mensagem...";
   }
 

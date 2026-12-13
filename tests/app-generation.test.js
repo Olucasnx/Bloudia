@@ -89,6 +89,10 @@ test("agent-mode generation calls the dedicated agent route and preserves pendin
       request = { payload, signal };
       return Response.json({
         text: "Preparei a solicitação para sua revisão.",
+        sources: [
+          { title: "Fonte oficial", url: "https://example.com/guia" },
+          { title: "URL insegura", url: "javascript:alert(1)" },
+        ],
         pendingActions: [{
           id: actionId,
           provider: "github",
@@ -109,6 +113,7 @@ test("agent-mode generation calls the dedicated agent route and preserves pendin
     assert.equal(request.signal, controller.signal);
     assert.equal(assistantMessage.status, "complete");
     assert.equal(assistantMessage.content, "Preparei a solicitação para sua revisão.");
+    assert.deepEqual(assistantMessage.sources, [{ title: "Fonte oficial", url: "https://example.com/guia" }]);
     assert.deepEqual(assistantMessage.pendingActions, [{
       id: actionId,
       provider: "github",
