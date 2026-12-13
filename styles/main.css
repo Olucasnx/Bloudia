@@ -1363,12 +1363,26 @@ button { background: none; border: 0; cursor: pointer; }
 .composer-textarea::placeholder { color: var(--subtle); }
 
 .composer-toolbar {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  grid-template-areas: "primary controls status submit";
   align-items: center;
   gap: 4px;
+  width: 100%;
+  min-width: 0;
   margin-top: 4px;
+}
+
+.composer-toolbar-primary,
+.composer-toolbar-controls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
   min-width: 0;
 }
+
+.composer-toolbar-primary { grid-area: primary; }
+.composer-toolbar-controls { grid-area: controls; }
 
 .composer-tool-button {
   display: inline-flex;
@@ -1453,9 +1467,12 @@ button { background: none; border: 0; cursor: pointer; }
 
 .composer-assistant-status {
   display: inline-flex;
+  grid-area: status;
   align-items: center;
+  justify-self: end;
   gap: 5px;
-  margin-left: auto;
+  min-width: 0;
+  margin-left: 0;
   font-size: 11px;
   color: var(--subtle);
   white-space: nowrap;
@@ -1474,6 +1491,7 @@ button { background: none; border: 0; cursor: pointer; }
 
 .composer-submit {
   display: grid;
+  grid-area: submit;
   place-items: center;
   width: 32px;
   height: 32px;
@@ -2557,7 +2575,7 @@ body { background: var(--bg); }
 .composer-submit {
   width: 38px;
   height: 38px;
-  margin-left: 4px;
+  margin-left: 0;
   border-radius: 11px;
   background: var(--brand-ink);
   box-shadow: none;
@@ -3249,39 +3267,41 @@ body { background: var(--bg); }
   .voice-conversation-wave-bar { transform: scaleY(.35); }
 }
 
+@media (max-width: 620px) {
+  .composer-toolbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "primary submit" "controls status";
+    row-gap: 4px;
+  }
+  .composer-toolbar-controls { width: 100%; flex-wrap: wrap; }
+  .composer-model-selector {
+    flex: 1 1 120px;
+    min-width: 48px;
+    max-width: min(42vw, 240px);
+  }
+  .composer-submit { margin-left: 0; justify-self: end; }
+}
+
 @media (max-width: 420px) {
+  .composer-toolbar { grid-template-areas: "primary submit" "controls controls"; }
+  .composer-toolbar-controls { grid-column: 1 / -1; }
   .composer-voice-mode { width: 34px; padding: 0; }
   .voice-mode-label,
   .composer-assistant-status { display: none; }
   .composer-model-selector {
     flex: 1 1 56px;
     min-width: 48px;
-    max-width: min(42vw, calc(100vw - 210px));
+    max-width: min(42vw, 220px);
     gap: 3px;
     padding-inline: 5px;
   }
-  .composer-model-label { min-width: 0; }
+  .composer-model-label { min-width: 0; flex: 1 1 auto; }
 }
 
 @media (max-width: 359px) {
-  .composer-toolbar {
-    display: grid;
-    grid-template-columns: 34px max-content minmax(0, 1fr) 34px 34px 38px;
-    grid-template-rows: auto auto;
-    gap: 2px;
-  }
-  .composer-tool-button { grid-column: 1; grid-row: 1; }
-  .composer-mode-switch { grid-column: 2; grid-row: 1; justify-self: start; }
-  .composer-model-selector {
-    grid-column: 1 / 4;
-    grid-row: 2;
-    width: 100%;
-    min-width: 0;
-    max-width: none;
-  }
-  .composer-voice-mode { grid-column: 4; grid-row: 1; }
-  .composer-mic-button { grid-column: 5; grid-row: 1; }
-  .composer-submit { grid-column: 6; grid-row: 1; margin-left: 0; }
+  .composer-mode-switch { gap: 0; padding: 1px; border-radius: 10px; }
+  .composer-mode-option { height: 25px; padding-inline: 4px; font-size: 10px; }
+  .composer-tool-button { width: 32px; min-width: 32px; padding: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

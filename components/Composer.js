@@ -50,21 +50,25 @@ export class Composer {
             <textarea class="composer-textarea" id="message-input" rows="1" maxlength="30000" placeholder="Escreva sua mensagem..." enterkeyhint="send" autocapitalize="sentences" spellcheck="true"></textarea>
             <div class="composer-toolbar">
               <input class="file-input-hidden" id="context-file-input" type="file" accept=".txt,.md,.markdown,.csv,.json,.log,.xml,.yaml,.yml,.ini,.js,.ts,.css,.html,.py,.java,.sql,text/*,application/json" multiple />
-              <button class="composer-tool-button" type="button" data-action="attach-file" aria-label="Anexar arquivo de texto" title="Anexar arquivo">${icon("plus", 20)}<span class="attach-label">Anexar</span></button>
-              <div class="composer-mode-switch" role="group" aria-label="Modo da conversa">
-                <button class="composer-mode-option is-active" type="button" data-action="set-conversation-mode" data-mode="chat" id="composer-chat-mode" aria-pressed="true" title="Usar o chat normal">Chat</button>
-                <button class="composer-mode-option" type="button" data-action="set-conversation-mode" data-mode="agent" id="composer-agent-mode" aria-pressed="false" title="Ativar agente com pesquisa na web e apps conectados">Agente</button>
-                <button class="composer-mode-option" type="button" data-action="set-conversation-mode" data-mode="site" id="composer-site-mode" aria-pressed="false" title="Criar ou revisar um site estático">Site</button>
+              <div class="composer-toolbar-primary">
+                <button class="composer-tool-button" type="button" data-action="attach-file" aria-label="Anexar arquivo de texto" title="Anexar arquivo">${icon("plus", 20)}<span class="attach-label">Anexar</span></button>
+                <div class="composer-mode-switch" role="group" aria-label="Modo da conversa">
+                  <button class="composer-mode-option is-active" type="button" data-action="set-conversation-mode" data-mode="chat" id="composer-chat-mode" aria-pressed="true" title="Usar o chat normal">Chat</button>
+                  <button class="composer-mode-option" type="button" data-action="set-conversation-mode" data-mode="agent" id="composer-agent-mode" aria-pressed="false" title="Ativar agente com pesquisa na web e apps conectados">Agente</button>
+                  <button class="composer-mode-option" type="button" data-action="set-conversation-mode" data-mode="site" id="composer-site-mode" aria-pressed="false" title="Criar ou revisar um site estático">Site</button>
+                </div>
               </div>
-              <button class="composer-model-selector" type="button" data-action="open-model-picker" id="composer-model-selector" aria-haspopup="dialog" aria-expanded="false" aria-controls="model-picker-overlay">
-                <img class="composer-model-provider-icon" id="composer-model-provider-icon" src="${escapeHtml(getProvider(getModel(this.selectedModelId).provider).logo)}" alt="" width="16" height="16" />
-                <span class="composer-model-label" id="composer-model-label">${escapeHtml(getModel(this.selectedModelId).label)}</span>
-                ${icon("chevron", 14, "composer-model-chevron")}
-              </button>
-              <button class="composer-voice-mode" type="button" data-action="toggle-voice-mode" id="composer-voice-mode" aria-label="Ativar respostas faladas" aria-pressed="false" title="Ativar respostas faladas">
-                ${icon("volumeOff", 17)}<span class="voice-mode-label">Voz</span>
-              </button>
-              <button class="composer-mic-button" type="button" data-action="voice-input" id="composer-voice-input" aria-label="Falar mensagem" aria-pressed="false" title="Falar mensagem" disabled>${icon("mic", 18)}</button>
+              <div class="composer-toolbar-controls">
+                <button class="composer-model-selector" type="button" data-action="open-model-picker" id="composer-model-selector" aria-haspopup="dialog" aria-expanded="false" aria-controls="model-picker-overlay">
+                  <img class="composer-model-provider-icon" id="composer-model-provider-icon" src="${escapeHtml(getProvider(getModel(this.selectedModelId).provider).logo)}" alt="" width="16" height="16" />
+                  <span class="composer-model-label" id="composer-model-label">${escapeHtml(getModel(this.selectedModelId).label)}</span>
+                  ${icon("chevron", 14, "composer-model-chevron")}
+                </button>
+                <button class="composer-voice-mode" type="button" data-action="toggle-voice-mode" id="composer-voice-mode" aria-label="Ativar respostas faladas" aria-pressed="false" title="Ativar respostas faladas">
+                  ${icon("volumeOff", 17)}<span class="voice-mode-label">Voz</span>
+                </button>
+                <button class="composer-mic-button" type="button" data-action="voice-input" id="composer-voice-input" aria-label="Falar mensagem" aria-pressed="false" title="Falar mensagem" disabled>${icon("mic", 18)}</button>
+              </div>
               <span class="composer-assistant-status" id="composer-assistant-status">Preparando</span>
               <button class="composer-submit" type="submit" id="composer-submit" aria-label="Enviar mensagem" title="Enviar mensagem">${icon("arrowUp", 20)}</button>
             </div>
