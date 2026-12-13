@@ -60,6 +60,17 @@ const partialGemmaFailureResponse = () => {
   });
 };
 
+function makeStaticProject(title = "Site de teste") {
+  return {
+    title,
+    files: [
+      { path: "index.html", content: "<!doctype html><main>Olá</main>" },
+      { path: "styles.css", content: "main { color: black; }" },
+      { path: "script.js", content: "document.title = 'Site';" },
+    ],
+  };
+}
+
 async function withLocalStorage(callback) {
   const originalWindow = globalThis.window;
   const entries = new Map();
@@ -144,6 +155,76 @@ test("agent requests cap long chat history to the backend message and context li
   assert.equal(request.messages.reduce((total, message) => total + message.content.length, 0) <= 70_000, true);
   assert.equal(request.messages.every((message) => message.content.length <= 20_000), true);
   assert.equal(request.messages.at(-1).role, "user");
+});
+
+test("site agent requests send only approved local project files and require a structured project response", async () => {
+  const { app } = makeApp({ invokeFunction: async () => Response.json({}) });
+  const approvedProject = { id: "site-1", chatId: "chat-1", ...makeStaticProject("Projeto aprovado") };
+  let request;
+  app.supabaseClient.invokeAgentFunction = async (payload) => {
+    request = payload;
+    return Response.json({
+      text: "Atualizei o portfólio.",
+      pendingActions: [],
+      sources: [],
+      staticProject: makeStaticProject("Portfólio atualizado"),
+    });
+  };
+
+  const result = await app.requestAgent([{ role: "user", content: "Adicione uma seção de contato." }], new AbortController().signal, {
+    staticSiteMode: true,
+    currentProject: approvedProject,
+  });
+
+  assert.equal(request.mode, "static-site");
+  assert.deepEqual(request.projectContext, { title: "Projeto aprovado", files: approvedProject.files });
+  assert.deepEqual(result.staticProject, makeStaticProject("Portfólio atualizado"));
+  assert.equal(result.text, "Atualizei o portfólio.");
+});
+
+test("a follow-up site request can use the latest unapproved draft from the same conversation", () => {
+  const { app, chat } = makeApp({ invokeFunction: async () => Response.json({}) });
+  app.staticProjects = [];
+  const draft = makeStaticProject("Rascunho local");
+  chat.messages.unshift({
+    id: "previous-site-proposal",
+    role: "assistant",
+    content: "Proposta de site.",
+    staticProject: { ...draft, projectId: "site-draft", status: "proposed" },
+  });
+
+  assert.deepEqual(app.getCurrentStaticProject(chat.id), {
+    id: "site-draft",
+    chatId: chat.id,
+    ...draft,
+  });
+});
+
+test("site mode stores a reviewable, unsaved HTML CSS and JavaScript proposal on the assistant message", async () => {
+  await withLocalStorage(async () => {
+    const { app, chat, assistantMessage, controller } = makeApp({ invokeFunction: async () => Response.json({}) });
+    app.staticProjects = [];
+    let requestOptions;
+    app.requestAgent = async (_history, _signal, options) => {
+      requestOptions = options;
+      return {
+        text: "Preparei o site para sua revisão.",
+        pendingActions: [],
+        sources: [],
+        staticProject: makeStaticProject(),
+      };
+    };
+
+    await app.runGeneration(chat, [{ role: "user", content: "Crie um portfólio." }], assistantMessage, controller, GEMMA_MODEL_ID, "site");
+
+    assert.equal(requestOptions.staticSiteMode, true);
+    assert.equal(requestOptions.currentProject, null);
+    assert.equal(assistantMessage.status, "complete");
+    assert.equal(assistantMessage.content, "Preparei o site para sua revisão.");
+    assert.equal(assistantMessage.staticProject.status, "proposed");
+    assert.match(assistantMessage.staticProject.projectId, /^site-/);
+    assert.deepEqual(assistantMessage.staticProject.files, makeStaticProject().files);
+  });
 });
 
 test("agent writes require a second explicit browser confirmation before the approval API is called", async () => {

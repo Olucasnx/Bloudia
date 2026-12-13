@@ -150,6 +150,56 @@ test("pending external actions show a safe preview and explicit approve or rejec
   }
 });
 
+test("a static site proposal has an explicit review control and never embeds its code into the chat", () => {
+  const previousAnimationFrame = globalThis.requestAnimationFrame;
+  globalThis.requestAnimationFrame = (callback) => callback();
+  const scroll = { scrollHeight: 100, scrollTop: 0, clientHeight: 100 };
+  const root = {
+    classList: { toggle() {} },
+    addEventListener() {},
+    querySelector: (selector) => selector === ".message-scroll" ? scroll : null,
+    querySelectorAll: () => [],
+    innerHTML: "",
+  };
+  let opened;
+  try {
+    const area = new ChatArea({
+      headerRoot: { addEventListener() {} },
+      chatRoot: root,
+      onOpenStaticProject: (...args) => { opened = args; },
+    });
+    area.renderMessages({
+      chat: { id: "chat-site", messages: [{
+        id: "assistant-site",
+        role: "assistant",
+        content: "Preparei os arquivos.",
+        agentMode: true,
+        siteMode: true,
+        staticProject: {
+          projectId: "site-1",
+          status: "proposed",
+          title: "<script>alert(1)</script>",
+          files: [
+            { path: "index.html", content: "<script>alert(2)</script>" },
+            { path: "styles.css", content: "body { color: red; }" },
+            { path: "script.js", content: "alert(3)" },
+          ],
+        },
+      }] },
+    });
+    assert.match(root.innerHTML, /Bloudia · criador de sites/);
+    assert.match(root.innerHTML, /Revisar projeto/);
+    assert.match(root.innerHTML, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+    assert.doesNotMatch(root.innerHTML, /<script>/);
+    const target = { dataset: { action: "open-static-project", chatId: "chat-site", id: "assistant-site" } };
+    area.handleChatClick({ target: { closest: (selector) => selector === '[data-action="copy-code"]' ? null : target } });
+    assert.deepEqual(opened, ["chat-site", "assistant-site"]);
+  } finally {
+    if (previousAnimationFrame === undefined) delete globalThis.requestAnimationFrame;
+    else globalThis.requestAnimationFrame = previousAnimationFrame;
+  }
+});
+
 test("Google Search suggestions are displayed unchanged in an isolated shadow root", () => {
   const markup = '<div><a href="https://google.com/search?q=example">Search for example</a></div>';
   let storedMarkup = "";

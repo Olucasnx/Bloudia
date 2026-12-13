@@ -7,13 +7,16 @@ const serviceWorkerSource = await readFile(new URL("../service-worker.js", impor
 
 test("the shell cache no longer precaches the retired provider logo", () => {
   assert.doesNotMatch(serviceWorkerSource, /deepseek/i);
-  assert.match(serviceWorkerSource, /bloudia-shell-v86/);
+  assert.match(serviceWorkerSource, /bloudia-shell-v87/);
   assert.match(serviceWorkerSource, /\.\/services\/voiceChat\.js/);
   assert.match(serviceWorkerSource, /\.\/components\/VoiceConversation\.js/);
   assert.match(serviceWorkerSource, /\.\/components\/ConnectorsModal\.js/);
   assert.match(serviceWorkerSource, /\.\/services\/supabaseClient\.js/);
   assert.match(serviceWorkerSource, /\.\/services\/integrationStatus\.js/);
   assert.match(serviceWorkerSource, /\.\/utils\/sourceLinks\.js/);
+  assert.match(serviceWorkerSource, /\.\/utils\/staticProject\.js/);
+  assert.match(serviceWorkerSource, /\.\/utils\/staticProjectZip\.js/);
+  assert.match(serviceWorkerSource, /\.\/components\/StaticProjectWorkspace\.js/);
 });
 
 test("service worker fallback finds cached app-shell files with versioned URLs", async () => {

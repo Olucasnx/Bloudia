@@ -37,8 +37,8 @@ function attachQuotaStatus(composer) {
 
 test("Chat and Agente mode controls stay in sync with the submitted mode", () => {
   const composer = makeComposer();
-  const pressed = { chat: "true", agent: "false" };
-  const active = { chat: true, agent: false };
+  const pressed = { chat: "true", agent: "false", site: "false" };
+  const active = { chat: true, agent: false, site: false };
   let submission;
   const makeModeButton = (mode) => ({
     disabled: false,
@@ -52,6 +52,7 @@ test("Chat and Agente mode controls stay in sync with the submitted mode", () =>
   composer.voiceConversationActive = false;
   composer.chatModeButton = makeModeButton("chat");
   composer.agentModeButton = makeModeButton("agent");
+  composer.siteModeButton = makeModeButton("site");
   composer.textarea = { value: "Consulte meu Gmail", placeholder: "", focus() {}, setSelectionRange() {} };
   composer.handlers = { onSubmit: (...args) => { submission = args; } };
   composer.updateAssistantStatus = () => {};
@@ -61,17 +62,25 @@ test("Chat and Agente mode controls stay in sync with the submitted mode", () =>
   composer.attachments = [];
 
   assert.equal(composer.setAgentMode(true), true);
-  assert.deepEqual(pressed, { chat: "false", agent: "true" });
-  assert.deepEqual(active, { chat: false, agent: true });
+  assert.deepEqual(pressed, { chat: "false", agent: "true", site: "false" });
+  assert.deepEqual(active, { chat: false, agent: true, site: false });
   assert.match(composer.textarea.placeholder, /web ou consultar apps conectados/);
   composer.submit();
   assert.equal(submission[0], "Consulte meu Gmail");
   assert.equal(submission[3], "agent");
 
+  composer.textarea.value = "Crie um portfólio responsivo";
+  assert.equal(composer.setConversationMode("site"), "site");
+  assert.deepEqual(pressed, { chat: "false", agent: "false", site: "true" });
+  assert.deepEqual(active, { chat: false, agent: false, site: true });
+  assert.match(composer.textarea.placeholder, /site ou as alterações/);
+  composer.submit();
+  assert.equal(submission[3], "site");
+
   composer.textarea.value = "Converse comigo";
   assert.equal(composer.setAgentMode(false), false);
-  assert.deepEqual(pressed, { chat: "true", agent: "false" });
-  assert.deepEqual(active, { chat: true, agent: false });
+  assert.deepEqual(pressed, { chat: "true", agent: "false", site: "false" });
+  assert.deepEqual(active, { chat: true, agent: false, site: false });
   composer.submit();
   assert.equal(submission[3], "chat");
 

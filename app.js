@@ -6,6 +6,7 @@ import { VoiceConversation } from "./components/VoiceConversation.js";
 import { SettingsModal } from "./components/SettingsModal.js";
 import { ConnectorsModal } from "./components/ConnectorsModal.js";
 import { ProfileModal } from "./components/ProfileModal.js";
+import { StaticProjectWorkspace } from "./components/StaticProjectWorkspace.js";
 import { streamChat } from "./services/aiProvider.js";
 import { VoiceChat } from "./services/voiceChat.js";
 import { SupabaseClient } from "./services/supabaseClient.js";
@@ -16,13 +17,16 @@ import {
   clearLegacyRegistry,
   loadChats,
   loadSettings,
+  loadStaticProjects,
   loadUiState,
   saveChats,
   saveSettings,
+  saveStaticProjects,
   saveUiState,
 } from "./services/storage.js";
 import { icon, makeId } from "./utils/dom.js";
 import { normalizeSources } from "./utils/sourceLinks.js";
+import { normalizeStaticProjectProposal, normalizeStaticProjectRecord } from "./utils/staticProject.js";
 
 const DEFAULT_RESPONSE_STYLE_INSTRUCTION = "Responda primeiro ao que foi perguntado, com clareza, concisão e precisão. Aprofunde quando pedirem detalhes. Não invente fatos, estatísticas, referências ou URLs e explicite incertezas relevantes.";
 const WEB_RESEARCH_STYLE_INSTRUCTION = "Para informações atuais ou que exijam verificação, use a pesquisa na web disponível e priorize fontes confiáveis. Baseie as afirmações nos resultados e não invente citações.";
@@ -36,6 +40,7 @@ export class BloudiaApp {
     clearLegacyRegistry();
     this.settings = loadSettings();
     this.chats = loadChats();
+    this.staticProjects = loadStaticProjects();
     this.supabaseClient = new SupabaseClient();
     this.authSession = null;
     this.assistantStatus = null;
@@ -93,9 +98,17 @@ export class BloudiaApp {
       onRegenerate: (chatId, messageId) => this.regenerateResponse(chatId, messageId),
       onStop: (chatId) => this.stopGeneration(chatId),
       onAgentAction: (chatId, messageId, actionId, action) => this.handleAgentAction(chatId, messageId, actionId, action),
+      onOpenStaticProject: (chatId, messageId) => this.openStaticProject(chatId, messageId),
+      onOpenStaticProjects: () => this.openStaticProjectLibrary(),
       onOpenSettings: () => this.openSettings(),
       onExitDemo: () => this.exitDemoMode(),
     });
+
+    this.staticProjectWorkspace = new StaticProjectWorkspace(document.getElementById("static-project-root"), {
+      onSave: (project) => this.saveStaticProject(project),
+      onToast: (message, type) => this.showToast(message, type),
+    });
+    this.staticProjectWorkspace.setProjects(this.staticProjects);
 
     this.composer = new Composer(document.getElementById("composer-root"), {
       selectedModelId: this.settings.modelId,
@@ -602,6 +615,70 @@ export class BloudiaApp {
     this.persistUiState();
   }
 
+  openStaticProjectLibrary() {
+    this.staticProjectWorkspace?.openLibrary(this.staticProjects);
+  }
+
+  getCurrentStaticProject(chatId) {
+    const chat = this.chats.find((item) => item.id === chatId);
+    const latestProposal = [...(chat?.messages ?? [])].reverse()
+      .find((message) => message.staticProject?.status === "proposed");
+    if (latestProposal?.staticProject) {
+      const proposal = normalizeStaticProjectProposal(latestProposal.staticProject);
+      if (proposal) return {
+        id: latestProposal.staticProject.projectId,
+        chatId,
+        ...proposal,
+      };
+    }
+    return this.staticProjects?.find((project) => project.chatId === chatId) ?? null;
+  }
+
+  openStaticProject(chatId, messageId) {
+    const chat = this.chats.find((item) => item.id === chatId);
+    const message = chat?.messages.find((item) => item.id === messageId);
+    const proposal = message?.staticProject;
+    if (!chat || !proposal) return;
+    const savedProject = this.staticProjects.find((project) => project.id === proposal.projectId) ?? null;
+    if (proposal.status === "approved" && savedProject) {
+      this.staticProjectWorkspace?.setProjects(this.staticProjects);
+      this.staticProjectWorkspace?.openSaved(savedProject);
+      return;
+    }
+    this.staticProjectWorkspace?.openProposal(proposal, {
+      projectId: proposal.projectId,
+      chatId,
+      baseProject: savedProject,
+      projects: this.staticProjects,
+    });
+  }
+
+  saveStaticProject(project) {
+    const normalized = normalizeStaticProjectRecord(project);
+    if (!normalized) {
+      this.showToast("Não foi possível aprovar: o projeto está incompleto ou excede o limite permitido.", "error");
+      return false;
+    }
+    const nextProjects = [normalized, ...this.staticProjects.filter((item) => item.id !== normalized.id)];
+    if (!saveStaticProjects(nextProjects)) {
+      this.showToast("Não foi possível salvar o projeto neste dispositivo. Verifique o espaço disponível.", "error");
+      return false;
+    }
+    this.staticProjects = nextProjects.slice(0, 30);
+    this.staticProjectWorkspace?.setProjects(this.staticProjects);
+    const chat = this.chats.find((item) => item.id === normalized.chatId);
+    const message = chat?.messages.find((item) => item.staticProject?.projectId === normalized.id);
+    if (message) {
+      const proposal = normalizeStaticProjectProposal(normalized);
+      message.staticProject = { ...proposal, projectId: normalized.id, status: "approved" };
+      chat.updatedAt = Date.now();
+      this.persist();
+      if (this.activeChatId === chat.id) this.renderAll();
+      else this.sidebar.renderChats(this.chats, this.activeChatId);
+    }
+    return normalized;
+  }
+
   clearGroundingData(chatId) {
     const chat = this.chats.find((item) => item.id === chatId);
     for (const message of chat?.messages ?? []) {
@@ -759,7 +836,7 @@ export class BloudiaApp {
       chat,
       chat.messages.map(({ role, content: messageContent }) => ({ role, content: messageContent })),
       isSupportedModelId(modelId) ? modelId : this.settings.modelId,
-      { forceScrollToBottom: true, mode: mode === "agent" && !this.authSession?.demo ? "agent" : "chat" },
+      { forceScrollToBottom: true, mode: (mode === "agent" || mode === "site") && !this.authSession?.demo ? mode : "chat" },
     );
   }
 
@@ -784,7 +861,8 @@ export class BloudiaApp {
       createdAt: startedAt,
       startedAt,
       status: "streaming",
-      ...(mode === "agent" ? { agentMode: true } : {}),
+      ...(mode === "agent" || mode === "site" ? { agentMode: true } : {}),
+      ...(mode === "site" ? { siteMode: true } : {}),
     };
     chat.messages.push(assistantMessage);
     chat.updatedAt = startedAt;
@@ -795,7 +873,7 @@ export class BloudiaApp {
     this.generations.set(chat.id, { controller, messageId: assistantMessage.id, modelId: selectedModelId, startedAt, timerId });
     this.persist();
     this.renderAll({ forceScrollToBottom });
-    this.runGeneration(chat, history, assistantMessage, controller, selectedModelId, mode === "agent" ? "agent" : "chat");
+    this.runGeneration(chat, history, assistantMessage, controller, selectedModelId, mode === "agent" || mode === "site" ? mode : "chat");
     return true;
   }
 
@@ -850,13 +928,26 @@ export class BloudiaApp {
 
     try {
       let result;
-      if (mode === "agent") {
-        const agentResult = await this.requestAgent(history, controller.signal);
+      if (mode === "agent" || mode === "site") {
+        const staticSiteMode = mode === "site";
+        const currentProject = staticSiteMode ? this.getCurrentStaticProject(chat.id) : null;
+        const agentResult = await this.requestAgent(history, controller.signal, { staticSiteMode, currentProject });
         result = agentResult.text;
         if (agentResult.pendingActions.length) assistantMessage.pendingActions = agentResult.pendingActions;
         else delete assistantMessage.pendingActions;
         if (agentResult.sources.length) assistantMessage.sources = agentResult.sources;
         else delete assistantMessage.sources;
+        if (staticSiteMode && agentResult.staticProject) {
+          const normalizedProject = normalizeStaticProjectProposal(agentResult.staticProject);
+          if (!normalizedProject) throw new Error("O agente retornou arquivos de site inválidos. Tente novamente com um pedido menor.");
+          assistantMessage.staticProject = {
+            ...normalizedProject,
+            projectId: currentProject?.id ?? makeId("site"),
+            status: "proposed",
+          };
+        } else {
+          delete assistantMessage.staticProject;
+        }
         void this.refreshDailyQuota().catch(() => null);
       } else if (modelId === GEMMA_MODEL_ID && !this.authSession?.demo) {
         try {
@@ -964,9 +1055,14 @@ export class BloudiaApp {
     });
   }
 
-  async requestAgent(history, signal) {
+  async requestAgent(history, signal, { staticSiteMode = false, currentProject = null } = {}) {
     if (!this.authSession || this.authSession.demo) throw new Error("O agente exige uma conta conectada ao Bloudia.");
-    let remainingChars = MAX_AGENT_CONTEXT_CHARS;
+    const normalizedProjectContext = staticSiteMode ? normalizeStaticProjectProposal(currentProject) : null;
+    const projectContext = normalizedProjectContext
+      ? { title: normalizedProjectContext.title, files: normalizedProjectContext.files }
+      : null;
+    const projectContextChars = projectContext ? JSON.stringify(projectContext).length + 100 : 0;
+    let remainingChars = Math.max(0, MAX_AGENT_CONTEXT_CHARS - projectContextChars);
     const boundedMessages = [];
     const recentMessages = (Array.isArray(history) ? history : []).slice(-MAX_AGENT_MESSAGES).reverse();
     for (const message of recentMessages) {
@@ -991,6 +1087,10 @@ export class BloudiaApp {
         action: "run",
         messages,
         systemPrompt: this.settings.systemPrompt,
+        ...(staticSiteMode ? {
+          mode: "static-site",
+          ...(projectContext ? { projectContext } : {}),
+        } : {}),
       }, signal);
     } catch (cause) {
       if (signal?.aborted || cause?.name === "AbortError") throw cause;
@@ -1009,16 +1109,21 @@ export class BloudiaApp {
         AGENT_NOT_CONFIGURED: "O modo Agente ainda está sendo configurado.",
         AGENT_STORAGE_UNAVAILABLE: "O serviço do agente está indisponível. Tente novamente.",
         MODEL_RATE_LIMITED: "O agente está ocupado agora. Aguarde um pouco e tente novamente.",
+        STATIC_PROJECT_INVALID: "Não consegui estruturar os arquivos do site nesta resposta. Tente novamente com um pedido menor.",
+        INVALID_STATIC_PROJECT_CONTEXT: "O projeto salvo não pôde ser preparado para revisão. Abra uma cópia local ou tente novamente.",
       };
       const error = new Error(messages[code] ?? "Não foi possível concluir a tarefa. Tente novamente.");
       error.code = code || "AGENT_REQUEST_FAILED";
       throw error;
     }
     if (typeof payload?.text !== "string") throw new Error("O agente retornou uma resposta inválida. Tente novamente.");
+    const staticProject = staticSiteMode ? normalizeStaticProjectProposal(payload.staticProject) : null;
+    if (staticSiteMode && !staticProject) throw new Error("O agente não retornou um conjunto válido de arquivos para o site. Tente novamente.");
     return {
       text: payload.text.trim().slice(0, 30_000),
       pendingActions: this.normalizePendingAgentActions(payload.pendingActions),
       sources: normalizeSources(payload.sources),
+      ...(staticSiteMode ? { staticProject } : {}),
     };
   }
 

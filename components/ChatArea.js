@@ -121,6 +121,21 @@ function renderPendingAgentAction(action, chatId, messageId) {
   `;
 }
 
+function renderStaticProjectCard(project, chatId, messageId) {
+  if (!project || !Array.isArray(project.files) || project.files.length !== 3) return "";
+  const approved = project.status === "approved";
+  const fileNames = project.files.map((file) => escapeHtml(file.path)).join(" · ");
+  return `
+    <section class="static-project-message-card" aria-label="Projeto de site estático">
+      <div class="static-project-message-copy">
+        <span class="static-project-message-mark">${icon("file", 16)}</span>
+        <div><strong>${escapeHtml(project.title)}</strong><p>${approved ? "Aprovado e salvo neste dispositivo" : "Proposta pronta para revisar e aprovar"}</p><small>${fileNames}</small></div>
+      </div>
+      <button class="static-project-message-open" type="button" data-action="open-static-project" data-chat-id="${escapeHtml(chatId)}" data-id="${escapeHtml(messageId)}">${approved ? "Abrir site" : "Revisar projeto"}</button>
+    </section>
+  `;
+}
+
 function renderAssistantMessage(message, chatId, searchSuggestionsHtml = "") {
   const isStreaming = message.status === "streaming";
   const body = message.content
@@ -138,12 +153,13 @@ function renderAssistantMessage(message, chatId, searchSuggestionsHtml = "") {
   return `
     <article class="message message-assistant" data-message-id="${escapeHtml(message.id)}">
       <div class="message-head">
-        <span class="message-avatar">${icon(message.agentMode ? "spark" : "chat", 13)}</span><span>${message.agentMode ? "Bloudia · agente" : "Bloudia"}</span>${formatStatus(message)}
+        <span class="message-avatar">${icon(message.siteMode ? "file" : message.agentMode ? "spark" : "chat", 13)}</span><span>${message.siteMode ? "Bloudia · criador de sites" : message.agentMode ? "Bloudia · agente" : "Bloudia"}</span>${formatStatus(message)}
       </div>
       <div class="assistant-message-body">${body}${streamingIndicator}${error}</div>
       ${(Array.isArray(message.pendingActions) ? message.pendingActions : []).map((action) => renderPendingAgentAction(action, chatId, message.id)).join("")}
       ${renderSources(message.sources)}
       ${renderSearchSuggestions(searchSuggestionsHtml)}
+      ${renderStaticProjectCard(message.staticProject, chatId, message.id)}
       <div class="message-actions">${actions}</div>
     </article>
   `;
@@ -182,10 +198,10 @@ function renderWelcome(assistantConfigured, statusReady, canAttemptChat, demoMod
 }
 
 export class ChatArea {
-  constructor({ headerRoot, chatRoot, onToggleDrawer, onNewChat, onSuggestion, onCopyMessage, onCopyCode, onRegenerate, onStop, onAgentAction, onOpenSettings, onExitDemo }) {
+  constructor({ headerRoot, chatRoot, onToggleDrawer, onNewChat, onSuggestion, onCopyMessage, onCopyCode, onRegenerate, onStop, onAgentAction, onOpenSettings, onExitDemo, onOpenStaticProject, onOpenStaticProjects }) {
     this.headerRoot = headerRoot;
     this.chatRoot = chatRoot;
-    this.handlers = { onToggleDrawer, onNewChat, onSuggestion, onCopyMessage, onCopyCode, onRegenerate, onStop, onAgentAction, onOpenSettings, onExitDemo };
+    this.handlers = { onToggleDrawer, onNewChat, onSuggestion, onCopyMessage, onCopyCode, onRegenerate, onStop, onAgentAction, onOpenSettings, onExitDemo, onOpenStaticProject, onOpenStaticProjects };
 
     this.headerRoot.addEventListener("click", (event) => this.handleHeaderClick(event));
     this.chatRoot.addEventListener("click", (event) => this.handleChatClick(event));
@@ -215,6 +231,7 @@ export class ChatArea {
         <span class="topbar-plan">${escapeHtml(plan)}</span>
         <span class="topbar-spacer"></span>
         <button class="icon-button topbar-new-chat" type="button" data-action="new-chat" aria-label="Iniciar novo chat" title="Novo chat">${icon("edit", 18)}</button>
+        <button class="icon-button topbar-projects" type="button" data-action="open-static-projects" aria-label="Sites salvos" title="Abrir sites salvos">${icon("folder", 18)}</button>
         <button class="icon-button topbar-settings" type="button" data-action="open-settings" aria-label="Configurações" title="Configurações">${icon("settings", 18)}</button>
       </div>
     `;
@@ -313,6 +330,7 @@ export class ChatArea {
     if (!target) return;
     if (target.dataset.action === "toggle-drawer") this.handlers.onToggleDrawer?.();
     if (target.dataset.action === "new-chat") this.handlers.onNewChat?.();
+    if (target.dataset.action === "open-static-projects") this.handlers.onOpenStaticProjects?.();
     if (target.dataset.action === "open-settings") this.handlers.onOpenSettings?.();
   }
 
@@ -330,6 +348,7 @@ export class ChatArea {
     if (action === "approve-agent-action") this.handlers.onAgentAction?.(chatId, messageId, id, "approve");
     if (action === "reject-agent-action") this.handlers.onAgentAction?.(chatId, messageId, id, "reject");
     if (action === "check-agent-action") this.handlers.onAgentAction?.(chatId, messageId, id, "check");
+    if (action === "open-static-project") this.handlers.onOpenStaticProject?.(chatId, id);
     if (action === "suggestion") this.handlers.onSuggestion?.(target.dataset.prompt ?? "");
     if (action === "open-settings") this.handlers.onOpenSettings?.();
     if (action === "exit-demo") this.handlers.onExitDemo?.();

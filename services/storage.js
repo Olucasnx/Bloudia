@@ -1,10 +1,12 @@
 import { DEFAULT_GROQ_MODEL_ID, DEFAULT_MODEL_ID, isSupportedModelId } from "./groqModels.js";
+import { normalizeStaticProjectMessage, normalizeStaticProjectRecord } from "../utils/staticProject.js";
 
 const STORAGE_KEYS = Object.freeze({
   legacyRegistry: "bloudia:registry:v1",
   settings: "bloudia:settings:v1",
   modelSelectionMigration: "bloudia:model-selection-migration",
   chats: "bloudia:chats:v1",
+  staticProjects: "bloudia:static-projects:v1",
   ui: "bloudia:ui:v1",
 });
 
@@ -146,6 +148,8 @@ function normalizeMessage(message) {
     ...(status ? { status: status === "streaming" ? "stopped" : status } : {}),
     ...(message.error ? { error: String(message.error) } : {}),
     ...(message.agentMode === true ? { agentMode: true } : {}),
+    ...(message.siteMode === true ? { siteMode: true } : {}),
+    ...(message.staticProject ? { staticProject: normalizeStaticProjectMessage(message.staticProject) } : {}),
     ...(Array.isArray(message.pendingActions)
       ? { pendingActions: message.pendingActions.map(normalizePendingAgentAction).filter(Boolean).slice(0, 5) }
       : {}),
@@ -189,6 +193,27 @@ export function loadChats() {
 export function saveChats(chats) {
   const normalized = Array.isArray(chats) ? chats.map(normalizeChat).filter(Boolean) : [];
   return writeJson(STORAGE_KEYS.chats, normalized);
+}
+
+export function loadStaticProjects() {
+  const stored = readJson(STORAGE_KEYS.staticProjects, []);
+  if (!Array.isArray(stored)) return [];
+  const seen = new Set();
+  return stored
+    .map(normalizeStaticProjectRecord)
+    .filter((project) => project && !seen.has(project.id) && seen.add(project.id))
+    .sort((left, right) => right.updatedAt - left.updatedAt)
+    .slice(0, 30);
+}
+
+export function saveStaticProjects(projects) {
+  const seen = new Set();
+  const normalized = (Array.isArray(projects) ? projects : [])
+    .map(normalizeStaticProjectRecord)
+    .filter((project) => project && !seen.has(project.id) && seen.add(project.id))
+    .sort((left, right) => right.updatedAt - left.updatedAt)
+    .slice(0, 30);
+  return writeJson(STORAGE_KEYS.staticProjects, normalized);
 }
 
 export function loadUiState() {
