@@ -73,7 +73,7 @@ test("Chat and Agente mode controls stay in sync with the submitted mode", () =>
   assert.equal(composer.setConversationMode("site"), "site");
   assert.deepEqual(pressed, { chat: "false", agent: "false", site: "true" });
   assert.deepEqual(active, { chat: false, agent: false, site: true });
-  assert.match(composer.textarea.placeholder, /site ou as alterações/);
+  assert.match(composer.textarea.placeholder, /site, o público e o estilo visual/);
   composer.submit();
   assert.equal(submission[3], "site");
 

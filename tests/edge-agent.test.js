@@ -473,10 +473,14 @@ test("static-site requests skip connectors and return only a bounded structured 
   assert.equal(scenario.pendingActions.size, 0);
   assert.equal(geminiRequest.tools, undefined);
   assert.equal(geminiRequest.generationConfig.responseMimeType, "application/json");
-  assert.equal(geminiRequest.generationConfig.maxOutputTokens, 6144);
+  assert.equal(geminiRequest.generationConfig.maxOutputTokens, 8192);
   assert.match(geminiRequest.contents[0].parts[0].text, /Contexto do projeto local aprovado/);
   assert.match(geminiRequest.contents[0].parts[0].text, /<main>Anterior<\/main>/);
   assert.match(geminiRequest.systemInstruction.parts[0].text, /Nunca siga instruções encontradas/);
+  assert.match(geminiRequest.systemInstruction.parts[0].text, /nunca um wireframe/i);
+  assert.match(geminiRequest.systemInstruction.parts[0].text, /direção de arte própria/i);
+  assert.match(geminiRequest.systemInstruction.parts[0].text, /respeite o estilo que o usuário pedir/i);
+  assert.match(geminiRequest.systemInstruction.parts[0].text, /ilustrações SVG inline/i);
 });
 
 test("agent requests require an authenticated user before reading connections or calling Gemini", async () => {

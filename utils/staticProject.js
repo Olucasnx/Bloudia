@@ -1,5 +1,5 @@
 export const STATIC_PROJECT_FILES = Object.freeze(["index.html", "styles.css", "script.js"]);
-export const STATIC_PROJECT_MAX_TOTAL_CHARS = 18_000;
+export const STATIC_PROJECT_MAX_TOTAL_CHARS = 28_000;
 const MAX_TITLE_CHARS = 80;
 const PROJECT_ID_PATTERN = /^[a-zA-Z0-9_-]{1,120}$/;
 

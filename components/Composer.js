@@ -153,7 +153,7 @@ export class Composer {
     const defaultHint = this.agentMode
       ? "Agente ativo · pesquisa na web e consulta apps conectados; pede aprovação antes de enviar ou alterar algo."
       : this.siteMode
-        ? "Criação de sites · arquivos HTML, CSS e JavaScript em prévia isolada, salvos somente neste dispositivo."
+        ? "Criação de sites · descreva o público e o estilo visual; revise a prévia antes de salvar localmente."
         : this.demoMode
           ? "Enter envia · Shift + Enter quebra linha"
           : !this.canAttemptChat
@@ -204,7 +204,7 @@ export class Composer {
     this.textarea.placeholder = this.agentMode
       ? "Peça ao agente para pesquisar na web ou consultar apps conectados…"
       : this.siteMode
-        ? "Descreva o site ou as alterações que deseja revisar…"
+        ? "Descreva o site, o público e o estilo visual desejado…"
         : "Escreva sua mensagem...";
   }
 
