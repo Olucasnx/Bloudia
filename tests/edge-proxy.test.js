@@ -319,6 +319,8 @@ test("proxy persists safe Agent diagnostics when the gateway fails before the ha
 
   assert.equal(response.status, 503);
   assert.equal(response.headers.get("x-bloudia-handler"), null);
+  assert.equal(response.headers.get("x-bloudia-diagnostic-store"), "stored");
+  assert.match(response.headers.get("access-control-expose-headers"), /x-bloudia-diagnostic-store/i);
   assert.equal(diagnosticRows.length, 1);
   assert.deepEqual(Object.keys(diagnosticRows[0]).sort(), [
     "action", "error_kind", "error_type", "failure_code", "http_status", "occurred_at", "provider", "singleton", "source", "stage",
@@ -352,6 +354,7 @@ test("proxy persists safe Agent diagnostics when the upstream fetch fails", asyn
 
   assert.equal(response.status, 502);
   assert.equal(payload.error.code, "EDGE_UPSTREAM_UNAVAILABLE");
+  assert.equal(response.headers.get("x-bloudia-diagnostic-store"), "stored");
   assert.equal(diagnosticRows.length, 1);
   assert.equal(diagnosticRows[0].source, "proxy");
   assert.equal(diagnosticRows[0].stage, "proxy.agent_upstream_fetch");
@@ -360,6 +363,32 @@ test("proxy persists safe Agent diagnostics when the upstream fetch fails", asyn
   assert.equal(diagnosticRows[0].http_status, null);
   assert.equal(JSON.stringify(diagnosticRows).includes("private prompt"), false);
   assert.equal(JSON.stringify(diagnosticRows).includes("private upstream network detail"), false);
+});
+
+test("proxy exposes only the diagnostic write status when PostgREST rejects a safe row", async () => {
+  const originalConsoleError = console.error;
+  const logEntries = [];
+  console.error = (...args) => logEntries.push(args);
+  let response;
+  try {
+    response = await invoke(async (input) => {
+      const url = new URL(String(input));
+      if (url.pathname === "/rest/v1/bloudia_agent_failure_diagnostics") {
+        return Response.json({ message: "private database detail" }, { status: 400 });
+      }
+      return Response.json({ error: { code: "AGENT_UNAVAILABLE", message: "safe generic error" } }, {
+        status: 502,
+        headers: { "X-Bloudia-Handler": "bloudia-agent" },
+      });
+    }, makeRequest({ body: JSON.stringify({ _route: "agent", action: "run", messages: [{ role: "user", content: "private prompt" }] }) }));
+  } finally {
+    console.error = originalConsoleError;
+  }
+
+  assert.equal(response.status, 502);
+  assert.equal(response.headers.get("x-bloudia-diagnostic-store"), "http_400");
+  assert.equal(JSON.stringify(logEntries).includes("private database detail"), false);
+  assert.equal(JSON.stringify(logEntries).includes("private prompt"), false);
 });
 
 test("proxy records safe Agent HTTP diagnostics even when the Agent handler returns a 5xx", async () => {
@@ -405,6 +434,7 @@ test("proxy stores only a safe error code for Agent responses below 500", async 
   }, makeRequest({ body: JSON.stringify({ _route: "agent", action: "run", messages: [{ role: "user", content: "private prompt" }] }) }));
 
   assert.equal(response.status, 429);
+  assert.equal(response.headers.get("x-bloudia-diagnostic-store"), "stored");
   assert.equal(diagnosticRows.length, 1);
   assert.equal(diagnosticRows[0].failure_code, "MODEL_RATE_LIMITED");
   assert.equal(diagnosticRows[0].http_status, 429);

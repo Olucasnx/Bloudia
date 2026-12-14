@@ -7,7 +7,7 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-client-request-id",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Max-Age": "86400",
-  "Access-Control-Expose-Headers": "X-Request-Id, sb-request-id, X-Bloudia-Proxy, X-Bloudia-Handler, X-Bloudia-Provider, X-Chat-Quota-Limit-Milliseconds, X-Chat-Quota-Used-Milliseconds, X-Chat-Quota-Reserved-Milliseconds, X-Chat-Quota-Remaining-Milliseconds, X-Chat-Quota-Request-Reservation-Milliseconds, X-Chat-Quota-Limit-Minutes, X-Chat-Quota-Used-Minutes, X-Chat-Quota-Reserved-Minutes, X-Chat-Quota-Remaining-Minutes, X-Chat-Quota-Request-Cost-Minutes, X-Chat-Quota-Reset, X-Chat-Quota-Day",
+  "Access-Control-Expose-Headers": "X-Request-Id, sb-request-id, X-Bloudia-Proxy, X-Bloudia-Handler, X-Bloudia-Provider, X-Bloudia-Diagnostic-Store, X-Chat-Quota-Limit-Milliseconds, X-Chat-Quota-Used-Milliseconds, X-Chat-Quota-Reserved-Milliseconds, X-Chat-Quota-Remaining-Milliseconds, X-Chat-Quota-Request-Reservation-Milliseconds, X-Chat-Quota-Limit-Minutes, X-Chat-Quota-Used-Minutes, X-Chat-Quota-Reserved-Minutes, X-Chat-Quota-Remaining-Minutes, X-Chat-Quota-Request-Cost-Minutes, X-Chat-Quota-Reset, X-Chat-Quota-Day",
   "X-Bloudia-Proxy": "bloudia-ai-proxy",
 };
 
@@ -50,11 +50,12 @@ function safeLogId(value) {
   return typeof value === "string" && /^[A-Za-z0-9_.:-]{1,80}$/.test(value) ? value : "";
 }
 
-function jsonResponse(payload, status, requestId = "") {
+function jsonResponse(payload, status, requestId = "", diagnosticStore = "") {
   const headers = new Headers(CORS_HEADERS);
   headers.set("Content-Type", "application/json; charset=utf-8");
   headers.set("Cache-Control", "no-store");
   if (requestId) headers.set("X-Request-Id", requestId);
+  if (diagnosticStore) headers.set("X-Bloudia-Diagnostic-Store", diagnosticStore);
   return new Response(JSON.stringify(payload), { status, headers });
 }
 
@@ -70,7 +71,7 @@ async function safeAgentFailureCode(response) {
 
 async function persistAgentProxyFailure({ baseUrl, payload, stage, errorType, errorKind, status = null, failureCode = "AGENT_REQUEST_FAILED" }) {
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim() ?? "";
-  if (!baseUrl || !serviceRoleKey) return;
+  if (!baseUrl || !serviceRoleKey) return "not_configured";
   const action = ["run", "approve", "reject", "status"].includes(payload?.action) ? payload.action : "unknown";
   const safeErrorType = /^[A-Za-z][A-Za-z0-9]{0,31}$/.test(errorType) ? errorType : "UnknownError";
   const safeFailureCode = /^[A-Z_]{3,64}$/.test(failureCode) ? failureCode : "AGENT_REQUEST_FAILED";
@@ -88,8 +89,9 @@ async function persistAgentProxyFailure({ baseUrl, payload, stage, errorType, er
   };
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 1500);
+  let outcome = "network_error";
   try {
-    await fetch(`${baseUrl}/rest/v1/${FAILURE_DIAGNOSTICS_TABLE}`, {
+    const response = await fetch(`${baseUrl}/rest/v1/${FAILURE_DIAGNOSTICS_TABLE}`, {
       method: "POST",
       signal: controller.signal,
       headers: {
@@ -100,11 +102,19 @@ async function persistAgentProxyFailure({ baseUrl, payload, stage, errorType, er
       },
       body: JSON.stringify(row),
     });
-  } catch {
-    // Best effort: diagnostics must never change the upstream response.
+    outcome = response.ok ? "stored" : `http_${response.status}`;
+    if (!response.ok) {
+      console.error("[bloudia-ai-proxy] Agent diagnostic write was rejected", { status: response.status });
+    }
+  } catch (error) {
+    outcome = error?.name === "AbortError" ? "timeout" : "network_error";
+    console.error("[bloudia-ai-proxy] Agent diagnostic write failed", {
+      errorType: error instanceof Error && /^[A-Za-z][A-Za-z0-9]{0,31}$/.test(error.name) ? error.name : "UnknownError",
+    });
   } finally {
     clearTimeout(timeoutId);
   }
+  return outcome;
 }
 
 Deno.serve(async (request) => {
@@ -188,8 +198,9 @@ Deno.serve(async (request) => {
       elapsedMs: Math.max(0, Math.round(performance.now() - upstreamStartedAt)),
       cause: error instanceof Error ? error.name : "UnknownError",
     });
+    let diagnosticStore = "";
     if (targetFunction === "bloudia-agent") {
-      await persistAgentProxyFailure({
+      diagnosticStore = await persistAgentProxyFailure({
         baseUrl,
         payload,
         stage: "proxy.agent_upstream_fetch",
@@ -203,11 +214,12 @@ Deno.serve(async (request) => {
         message: "Não foi possível conectar ao serviço de IA. Tente novamente.",
         ...(requestId ? { requestId } : {}),
       },
-    }, 502, requestId);
+    }, 502, requestId, diagnosticStore);
   }
 
   const expectedHandler = targetFunction;
   const handlerReached = upstream.headers.get("x-bloudia-handler") === expectedHandler;
+  let diagnosticStore = "";
   if (!upstream.ok) {
     console.error("[bloudia-ai-proxy] upstream returned non-success", {
       requestId: requestId || undefined,
@@ -218,7 +230,7 @@ Deno.serve(async (request) => {
       supabaseRequestId: safeLogId(upstream.headers.get("sb-request-id")) || undefined,
     });
     if (targetFunction === "bloudia-agent" && upstream.status >= 400 && upstream.status !== 499) {
-      await persistAgentProxyFailure({
+      diagnosticStore = await persistAgentProxyFailure({
         baseUrl,
         payload,
         stage: handlerReached ? "proxy.agent_handler_http" : "proxy.agent_upstream_unreached",
@@ -236,6 +248,7 @@ Deno.serve(async (request) => {
     if (value !== null) responseHeaders.set(headerName, value);
   }
   if (handlerReached) responseHeaders.set("X-Bloudia-Handler", expectedHandler);
+  if (diagnosticStore) responseHeaders.set("X-Bloudia-Diagnostic-Store", diagnosticStore);
   if (!responseHeaders.has("x-request-id") && requestId) responseHeaders.set("X-Request-Id", requestId);
 
   const responseBody = [204, 205, 304].includes(upstream.status) ? null : upstream.body;

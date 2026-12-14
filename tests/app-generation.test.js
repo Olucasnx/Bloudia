@@ -138,6 +138,34 @@ test("agent requests cap long chat history to the backend message and context li
   assert.equal(request.messages.at(-1).role, "user");
 });
 
+test("unknown Agent errors show a safe diagnostic reference without response content", async () => {
+  const { app } = makeApp({ invokeFunction: async () => Response.json({}) });
+  app.supabaseClient.invokeAgentFunction = async () => Response.json({
+    error: { code: "FUNCTION_BOOT_FAILED", message: "private server detail" },
+  }, {
+    status: 503,
+    headers: {
+      "X-Bloudia-Proxy": "bloudia-ai-proxy",
+      "X-Bloudia-Diagnostic-Store": "stored",
+    },
+  });
+
+  await assert.rejects(
+    () => app.requestAgent([{ role: "user", content: "private prompt" }], new AbortController().signal),
+    (error) => {
+      assert.equal(error.code, "FUNCTION_BOOT_FAILED");
+      assert.match(error.message, /HTTP 503/);
+      assert.match(error.message, /code FUNCTION_BOOT_FAILED/);
+      assert.match(error.message, /proxy yes/);
+      assert.match(error.message, /Agent no/);
+      assert.match(error.message, /diagnostic stored/);
+      assert.equal(error.message.includes("private server detail"), false);
+      assert.equal(error.message.includes("private prompt"), false);
+      return true;
+    },
+  );
+});
+
 test("new messages send recent valid history without failed or interrupted assistant responses", () => {
   const { app, chat } = makeApp({ invokeFunction: async () => Response.json({}) });
   app.generations.clear();

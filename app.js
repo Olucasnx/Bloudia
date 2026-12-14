@@ -1193,9 +1193,21 @@ export class BloudiaApp {
         REQUEST_TOO_LARGE: "Os arquivos e as referências visuais excedem o limite. Remova uma imagem ou reduza o contexto do projeto.",
         INVALID_STATIC_PROJECT_CONTEXT: "O projeto salvo não pôde ser preparado para revisão. Abra uma cópia local ou tente novamente.",
       };
-      const error = new Error((response.status === 401 || response.status === 403)
+      const hasFriendlyMessage = Object.hasOwn(messages, code);
+      let message = (response.status === 401 || response.status === 403)
         ? "Sua sessão não foi autorizada. Entre novamente no Bloudia."
-        : (Object.hasOwn(messages, code) ? messages[code] : "Não foi possível concluir a tarefa. Tente novamente."));
+        : (hasFriendlyMessage ? messages[code] : "Não foi possível concluir a tarefa. Tente novamente.");
+      if (response.status !== 401 && response.status !== 403 && !hasFriendlyMessage) {
+        const safeCode = /^[A-Z_]{3,64}$/.test(code) ? code : "UNKNOWN_CODE";
+        const proxySeen = response.headers.get("x-bloudia-proxy") === "bloudia-ai-proxy";
+        const agentSeen = response.headers.get("x-bloudia-handler") === "bloudia-agent";
+        const storeValue = response.headers.get("x-bloudia-diagnostic-store") ?? "";
+        const diagnosticStore = /^(?:stored|not_configured|network_error|timeout|http_[1-5]\d\d)$/.test(storeValue)
+          ? storeValue
+          : "no-data";
+        message += ` (ref: HTTP ${response.status}; code ${safeCode}; proxy ${proxySeen ? "yes" : "no"}; Agent ${agentSeen ? "yes" : "no"}; diagnostic ${diagnosticStore})`;
+      }
+      const error = new Error(message);
       error.code = code || "AGENT_REQUEST_FAILED";
       throw error;
     }
