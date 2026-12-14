@@ -23,19 +23,21 @@ A tela de acesso usa o fluxo OAuth PKCE do Supabase. Para habilitar o botão **C
 
 O Client Secret deve ser cadastrado somente no painel do Supabase; não o coloque no código, no Git nem no chat.
 
-## Modelo e cota
+## Chat, provedores e cota
 
-O chat do PWA e a CLI usam **Ollama Cloud com `glm-5.3-flash`**. Este modelo substitui os provedores de chat anteriores; não há seleção nem fallback para Gemini, Groq ou OpenRouter no chat. O PWA envia as solicitações à Edge Function do Supabase, que lê `OLLAMA_API_KEY` somente no servidor e transmite a resposta. Nunca inclua essa chave no navegador, em `localStorage` ou em arquivos versionados.
+O chat normal do PWA envia as mensagens a `POST /api/agent`, uma rota da Vercel que encaminha a solicitação autenticada pelo proxy à Edge Function dedicada `bloudia-provider-chat` do Supabase. Ela tenta **NVIDIA NIM** (`nvidia/nemotron-3-ultra-550b-a55b`), depois **Groq** (`llama-3.3-70b-versatile`) e **Gemini** (`gemini-2.5-flash`), pulando provedores sem chave e seguindo para o próximo quando a conexão inicial falha, o provedor rejeita a chamada ou há limite de uso. Uma falha depois do início do streaming encerra essa resposta. A NVIDIA usa streaming e o parâmetro de raciocínio do exemplo; somente o texto final é exibido no chat, não o campo `reasoning_content`. A resposta identifica o provedor que a gerou. Esse fluxo hospedado não exige instalar Ollama nem configurar um computador local.
 
-Para habilitar o chat conectado, configure `OLLAMA_API_KEY` nas secrets do projeto Supabase (Dashboard → Edge Functions → Secrets), aplique as migrations (`supabase db push`) e publique a função `bloudia-ai` e seu proxy. A chave pode ser criada nas [configurações de chaves do Ollama Cloud](https://ollama.com/settings/keys). A tela de status só confirma que existe uma chave configurada; ela não faz uma chamada de inferência.
+As chaves `NVIDIA_API_KEY`, `GROQ_API_KEY` e `GEMINI_API_KEY` são lidas exclusivamente pelas Edge Functions do **Supabase**. Cadastre-as em **Supabase → Edge Functions → Secrets** (ou com `supabase secrets set`) e publique `bloudia-provider-chat` e `bloudia-ai-proxy`. Não é necessário duplicar as chaves na Vercel: `/api/agent` encaminha apenas a sessão Supabase e o conteúdo da conversa. `.env.example` contém somente nomes vazios como referência; não coloque chaves nele, no navegador, em `localStorage`, no Git ou no chat. O `GET /api/agent` informa os nomes dos provedores configurados, sem retornar valores secretos. `vercel.json` permite até 60 segundos para o encaminhamento.
 
-A chave pode ser criada nas [configurações de chaves do Ollama Cloud](https://ollama.com/settings/keys). A CLI também usa `glm-5.3-flash`. Configure a mesma variável apenas no ambiente local (por exemplo, em um arquivo `.env`, já ignorado pelo Git) e execute:
+`npm start` serve apenas os arquivos estáticos locais; ele não executa `/api/agent`. Para testar a rota, use `vercel dev` com a Edge Function atualizada no Supabase. Esse teste consulta os provedores configurados no projeto e pode consumir as quotas deles. CORS não substitui controle de uso: qualquer pessoa autenticada pode consumir os limites dos provedores; o fallback não garante uso ilimitado.
+
+A cota interna compartilhada de **5 horas por usuário/dia**, renovada à meia-noite UTC, continua aplicada aos modos **Agente** e **Site**. O novo caminho do chat normal usa as quotas próprias dos provedores e não consome essa cota interna; a CLI Ollama continua separada.
+
+A CLI permanece separada e continua usando Ollama Cloud com `glm-5.3-flash`. Configure `OLLAMA_API_KEY` somente no ambiente local (por exemplo, em um arquivo `.env`, já ignorado pelo Git) e execute:
 
 ```bash
 npm run ollama:chat -- "Responda em português com uma frase curta."
 ```
-
-A cota interna compartilhada permanece em **5 horas por usuário/dia**, renovada à meia-noite UTC. O saldo é descontado pelo tempo real de cada resposta concluída; respostas interrompidas ou com falha liberam a reserva e não consomem cota. Os limites e requisitos de crédito do Ollama Cloud continuam aplicáveis à conta configurada.
 
 ## Apps conectados e modo Agente
 
@@ -45,8 +47,8 @@ Quando conectados, o agente também consulta Gmail, issues e pull requests dos r
 
 Para habilitar as conexões na implantação:
 
-1. Aplique as migrations do projeto (`supabase db push`) e publique as Edge Functions `bloudia-ai-proxy`, `bloudia-integrations`, `bloudia-oauth-callback` e `bloudia-agent`. O proxy encaminha o modo Agente para uma função com JWT obrigatório; o callback OAuth é público apenas para consumir estado de uso único.
-2. Cadastre nas secrets do Supabase, somente no servidor: `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GITHUB_APP_SLUG`, `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` e `BLOUDIA_INTEGRATION_ENCRYPTION_KEY`. Configure também `BLOUDIA_ALLOWED_ORIGINS` com as origens exatas permitidas, separadas por vírgula. `SUPABASE_SERVICE_ROLE_KEY` e `GEMINI_API_KEY` precisam estar disponíveis às Edge Functions. Nunca coloque esses valores no navegador, em `.env` versionado, no `localStorage`, no Git ou no chat.
+1. Aplique as migrations do projeto (`supabase db push`) e publique as Edge Functions `bloudia-provider-chat`, `bloudia-ai`, `bloudia-ai-proxy`, `bloudia-integrations`, `bloudia-oauth-callback` e `bloudia-agent`. O proxy encaminha o chat hospedado, modo Agente e voz às funções com JWT obrigatório; o callback OAuth é público apenas para consumir estado de uso único.
+2. Cadastre nas secrets do Supabase, somente no servidor: `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GITHUB_APP_SLUG`, `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` e `BLOUDIA_INTEGRATION_ENCRYPTION_KEY`. Configure também `BLOUDIA_ALLOWED_ORIGINS` com as origens exatas permitidas, separadas por vírgula. `SUPABASE_SERVICE_ROLE_KEY`, `NVIDIA_API_KEY`, `GROQ_API_KEY` e `GEMINI_API_KEY` devem estar disponíveis às Edge Functions; a chave Gemini também é usada pelo Agente e pela voz. As variáveis cadastradas na Vercel não são compartilhadas automaticamente com o Supabase, mas as chaves de provedores do chat não precisam ser copiadas para a Vercel. Nunca coloque esses valores no navegador, em `.env` versionado, no `localStorage`, no Git ou no chat.
 3. No Google Cloud, use um OAuth Client Web e adicione `https://xzvuihlchawfpskumukw.supabase.co/functions/v1/bloudia-oauth-callback` como URI de redirecionamento. O Client OAuth precisa permitir os escopos Gmail de leitura e envio solicitados pelo fluxo; grants que não incluam ambos não são armazenados. A chave de integração deve ser uma chave aleatória de 32 bytes codificada em Base64 (por exemplo, gerada com `openssl rand -base64 32`).
 4. Crie uma GitHub App e configure o **Setup URL** para o mesmo callback do Supabase. Conceda `Metadata: read`, `Issues: write` e `Pull requests: read`; publique o slug, ID e chave privada correspondente nas secrets do Supabase. A instalação permite escolher quais repositórios a App pode acessar.
 5. No Bloudia, entre em **Configurações → Apps conectados**, conecte as contas e ative **Agente** no compositor para fazer consultas. O histórico e a prévia da aprovação ficam salvos localmente no dispositivo; tokens OAuth permanecem cifrados no servidor.

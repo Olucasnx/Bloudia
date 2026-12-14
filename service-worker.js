@@ -1,4 +1,4 @@
-const CACHE_NAME = "bloudia-shell-v92";
+const CACHE_NAME = "bloudia-shell-v93";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -59,7 +59,7 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
 
   const requestUrl = new URL(request.url);
-  if (requestUrl.origin !== self.location.origin) return;
+  if (requestUrl.origin !== self.location.origin || requestUrl.pathname.startsWith("/api/")) return;
 
   event.respondWith(
     fetch(request)

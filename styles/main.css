@@ -796,6 +796,15 @@ button { background: none; border: 0; cursor: pointer; }
 
 .message-assistant .message-avatar { background: var(--surface-3); color: var(--text); }
 
+.message-provider {
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--subtle);
+  font-size: 10px;
+  font-weight: 500;
+}
+
 .message-status {
   display: inline-flex;
   align-items: center;

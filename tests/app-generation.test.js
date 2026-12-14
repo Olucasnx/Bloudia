@@ -11,7 +11,7 @@ function makeApp({ invokeFunction, controller = new AbortController() }) {
   chat.messages.push(assistantMessage);
   const app = Object.create(BloudiaApp.prototype);
   app.authSession = { user: { id: "user-1" } };
-  app.supabaseClient = { invokeFunction };
+  app.supabaseClient = { invokeFunction, getAccessToken: async () => "test-user-token" };
   app.settings = { systemPrompt: "", temperature: 0.7 };
   app.chats = [chat];
   app.activeChatId = chat.id;
@@ -30,35 +30,6 @@ function makeApp({ invokeFunction, controller = new AbortController() }) {
   app.sidebar = { renderChats: () => {} };
   return { app, chat, assistantMessage, controller };
 }
-
-function ollamaRateLimitedResponse() {
-  return Response.json({
-    error: { code: "RATE_LIMITED", provider: "ollama", message: "rate limited" },
-  }, { status: 429 });
-}
-
-const ollamaStreamResponse = () => new Response([
-  `data: ${JSON.stringify({ choices: [{ delta: { content: "Resposta do Ollama." } }] })}\n\n`,
-  "data: [DONE]\n\n",
-].join(""), { status: 200, headers: { "content-type": "text/event-stream" } });
-
-const groundedStreamResponse = () => new Response([
-  `data: ${JSON.stringify({ choices: [{ delta: { content: "Resposta pesquisada." } }] })}\n\n`,
-  `event: sources\ndata: ${JSON.stringify({
-    sources: [{ title: "Fonte oficial", url: "https://example.com/fonte" }],
-    searchSuggestionsHtml: "<a>Google</a>",
-  })}\n\n`,
-  "data: [DONE]\n\n",
-].join(""), { status: 200, headers: { "content-type": "text/event-stream" } });
-
-const partialOllamaFailureResponse = () => {
-  const partial = JSON.stringify({ choices: [{ delta: { content: "Ollama parcial." } }] });
-  const failure = JSON.stringify({ error: { code: "PROVIDER_UNAVAILABLE" } });
-  return new Response(`data: ${partial}\n\nevent: error\ndata: ${failure}\n\n`, {
-    status: 200,
-    headers: { "content-type": "text/event-stream" },
-  });
-};
 
 function makeStaticProject(title = "Site de teste") {
   return {
@@ -85,6 +56,16 @@ async function withLocalStorage(callback) {
   } finally {
     if (originalWindow === undefined) delete globalThis.window;
     else globalThis.window = originalWindow;
+  }
+}
+
+async function withFetch(mock, callback) {
+  const previous = globalThis.fetch;
+  globalThis.fetch = mock;
+  try {
+    await callback();
+  } finally {
+    globalThis.fetch = previous;
   }
 }
 
@@ -379,109 +360,80 @@ test("agent writes require a second explicit browser confirmation before the app
   }
 });
 
-test("Ollama rate limits do not trigger a second provider request", async () => {
-  await withLocalStorage(async () => {
-    const modelIds = [];
-    const { app, chat, assistantMessage, controller } = makeApp({
-      invokeFunction: async ({ modelId }) => {
-        modelIds.push(modelId);
-        return ollamaRateLimitedResponse();
-      },
-    });
-
-    await app.runGeneration(chat, [{ role: "user", content: "Olá" }], assistantMessage, controller, DEFAULT_MODEL_ID);
-
-    assert.deepEqual(modelIds, [DEFAULT_MODEL_ID]);
-    assert.equal(assistantMessage.status, "error");
-    assert.match(assistantMessage.error, /Ollama Cloud atingiu um limite de uso/i);
-    assert.equal(app.selectedModelId, DEFAULT_MODEL_ID);
-    assert.deepEqual(app.toasts, [{ message: assistantMessage.error, type: "error" }]);
-    assert.equal(app.generations.has(chat.id), false);
-  });
-});
-
-test("partial Ollama output is not hidden by a fallback to another provider", async () => {
-  await withLocalStorage(async () => {
-    const modelIds = [];
-    const { app, chat, assistantMessage, controller } = makeApp({
-      invokeFunction: async ({ modelId }) => {
-        modelIds.push(modelId);
-        return partialOllamaFailureResponse();
-      },
-    });
-
-    await app.runGeneration(chat, [{ role: "user", content: "Olá" }], assistantMessage, controller, DEFAULT_MODEL_ID);
-
-    assert.deepEqual(modelIds, [DEFAULT_MODEL_ID]);
-    assert.equal(assistantMessage.status, "error");
-    assert.equal(assistantMessage.content, "Ollama parcial.");
-    assert.equal(app.generations.has(chat.id), false);
-  });
-});
-
-test("Ollama authentication errors are shown without trying a different provider", async () => {
-  await withLocalStorage(async () => {
-    const modelIds = [];
-    const { app, chat, assistantMessage, controller } = makeApp({
-      invokeFunction: async ({ modelId }) => {
-        modelIds.push(modelId);
-        return Response.json({
-          error: { code: "PROVIDER_AUTH_ERROR", provider: "ollama", upstreamStatus: 401, message: "private auth detail" },
-        }, { status: 502 });
-      },
-    });
-
-    await app.runGeneration(chat, [{ role: "user", content: "Olá" }], assistantMessage, controller, DEFAULT_MODEL_ID);
-
-    assert.deepEqual(modelIds, [DEFAULT_MODEL_ID]);
-    assert.equal(assistantMessage.status, "error");
-    assert.match(assistantMessage.error, /autenticação do Ollama Cloud falhou.*HTTP 401/i);
-    assert.equal(assistantMessage.error.includes("private auth detail"), false);
-  });
-});
-
-test("chat source events remain separate from the normal Ollama system prompt", async () => {
+test("normal chat uses /api/agent and preserves complete Markdown plus provider attribution", async () => {
   await withLocalStorage(async (entries) => {
-    let capturedSystemPrompt = "";
+    let request;
+    let supabaseCalls = 0;
     const { app, chat, assistantMessage, controller } = makeApp({
-      invokeFunction: async ({ systemPrompt }) => {
-        capturedSystemPrompt = systemPrompt;
-        return groundedStreamResponse();
-      },
+      invokeFunction: async () => { supabaseCalls += 1; return Response.json({}); },
+    });
+    app.settings.systemPrompt = "Use respostas objetivas.";
+    app.settings.temperature = 0.3;
+
+    await withFetch(async (url, init) => {
+      request = { url, init, payload: JSON.parse(init.body) };
+      return Response.json({
+        reply: "## Exemplo\n\n```js\nconsole.log('olá');\n```",
+        providerUsed: "nvidia",
+      });
+    }, async () => {
+      await app.runGeneration(chat, [{ role: "user", content: "Mostre um exemplo." }], assistantMessage, controller, DEFAULT_MODEL_ID);
     });
 
-    await app.runGeneration(chat, [{ role: "user", content: "Pesquise isso" }], assistantMessage, controller, DEFAULT_MODEL_ID);
+    assert.equal(request.url, "/api/agent");
+    assert.equal(request.init.method, "POST");
+    assert.equal(request.init.signal, controller.signal);
+    assert.deepEqual(request.payload.messages, [{ role: "user", content: "Mostre um exemplo." }]);
+    assert.match(request.payload.systemPrompt, /Não invente fatos/i);
+    assert.match(request.payload.systemPrompt, /Use respostas objetivas/);
+    assert.equal(request.payload.temperature, 0.3);
+    assert.equal(supabaseCalls, 0);
+    assert.equal(assistantMessage.status, "complete");
+    assert.equal(assistantMessage.content, "## Exemplo\n\n```js\nconsole.log('olá');\n```");
+    assert.equal(assistantMessage.providerUsed, "nvidia");
+    assert.equal(JSON.parse(entries.get("bloudia:chats:v1"))[0].messages.at(-1).providerUsed, "nvidia");
+  });
+});
+
+test("normal chat shows API errors without retrying providers from the browser", async () => {
+  await withLocalStorage(async () => {
+    let calls = 0;
+    const { app, chat, assistantMessage, controller } = makeApp({ invokeFunction: async () => Response.json({}) });
+    await withFetch(async () => {
+      calls += 1;
+      return Response.json({ error: "Os provedores configurados não conseguiram responder ou atingiram seus limites. Tente novamente em alguns instantes." }, { status: 502 });
+    }, async () => {
+      await app.runGeneration(chat, [{ role: "user", content: "Olá" }], assistantMessage, controller, DEFAULT_MODEL_ID);
+    });
+
+    assert.equal(calls, 1);
+    assert.equal(assistantMessage.status, "error");
+    assert.match(assistantMessage.error, /provedores configurados.*atingiram seus limites/i);
+    assert.deepEqual(app.toasts, [{ message: assistantMessage.error, type: "error" }]);
+  });
+});
+
+test("Agent sources remain available when the user switches chats during generation", async () => {
+  await withLocalStorage(async () => {
+    const { app, chat, assistantMessage, controller } = makeApp({ invokeFunction: async () => Response.json({}) });
+    app.activeChatId = "outro-chat";
+    app.supabaseClient.invokeAgentFunction = async () => Response.json({
+      text: "Resposta com fontes.",
+      sources: [{ title: "Fonte oficial", url: "https://example.com/guia" }],
+      pendingActions: [],
+    });
+
+    await app.runGeneration(chat, [{ role: "user", content: "Pesquise" }], assistantMessage, controller, DEFAULT_MODEL_ID, "agent");
 
     assert.equal(assistantMessage.status, "complete");
-    assert.equal(assistantMessage.content, "Resposta pesquisada.");
-    assert.doesNotMatch(capturedSystemPrompt, /pesquisa na web disponível/i);
-    assert.deepEqual(assistantMessage.sources, [{ title: "Fonte oficial", url: "https://example.com/fonte" }]);
-    assert.equal(app.searchSuggestionsByMessage.get(assistantMessage.id), "<a>Google</a>");
-    const savedChat = JSON.parse(entries.get("bloudia:chats:v1"))[0];
-    assert.equal(Object.hasOwn(savedChat.messages[0], "sources"), false);
-    assert.equal(JSON.stringify(savedChat).includes("searchSuggestionsHtml"), false);
+    assert.deepEqual(assistantMessage.sources, [{ title: "Fonte oficial", url: "https://example.com/guia" }]);
   });
 });
 
-test("sources remain available when the user switches chats during generation", async () => {
+test("a voice conversation speaks a completed API answer and resumes listening after playback", async () => {
   await withLocalStorage(async () => {
-    const { app, chat, assistantMessage, controller } = makeApp({ invokeFunction: async () => groundedStreamResponse() });
-    app.activeChatId = "outro-chat";
-    await app.runGeneration(chat, [{ role: "user", content: "Pesquise" }], assistantMessage, controller, DEFAULT_MODEL_ID);
-    assert.deepEqual(assistantMessage.sources, [{ title: "Fonte oficial", url: "https://example.com/fonte" }]);
-    assert.equal(app.searchSuggestionsByMessage.get(assistantMessage.id), "<a>Google</a>");
-  });
-});
-
-test("a voice conversation speaks completed answers and resumes listening after playback", async () => {
-  await withLocalStorage(async () => {
-    let capturedSystemPrompt = "";
-    const { app, chat, assistantMessage, controller } = makeApp({
-      invokeFunction: async (payload) => {
-        capturedSystemPrompt = payload.systemPrompt;
-        return ollamaStreamResponse();
-      },
-    });
+    let capturedPayload;
+    const { app, chat, assistantMessage, controller } = makeApp({ invokeFunction: async () => Response.json({}) });
     const spoken = [];
     const listeningDelays = [];
     app.voiceConversation = {
@@ -509,23 +461,27 @@ test("a voice conversation speaks completed answers and resumes listening after 
     };
     app.scheduleVoiceConversationListening = (delay) => listeningDelays.push(delay);
 
-    await app.runGeneration(chat, [{ role: "user", content: "Olá" }], assistantMessage, controller, DEFAULT_GROQ_MODEL_ID);
+    await withFetch(async (_url, init) => {
+      capturedPayload = JSON.parse(init.body);
+      return Response.json({ reply: "Resposta da conversa por voz.", providerUsed: "gemini" });
+    }, async () => {
+      await app.runGeneration(chat, [{ role: "user", content: "Olá" }], assistantMessage, controller, DEFAULT_MODEL_ID);
+    });
 
-    assert.deepEqual(spoken, [{ text: "Resposta do Ollama.", options: { waitForEnd: true } }]);
-    assert.match(capturedSystemPrompt, /conversa por voz/i);
-    assert.match(capturedSystemPrompt, /uma a três frases curtas/i);
-    assert.match(capturedSystemPrompt, /Não invente fatos/i);
+    assert.deepEqual(spoken, [{ text: "Resposta da conversa por voz.", options: { waitForEnd: true } }]);
+    assert.match(capturedPayload.systemPrompt, /conversa por voz/i);
+    assert.match(capturedPayload.systemPrompt, /uma a três frases curtas/i);
+    assert.match(capturedPayload.systemPrompt, /Não invente fatos/i);
     assert.equal(app.voiceConversation.state, "speaking");
     assert.ok(voiceViewUpdates.every((state) => !Object.hasOwn(state, "userText") && !Object.hasOwn(state, "responseText")));
     assert.deepEqual(listeningDelays, [420]);
     assert.equal(assistantMessage.status, "complete");
-    assert.equal(assistantMessage.content, "Resposta do Ollama.");
   });
 });
 
 test("a failed voice playback stays visible instead of silently resuming microphone listening", async () => {
   await withLocalStorage(async () => {
-    const { app, chat, assistantMessage, controller } = makeApp({ invokeFunction: async () => ollamaStreamResponse() });
+    const { app, chat, assistantMessage, controller } = makeApp({ invokeFunction: async () => Response.json({}) });
     const listeningDelays = [];
     app.voiceConversation = {
       active: true,
@@ -540,9 +496,11 @@ test("a failed voice playback stays visible instead of silently resuming microph
     app.voiceChat = { speak: async () => false };
     app.scheduleVoiceConversationListening = (delay) => listeningDelays.push(delay);
 
-    await app.runGeneration(chat, [{ role: "user", content: "Olá" }], assistantMessage, controller, DEFAULT_GROQ_MODEL_ID);
+    await withFetch(async () => Response.json({ reply: "Resposta da conversa por voz.", providerUsed: "groq" }), async () => {
+      await app.runGeneration(chat, [{ role: "user", content: "Olá" }], assistantMessage, controller, DEFAULT_MODEL_ID);
+    });
 
-    assert.equal(assistantMessage.content, "Resposta do Ollama.");
+    assert.equal(assistantMessage.content, "Resposta da conversa por voz.");
     assert.equal(app.voiceConversation.state, "error");
     assert.match(app.voiceConversation.error, /não consegui iniciar o áudio/i);
     assert.deepEqual(listeningDelays, []);
@@ -550,81 +508,68 @@ test("a failed voice playback stays visible instead of silently resuming microph
   });
 });
 
-test("voice mode speaks a completed response only while its conversation is active", async () => {
+test("voice mode speaks a completed response only while enabled", async () => {
   await withLocalStorage(async () => {
-    let capturedSystemPrompt = "";
-    const { app, chat, assistantMessage, controller } = makeApp({
-      invokeFunction: async (payload) => {
-        capturedSystemPrompt = payload.systemPrompt;
-        return ollamaStreamResponse();
-      },
-    });
+    let capturedPayload;
+    const { app, chat, assistantMessage, controller } = makeApp({ invokeFunction: async () => Response.json({}) });
     const spoken = [];
     app.settings.voiceMode = true;
     app.voiceChat = { speak: (text) => spoken.push(text) };
 
-    await app.runGeneration(chat, [{ role: "user", content: "Olá" }], assistantMessage, controller, DEFAULT_GROQ_MODEL_ID);
+    await withFetch(async (_url, init) => {
+      capturedPayload = JSON.parse(init.body);
+      return Response.json({ reply: "Resposta para leitura.", providerUsed: "groq" });
+    }, async () => {
+      await app.runGeneration(chat, [{ role: "user", content: "Olá" }], assistantMessage, controller, DEFAULT_GROQ_MODEL_ID);
+    });
 
-    assert.deepEqual(spoken, ["Resposta do Ollama."]);
-    assert.match(capturedSystemPrompt, /Não invente fatos/i);
-    assert.match(capturedSystemPrompt, /não invente.*URLs/i);
+    assert.deepEqual(spoken, ["Resposta para leitura."]);
+    assert.match(capturedPayload.systemPrompt, /Não invente fatos/i);
+    assert.match(capturedPayload.systemPrompt, /não invente.*URLs/i);
     assert.equal(assistantMessage.status, "complete");
   });
 });
 
 test("voice mode does not read failed or stopped responses aloud", async () => {
   await withLocalStorage(async () => {
-    const { app, chat, assistantMessage, controller } = makeApp({
-      invokeFunction: async () => Response.json({ error: { message: "temporarily unavailable" } }, { status: 502 }),
-    });
+    const { app, chat, assistantMessage, controller } = makeApp({ invokeFunction: async () => Response.json({}) });
     const spoken = [];
     app.settings.voiceMode = true;
     app.voiceChat = { speak: (text) => spoken.push(text) };
 
-    await app.runGeneration(chat, [{ role: "user", content: "Olá" }], assistantMessage, controller, DEFAULT_GROQ_MODEL_ID);
+    await withFetch(async () => Response.json({ error: "Provedores indisponíveis." }, { status: 502 }), async () => {
+      await app.runGeneration(chat, [{ role: "user", content: "Olá" }], assistantMessage, controller, DEFAULT_GROQ_MODEL_ID);
+    });
 
     assert.equal(assistantMessage.status, "error");
     assert.deepEqual(spoken, []);
   });
 });
 
-test("stopping an Ollama request does not start another provider request", async () => {
+test("stopping an API request aborts the request and does not start another provider call in the browser", async () => {
   await withLocalStorage(async () => {
-    const modelIds = [];
-    let controller;
-    const result = makeApp({
-      invokeFunction: async ({ modelId }) => {
-        modelIds.push(modelId);
-        controller.abort();
-        return ollamaRateLimitedResponse();
-      },
+    let calls = 0;
+    let observedSignal;
+    const result = makeApp({ invokeFunction: async () => Response.json({}) });
+
+    await withFetch(async (_url, init) => {
+      calls += 1;
+      observedSignal = init.signal;
+      result.controller.abort();
+      return Response.json({ error: "limite" }, { status: 502 });
+    }, async () => {
+      await result.app.runGeneration(
+        result.chat,
+        [{ role: "user", content: "Olá" }],
+        result.assistantMessage,
+        result.controller,
+        DEFAULT_MODEL_ID,
+      );
     });
-    controller = result.controller;
 
-    await result.app.runGeneration(
-      result.chat,
-      [{ role: "user", content: "Olá" }],
-      result.assistantMessage,
-      controller,
-      DEFAULT_MODEL_ID,
-    );
-
-    assert.deepEqual(modelIds, [DEFAULT_MODEL_ID]);
+    assert.equal(calls, 1);
+    assert.equal(observedSignal, result.controller.signal);
     assert.equal(result.assistantMessage.status, "stopped");
     assert.deepEqual(result.app.toasts, []);
   });
-});
-
-test("shared app quota exhaustion does not start a second provider request", async () => {
-  let calls = 0;
-  const { app, chat, assistantMessage, controller } = makeApp({
-    invokeFunction: async () => {
-      calls += 1;
-      return Response.json({ error: { code: "DAILY_QUOTA_EXCEEDED" } }, { status: 429 });
-    },
-  });
-  await app.runGeneration(chat, [{ role: "user", content: "Olá" }], assistantMessage, controller, DEFAULT_MODEL_ID);
-  assert.equal(calls, 1);
-  assert.equal(assistantMessage.status, "error");
-  assert.match(assistantMessage.error, /cota diária/);
 });

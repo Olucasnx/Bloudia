@@ -7,7 +7,7 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-client-request-id",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Max-Age": "86400",
-  "Access-Control-Expose-Headers": "X-Request-Id, sb-request-id, X-Bloudia-Proxy, X-Bloudia-Handler, X-Chat-Quota-Limit-Milliseconds, X-Chat-Quota-Used-Milliseconds, X-Chat-Quota-Reserved-Milliseconds, X-Chat-Quota-Remaining-Milliseconds, X-Chat-Quota-Request-Reservation-Milliseconds, X-Chat-Quota-Limit-Minutes, X-Chat-Quota-Used-Minutes, X-Chat-Quota-Reserved-Minutes, X-Chat-Quota-Remaining-Minutes, X-Chat-Quota-Request-Cost-Minutes, X-Chat-Quota-Reset, X-Chat-Quota-Day",
+  "Access-Control-Expose-Headers": "X-Request-Id, sb-request-id, X-Bloudia-Proxy, X-Bloudia-Handler, X-Bloudia-Provider, X-Chat-Quota-Limit-Milliseconds, X-Chat-Quota-Used-Milliseconds, X-Chat-Quota-Reserved-Milliseconds, X-Chat-Quota-Remaining-Milliseconds, X-Chat-Quota-Request-Reservation-Milliseconds, X-Chat-Quota-Limit-Minutes, X-Chat-Quota-Used-Minutes, X-Chat-Quota-Reserved-Minutes, X-Chat-Quota-Remaining-Minutes, X-Chat-Quota-Request-Cost-Minutes, X-Chat-Quota-Reset, X-Chat-Quota-Day",
   "X-Bloudia-Proxy": "bloudia-ai-proxy",
 };
 
@@ -18,6 +18,7 @@ const FORWARDED_RESPONSE_HEADERS = [
   "x-request-id",
   "sb-request-id",
   "x-bloudia-handler",
+  "x-bloudia-provider",
   "x-chat-quota-limit-milliseconds",
   "x-chat-quota-used-milliseconds",
   "x-chat-quota-reserved-milliseconds",
@@ -89,7 +90,8 @@ Deno.serve(async (request) => {
   let targetFunction = "bloudia-ai";
   try {
     const payload = JSON.parse(new TextDecoder().decode(body));
-    if (payload?.action === "speech") targetFunction = "bloudia-speech";
+    if (payload?.action === "provider-chat" || payload?.action === "provider-status") targetFunction = "bloudia-provider-chat";
+    else if (payload?.action === "speech") targetFunction = "bloudia-speech";
     else if (payload?._route === "integrations") targetFunction = "bloudia-integrations";
     else if (payload?._route === "agent") targetFunction = "bloudia-agent";
   } catch {

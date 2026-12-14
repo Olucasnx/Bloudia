@@ -23,7 +23,7 @@ export function renderDailyQuotaMarkup(value) {
 
   return `
     <div class="daily-quota-header">
-      <span class="daily-quota-title">Uso restante hoje</span>
+      <span class="daily-quota-title">Uso diário do Agente e Sites</span>
       ${resetTime ? `<span class="daily-quota-reset">Renova às ${resetTime}</span>` : ""}
     </div>
     <div class="daily-quota-summary">
@@ -38,7 +38,7 @@ export function renderDailyQuotaMarkup(value) {
       <span>${formatQuotaHours(quota.reservedMs)} reservados</span>
     </div>
     <div class="daily-quota-actions">
-      <span class="daily-quota-caption">Saldo compartilhado</span>
+      <span class="daily-quota-caption">Cota compartilhada do Agente e Sites</span>
       <button class="daily-quota-details" type="button" data-action="quota-detail" aria-controls="sidebar-quota-details" aria-expanded="false" aria-label="Ver latência de resposta por modelo">Latência por modelo</button>
     </div>
     <div class="daily-quota-detail" id="sidebar-quota-details" data-quota-details role="status" hidden></div>

@@ -73,6 +73,7 @@ test("proxy forwards the authenticated chat to the fixed JWT-verified function a
         "Cache-Control": "no-store",
         "X-Request-Id": requestId,
         "sb-request-id": "sb-main-response-123",
+        "X-Bloudia-Provider": "nvidia",
         "X-Chat-Quota-Remaining-Milliseconds": "18000000",
       },
     });
@@ -90,11 +91,46 @@ test("proxy forwards the authenticated chat to the fixed JWT-verified function a
   assert.equal(response.headers.get("x-bloudia-proxy"), "bloudia-ai-proxy");
   assert.equal(response.headers.get("x-bloudia-handler"), "bloudia-ai");
   assert.equal(response.headers.get("sb-request-id"), "sb-main-response-123");
+  assert.equal(response.headers.get("x-bloudia-provider"), "nvidia");
+  assert.match(response.headers.get("access-control-expose-headers"), /x-bloudia-provider/i);
   assert.match(response.headers.get("access-control-expose-headers"), /x-request-id/i);
   assert.match(response.headers.get("access-control-expose-headers"), /x-bloudia-handler/i);
   assert.equal(response.headers.get("x-request-id"), requestId);
   assert.equal(response.headers.get("x-chat-quota-remaining-milliseconds"), "18000000");
   assert.match(await response.text(), /\[DONE\]/);
+});
+
+test("proxy routes hosted provider chat and status to the dedicated JWT-verified provider Edge Function", async () => {
+  const requestBody = { action: "provider-chat", messages: [{ role: "user", content: "Olá" }] };
+  let upstreamUrl = "";
+  let forwardedBody;
+  const response = await invoke(async (url, init) => {
+    upstreamUrl = String(url);
+    forwardedBody = JSON.parse(new TextDecoder().decode(init.body));
+    return Response.json({ reply: "Olá!", providerUsed: "nvidia" }, {
+      headers: { "X-Bloudia-Handler": "bloudia-provider-chat", "X-Bloudia-Provider": "nvidia" },
+    });
+  }, makeRequest({ body: JSON.stringify(requestBody) }));
+
+  assert.equal(upstreamUrl, "https://supabase.test/functions/v1/bloudia-provider-chat");
+  assert.deepEqual(forwardedBody, requestBody);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("x-bloudia-handler"), "bloudia-provider-chat");
+  assert.equal(response.headers.get("x-bloudia-provider"), "nvidia");
+  assert.deepEqual(await response.json(), { reply: "Olá!", providerUsed: "nvidia" });
+
+  let statusUpstreamUrl = "";
+  const statusBody = { action: "provider-status" };
+  const status = await invoke(async (url, init) => {
+    statusUpstreamUrl = String(url);
+    assert.deepEqual(JSON.parse(new TextDecoder().decode(init.body)), statusBody);
+    return Response.json({ configured: true, providers: ["nvidia"], invalidProviders: [] }, {
+      headers: { "X-Bloudia-Handler": "bloudia-provider-chat" },
+    });
+  }, makeRequest({ body: JSON.stringify(statusBody) }));
+  assert.equal(statusUpstreamUrl, "https://supabase.test/functions/v1/bloudia-provider-chat");
+  assert.equal(status.headers.get("x-bloudia-handler"), "bloudia-provider-chat");
+  assert.deepEqual(await status.json(), { configured: true, providers: ["nvidia"], invalidProviders: [] });
 });
 
 test("proxy routes authenticated speech requests to the JWT-verified Gemini TTS function", async () => {

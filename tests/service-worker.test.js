@@ -7,7 +7,7 @@ const serviceWorkerSource = await readFile(new URL("../service-worker.js", impor
 
 test("the shell cache precaches Ollama and omits retired chat-provider logos", () => {
   assert.doesNotMatch(serviceWorkerSource, /deepseek/i);
-  assert.match(serviceWorkerSource, /bloudia-shell-v92/);
+  assert.match(serviceWorkerSource, /bloudia-shell-v93/);
   assert.match(serviceWorkerSource, /provider-logos\/ollama\.svg/);
   assert.doesNotMatch(serviceWorkerSource, /provider-logos\/(?:openrouter|groq|gemini)\.svg/);
   assert.match(serviceWorkerSource, /\.\/services\/voiceChat\.js/);
@@ -19,6 +19,24 @@ test("the shell cache precaches Ollama and omits retired chat-provider logos", (
   assert.match(serviceWorkerSource, /\.\/utils\/staticProject\.js/);
   assert.match(serviceWorkerSource, /\.\/utils\/staticProjectZip\.js/);
   assert.match(serviceWorkerSource, /\.\/components\/StaticProjectWorkspace\.js/);
+});
+
+test("service worker does not intercept or cache dynamic API routes", () => {
+  let fetchHandler;
+  const self = {
+    location: { origin: "https://bloudia.test" },
+    addEventListener(type, handler) {
+      if (type === "fetch") fetchHandler = handler;
+    },
+  };
+  vm.runInNewContext(serviceWorkerSource, { self, caches: {}, fetch: async () => Response.json({ configured: true }), URL, Response });
+
+  let intercepted = false;
+  fetchHandler({
+    request: new Request("https://bloudia.test/api/agent"),
+    respondWith() { intercepted = true; },
+  });
+  assert.equal(intercepted, false);
 });
 
 test("service worker fallback finds cached app-shell files with versioned URLs", async () => {

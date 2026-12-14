@@ -53,7 +53,7 @@ function renderDailyQuotaUnavailableMarkup({ loading, canRetry }) {
     : "";
   return `
     <div class="daily-quota daily-quota-unavailable" role="status">
-      <div class="daily-quota-header"><span class="daily-quota-title">Uso restante hoje</span></div>
+      <div class="daily-quota-header"><span class="daily-quota-title">Uso diário do Agente e Sites</span></div>
       <p class="daily-quota-unavailable-message">${message}</p>
       ${retry}
     </div>
@@ -90,7 +90,7 @@ export class Sidebar {
           <input type="search" id="conversation-search" placeholder="Buscar conversas" autocomplete="off" aria-label="Buscar conversas" />
         </label>
         <div class="conversation-list" id="conversation-list" role="navigation" aria-label="Conversas recentes"></div>
-        <section class="sidebar-quota" id="sidebar-quota" hidden aria-label="Cota diária">
+        <section class="sidebar-quota" id="sidebar-quota" hidden aria-label="Cota diária do Agente e dos Sites">
           <div class="daily-quota" id="sidebar-quota-content" aria-live="polite" aria-atomic="true"></div>
         </section>
         <footer class="sidebar-footer">

@@ -10,6 +10,8 @@ const STORAGE_KEYS = Object.freeze({
   ui: "bloudia:ui:v1",
 });
 
+const CHAT_PROVIDERS = new Set(["nvidia", "groq", "gemini"]);
+
 const DEFAULT_SETTINGS = Object.freeze({
   theme: "dark",
   systemPrompt: "",
@@ -140,6 +142,7 @@ function normalizeMessage(message) {
     ...(Array.isArray(message.attachments)
       ? { attachments: message.attachments.map((item) => String(item?.name ?? item)).filter(Boolean).slice(0, 12) }
       : {}),
+    ...(CHAT_PROVIDERS.has(message.providerUsed) ? { providerUsed: message.providerUsed } : {}),
     createdAt: Number(message.createdAt) || Date.now(),
     ...(status ? { status: status === "streaming" ? "stopped" : status } : {}),
     ...(message.error ? { error: String(message.error) } : {}),

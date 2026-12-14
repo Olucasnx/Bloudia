@@ -172,7 +172,7 @@ export class Composer {
               ? "Você já pode enviar enquanto verificamos a disponibilidade."
               : !this.assistantConfigured
                 ? "Não foi possível confirmar agora. Você ainda pode tentar enviar."
-                : "Enter envia · Shift + Enter quebra linha";
+                : "Chat normal · fallback automático NVIDIA NIM → Groq → Gemini · Enter envia";
     hint.textContent = this.voiceConversationActive
       ? "Conversa por voz ativa · fale naturalmente; as falas ficam no chat."
       : this.voiceListening
@@ -320,7 +320,7 @@ export class Composer {
 
   renderDailyQuotaStatus() {
     if (!this.quotaStatusRoot || !this.quotaStatusMessage) return;
-    const canShow = this.canAttemptChat && !this.demoMode;
+    const canShow = this.canAttemptChat && !this.demoMode && (this.agentMode || this.siteMode);
     this.quotaStatusRoot.hidden = !canShow;
     if (!canShow) return;
 
@@ -382,14 +382,17 @@ export class Composer {
   updateModelLabel() {
     const model = this.availableModels.find(({ id }) => id === this.selectedModelId) ?? getModel(this.selectedModelId);
     const provider = getProvider(model.provider);
-    const label = this.demoMode ? "Modo demo" : model.label;
-    this.modelProviderIcon.hidden = this.demoMode;
+    const automaticChat = !this.demoMode && !this.agentMode && !this.siteMode;
+    const label = this.demoMode ? "Modo demo" : automaticChat ? "Auto" : this.siteMode ? "Modo Site" : "Agente";
+    this.modelProviderIcon.hidden = true;
     this.modelProviderIcon.setAttribute("src", provider.logo);
     this.modelProviderIcon.dataset.provider = provider.id;
     this.modelLabel.textContent = label;
     this.modelSelector.setAttribute("aria-label", this.demoMode
       ? "Seletor de modelos indisponível na demonstração"
-      : `Modelo atual: ${label} (${provider.label}). Alterar modelo`);
+      : automaticChat
+        ? "Chat normal: alternância automática entre NVIDIA NIM, Groq e Gemini"
+        : `${label}: modelo integrado`);
   }
 
   updateModelSelectorState() {
@@ -404,7 +407,7 @@ export class Composer {
       ? "O modo Site usa o agente integrado para criar os arquivos."
       : this.agentMode
         ? "O agente usa o modelo integrado para ferramentas."
-        : "";
+        : "O chat alterna automaticamente entre NVIDIA NIM, Groq e Gemini.";
   }
 
   renderModelOptions() {
@@ -461,8 +464,10 @@ export class Composer {
     this.agentMode = allowed && mode === "agent";
     this.siteMode = allowed && mode === "site";
     this.updateAgentModeButton();
+    this.updateModelLabel();
     this.updateModelSelectorState();
     this.updateAssistantStatus();
+    this.renderDailyQuotaStatus();
     return this.siteMode ? "site" : this.agentMode ? "agent" : "chat";
   }
 
@@ -568,7 +573,7 @@ export class Composer {
       return;
     }
     const hasContent = Boolean(this.textarea?.value.trim() || this.attachments.length);
-    const quotaInsufficient = this.dailyQuota?.remainingMs === 0;
+    const quotaInsufficient = (this.agentMode || this.siteMode) && this.dailyQuota?.remainingMs === 0;
     this.submitButton.disabled = !hasContent || !this.canChat || Boolean(quotaInsufficient);
     this.submitButton.classList.remove("is-stop");
     this.submitButton.setAttribute("aria-label", quotaInsufficient ? "Saldo diário esgotado" : "Enviar mensagem");

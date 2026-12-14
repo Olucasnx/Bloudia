@@ -3,6 +3,8 @@ import { renderMarkdown } from "../utils/markdown.js";
 import { normalizeSources } from "../utils/sourceLinks.js";
 import { brandMarkMarkup } from "./BrandMark.js";
 
+const CHAT_PROVIDER_LABELS = Object.freeze({ nvidia: "NVIDIA NIM", groq: "Groq", gemini: "Gemini" });
+
 const SUGGESTIONS = [
   { label: "Explique um assunto", text: "Explique um assunto difícil em palavras simples." },
   { label: "Revise um texto", text: "Revise este texto e deixe-o mais claro." },
@@ -149,11 +151,17 @@ function renderAssistantMessage(message, chatId, searchSuggestionsHtml = "") {
     ? `<button class="message-action" type="button" data-action="stop-generation" data-chat-id="${escapeHtml(chatId)}">${icon("stop", 15)}<span>Parar geração</span></button>`
     : `<button class="message-action" type="button" data-action="copy-message" data-id="${escapeHtml(message.id)}" aria-label="Copiar resposta">${icon("copy", 15)}<span>Copiar</span></button>
        ${message.agentMode ? "" : `<button class="message-action" type="button" data-action="regenerate-message" data-id="${escapeHtml(message.id)}" data-chat-id="${escapeHtml(chatId)}">${icon("refresh", 15)}<span>Regenerar</span></button>`}`;
+  const providerLabel = !message.agentMode && !message.siteMode && Object.hasOwn(CHAT_PROVIDER_LABELS, message.providerUsed)
+    ? CHAT_PROVIDER_LABELS[message.providerUsed]
+    : "";
+  const providerBadge = providerLabel
+    ? `<span class="message-provider" title="Provedor que gerou a resposta">via ${escapeHtml(providerLabel)}</span>`
+    : "";
 
   return `
     <article class="message message-assistant" data-message-id="${escapeHtml(message.id)}">
       <div class="message-head">
-        <span class="message-avatar">${icon(message.siteMode ? "file" : message.agentMode ? "spark" : "chat", 13)}</span><span>${message.siteMode ? "Bloudia · criador de sites" : message.agentMode ? "Bloudia · agente" : "Bloudia"}</span>${formatStatus(message)}
+        <span class="message-avatar">${icon(message.siteMode ? "file" : message.agentMode ? "spark" : "chat", 13)}</span><span>${message.siteMode ? "Bloudia · criador de sites" : message.agentMode ? "Bloudia · agente" : "Bloudia"}</span>${providerBadge}${formatStatus(message)}
       </div>
       <div class="assistant-message-body">${body}${streamingIndicator}${error}</div>
       ${(Array.isArray(message.pendingActions) ? message.pendingActions : []).map((action) => renderPendingAgentAction(action, chatId, message.id)).join("")}

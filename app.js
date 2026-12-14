@@ -7,10 +7,10 @@ import { SettingsModal } from "./components/SettingsModal.js";
 import { ConnectorsModal } from "./components/ConnectorsModal.js";
 import { ProfileModal } from "./components/ProfileModal.js";
 import { StaticProjectWorkspace } from "./components/StaticProjectWorkspace.js";
-import { streamChat } from "./services/aiProvider.js";
+import { requestApiChat, streamChat } from "./services/aiProvider.js";
 import { VoiceChat } from "./services/voiceChat.js";
 import { SupabaseClient } from "./services/supabaseClient.js";
-import { canAttemptChat, isAssistantConfigured, normalizeAssistantStatus, normalizeDailyQuota } from "./services/assistantStatus.js";
+import { canAttemptChat, isAssistantConfigured, normalizeDailyQuota } from "./services/assistantStatus.js";
 import { DEFAULT_GROQ_MODEL_ID, DEFAULT_MODEL_ID, isSupportedModelId } from "./services/modelCatalog.js";
 import { normalizeDeviceMode, resolveDeviceLayout } from "./services/deviceMode.js";
 import {
@@ -297,21 +297,30 @@ export class BloudiaApp {
     if (!authenticatedSession || authenticatedSession.demo) return;
 
     try {
-      const response = await this.supabaseClient.invokeFunction({ action: "status" });
+      const accessToken = await this.supabaseClient.getAccessToken();
+      if (this.authSession !== authenticatedSession) return;
+      const response = await fetch("/api/agent", {
+        method: "GET",
+        headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
+      });
       const payload = response.ok ? await response.json() : null;
       if (this.authSession !== authenticatedSession) return;
 
-      this.assistantStatus = normalizeAssistantStatus(response.ok, payload);
-      if (!this.composer.dailyQuota && this.assistantStatus.dailyQuota) {
-        this.updateDailyQuota(this.assistantStatus.dailyQuota);
-      }
-      const selectedModelId = this.composer.setAvailableModels(this.assistantStatus.modelIds);
-      if (this.assistantStatus.configured && selectedModelId !== this.settings.modelId) {
-        this.selectModel(selectedModelId);
-      }
+      this.assistantStatus = {
+        configured: Boolean(response.ok && payload?.configured === true),
+        checked: true,
+        modelIds: null,
+        dailyQuota: this.composer.dailyQuota ?? null,
+      };
+      this.composer.setAvailableModels(null);
     } catch {
       if (this.authSession !== authenticatedSession) return;
-      this.assistantStatus = normalizeAssistantStatus(false, null);
+      this.assistantStatus = {
+        configured: false,
+        checked: true,
+        modelIds: null,
+        dailyQuota: this.composer.dailyQuota ?? null,
+      };
       this.composer.setAvailableModels(null);
     }
 
@@ -1014,27 +1023,6 @@ export class BloudiaApp {
         lastPersistAt = Date.now();
       }
     };
-    const cloudRequest = (selectedModelId) => streamChat({
-      supabaseClient: this.authSession?.demo ? null : this.supabaseClient,
-      demoMode: Boolean(this.authSession?.demo),
-      messages: history,
-      modelId: selectedModelId,
-      systemPrompt: buildSystemPrompt(),
-      temperature: this.settings.temperature,
-      signal: controller.signal,
-      onQuota: (quota) => this.updateDailyQuota(quota),
-      onDelta,
-      onSources: (sources, { searchSuggestionsHtml = "" } = {}) => {
-        this.searchSuggestionsByMessage ??= new Map();
-        this.searchSuggestionsByMessage.delete(assistantMessage.id);
-        if (sources.length) assistantMessage.sources = sources;
-        else delete assistantMessage.sources;
-        if (searchSuggestionsHtml) this.searchSuggestionsByMessage.set(assistantMessage.id, searchSuggestionsHtml);
-        chat.updatedAt = Date.now();
-        this.scheduleStreamRender(chat, assistantMessage);
-      },
-    });
-
     try {
       let result;
       if (mode === "agent" || mode === "site") {
@@ -1061,8 +1049,25 @@ export class BloudiaApp {
           delete assistantMessage.staticProject;
         }
         void this.refreshDailyQuota().catch(() => null);
+      } else if (this.authSession?.demo) {
+        result = await streamChat({
+          supabaseClient: null,
+          demoMode: true,
+          messages: history,
+          signal: controller.signal,
+          onDelta,
+        });
       } else {
-        result = await cloudRequest(modelId);
+        const apiResult = await requestApiChat({
+          supabaseClient: this.supabaseClient,
+          messages: history,
+          systemPrompt: buildSystemPrompt(),
+          temperature: this.settings.temperature,
+          signal: controller.signal,
+          onDelta,
+        });
+        result = apiResult.reply;
+        if (apiResult.providerUsed) assistantMessage.providerUsed = apiResult.providerUsed;
       }
       if (!assistantMessage.content && result) assistantMessage.content = result;
       if (!assistantMessage.content) {

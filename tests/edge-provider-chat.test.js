@@ -1,0 +1,167 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+let handler;
+const testUserId = "6f9619ff-8b86-4d11-b42d-00c04fc964ff";
+const secrets = new Map();
+const originalFetch = globalThis.fetch;
+globalThis.Deno = {
+  env: { get: (name) => secrets.get(name) },
+  serve: (callback) => { handler = callback; },
+};
+await import("../supabase/functions/bloudia-provider-chat/index.ts");
+assert.equal(typeof handler, "function", "the provider chat Edge Function should register its handler");
+
+function setSecrets(values = {}) {
+  secrets.clear();
+  for (const [name, value] of Object.entries(values)) secrets.set(name, value);
+}
+
+function makeAuthorizedRequest(body, userId = testUserId) {
+  const payload = Buffer.from(JSON.stringify({
+    sub: userId,
+    exp: Math.floor(Date.now() / 1000) + 3600,
+  })).toString("base64url");
+  return new Request("https://supabase.test/functions/v1/bloudia-provider-chat", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer header.${payload}.signature`,
+      "Content-Type": "application/json",
+      "X-Client-Info": "bloudia-web; request-id=req-provider-chat-1",
+    },
+    body: JSON.stringify(body),
+  });
+}
+
+async function invoke(mockFetch, body, userId = testUserId) {
+  globalThis.fetch = mockFetch;
+  try {
+    return await handler(makeAuthorizedRequest(body, userId));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+}
+
+const stream = (content, reasoning = "hidden reasoning") => new Response([
+  `data: ${JSON.stringify({ choices: [{ delta: { reasoning_content: reasoning, content } }] })}\n\n`,
+  "data: [DONE]\n\n",
+].join(""), { headers: { "Content-Type": "text/event-stream; charset=utf-8" } });
+
+test("provider chat uses Nemotron first, applies NVIDIA's requested settings, and filters reasoning from its stream", async () => {
+  const nvidiaKey = "nvapi-test-key-server-only";
+  setSecrets({ NVIDIA_API_KEY: nvidiaKey, GROQ_API_KEY: "groq-test-key", GEMINI_API_KEY: "gemini-test-key" });
+  let callCount = 0;
+  const response = await invoke(async (url, init) => {
+    callCount += 1;
+    assert.equal(String(url), "https://integrate.api.nvidia.com/v1/chat/completions");
+    assert.equal(new Headers(init.headers).get("authorization"), `Bearer ${nvidiaKey}`);
+    const payload = JSON.parse(init.body);
+    assert.equal(payload.model, "nvidia/nemotron-3-ultra-550b-a55b");
+    assert.equal(payload.temperature, 0.35);
+    assert.equal(payload.top_p, 0.95);
+    assert.equal(payload.max_tokens, 16_384);
+    assert.deepEqual(payload.chat_template_kwargs, { enable_thinking: true });
+    assert.equal(payload.stream, true);
+    assert.equal(payload.messages[0].role, "system");
+    assert.match(payload.messages[0].content, /português brasileiro/i);
+    assert.match(payload.messages[0].content, /Instrução do app/);
+    assert.deepEqual(payload.messages.slice(1), [{ role: "user", content: "Faça um exemplo." }]);
+    return stream("Resposta final.", "não deve aparecer no chat");
+  }, {
+    action: "provider-chat",
+    messages: [{ role: "user", content: "Faça um exemplo." }],
+    systemPrompt: "Instrução do app",
+    temperature: 0.35,
+  });
+
+  assert.equal(callCount, 1);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("content-type"), "text/event-stream; charset=utf-8");
+  assert.equal(response.headers.get("x-bloudia-provider"), "nvidia");
+  const body = await response.text();
+  assert.match(body, /Resposta final/);
+  assert.doesNotMatch(body, /reasoning_content|não deve aparecer no chat/);
+  assert.equal(body.includes(nvidiaKey), false);
+});
+
+test("missing providers are skipped and failures fall through from Groq to Gemini", async () => {
+  setSecrets({ GROQ_API_KEY: "groq-only-test-key", GEMINI_API_KEY: "gemini-fallback-test-key" });
+  const calls = [];
+  const response = await invoke(async (url, init) => {
+    calls.push(String(url));
+    const payload = JSON.parse(init.body);
+    if (url.includes("groq.com")) {
+      assert.equal(payload.model, "llama-3.3-70b-versatile");
+      return Response.json({ error: { message: "rate limited" } }, { status: 429 });
+    }
+    assert.equal(url, "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions");
+    assert.equal(payload.model, "gemini-2.5-flash");
+    return Response.json({ choices: [{ message: { content: "Resposta do Gemini." } }] });
+  }, { action: "provider-chat", prompt: "Olá" });
+
+  assert.deepEqual(calls, [
+    "https://api.groq.com/openai/v1/chat/completions",
+    "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+  ]);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("x-bloudia-provider"), "gemini");
+  assert.deepEqual(await response.json(), { reply: "Resposta do Gemini.", providerUsed: "gemini" });
+});
+
+test("all upstream failures return safe diagnostics without leaking credentials or provider details", async () => {
+  const keys = {
+    NVIDIA_API_KEY: "nvidia-secret-for-test",
+    GROQ_API_KEY: "groq-secret-for-test",
+    GEMINI_API_KEY: "gemini-secret-for-test",
+  };
+  setSecrets(keys);
+  const attempted = [];
+  const response = await invoke(async (url) => {
+    attempted.push(String(url));
+    return Response.json({ error: { message: `private upstream detail ${keys.NVIDIA_API_KEY}` } }, { status: 429 });
+  }, { action: "provider-chat", prompt: "Responda." });
+  const payload = await response.json();
+
+  assert.equal(response.status, 502);
+  assert.deepEqual(attempted, [
+    "https://integrate.api.nvidia.com/v1/chat/completions",
+    "https://api.groq.com/openai/v1/chat/completions",
+    "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+  ]);
+  assert.deepEqual(payload.error.attemptedProviders, ["nvidia", "groq", "gemini"]);
+  assert.match(payload.error.message, /atingiram seus limites/i);
+  for (const key of Object.values(keys)) assert.equal(JSON.stringify(payload).includes(key), false);
+  assert.equal(JSON.stringify(payload).includes("private upstream detail"), false);
+});
+
+test("the status action reports only provider names and chat reports missing Supabase secrets", async () => {
+  setSecrets({});
+  let calls = 0;
+  const noNetwork = async () => { calls += 1; return Response.json({}); };
+
+  const status = await invoke(noNetwork, { action: "provider-status" });
+  assert.equal(status.status, 200);
+  assert.deepEqual(await status.json(), { configured: false, providers: [], invalidProviders: [] });
+
+  const missing = await invoke(noNetwork, { action: "provider-chat", prompt: "Oi" });
+  assert.equal(missing.status, 503);
+  assert.match((await missing.json()).error.message, /secrets das Edge Functions do Supabase/i);
+  assert.equal(calls, 0);
+});
+
+test("the provider route validates the user and messages before making external requests", async () => {
+  setSecrets({ NVIDIA_API_KEY: "nvidia-test-key" });
+  let calls = 0;
+  const invalidUser = await invoke(async () => { calls += 1; return Response.json({}); }, {
+    action: "provider-chat",
+    prompt: "Oi",
+  }, "not-a-user-id");
+  assert.equal(invalidUser.status, 401);
+
+  const invalidMessages = await invoke(async () => { calls += 1; return Response.json({}); }, {
+    action: "provider-chat",
+    messages: [],
+  });
+  assert.equal(invalidMessages.status, 400);
+  assert.equal(calls, 0);
+});

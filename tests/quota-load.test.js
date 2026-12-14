@@ -7,7 +7,17 @@ const { BloudiaApp } = await import("../app.js");
 if (priorWindow === undefined) delete globalThis.window;
 else globalThis.window = priorWindow;
 
-test("the daily balance is loaded through the signed-in RPC and shown in both interfaces", async () => {
+async function withFetch(mock, callback) {
+  const previous = globalThis.fetch;
+  globalThis.fetch = mock;
+  try {
+    await callback();
+  } finally {
+    globalThis.fetch = previous;
+  }
+}
+
+test("the daily balance is loaded through the signed-in RPC and retained for Agent/Site", async () => {
   const app = Object.create(BloudiaApp.prototype);
   const session = { user: { id: "signed-in-user" } };
   app.authSession = session;
@@ -51,44 +61,39 @@ test("the daily balance is loaded through the signed-in RPC and shown in both in
   assert.deepEqual(pendingStates, [true, false]);
 });
 
-test("a valid status snapshot remains a fallback if the direct quota read has not populated the UI", async () => {
+test("assistant readiness is read from the Vercel API health response", async () => {
   const app = Object.create(BloudiaApp.prototype);
   const session = { user: { id: "signed-in-user" } };
-  const quota = {
-    dailyLimitMs: 18_000_000,
-    usedMs: 5_400_000,
-    reservedMs: 1_800_000,
-    remainingMs: 10_800_000,
-    requestReservationMs: 1_800_000,
-    resetAt: "2026-12-07T00:00:00.000Z",
-    usageDay: "2026-12-06",
-  };
   app.authSession = session;
   app.assistantStatus = null;
-  app.settings = { modelId: "gemini-3.5-flash-lite" };
-  let composerQuota = null;
-  let sidebarQuota = null;
+  app.settings = { modelId: "glm-5.3-flash" };
+  const modelSelections = [];
   app.composer = {
     dailyQuota: null,
-    setDailyQuota(value) { this.dailyQuota = value; composerQuota = value; },
-    setAvailableModels() { return this.selectedModelId ?? "gemini-3.5-flash-lite"; },
-  };
-  app.sidebar = { setDailyQuota(value) { sidebarQuota = value; } };
-  app.supabaseClient = {
-    async invokeFunction() {
-      return Response.json({
-        configured: true,
-        modelIds: ["gemini-3.5-flash-lite"],
-        dailyQuota: quota,
-      });
+    setAvailableModels(value) {
+      modelSelections.push(value);
+      return "glm-5.3-flash";
     },
   };
-  app.renderAll = () => {};
+  app.supabaseClient = {
+    async getAccessToken() { return "signed-in-access-token"; },
+    invokeFunction() { assert.fail("chat readiness must not depend on the retired Ollama status route"); },
+  };
+  let renders = 0;
+  app.renderAll = () => { renders += 1; };
 
-  await app.refreshAssistantStatus();
+  await withFetch(async (url, init) => {
+    assert.equal(url, "/api/agent");
+    assert.equal(init.method, "GET");
+    assert.equal(init.headers.Authorization, "Bearer signed-in-access-token");
+    return Response.json({ configured: true, providers: ["groq"] });
+  }, async () => {
+    await app.refreshAssistantStatus();
+  });
 
-  assert.deepEqual(composerQuota, quota);
-  assert.deepEqual(sidebarQuota, quota);
+  assert.deepEqual(app.assistantStatus, { configured: true, checked: true, modelIds: null, dailyQuota: null });
+  assert.deepEqual(modelSelections, [null]);
+  assert.equal(renders, 1);
 });
 
 test("the direct quota refresh is ignored after the authenticated session changes", async () => {

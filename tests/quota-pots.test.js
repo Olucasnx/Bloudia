@@ -16,7 +16,7 @@ const quota = {
 test("daily quota shows the remaining balance in hours with an accessible meter", () => {
   const markup = renderDailyQuotaMarkup(quota);
 
-  assert.match(markup, /Uso restante hoje/);
+  assert.match(markup, /Uso diário do Agente e Sites/);
   assert.match(markup, /<strong class="daily-quota-value">4,00 h<\/strong>/);
   assert.match(markup, /<span class="daily-quota-total">de 5,00 h<\/span>/);
   assert.match(markup, /role="meter" aria-label="Saldo diário restante" aria-valuemin="0" aria-valuemax="5" aria-valuenow="4\.0000" aria-valuetext="4,00 h disponíveis de 5,00 h"/);
@@ -24,7 +24,7 @@ test("daily quota shows the remaining balance in hours with an accessible meter"
   assert.match(markup, /0,75 h usados/);
   assert.match(markup, /0,25 h reservados/);
   assert.match(markup, /Renova às /);
-  assert.match(markup, /Saldo compartilhado/);
+  assert.match(markup, /Cota compartilhada do Agente e Sites/);
   assert.match(markup, /Latência por modelo/);
   assert.match(markup, /role="status" hidden/);
   assert.doesNotMatch(markup, /\d+ min|15 min por resposta/);
@@ -61,7 +61,7 @@ test("an authenticated account sees a retryable usage state when the quota canno
 
   sidebar.setDailyQuota(null);
   assert.equal(sidebar.quotaRoot.hidden, false);
-  assert.match(sidebar.quotaContentRoot.innerHTML, /Uso restante hoje/);
+  assert.match(sidebar.quotaContentRoot.innerHTML, /Uso diário do Agente e Sites/);
   assert.match(sidebar.quotaContentRoot.innerHTML, /Não foi possível carregar o saldo diário/);
   assert.match(sidebar.quotaContentRoot.innerHTML, /data-action="refresh-quota"/);
 

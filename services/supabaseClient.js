@@ -1,6 +1,6 @@
-const SUPABASE_URL = "https://xzvuihlchawfpskumukw.supabase.co";
-// This publishable key is for browser use; provider secrets remain server-side.
-const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_FLq1NnCUGebQpKCH4kylOQ_fwQGXF2v";
+export const SUPABASE_URL = "https://xzvuihlchawfpskumukw.supabase.co";
+// This publishable key is intentionally public; provider secrets remain server-side.
+export const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_FLq1NnCUGebQpKCH4kylOQ_fwQGXF2v";
 const EDGE_FUNCTION_NAME = "bloudia-ai-proxy";
 const SESSION_KEY = "bloudia:supabase-session:v1";
 const PKCE_VERIFIER_KEY = `${SESSION_KEY}:pkce-verifier`;

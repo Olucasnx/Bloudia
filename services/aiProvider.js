@@ -454,3 +454,106 @@ export async function streamChat({
   if (!answer.trim()) throw new Error(`O provedor terminou sem enviar texto. Tente novamente ou escolha outro modelo.${responseRequestReference(response)}`);
   return answer;
 }
+
+const API_PROVIDER_IDS = new Set(["nvidia", "groq", "gemini"]);
+
+function apiResponseError(payload, status) {
+  const rawError = payload?.error;
+  const message = typeof rawError === "string"
+    ? rawError.trim()
+    : typeof rawError?.message === "string"
+      ? rawError.message.trim()
+      : "";
+  if (message && message.length <= 400 && !/(?:AIza[\w-]{30,}|nvapi-[\w-]{20,}|(?:gsk_|sk-|sb_secret_|eyJ)[\w.-]{12,})/i.test(message)) {
+    return new Error(message);
+  }
+  if (status === 401 || status === 403) return new Error("Sua sessão do Bloudia expirou. Entre novamente para continuar.");
+  if (status === 404) return new Error("A rota de IA não foi encontrada. Verifique a publicação da Vercel e da Edge Function do Supabase.");
+  if (status === 503) return new Error("O assistente ainda não está configurado. Confira as secrets NVIDIA, Groq e Gemini nas Edge Functions do Supabase.");
+  if (status === 502) return new Error("Os provedores de IA estão indisponíveis ou atingiram seus limites. Tente novamente em alguns instantes.");
+  return new Error("Não foi possível gerar uma resposta. Tente novamente.");
+}
+
+export async function requestApiChat({
+  supabaseClient,
+  messages,
+  prompt,
+  systemPrompt = "",
+  temperature = 0.7,
+  signal,
+  onDelta = () => {},
+} = {}) {
+  assertNotAborted(signal);
+  const normalized = normalizedMessages(messages);
+  if (normalized.length === 0 && typeof prompt !== "string") {
+    throw new Error("Escreva uma mensagem antes de enviar.");
+  }
+
+  let accessToken;
+  try {
+    accessToken = await supabaseClient?.getAccessToken?.();
+  } catch {
+    if (signal?.aborted) throw createAbortError();
+    throw new Error("Sua sessão expirou. Entre novamente no Bloudia para continuar.");
+  }
+  assertNotAborted(signal);
+  if (typeof accessToken !== "string" || !accessToken.trim()) {
+    throw new Error("Entre na sua conta do Bloudia para enviar mensagens.");
+  }
+
+  let response;
+  try {
+    response = await fetch("/api/agent", {
+      method: "POST",
+      headers: {
+        Accept: "text/event-stream, application/json",
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        ...(normalized.length ? { messages: normalized } : { prompt }),
+        systemPrompt: String(systemPrompt ?? "").slice(0, 10_000),
+        temperature: Number.isFinite(Number(temperature)) ? Math.min(2, Math.max(0, Number(temperature))) : 0.7,
+      }),
+      signal,
+    });
+  } catch (error) {
+    if (signal?.aborted || error?.name === "AbortError") throw createAbortError();
+    throw new Error("Não foi possível conectar à API de IA do Bloudia. Verifique a publicação da Vercel e da Edge Function do Supabase.");
+  }
+
+  if (!response.ok) {
+    let payload = null;
+    try { payload = await response.json(); } catch { /* resposta sem JSON */ }
+    assertNotAborted(signal);
+    throw apiResponseError(payload, response.status);
+  }
+
+  assertNotAborted(signal);
+  const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
+  let payload = null;
+  let reply = "";
+  if (contentType.includes("text/event-stream")) {
+    reply = await readEventStream(response, onDelta, () => {}, signal, () => {});
+  } else {
+    try {
+      payload = await response.json();
+    } catch {
+      if (signal?.aborted) throw createAbortError();
+      throw new Error("A API de IA retornou uma resposta inválida. Tente novamente.");
+    }
+    assertNotAborted(signal);
+    reply = typeof payload?.reply === "string" ? payload.reply.trim() : extractText(payload).trim();
+    if (reply) onDelta(reply);
+  }
+  assertNotAborted(signal);
+  if (!reply.trim()) throw new Error("O assistente terminou sem enviar texto. Tente novamente.");
+  const responseProvider = response.headers.get("X-Bloudia-Provider")?.toLowerCase() ?? "";
+  const payloadProvider = typeof payload?.providerUsed === "string" ? payload.providerUsed.toLowerCase() : "";
+  const providerUsed = API_PROVIDER_IDS.has(responseProvider)
+    ? responseProvider
+    : API_PROVIDER_IDS.has(payloadProvider)
+      ? payloadProvider
+      : "";
+  return { reply: reply.trim(), providerUsed };
+}

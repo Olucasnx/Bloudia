@@ -56,6 +56,7 @@ test("Chat and Agente mode controls stay in sync with the submitted mode", () =>
   composer.textarea = { value: "Consulte meu Gmail", placeholder: "", focus() {}, setSelectionRange() {} };
   composer.handlers = { onSubmit: (...args) => { submission = args; } };
   composer.updateAssistantStatus = () => {};
+  composer.updateModelLabel = () => {};
   composer.resizeTextarea = () => {};
   composer.updateSubmitButton = () => {};
   composer.renderAttachments = () => {};
@@ -88,6 +89,28 @@ test("Chat and Agente mode controls stay in sync with the submitted mode", () =>
   assert.equal(composer.setAgentMode(true), false);
 });
 
+test("normal chat presents automatic provider fallback instead of a retired model name", () => {
+  const composer = makeComposer();
+  const attributes = new Map();
+  composer.demoMode = false;
+  composer.agentMode = false;
+  composer.siteMode = false;
+  composer.modelProviderIcon = { hidden: false, dataset: {}, setAttribute() {} };
+  composer.modelLabel = { textContent: "" };
+  composer.modelSelector = { setAttribute(name, value) { attributes.set(name, value); } };
+
+  composer.updateModelLabel();
+  composer.updateModelSelectorState();
+  assert.equal(composer.modelLabel.textContent, "Auto");
+  assert.equal(composer.modelProviderIcon.hidden, true);
+  assert.match(attributes.get("aria-label"), /NVIDIA NIM, Groq e Gemini/);
+  assert.match(composer.modelSelector.title, /alterna automaticamente/i);
+
+  composer.agentMode = true;
+  composer.updateModelLabel();
+  assert.equal(composer.modelLabel.textContent, "Agente");
+});
+
 test("model picker renders all models without exposing a per-response quota cost", () => {
   const composer = makeComposer();
 
@@ -117,13 +140,16 @@ test("loading a daily quota updates the model picker without interrupting status
   assert.doesNotMatch(composer.modelOptions.innerHTML, /\d+ min por resposta/);
 });
 
-test("the remaining daily balance stays visible in the composer for signed-in users", () => {
+test("the shared Supabase balance is shown in Agent and Site modes, not normal chat", () => {
   const composer = makeComposer(dailyQuota);
   composer.canAttemptChat = true;
   composer.demoMode = false;
   composer.statusReady = true;
   attachQuotaStatus(composer);
 
+  composer.renderDailyQuotaStatus();
+  assert.equal(composer.quotaStatusRoot.hidden, true);
+  composer.agentMode = true;
   composer.renderDailyQuotaStatus();
   assert.equal(composer.quotaStatusRoot.hidden, false);
   assert.equal(composer.quotaStatusMessage.textContent, "Uso hoje: 0,75 h usados · 0,25 h reservados · 4,00 h restantes de 5,00 h.");
@@ -134,12 +160,34 @@ test("the remaining daily balance stays visible in the composer for signed-in us
   assert.equal(composer.quotaStatusRoot.hidden, true);
 });
 
+test("an exhausted Supabase quota blocks Agent/Site requests but not normal API chat", () => {
+  const composer = makeComposer({ ...dailyQuota, usedMs: 18_000_000, reservedMs: 0, remainingMs: 0, requestReservationMs: 0 });
+  composer.canChat = true;
+  composer.attachments = [];
+  composer.textarea = { value: "Olá" };
+  composer.submitButton = {
+    disabled: false,
+    classList: { add() {}, remove() {} },
+    setAttribute() {},
+    innerHTML: "",
+  };
+
+  composer.agentMode = false;
+  composer.updateSubmitButton();
+  assert.equal(composer.submitButton.disabled, false);
+
+  composer.siteMode = true;
+  composer.updateSubmitButton();
+  assert.equal(composer.submitButton.disabled, true);
+});
+
 test("a missing daily balance is reported with a retry action instead of disappearing", async () => {
   let finishRefresh;
   const refreshRequest = new Promise((resolve) => { finishRefresh = resolve; });
   const composer = makeComposer();
   composer.canAttemptChat = true;
   composer.demoMode = false;
+  composer.agentMode = true;
   composer.statusReady = true;
   composer.handlers = { onRefreshQuota: () => refreshRequest };
   attachQuotaStatus(composer);
