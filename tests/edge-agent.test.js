@@ -655,3 +655,25 @@ test("agent requests require an authenticated user before reading connections or
     globalThis.fetch = originalFetch;
   }
 });
+
+test("agent and site preserve Gemini's limit if no Groq key is configured", async () => {
+  const oldKey = environment.get("GROQ_API_KEY");
+  environment.delete("GROQ_API_KEY");
+  try {
+    for (const mode of [undefined, "static-site"]) {
+      const scenario = createScenario("github", null, null, false);
+      const baseFetch = scenario.fetchMock;
+      scenario.fetchMock = async (input, init) => {
+        if (String(input).startsWith("https://generativelanguage.googleapis.com")) {
+          return Response.json({ error: {} }, { status: 429 });
+        }
+        return baseFetch(input, init);
+      };
+      const response = await invoke(scenario, { action: "run", mode, messages: [{ role: "user", content: "Olá" }] });
+      assert.equal(response.status, 429);
+      assert.equal((await response.json()).error.code, "MODEL_RATE_LIMITED");
+    }
+  } finally {
+    environment.set("GROQ_API_KEY", oldKey);
+  }
+});

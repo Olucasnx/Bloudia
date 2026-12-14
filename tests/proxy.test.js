@@ -955,3 +955,16 @@ test("Google login explains when its Supabase provider is still disabled", async
     else globalThis.window = priorWindow;
   }
 });
+
+test("provider error diagnostics do not render credential-shaped fields", async () => {
+  const fakeKey = "gsk_" + "x".repeat(52);
+  const supabaseClient = {
+    invokeFunction: async () => Response.json({
+      error: { code: "PROVIDER_UNAVAILABLE", providerCode: fakeKey, requestId: fakeKey, providerRequestId: fakeKey },
+    }, { status: 502, headers: { "sb-request-id": fakeKey } }),
+  };
+  await assert.rejects(
+    streamChat({ supabaseClient, messages: [{ role: "user", content: "Olá" }] }),
+    (error) => error.code === "PROVIDER_UNAVAILABLE" && !error.message.includes(fakeKey),
+  );
+});

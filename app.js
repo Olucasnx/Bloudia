@@ -1003,11 +1003,13 @@ export class BloudiaApp {
           delete assistantMessage.staticProject;
         }
         void this.refreshDailyQuota().catch(() => null);
-      } else if (modelId === GEMMA_MODEL_ID && !this.authSession?.demo) {
+      } else if ((modelId === GEMMA_MODEL_ID || modelId === DEFAULT_MODEL_ID) && !this.authSession?.demo) {
+        const modelName = modelId === GEMMA_MODEL_ID ? "Gemma" : "Gemini";
         try {
-          result = await cloudRequest(GEMMA_MODEL_ID);
+          result = await cloudRequest(modelId);
         } catch (error) {
           if (controller.signal.aborted || error?.name === "AbortError") throw error;
+          if (modelId === DEFAULT_MODEL_ID && error?.code !== "RATE_LIMITED") throw error;
           assistantMessage.content = "";
           delete assistantMessage.sources;
           this.searchSuggestionsByMessage?.delete(assistantMessage.id);
@@ -1018,12 +1020,12 @@ export class BloudiaApp {
           } catch (fallbackError) {
             if (controller.signal.aborted || fallbackError?.name === "AbortError") throw fallbackError;
             const reason = fallbackError instanceof Error ? fallbackError.message : "Tente novamente.";
-            throw new Error(`Gemma indisponível; a Groq também falhou. ${reason}`);
+            throw new Error(`${modelName} indisponível; a Groq também falhou. ${reason}`);
           }
-          if (this.composer?.availableModels?.some(({ id }) => id === DEFAULT_GROQ_MODEL_ID)) {
+          if (modelId === GEMMA_MODEL_ID && this.composer?.availableModels?.some(({ id }) => id === DEFAULT_GROQ_MODEL_ID)) {
             this.selectModel(DEFAULT_GROQ_MODEL_ID);
           }
-          this.showToast("Gemma indisponível; continuei pela Groq.");
+          this.showToast(`${modelName} indisponível; continuei pela Groq.`);
         }
       } else {
         result = await cloudRequest(modelId);
@@ -1146,11 +1148,15 @@ export class BloudiaApp {
         DAILY_QUOTA_EXCEEDED: "Sua cota diária está insuficiente para iniciar o agente.",
         AGENT_NOT_CONFIGURED: "O modo Agente ainda está sendo configurado.",
         AGENT_STORAGE_UNAVAILABLE: "O serviço do agente está indisponível. Tente novamente.",
-        MODEL_RATE_LIMITED: "O agente está ocupado agora. Aguarde um pouco e tente novamente.",
+        MODEL_RATE_LIMITED: "O provedor de IA atingiu um limite de uso. Aguarde um pouco e tente novamente.",
+        AGENT_TIMEOUT: "A tarefa demorou mais do que o esperado. Tente um pedido menor.",
+        AGENT_UNAVAILABLE: "O serviço de IA não conseguiu concluir a tarefa. Tente novamente em instantes.",
         STATIC_PROJECT_INVALID: "Não consegui estruturar os arquivos do site nesta resposta. Tente novamente com um pedido menor.",
         INVALID_STATIC_PROJECT_CONTEXT: "O projeto salvo não pôde ser preparado para revisão. Abra uma cópia local ou tente novamente.",
       };
-      const error = new Error(messages[code] ?? "Não foi possível concluir a tarefa. Tente novamente.");
+      const error = new Error((response.status === 401 || response.status === 403)
+        ? "Sua sessão não foi autorizada. Entre novamente no Bloudia."
+        : (Object.hasOwn(messages, code) ? messages[code] : "Não foi possível concluir a tarefa. Tente novamente."));
       error.code = code || "AGENT_REQUEST_FAILED";
       throw error;
     }

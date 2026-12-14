@@ -57,7 +57,8 @@ async function streamDemo({ messages, signal, onDelta }) {
 }
 
 function safeDiagnostic(value) {
-  return typeof value === "string" && /^[a-zA-Z0-9_.:-]{1,80}$/.test(value) ? value : "";
+  if (typeof value !== "string" || /AIza[\w-]{30,}|(?:gsk_|sk-|sb_secret_|eyJ)[\w.-]{12,}/i.test(value)) return "";
+  return /^[a-zA-Z0-9_.:-]{1,80}$/.test(value) ? value : "";
 }
 
 const NETWORK_FAILURE_MESSAGES = Object.freeze({
@@ -451,7 +452,9 @@ export async function streamChat({
   if (!response.ok) {
     const details = await getResponseErrorDetails(response);
     if (details.dailyQuota) onQuota(details.dailyQuota);
-    throw responseError(response.status, details);
+    const error = responseError(response.status, details);
+    error.code = details.code;
+    throw error;
   }
   const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
   const answer = contentType.includes("text/event-stream")

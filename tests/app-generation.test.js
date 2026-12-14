@@ -561,3 +561,33 @@ test("stopping a Gemma request does not start a Groq fallback", async () => {
     assert.deepEqual(result.app.toasts, []);
   });
 });
+
+test("Gemini provider limits fall back to Groq without changing the selected model", async () => {
+  const modelIds = [];
+  const { app, chat, assistantMessage, controller } = makeApp({
+    invokeFunction: async ({ modelId }) => {
+      modelIds.push(modelId);
+      return modelId === DEFAULT_MODEL_ID ? quotaLimitedGemmaResponse() : groqStreamResponse();
+    },
+  });
+  app.selectedModelId = DEFAULT_MODEL_ID;
+  await app.runGeneration(chat, [{ role: "user", content: "Olá" }], assistantMessage, controller, DEFAULT_MODEL_ID);
+  assert.deepEqual(modelIds, [DEFAULT_MODEL_ID, DEFAULT_GROQ_MODEL_ID]);
+  assert.equal(assistantMessage.status, "complete");
+  assert.equal(assistantMessage.content, "Resposta da Groq.");
+  assert.equal(app.selectedModelId, DEFAULT_MODEL_ID);
+});
+
+test("shared app quota exhaustion does not start a second provider request", async () => {
+  let calls = 0;
+  const { app, chat, assistantMessage, controller } = makeApp({
+    invokeFunction: async () => {
+      calls += 1;
+      return Response.json({ error: { code: "DAILY_QUOTA_EXCEEDED" } }, { status: 429 });
+    },
+  });
+  await app.runGeneration(chat, [{ role: "user", content: "Olá" }], assistantMessage, controller, DEFAULT_MODEL_ID);
+  assert.equal(calls, 1);
+  assert.equal(assistantMessage.status, "error");
+  assert.match(assistantMessage.error, /cota diária/);
+});

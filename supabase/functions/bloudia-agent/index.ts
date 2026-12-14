@@ -880,7 +880,8 @@ function groqModelPayload(payload: Record<string, unknown>): Record<string, unkn
 }
 
 async function callGroq(contents: unknown[], systemPrompt: string, tools: Record<string, unknown>[], signal: AbortSignal, staticSiteMode = false): Promise<Record<string, unknown>> {
-  const apiKey = (Deno.env.get("GROQ_API_KEY") ?? "").replace(/\s+/g, "");
+  const keyNames = ["GROQ_API_KEY", ...Array.from({ length: 10 }, (_, index) => `GROQ_API_KEY_${index + 1}`)];
+  const apiKey = keyNames.map((name) => (Deno.env.get(name) ?? "").replace(/\s+/g, "")).find(Boolean);
   if (!apiKey) throw new Error("agent_groq_not_configured");
   if (!/^[\x21-\x7E]+$/.test(apiKey)) throw new Error("agent_groq_not_configured");
 
@@ -1066,10 +1067,15 @@ async function agentRun(userId: string, input: Record<string, unknown>, signal: 
           if (signal.aborted || (error instanceof Error && error.message === "agent_cancelled")) throw error;
           activeModelProvider = "groq";
           activeModelId = GROQ_MODEL_ID;
-          console.warn("[bloudia-agent] Gemini request failed; trying Groq", {
-            reason: error instanceof Error ? error.message : "unknown_model_error",
-          });
-          result = await callGroq(contents, systemPrompt, tools, signal, staticSiteMode);
+          console.warn("[bloudia-agent] Gemini request failed; trying Groq");
+          try {
+            result = await callGroq(contents, systemPrompt, tools, signal, staticSiteMode);
+          } catch (fallbackError) {
+            if (!signal.aborted && error instanceof Error && error.message === "agent_model_rate_limited"
+              && fallbackError instanceof Error && fallbackError.message !== "agent_cancelled"
+              && fallbackError.message !== "agent_groq_rate_limited") throw error;
+            throw fallbackError;
+          }
         }
       } else {
         result = await callGroq(contents, systemPrompt, tools, signal, staticSiteMode);

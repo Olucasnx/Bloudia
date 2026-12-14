@@ -414,7 +414,8 @@ async function readLimitedBody(request: Request): Promise<string | null> {
 
 function safeProviderField(value: unknown): string {
   if (typeof value !== "string") return "";
-  return value.replace(/[^a-zA-Z0-9_.:-]/g, "").slice(0, 80);
+  const field = value.replace(/[^a-zA-Z0-9_.:-]/g, "");
+  return /AIza[\w-]{30,}|(?:gsk_|sk-|sb_secret_|eyJ)[\w.-]{12,}/i.test(field) ? "" : field.slice(0, 80);
 }
 
 function classifyNetworkFailure(error: unknown): NetworkFailureCode {
