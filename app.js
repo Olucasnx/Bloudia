@@ -7,11 +7,11 @@ import { SettingsModal } from "./components/SettingsModal.js";
 import { ConnectorsModal } from "./components/ConnectorsModal.js";
 import { ProfileModal } from "./components/ProfileModal.js";
 import { StaticProjectWorkspace } from "./components/StaticProjectWorkspace.js";
-import { requestApiChat, streamChat } from "./services/aiProvider.js";
+import { requestApiChat, streamDemoChat } from "./services/aiProvider.js";
 import { VoiceChat } from "./services/voiceChat.js";
 import { SupabaseClient } from "./services/supabaseClient.js";
 import { canAttemptChat, isAssistantConfigured, normalizeDailyQuota } from "./services/assistantStatus.js";
-import { DEFAULT_GROQ_MODEL_ID, DEFAULT_MODEL_ID, isSupportedModelId } from "./services/modelCatalog.js";
+import { DEFAULT_GROQ_MODEL_ID } from "./services/modelUsage.js";
 import { normalizeDeviceMode, resolveDeviceLayout } from "./services/deviceMode.js";
 import {
   clearLegacyRegistry,
@@ -185,11 +185,9 @@ export class BloudiaApp {
     this.staticProjectWorkspace.setProjects(this.staticProjects);
 
     this.composer = new Composer(document.getElementById("composer-root"), {
-      selectedModelId: this.settings.modelId,
-      onSubmit: (text, attachments, modelId, mode) => this.submitMessage(text, attachments, modelId, mode),
+      onSubmit: (text, attachments, mode) => this.submitMessage(text, attachments, mode),
       onStop: () => this.stopGeneration(this.activeChatId),
       onFileError: (message) => this.showToast(message, "error"),
-      onModelChange: (modelId) => this.selectModel(modelId),
       onRefreshQuota: () => this.refreshDailyQuota(),
       onToggleVoiceMode: () => this.toggleVoiceMode(),
       onVoiceInput: () => this.toggleVoiceInput(),
@@ -264,7 +262,6 @@ export class BloudiaApp {
     this.authSession = session;
     this.assistantStatus = { configured: false, checked: false, dailyQuota: null };
     this.setDailyQuota(null);
-    this.composer.setAvailableModels(null);
     this.sidebar.setAccount(session);
     this.authScreen.hide();
     this.renderAll();
@@ -309,19 +306,15 @@ export class BloudiaApp {
       this.assistantStatus = {
         configured: Boolean(response.ok && payload?.configured === true),
         checked: true,
-        modelIds: null,
         dailyQuota: this.composer.dailyQuota ?? null,
       };
-      this.composer.setAvailableModels(null);
     } catch {
       if (this.authSession !== authenticatedSession) return;
       this.assistantStatus = {
         configured: false,
         checked: true,
-        modelIds: null,
         dailyQuota: this.composer.dailyQuota ?? null,
       };
-      this.composer.setAvailableModels(null);
     }
 
     if (this.authSession === authenticatedSession) this.renderAll();
@@ -642,7 +635,7 @@ export class BloudiaApp {
     const dailyQuota = normalizeDailyQuota(value);
     if (!dailyQuota) return;
     this.assistantStatus = {
-      ...(this.assistantStatus ?? { configured: false, checked: false, modelIds: null }),
+      ...(this.assistantStatus ?? { configured: false, checked: false }),
       dailyQuota,
     };
     this.setDailyQuota(dailyQuota);
@@ -665,7 +658,6 @@ export class BloudiaApp {
       forceScrollToBottom,
       searchSuggestionsByMessage: this.searchSuggestionsByMessage,
     });
-    this.composer.setSelectedModelId(this.settings.modelId);
     this.composer.setAssistantStatus(state);
     this.composer.setGenerating(Boolean(chat && this.generations.has(chat.id)));
     this.persistUiState();
@@ -882,7 +874,7 @@ export class BloudiaApp {
     this.showToast("Histórico apagado.");
   }
 
-  submitMessage(text, attachments = [], modelId = this.settings.modelId, mode = "chat") {
+  submitMessage(text, attachments = [], mode = "chat") {
     if (!canAttemptChat(this.authSession)) {
       this.authScreen.show("signin");
       return false;
@@ -955,12 +947,7 @@ export class BloudiaApp {
     chat.updatedAt = Date.now();
 
     if (prepared.omitted) this.showToast("Para continuar, usei apenas as mensagens recentes desta conversa.");
-    return this.beginGeneration(
-      chat,
-      prepared.messages,
-      isSupportedModelId(modelId) ? modelId : this.settings.modelId,
-      { forceScrollToBottom: true, mode: selectedMode },
-    );
+    return this.beginGeneration(chat, prepared.messages, { forceScrollToBottom: true, mode: selectedMode });
   }
 
   makeConversationTitle(text) {
@@ -969,7 +956,7 @@ export class BloudiaApp {
     return title.length > 43 ? `${title.slice(0, 40).trimEnd()}…` : title;
   }
 
-  beginGeneration(chat, history, modelId = this.settings.modelId, { forceScrollToBottom = false, mode = "chat" } = {}) {
+  beginGeneration(chat, history, { forceScrollToBottom = false, mode = "chat" } = {}) {
     if (this.generations.has(chat.id)) return false;
     if (!canAttemptChat(this.authSession)) {
       this.authScreen.show("signin");
@@ -989,18 +976,17 @@ export class BloudiaApp {
     };
     chat.messages.push(assistantMessage);
     chat.updatedAt = startedAt;
-    const selectedModelId = isSupportedModelId(modelId) ? modelId : DEFAULT_MODEL_ID;
     const timerId = setInterval(() => {
       if (this.activeChatId === chat.id) this.chatArea.updateGenerationTimer(assistantMessage.id, startedAt);
     }, 1000);
-    this.generations.set(chat.id, { controller, messageId: assistantMessage.id, modelId: selectedModelId, startedAt, timerId });
+    this.generations.set(chat.id, { controller, messageId: assistantMessage.id, startedAt, timerId });
     this.persist();
     this.renderAll({ forceScrollToBottom });
-    this.runGeneration(chat, history, assistantMessage, controller, selectedModelId, mode === "agent" || mode === "site" ? mode : "chat");
+    this.runGeneration(chat, history, assistantMessage, controller, mode === "agent" || mode === "site" ? mode : "chat");
     return true;
   }
 
-  async runGeneration(chat, history, assistantMessage, controller, modelId = DEFAULT_MODEL_ID, mode = "chat") {
+  async runGeneration(chat, history, assistantMessage, controller, mode = "chat") {
     const voiceTurnActive = this.isVoiceConversationActiveFor(chat.id);
     const buildSystemPrompt = () => {
       const responseStyleInstructions = [
@@ -1050,9 +1036,7 @@ export class BloudiaApp {
         }
         void this.refreshDailyQuota().catch(() => null);
       } else if (this.authSession?.demo) {
-        result = await streamChat({
-          supabaseClient: null,
-          demoMode: true,
+        result = await streamDemoChat({
           messages: history,
           signal: controller.signal,
           onDelta,
@@ -1363,14 +1347,6 @@ export class BloudiaApp {
     this.activeChatId = chat.id;
     if (prepared.omitted) this.showToast("Para continuar, usei apenas as mensagens recentes desta conversa.");
     this.beginGeneration(chat, history);
-  }
-
-  selectModel(modelId) {
-    if (!isSupportedModelId(modelId)) return false;
-    if (this.composer?.availableModels?.length && !this.composer.availableModels.some(({ id }) => id === modelId)) return false;
-    this.settings = saveSettings({ ...this.settings, modelId });
-    this.composer?.setSelectedModelId(this.settings.modelId);
-    return true;
   }
 
   readIntegrationReturnNotice() {

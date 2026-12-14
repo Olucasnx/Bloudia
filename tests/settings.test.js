@@ -20,23 +20,24 @@ function withLocalStorage(initialEntries, callback) {
   }
 }
 
-test("legacy settings migrate to the minimal preferences and default to Ollama glm-5.3-flash", () => {
+test("legacy preferences migrate to the minimal settings and discard obsolete model selections", () => {
   withLocalStorage({
     "bloudia:settings:v1": {
       theme: "light",
       systemPrompt: "Seja objetivo.",
       temperature: 1.3,
+      modelId: "glm-5.3-flash",
       maxTokens: 2048,
       selectedProfileId: "old-profile",
       profiles: [{ id: "old-profile", routeId: "custom", apiKey: "old-secret-value" }],
     },
+    "bloudia:model-selection-migration": "legacy-selection-v1",
   }, (entries) => {
     const settings = loadSettings();
     assert.deepEqual(settings, {
       theme: "light",
       systemPrompt: "Seja objetivo.",
       temperature: 1.3,
-      modelId: "glm-5.3-flash",
       deviceMode: "auto",
       voiceMode: false,
     });
@@ -45,10 +46,12 @@ test("legacy settings migrate to the minimal preferences and default to Ollama g
     assert.equal(persisted.includes("old-secret-value"), false);
     assert.equal(persisted.includes("routeId"), false);
     assert.equal(persisted.includes("maxTokens"), false);
+    assert.equal(persisted.includes("modelId"), false);
+    assert.equal(entries.has("bloudia:model-selection-migration"), false);
   });
 });
 
-test("saved preferences clamp creativity and discard unrelated model or credential fields", () => {
+test("saved preferences clamp creativity and discard model or credential fields", () => {
   withLocalStorage({}, (entries) => {
     const settings = saveSettings({
       theme: "dark",
@@ -60,65 +63,51 @@ test("saved preferences clamp creativity and discard unrelated model or credenti
     });
     assert.equal(settings.temperature, 2);
     assert.equal(settings.systemPrompt.length, 10000);
-    assert.equal(settings.modelId, "glm-5.3-flash");
-    assert.deepEqual(Object.keys(settings).sort(), ["deviceMode", "modelId", "systemPrompt", "temperature", "theme", "voiceMode"]);
+    assert.equal(Object.hasOwn(settings, "modelId"), false);
+    assert.deepEqual(Object.keys(settings).sort(), ["deviceMode", "systemPrompt", "temperature", "theme", "voiceMode"]);
     const persisted = entries.get("bloudia:settings:v1");
     assert.equal(persisted.includes("never-store-this"), false);
     assert.equal(persisted.includes("untrusted-route"), false);
     assert.equal(persisted.includes("untrusted-model"), false);
+    assert.equal(persisted.includes("modelId"), false);
   });
 });
 
-test("a saved Gemini 2.5 Flash choice migrates to Ollama glm-5.3-flash", () => {
+test("previous model choices are removed from local storage without affecting other preferences", () => {
   withLocalStorage({
-    "bloudia:settings:v1": { modelId: "gemini-2.5-flash" },
-    "bloudia:model-selection-migration": "gemini-flash-v1",
+    "bloudia:settings:v1": { theme: "light", modelId: "gemini-2.5-flash" },
+    "bloudia:model-selection-migration": "previous-version",
   }, (entries) => {
-    assert.equal(loadSettings().modelId, "glm-5.3-flash");
-    assert.equal(JSON.parse(entries.get("bloudia:settings:v1")).modelId, "glm-5.3-flash");
-    assert.equal(entries.get("bloudia:model-selection-migration"), "ollama-glm-5-3-flash-v1");
+    const settings = loadSettings();
+    assert.equal(settings.theme, "light");
+    assert.equal(Object.hasOwn(settings, "modelId"), false);
+    assert.equal(JSON.parse(entries.get("bloudia:settings:v1")).theme, "light");
+    assert.equal(Object.hasOwn(JSON.parse(entries.get("bloudia:settings:v1")), "modelId"), false);
+    assert.equal(entries.has("bloudia:model-selection-migration"), false);
   });
 });
 
-test("legacy Groq selections migrate to Ollama and cannot be selected again", () => {
-  withLocalStorage({
-    "bloudia:settings:v1": { modelId: "openai/gpt-oss-20b" },
-  }, (entries) => {
-    assert.equal(loadSettings().modelId, "glm-5.3-flash");
-    assert.equal(JSON.parse(entries.get("bloudia:settings:v1")).modelId, "glm-5.3-flash");
-    saveSettings({ modelId: "openai/gpt-oss-20b" });
-    assert.equal(loadSettings().modelId, "glm-5.3-flash");
-  });
-});
-
-test("only the Ollama model can be persisted as a chat selection", () => {
+test("model IDs cannot be persisted as a chat preference", () => {
   withLocalStorage({}, (entries) => {
-    const legacySettings = saveSettings({ modelId: "openai/gpt-oss-20b" });
-    assert.equal(legacySettings.modelId, "glm-5.3-flash");
-    const settings = saveSettings({ modelId: "glm-5.3-flash" });
-    assert.equal(settings.modelId, "glm-5.3-flash");
-    assert.equal(JSON.parse(entries.get("bloudia:settings:v1")).modelId, "glm-5.3-flash");
-  });
-});
-
-test("Gemini and Gemma chat selections migrate to the sole supported Ollama model", () => {
-  withLocalStorage({}, (entries) => {
-    for (const modelId of ["gemini-3.5-flash-lite", "gemma-4-31b-it"]) {
+    for (const modelId of ["glm-5.3-flash", "openai/gpt-oss-20b", "gemini-3.5-flash-lite", "untrusted-model"]) {
       const settings = saveSettings({ modelId });
-      assert.equal(settings.modelId, "glm-5.3-flash");
-      assert.equal(JSON.parse(entries.get("bloudia:settings:v1")).modelId, "glm-5.3-flash");
+      assert.equal(Object.hasOwn(settings, "modelId"), false);
+      assert.equal(Object.hasOwn(JSON.parse(entries.get("bloudia:settings:v1")), "modelId"), false);
     }
   });
 });
 
-test("unknown legacy settings are discarded when preferences load", () => {
+test("unknown legacy preferences are discarded when settings load", () => {
   withLocalStorage({
     "bloudia:settings:v1": { modelId: "glm-5.3-flash", obsoleteOption: "unused" },
-    "bloudia:model-selection-migration": "ollama-glm-5-3-flash-v1",
+    "bloudia:model-selection-migration": "previous-version",
   }, (entries) => {
     const settings = loadSettings();
+    const persisted = JSON.parse(entries.get("bloudia:settings:v1"));
     assert.equal(Object.hasOwn(settings, "obsoleteOption"), false);
-    assert.equal(Object.hasOwn(JSON.parse(entries.get("bloudia:settings:v1")), "obsoleteOption"), false);
+    assert.equal(Object.hasOwn(settings, "modelId"), false);
+    assert.equal(Object.hasOwn(persisted, "obsoleteOption"), false);
+    assert.equal(Object.hasOwn(persisted, "modelId"), false);
   });
 });
 

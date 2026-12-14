@@ -1,4 +1,4 @@
-const CACHE_NAME = "bloudia-shell-v93";
+const CACHE_NAME = "bloudia-shell-v94";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -8,7 +8,7 @@ const APP_SHELL = [
   "./services/storage.js",
   "./services/assistantStatus.js",
   "./services/integrationStatus.js",
-  "./services/modelCatalog.js",
+  "./services/modelUsage.js",
   "./services/aiProvider.js",
   "./services/supabaseClient.js",
   "./services/deviceMode.js",
@@ -32,7 +32,6 @@ const APP_SHELL = [
   "./app.js",
   "./assets/app-icon.svg",
   "./assets/brand-mark.svg",
-  "./assets/provider-logos/ollama.svg",
 ];
 
 self.addEventListener("install", (event) => {

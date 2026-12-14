@@ -1,5 +1,4 @@
-import { DEFAULT_MODEL_ID, MODEL_CATALOG, getModel, getProvider, getSelectableModels, groupModelsByProvider, normalizeModelId } from "../services/modelCatalog.js";
-import { formatQuotaHours, normalizeDailyQuota, shouldDisableModelPicker } from "../services/assistantStatus.js";
+import { formatQuotaHours, normalizeDailyQuota } from "../services/assistantStatus.js";
 import { escapeHtml, icon, makeId } from "../utils/dom.js";
 import {
   isSupportedSiteImage,
@@ -21,14 +20,12 @@ export class Composer {
     onSubmit,
     onStop,
     onFileError,
-    onModelChange,
     onRefreshQuota,
     onToggleVoiceMode,
     onVoiceInput,
-    selectedModelId = DEFAULT_MODEL_ID,
   }) {
     this.root = root;
-    this.handlers = { onSubmit, onStop, onFileError, onModelChange, onRefreshQuota, onToggleVoiceMode, onVoiceInput };
+    this.handlers = { onSubmit, onStop, onFileError, onRefreshQuota, onToggleVoiceMode, onVoiceInput };
     this.voiceMode = false;
     this.agentMode = false;
     this.siteMode = false;
@@ -42,10 +39,8 @@ export class Composer {
     this.demoMode = false;
     this.statusReady = false;
     this.assistantConfigured = false;
-    this.availableModels = [...MODEL_CATALOG];
     this.dailyQuota = null;
     this.quotaLoading = false;
-    this.selectedModelId = normalizeModelId(selectedModelId);
 
     this.root.innerHTML = `
       <div class="composer-shell">
@@ -65,11 +60,9 @@ export class Composer {
                 </div>
               </div>
               <div class="composer-toolbar-controls">
-                <button class="composer-model-selector" type="button" data-action="open-model-picker" id="composer-model-selector" aria-haspopup="dialog" aria-expanded="false" aria-controls="model-picker-overlay">
-                  <img class="composer-model-provider-icon" id="composer-model-provider-icon" src="${escapeHtml(getProvider(getModel(this.selectedModelId).provider).logo)}" alt="" width="16" height="16" />
-                  <span class="composer-model-label" id="composer-model-label">${escapeHtml(getModel(this.selectedModelId).label)}</span>
-                  ${icon("chevron", 14, "composer-model-chevron")}
-                </button>
+                <span class="composer-model-status" id="composer-model-status" aria-label="Chat normal: alternância automática entre NVIDIA NIM, Groq e Gemini" title="O chat alterna automaticamente entre NVIDIA NIM, Groq e Gemini">
+                  <span class="composer-model-label" id="composer-model-label">Auto</span>
+                </span>
                 <button class="composer-voice-mode" type="button" data-action="toggle-voice-mode" id="composer-voice-mode" aria-label="Ativar respostas faladas" aria-pressed="false" title="Ativar respostas faladas">
                   ${icon("volumeOff", 17)}<span class="voice-mode-label">Voz</span>
                 </button>
@@ -86,19 +79,6 @@ export class Composer {
           </div>
         </div>
       </div>
-      <div class="model-picker-overlay" id="model-picker-overlay" hidden>
-        <section class="model-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="model-picker-title" aria-describedby="model-picker-copy">
-          <span class="model-picker-handle" aria-hidden="true"></span>
-          <header class="model-picker-header">
-            <div>
-              <h2 id="model-picker-title">Escolher modelo</h2>
-              <p id="model-picker-copy">Selecione o modelo para esta conversa.</p>
-            </div>
-            <button class="model-picker-close" type="button" data-action="close-model-picker" aria-label="Fechar seletor">${icon("close", 18)}</button>
-          </header>
-          <div class="model-picker-options" id="model-picker-options" role="group" aria-label="Modelos disponíveis"></div>
-        </section>
-      </div>
     `;
 
     this.form = this.root.querySelector("#composer-form");
@@ -107,16 +87,13 @@ export class Composer {
     this.fileInput = this.root.querySelector("#context-file-input");
     this.attachmentsRoot = this.root.querySelector("#composer-attachments");
     this.assistantStatus = this.root.querySelector("#composer-assistant-status");
-    this.modelSelector = this.root.querySelector("#composer-model-selector");
+    this.modelStatus = this.root.querySelector("#composer-model-status");
     this.voiceModeButton = this.root.querySelector("#composer-voice-mode");
     this.chatModeButton = this.root.querySelector("#composer-chat-mode");
     this.agentModeButton = this.root.querySelector("#composer-agent-mode");
     this.siteModeButton = this.root.querySelector("#composer-site-mode");
     this.voiceInputButton = this.root.querySelector("#composer-voice-input");
-    this.modelProviderIcon = this.root.querySelector("#composer-model-provider-icon");
     this.modelLabel = this.root.querySelector("#composer-model-label");
-    this.modelPicker = this.root.querySelector("#model-picker-overlay");
-    this.modelOptions = this.root.querySelector("#model-picker-options");
     this.quotaStatusRoot = this.root.querySelector("#composer-quota-status");
     this.quotaStatusMessage = this.root.querySelector("#composer-quota-message");
     this.quotaRetryButton = this.root.querySelector("#composer-quota-retry");
@@ -137,11 +114,8 @@ export class Composer {
     });
     this.fileInput.addEventListener("change", () => this.handleFiles(this.fileInput.files));
     this.root.addEventListener("click", (event) => this.handleClick(event));
-    this.root.addEventListener("keydown", (event) => this.handleKeydown(event));
-    this.renderModelOptions();
-    this.setSelectedModelId(this.selectedModelId);
+    this.updateModelLabel();
     this.updateSubmitButton();
-    this.updateModelSelectorState();
     this.updateAgentModeButton();
   }
 
@@ -230,7 +204,6 @@ export class Composer {
     this.assistantConfigured = Boolean(assistantConfigured);
     this.updateAssistantStatus();
     this.updateModelLabel();
-    this.updateModelSelectorState();
     this.updateSubmitButton();
     this.updateVoiceControls();
     this.updateAgentModeButton();
@@ -298,22 +271,8 @@ export class Composer {
     }
   }
 
-  setAvailableModels(modelIds) {
-    this.availableModels = getSelectableModels(modelIds);
-
-    if (!this.availableModels.some(({ id }) => id === this.selectedModelId)) {
-      this.selectedModelId = this.availableModels[0]?.id ?? DEFAULT_MODEL_ID;
-    }
-    this.renderModelOptions();
-    this.updateModelLabel();
-    this.updateModelSelectorState();
-    this.updateSubmitButton();
-    return this.selectedModelId;
-  }
-
   setDailyQuota(value) {
     this.dailyQuota = normalizeDailyQuota(value);
-    this.renderModelOptions();
     this.updateSubmitButton();
     this.renderDailyQuotaStatus();
   }
@@ -368,92 +327,23 @@ export class Composer {
     }
   }
 
-  setSelectedModelId(modelId) {
-    const normalizedModelId = normalizeModelId(modelId);
-    const availableModel = this.availableModels.find(({ id }) => id === normalizedModelId)
-      ?? this.availableModels[0];
-    this.selectedModelId = availableModel?.id ?? normalizedModelId;
-    this.updateModelLabel();
-    this.renderModelOptions();
-    this.updateSubmitButton();
-    return this.selectedModelId;
-  }
-
   updateModelLabel() {
-    const model = this.availableModels.find(({ id }) => id === this.selectedModelId) ?? getModel(this.selectedModelId);
-    const provider = getProvider(model.provider);
-    const automaticChat = !this.demoMode && !this.agentMode && !this.siteMode;
-    const label = this.demoMode ? "Modo demo" : automaticChat ? "Auto" : this.siteMode ? "Modo Site" : "Agente";
-    this.modelProviderIcon.hidden = true;
-    this.modelProviderIcon.setAttribute("src", provider.logo);
-    this.modelProviderIcon.dataset.provider = provider.id;
+    if (!this.modelLabel || !this.modelStatus) return;
+    const label = this.demoMode ? "Demo" : this.siteMode ? "Site" : this.agentMode ? "Agente" : "Auto";
+    const description = this.demoMode
+      ? "Demonstração local; não chama um provedor conectado."
+      : this.siteMode
+        ? "O modo Site usa o agente integrado para criar os arquivos."
+        : this.agentMode
+          ? "O Agente usa o modelo integrado e a cota diária compartilhada."
+          : "O chat alterna automaticamente entre NVIDIA NIM, Groq e Gemini.";
     this.modelLabel.textContent = label;
-    this.modelSelector.setAttribute("aria-label", this.demoMode
-      ? "Seletor de modelos indisponível na demonstração"
-      : automaticChat
-        ? "Chat normal: alternância automática entre NVIDIA NIM, Groq e Gemini"
-        : `${label}: modelo integrado`);
-  }
-
-  updateModelSelectorState() {
-    if (!this.modelSelector) return;
-    this.modelSelector.disabled = this.agentMode || this.siteMode || shouldDisableModelPicker({
-      demoMode: this.demoMode,
-      canAttemptChat: this.canAttemptChat,
-      isGenerating: this.isGenerating,
-      availableModelCount: this.availableModels.length,
-    });
-    this.modelSelector.title = this.siteMode
-      ? "O modo Site usa o agente integrado para criar os arquivos."
-      : this.agentMode
-        ? "O agente usa o modelo integrado para ferramentas."
-        : "O chat alterna automaticamente entre NVIDIA NIM, Groq e Gemini.";
-  }
-
-  renderModelOptions() {
-    if (!this.modelOptions) return;
-    const cloudOptions = groupModelsByProvider(this.availableModels).map((provider) => `
-      <section class="model-picker-provider-group" aria-label="${escapeHtml(provider.label)}">
-        <h3 class="model-picker-provider-title">
-          <img class="model-picker-provider-logo" src="${escapeHtml(provider.logo)}" alt="" width="18" height="18" />
-          <span>${escapeHtml(provider.label)}</span>
-        </h3>
-        <div class="model-picker-provider-options">
-          ${provider.models.map((model) => `
-            <button class="model-picker-option${model.id === this.selectedModelId ? " is-selected" : ""}" type="button" data-action="select-model" data-model-id="${escapeHtml(model.id)}" aria-pressed="${model.id === this.selectedModelId}">
-              <span class="model-picker-option-copy">
-                <span class="model-picker-option-title">${escapeHtml(model.label)}${model.preview ? '<span class="model-picker-badge">Prévia</span>' : ""}</span>
-                <span class="model-picker-option-description">${escapeHtml(model.description)}</span>
-              </span>
-              <span class="model-picker-option-check">${icon("check", 16)}</span>
-            </button>
-          `).join("")}
-        </div>
-      </section>
-    `).join("");
-    this.modelOptions.innerHTML = cloudOptions || '<p class="model-picker-empty">Nenhum modelo está disponível agora.</p>';
-  }
-
-  openModelPicker() {
-    if (this.modelSelector.disabled) return;
-    this.root.classList.add("model-picker-open");
-    this.modelPicker.hidden = false;
-    this.modelSelector.setAttribute("aria-expanded", "true");
-    requestAnimationFrame(() => {
-      this.modelPicker.querySelector(".model-picker-option.is-selected")?.focus({ preventScroll: true });
-    });
-  }
-
-  closeModelPicker({ restoreFocus = false } = {}) {
-    this.modelPicker.hidden = true;
-    this.root.classList.remove("model-picker-open");
-    this.modelSelector.setAttribute("aria-expanded", "false");
-    if (restoreFocus) this.modelSelector.focus({ preventScroll: true });
+    this.modelStatus.setAttribute("aria-label", description);
+    this.modelStatus.title = description;
   }
 
   setGenerating(isGenerating) {
     this.isGenerating = Boolean(isGenerating);
-    this.updateModelSelectorState();
     this.updateSubmitButton();
     this.updateVoiceControls();
     this.updateAgentModeButton();
@@ -465,7 +355,6 @@ export class Composer {
     this.siteMode = allowed && mode === "site";
     this.updateAgentModeButton();
     this.updateModelLabel();
-    this.updateModelSelectorState();
     this.updateAssistantStatus();
     this.renderDailyQuotaStatus();
     return this.siteMode ? "site" : this.agentMode ? "agent" : "chat";
@@ -589,7 +478,7 @@ export class Composer {
     const text = this.textarea.value.trim();
     if (!text && this.attachments.length === 0) return;
     const mode = this.siteMode ? "site" : this.agentMode ? "agent" : "chat";
-    const accepted = this.handlers.onSubmit?.(text, [...this.attachments], this.selectedModelId, mode);
+    const accepted = this.handlers.onSubmit?.(text, [...this.attachments], mode);
     if (accepted === false) return;
     this.textarea.value = "";
     this.attachments = [];
@@ -600,10 +489,7 @@ export class Composer {
 
   handleClick(event) {
     const target = event.target.closest("[data-action]");
-    if (!target) {
-      if (event.target === this.modelPicker) this.closeModelPicker({ restoreFocus: true });
-      return;
-    }
+    if (!target) return;
     if (target.dataset.action === "attach-file") {
       this.fileInput.click();
       return;
@@ -627,33 +513,9 @@ export class Composer {
       this.updateSubmitButton();
       return;
     }
-    if (target.dataset.action === "open-model-picker") {
-      this.openModelPicker();
-      return;
-    }
-    if (target.dataset.action === "close-model-picker") {
-      this.closeModelPicker({ restoreFocus: true });
-      return;
-    }
     if (target.dataset.action === "refresh-quota") {
       void this.refreshQuotaStatus();
       return;
     }
-    if (target.dataset.action === "select-model") {
-      const selected = this.availableModels.find(({ id }) => id === target.dataset.modelId);
-      if (!selected) return;
-      this.selectedModelId = selected.id;
-      this.updateModelLabel();
-      this.renderModelOptions();
-      this.updateSubmitButton();
-      this.closeModelPicker({ restoreFocus: true });
-      this.handlers.onModelChange?.(selected.id);
-    }
-  }
-
-  handleKeydown(event) {
-    if (event.key !== "Escape" || this.modelPicker.hidden) return;
-    event.preventDefault();
-    this.closeModelPicker({ restoreFocus: true });
   }
 }

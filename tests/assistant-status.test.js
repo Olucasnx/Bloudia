@@ -7,71 +7,31 @@ import {
   formatQuotaHours,
   normalizeDailyModelUsage,
   normalizeDailyQuota,
-  shouldDisableModelPicker,
 } from "../services/assistantStatus.js";
 import { clearLegacyRegistry } from "../services/storage.js";
 
-test("assistant availability uses the single configured status flag", () => {
+test("assistant readiness uses the configured status and authenticated-session flags", () => {
   assert.equal(isAssistantConfigured(true), true);
   assert.equal(isAssistantConfigured({ configured: true }), true);
   assert.equal(isAssistantConfigured({ configured: false }), false);
   assert.equal(isAssistantConfigured({ key_groq_1: true }), false);
   assert.equal(isAssistantConfigured(null), false);
-});
-
-test("failed model preflight falls back to the allowlist without blocking authenticated use", () => {
   assert.deepEqual(normalizeAssistantStatus(false, null), {
     configured: false,
     checked: true,
-    modelIds: null,
     dailyQuota: null,
   });
-  assert.deepEqual(normalizeAssistantStatus(true, { configured: false, modelIds: [] }), {
-    configured: false,
-    checked: true,
-    modelIds: null,
-    dailyQuota: null,
-  });
-  assert.deepEqual(normalizeAssistantStatus(true, {
-    configured: true,
-    modelIds: ["openai/gpt-oss-20b", "meta/muse-ember-1.1:free", "not-allowlisted", "glm-5.3-flash", "glm-5.3-flash"],
-  }), {
+  assert.deepEqual(normalizeAssistantStatus(true, { configured: true }), {
     configured: true,
     checked: true,
-    modelIds: ["glm-5.3-flash"],
-    dailyQuota: null,
-  });
-  assert.deepEqual(normalizeAssistantStatus(true, {
-    configured: true,
-    modelIds: ["glm-5.3-flash"],
-  }), {
-    configured: true,
-    checked: true,
-    modelIds: ["glm-5.3-flash"],
     dailyQuota: null,
   });
 
-  const session = { user: { id: "signed-in" } };
-  assert.equal(canAttemptChat(session), true);
-  assert.equal(shouldDisableModelPicker({
-    canAttemptChat: canAttemptChat(session),
-    assistantConfigured: false,
-    statusReady: true,
-    availableModelCount: 3,
-  }), false);
-  assert.equal(shouldDisableModelPicker({
-    canAttemptChat: canAttemptChat(session),
-    assistantConfigured: false,
-    statusReady: false,
-    availableModelCount: 3,
-  }), false);
-  assert.equal(shouldDisableModelPicker({ canAttemptChat: false, availableModelCount: 3 }), true);
-  assert.equal(shouldDisableModelPicker({ canAttemptChat: true, isGenerating: true, availableModelCount: 3 }), true);
-  assert.equal(shouldDisableModelPicker({ canAttemptChat: true, availableModelCount: 1 }), true);
-  assert.equal(shouldDisableModelPicker({ canAttemptChat: true, availableModelCount: 3 }), false);
+  assert.equal(canAttemptChat({ user: { id: "signed-in" } }), true);
+  assert.equal(canAttemptChat(null), false);
 });
 
-test("assistant status accepts only a valid five-hour millisecond quota and keeps legacy snapshots readable", () => {
+test("assistant readiness carries only a valid five-hour millisecond quota", () => {
   const validQuota = {
     dailyLimitMs: 18_000_000,
     usedMs: 5_400_000,
@@ -81,13 +41,8 @@ test("assistant status accepts only a valid five-hour millisecond quota and keep
     resetAt: "2026-12-07T00:00:00.000Z",
     usageDay: "2026-12-06",
   };
-  const status = normalizeAssistantStatus(true, {
-    configured: true,
-    modelIds: ["openai/gpt-oss-20b", "meta/muse-ember-1.1:free", "glm-5.3-flash"],
-    dailyQuota: validQuota,
-  });
-  assert.deepEqual(status.modelIds, ["glm-5.3-flash"]);
-  assert.deepEqual(status.dailyQuota, validQuota);
+  const status = normalizeAssistantStatus(true, { configured: true, dailyQuota: validQuota });
+  assert.deepEqual(status, { configured: true, checked: true, dailyQuota: validQuota });
   assert.deepEqual(normalizeAssistantStatus(false, null).dailyQuota, null);
   assert.equal(normalizeDailyQuota({ ...validQuota, dailyLimitMs: 5 }), null);
   assert.equal(normalizeDailyQuota({ ...validQuota, remainingMs: 10_800_001 }), null);
@@ -123,12 +78,14 @@ test("assistant status accepts only a valid five-hour millisecond quota and keep
   assert.equal(formatQuotaHours(5_400_000), "1,50 h");
 });
 
-test("daily response-time usage accepts only supported model IDs and safe nonnegative totals", () => {
+test("daily response-time usage retains known history labels and validates safe totals", () => {
   assert.deepEqual(normalizeDailyModelUsage([
     { modelId: "deepseek-flash", responseCount: 2, totalDurationMs: 3600123 },
     { model_id: "gemini-3.5-flash-lite", response_count: "1", total_duration_ms: "4500" },
+    { modelId: "glm-5.3-flash", responseCount: 1, totalDurationMs: 1200 },
   ]), [
     { modelId: "gemini-3.5-flash-lite", responseCount: 1, totalDurationMs: 4500 },
+    { modelId: "glm-5.3-flash", responseCount: 1, totalDurationMs: 1200 },
   ]);
   assert.deepEqual(normalizeDailyModelUsage([]), []);
   assert.equal(normalizeDailyModelUsage(null), null);

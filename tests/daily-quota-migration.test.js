@@ -31,7 +31,7 @@ const elapsedQuotaMigration = await readFile(
   new URL("../supabase/migrations/20261210120000_charge_daily_quota_by_elapsed_time.sql", import.meta.url),
   "utf8",
 );
-const ollamaQuotaMigration = await readFile(
+const legacyModelQuotaMigration = await readFile(
   new URL("../supabase/migrations/20261211120000_add_ollama_glm_53_flash.sql", import.meta.url),
   "utf8",
 );
@@ -131,30 +131,30 @@ test("daily model response durations are aggregated privately and recorded atomi
   assert.doesNotMatch(usageTable, /prompt|messages/i);
 });
 
-test("Ollama glm-5.3-flash is added to quota constraints and elapsed-time reserve/release allowlists", () => {
+test("historical quota migration retains legacy model IDs in the stored allowlists", () => {
   for (const constraintName of [
     "bloudia_daily_chat_quota_reservations_model_id_check",
     "bloudia_daily_model_response_usage_model_id_check",
   ]) {
-    const start = ollamaQuotaMigration.indexOf(`ADD CONSTRAINT ${constraintName}`);
-    const end = ollamaQuotaMigration.indexOf("));", start);
+    const start = legacyModelQuotaMigration.indexOf(`ADD CONSTRAINT ${constraintName}`);
+    const end = legacyModelQuotaMigration.indexOf("));", start);
     assert.notEqual(start, -1);
     assert.notEqual(end, -1);
-    assert.ok(ollamaQuotaMigration.slice(start, end).includes("'glm-5.3-flash'"));
+    assert.ok(legacyModelQuotaMigration.slice(start, end).includes("'glm-5.3-flash'"));
   }
 
-  const reservationStart = ollamaQuotaMigration.indexOf("ADD CONSTRAINT bloudia_daily_chat_quota_reservations_model_id_check");
-  const reservationEnd = ollamaQuotaMigration.indexOf("));", reservationStart);
-  const reservationConstraint = ollamaQuotaMigration.slice(reservationStart, reservationEnd);
+  const reservationStart = legacyModelQuotaMigration.indexOf("ADD CONSTRAINT bloudia_daily_chat_quota_reservations_model_id_check");
+  const reservationEnd = legacyModelQuotaMigration.indexOf("));", reservationStart);
+  const reservationConstraint = legacyModelQuotaMigration.slice(reservationStart, reservationEnd);
   assert.ok(reservationConstraint.includes("'openai/gpt-oss-120b'"));
   assert.ok(reservationConstraint.includes("'meta/muse-ember-1.1:free'"));
 
   for (const functionName of ["reserve", "release"]) {
-    const start = ollamaQuotaMigration.indexOf(`CREATE OR REPLACE FUNCTION public.bloudia_${functionName}_daily_chat_quota(`);
-    const end = ollamaQuotaMigration.indexOf("$$;", start);
+    const start = legacyModelQuotaMigration.indexOf(`CREATE OR REPLACE FUNCTION public.bloudia_${functionName}_daily_chat_quota(`);
+    const end = legacyModelQuotaMigration.indexOf("$$;", start);
     assert.notEqual(start, -1);
     assert.notEqual(end, -1);
-    const functionSql = ollamaQuotaMigration.slice(start, end);
+    const functionSql = legacyModelQuotaMigration.slice(start, end);
     assert.ok(functionSql.includes("'glm-5.3-flash'"));
     assert.ok(functionSql.includes("'gemma-4-31b-it'"));
     assert.ok(functionSql.includes("'gemini-3.5-flash-lite'"));

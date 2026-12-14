@@ -1,10 +1,8 @@
-import { DEFAULT_MODEL_ID, isSupportedModelId } from "./modelCatalog.js";
 import { normalizeStaticProjectMessage, normalizeStaticProjectRecord } from "../utils/staticProject.js";
 
 const STORAGE_KEYS = Object.freeze({
   legacyRegistry: "bloudia:registry:v1",
   settings: "bloudia:settings:v1",
-  modelSelectionMigration: "bloudia:model-selection-migration",
   chats: "bloudia:chats:v1",
   staticProjects: "bloudia:static-projects:v1",
   ui: "bloudia:ui:v1",
@@ -16,7 +14,6 @@ const DEFAULT_SETTINGS = Object.freeze({
   theme: "dark",
   systemPrompt: "",
   temperature: 0.7,
-  modelId: DEFAULT_MODEL_ID,
   deviceMode: "auto",
   voiceMode: false,
 });
@@ -54,7 +51,6 @@ function normalizeSettings(candidate = {}) {
     theme: settings.theme === "light" || settings.theme === "dark" ? settings.theme : DEFAULT_SETTINGS.theme,
     systemPrompt: String(settings.systemPrompt ?? DEFAULT_SETTINGS.systemPrompt).slice(0, 10000),
     temperature: Math.round(clampNumber(settings.temperature, 0, 2, DEFAULT_SETTINGS.temperature) * 10) / 10,
-    modelId: isSupportedModelId(settings.modelId) ? settings.modelId : DEFAULT_SETTINGS.modelId,
     deviceMode: settings.deviceMode === "mobile" ? "mobile" : DEFAULT_SETTINGS.deviceMode,
     voiceMode: settings.voiceMode === true,
   };
@@ -73,23 +69,16 @@ export function clearLegacyRegistry() {
 export function loadSettings() {
   const stored = readJson(STORAGE_KEYS.settings, {});
   const settings = normalizeSettings(stored);
-  const allowedKeys = new Set(["theme", "systemPrompt", "temperature", "modelId", "deviceMode", "voiceMode"]);
-  const storedModelId = stored && typeof stored === "object" ? stored.modelId : undefined;
+  const allowedKeys = new Set(["theme", "systemPrompt", "temperature", "deviceMode", "voiceMode"]);
   const storedDeviceMode = stored && typeof stored === "object" ? stored.deviceMode : undefined;
-  let shouldPersist = Boolean(stored && typeof stored === "object"
+  const shouldPersist = Boolean(stored && typeof stored === "object"
     && (Object.keys(stored).some((key) => !allowedKeys.has(key))
-      || (typeof storedModelId === "string" && storedModelId !== settings.modelId)
       || (typeof storedDeviceMode === "string" && storedDeviceMode !== settings.deviceMode)));
 
   try {
-    const migrationVersion = window.localStorage.getItem(STORAGE_KEYS.modelSelectionMigration);
-    if (migrationVersion !== "ollama-glm-5-3-flash-v1") {
-      // Move every previously selected cloud provider to the single Ollama chat model.
-      if (typeof storedModelId === "string" && storedModelId !== settings.modelId) shouldPersist = true;
-      window.localStorage.setItem(STORAGE_KEYS.modelSelectionMigration, "ollama-glm-5-3-flash-v1");
-    }
+    window.localStorage.removeItem("bloudia:model-selection-migration");
   } catch (error) {
-    console.warn("Não foi possível migrar o modelo padrão salvo.", error);
+    console.warn("Não foi possível limpar a migração de modelo obsoleta.", error);
   }
 
   if (shouldPersist) writeJson(STORAGE_KEYS.settings, settings);

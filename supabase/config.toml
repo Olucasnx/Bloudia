@@ -1,6 +1,5 @@
 [functions.bloudia-ai]
 verify_jwt = true
-import_map = "./functions/bloudia-ai/deno.json"
 
 [functions.bloudia-ai-proxy]
 verify_jwt = false

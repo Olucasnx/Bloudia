@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DEFAULT_GROQ_MODEL_ID, DEFAULT_MODEL_ID, MODEL_CATALOG } from "../services/modelCatalog.js";
+import { DEFAULT_GROQ_MODEL_ID } from "../services/modelUsage.js";
 
 globalThis.window = { addEventListener() {}, localStorage: { setItem() {} } };
 const { BloudiaApp } = await import("../app.js");
@@ -17,12 +17,10 @@ function makeApp({ invokeFunction, controller = new AbortController() }) {
   app.activeChatId = chat.id;
   app.generations = new Map([[chat.id, { controller, messageId: assistantMessage.id }]]);
   app.searchSuggestionsByMessage = new Map();
-  app.composer = { availableModels: MODEL_CATALOG };
+  app.composer = {};
   app.toasts = [];
-  app.selectedModelId = DEFAULT_MODEL_ID;
   app.scheduleStreamRender = () => {};
   app.updateDailyQuota = () => {};
-  app.selectModel = (modelId) => { app.selectedModelId = modelId; };
   app.showToast = (message, type) => app.toasts.push({ message, type });
   app.renderAll = () => {};
   app.persist = () => {};
@@ -96,7 +94,7 @@ test("agent-mode generation calls the dedicated agent route and preserves pendin
       });
     };
 
-    await app.runGeneration(chat, [{ role: "user", content: "Crie uma issue." }], assistantMessage, controller, DEFAULT_MODEL_ID, "agent");
+    await app.runGeneration(chat, [{ role: "user", content: "Crie uma issue." }], assistantMessage, controller, "agent");
 
     assert.deepEqual(request.payload, {
       action: "run",
@@ -161,7 +159,7 @@ test("large latest agent input is rejected before creating a message or losing t
   const { app, chat } = makeApp({ invokeFunction: async () => Response.json({}) });
   chat.messages = [];
   app.generations.clear();
-  assert.equal(app.submitMessage("Analise", [{ name: "arquivo.txt", text: "x".repeat(20_000) }], DEFAULT_MODEL_ID, "agent"), false);
+  assert.equal(app.submitMessage("Analise", [{ name: "arquivo.txt", text: "x".repeat(20_000) }], "agent"), false);
   assert.equal(chat.messages.length, 0);
   assert.match(app.toasts[0].message, /grandes demais.*Chat/i);
 });
@@ -240,7 +238,7 @@ test("site visual references are sent to generation but their image bytes are ne
   let history;
   app.beginGeneration = (_chat, messages) => { history = messages; return true; };
 
-  assert.equal(app.submitMessage("Crie um site inspirado nesta referência.", [attachment], DEFAULT_MODEL_ID, "site"), true);
+  assert.equal(app.submitMessage("Crie um site inspirado nesta referência.", [attachment], "site"), true);
   assert.deepEqual(history.at(-1).images, [{ mimeType: "image/jpeg", data: imageData }]);
   assert.deepEqual(chat.messages[0].attachments, [{ name: "referencia.png", kind: "image" }]);
   assert.equal(JSON.stringify(chat.messages[0]).includes(imageData), false);
@@ -255,7 +253,7 @@ test("visual references are rejected outside Site mode without consuming the dra
   const attachment = { name: "referencia.jpg", kind: "image", type: "image/jpeg", data: "QUJDRA==" };
   app.beginGeneration = () => assert.fail("no generation should start outside Site mode");
 
-  assert.equal(app.submitMessage("Analise", [attachment], DEFAULT_MODEL_ID, "chat"), false);
+  assert.equal(app.submitMessage("Analise", [attachment], "chat"), false);
   assert.equal(chat.messages.length, 0);
   assert.match(app.toasts[0].message, /modo Site/i);
 });
@@ -310,7 +308,7 @@ test("site mode stores a reviewable, unsaved HTML CSS and JavaScript proposal on
       };
     };
 
-    await app.runGeneration(chat, [{ role: "user", content: "Crie um portfólio." }], assistantMessage, controller, DEFAULT_MODEL_ID, "site");
+    await app.runGeneration(chat, [{ role: "user", content: "Crie um portfólio." }], assistantMessage, controller, "site");
 
     assert.equal(requestOptions.staticSiteMode, true);
     assert.equal(requestOptions.currentProject, null);
@@ -377,7 +375,7 @@ test("normal chat uses /api/agent and preserves complete Markdown plus provider 
         providerUsed: "nvidia",
       });
     }, async () => {
-      await app.runGeneration(chat, [{ role: "user", content: "Mostre um exemplo." }], assistantMessage, controller, DEFAULT_MODEL_ID);
+      await app.runGeneration(chat, [{ role: "user", content: "Mostre um exemplo." }], assistantMessage, controller);
     });
 
     assert.equal(request.url, "/api/agent");
@@ -403,7 +401,7 @@ test("normal chat shows API errors without retrying providers from the browser",
       calls += 1;
       return Response.json({ error: "Os provedores configurados não conseguiram responder ou atingiram seus limites. Tente novamente em alguns instantes." }, { status: 502 });
     }, async () => {
-      await app.runGeneration(chat, [{ role: "user", content: "Olá" }], assistantMessage, controller, DEFAULT_MODEL_ID);
+      await app.runGeneration(chat, [{ role: "user", content: "Olá" }], assistantMessage, controller);
     });
 
     assert.equal(calls, 1);
@@ -423,7 +421,7 @@ test("Agent sources remain available when the user switches chats during generat
       pendingActions: [],
     });
 
-    await app.runGeneration(chat, [{ role: "user", content: "Pesquise" }], assistantMessage, controller, DEFAULT_MODEL_ID, "agent");
+    await app.runGeneration(chat, [{ role: "user", content: "Pesquise" }], assistantMessage, controller, "agent");
 
     assert.equal(assistantMessage.status, "complete");
     assert.deepEqual(assistantMessage.sources, [{ title: "Fonte oficial", url: "https://example.com/guia" }]);
@@ -465,7 +463,7 @@ test("a voice conversation speaks a completed API answer and resumes listening a
       capturedPayload = JSON.parse(init.body);
       return Response.json({ reply: "Resposta da conversa por voz.", providerUsed: "gemini" });
     }, async () => {
-      await app.runGeneration(chat, [{ role: "user", content: "Olá" }], assistantMessage, controller, DEFAULT_MODEL_ID);
+      await app.runGeneration(chat, [{ role: "user", content: "Olá" }], assistantMessage, controller);
     });
 
     assert.deepEqual(spoken, [{ text: "Resposta da conversa por voz.", options: { waitForEnd: true } }]);
@@ -497,7 +495,7 @@ test("a failed voice playback stays visible instead of silently resuming microph
     app.scheduleVoiceConversationListening = (delay) => listeningDelays.push(delay);
 
     await withFetch(async () => Response.json({ reply: "Resposta da conversa por voz.", providerUsed: "groq" }), async () => {
-      await app.runGeneration(chat, [{ role: "user", content: "Olá" }], assistantMessage, controller, DEFAULT_MODEL_ID);
+      await app.runGeneration(chat, [{ role: "user", content: "Olá" }], assistantMessage, controller);
     });
 
     assert.equal(assistantMessage.content, "Resposta da conversa por voz.");
@@ -520,7 +518,7 @@ test("voice mode speaks a completed response only while enabled", async () => {
       capturedPayload = JSON.parse(init.body);
       return Response.json({ reply: "Resposta para leitura.", providerUsed: "groq" });
     }, async () => {
-      await app.runGeneration(chat, [{ role: "user", content: "Olá" }], assistantMessage, controller, DEFAULT_GROQ_MODEL_ID);
+      await app.runGeneration(chat, [{ role: "user", content: "Olá" }], assistantMessage, controller);
     });
 
     assert.deepEqual(spoken, ["Resposta para leitura."]);
@@ -538,7 +536,7 @@ test("voice mode does not read failed or stopped responses aloud", async () => {
     app.voiceChat = { speak: (text) => spoken.push(text) };
 
     await withFetch(async () => Response.json({ error: "Provedores indisponíveis." }, { status: 502 }), async () => {
-      await app.runGeneration(chat, [{ role: "user", content: "Olá" }], assistantMessage, controller, DEFAULT_GROQ_MODEL_ID);
+      await app.runGeneration(chat, [{ role: "user", content: "Olá" }], assistantMessage, controller);
     });
 
     assert.equal(assistantMessage.status, "error");
@@ -563,7 +561,6 @@ test("stopping an API request aborts the request and does not start another prov
         [{ role: "user", content: "Olá" }],
         result.assistantMessage,
         result.controller,
-        DEFAULT_MODEL_ID,
       );
     });
 

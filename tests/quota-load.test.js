@@ -61,23 +61,15 @@ test("the daily balance is loaded through the signed-in RPC and retained for Age
   assert.deepEqual(pendingStates, [true, false]);
 });
 
-test("assistant readiness is read from the Vercel API health response", async () => {
+test("assistant readiness is read from the hosted Vercel route", async () => {
   const app = Object.create(BloudiaApp.prototype);
   const session = { user: { id: "signed-in-user" } };
   app.authSession = session;
   app.assistantStatus = null;
-  app.settings = { modelId: "glm-5.3-flash" };
-  const modelSelections = [];
-  app.composer = {
-    dailyQuota: null,
-    setAvailableModels(value) {
-      modelSelections.push(value);
-      return "glm-5.3-flash";
-    },
-  };
+  app.composer = { dailyQuota: null };
   app.supabaseClient = {
     async getAccessToken() { return "signed-in-access-token"; },
-    invokeFunction() { assert.fail("chat readiness must not depend on the retired Ollama status route"); },
+    invokeFunction() { assert.fail("chat readiness must not depend on the retired model route"); },
   };
   let renders = 0;
   app.renderAll = () => { renders += 1; };
@@ -91,8 +83,7 @@ test("assistant readiness is read from the Vercel API health response", async ()
     await app.refreshAssistantStatus();
   });
 
-  assert.deepEqual(app.assistantStatus, { configured: true, checked: true, modelIds: null, dailyQuota: null });
-  assert.deepEqual(modelSelections, [null]);
+  assert.deepEqual(app.assistantStatus, { configured: true, checked: true, dailyQuota: null });
   assert.equal(renders, 1);
 });
 

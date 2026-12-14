@@ -11,7 +11,7 @@ globalThis.Deno = {
 await import("../supabase/functions/bloudia-ai-proxy/index.ts");
 assert.equal(typeof handler, "function", "the proxy handler should be registered");
 
-function makeRequest({ method = "POST", body = "{\"action\":\"chat\"}", headers = {} } = {}) {
+function makeRequest({ method = "POST", body = "{\"action\":\"provider-chat\",\"messages\":[{\"role\":\"user\",\"content\":\"hello\"}]}", headers = {} } = {}) {
   return new Request("https://supabase.test/functions/v1/bloudia-ai-proxy", {
     method,
     headers: {
@@ -56,9 +56,9 @@ test("proxy answers browser preflight before requiring an authorization header",
   assert.equal(upstreamCalls, 0);
 });
 
-test("proxy forwards the authenticated chat to the fixed JWT-verified function and relays its stream", async () => {
+test("proxy forwards the authenticated hosted chat to the dedicated JWT-verified function", async () => {
   const requestId = "req_proxy_2026_abc123";
-  const requestBody = { action: "chat", messages: [{ role: "user", content: "hello" }] };
+  const requestBody = { action: "provider-chat", messages: [{ role: "user", content: "hello" }] };
   let upstreamUrl = "";
   let upstreamHeaders;
   let upstreamBody;
@@ -79,7 +79,7 @@ test("proxy forwards the authenticated chat to the fixed JWT-verified function a
     });
   }, makeRequest({ body: JSON.stringify(requestBody) }));
 
-  assert.equal(upstreamUrl, "https://supabase.test/functions/v1/bloudia-ai");
+  assert.equal(upstreamUrl, "https://supabase.test/functions/v1/bloudia-provider-chat");
   assert.equal(upstreamHeaders.get("authorization"), "Bearer user-session-token");
   assert.equal(upstreamHeaders.get("apikey"), "sb_publishable_test");
   assert.equal(upstreamHeaders.get("content-type"), "application/json");
@@ -89,7 +89,7 @@ test("proxy forwards the authenticated chat to the fixed JWT-verified function a
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("access-control-allow-origin"), "*");
   assert.equal(response.headers.get("x-bloudia-proxy"), "bloudia-ai-proxy");
-  assert.equal(response.headers.get("x-bloudia-handler"), "bloudia-ai");
+  assert.equal(response.headers.get("x-bloudia-handler"), "bloudia-provider-chat");
   assert.equal(response.headers.get("sb-request-id"), "sb-main-response-123");
   assert.equal(response.headers.get("x-bloudia-provider"), "nvidia");
   assert.match(response.headers.get("access-control-expose-headers"), /x-bloudia-provider/i);
@@ -131,6 +131,27 @@ test("proxy routes hosted provider chat and status to the dedicated JWT-verified
   assert.equal(statusUpstreamUrl, "https://supabase.test/functions/v1/bloudia-provider-chat");
   assert.equal(status.headers.get("x-bloudia-handler"), "bloudia-provider-chat");
   assert.deepEqual(await status.json(), { configured: true, providers: ["nvidia"], invalidProviders: [] });
+});
+
+test("proxy retains historical usage lookup but rejects the retired chat route", async () => {
+  let usageUrl = "";
+  const usage = await invoke(async (url, init) => {
+    usageUrl = String(url);
+    assert.deepEqual(JSON.parse(new TextDecoder().decode(init.body)), { action: "usage" });
+    return Response.json({ modelUsage: [] }, { headers: { "X-Bloudia-Handler": "bloudia-ai" } });
+  }, makeRequest({ body: JSON.stringify({ action: "usage" }) }));
+  assert.equal(usageUrl, "https://supabase.test/functions/v1/bloudia-ai");
+  assert.equal(usage.status, 200);
+  assert.equal(usage.headers.get("x-bloudia-handler"), "bloudia-ai");
+
+  let retiredRouteCalls = 0;
+  const retired = await invoke(async () => {
+    retiredRouteCalls += 1;
+    assert.fail("retired chat requests must not reach the legacy handler");
+  }, makeRequest({ body: JSON.stringify({ action: "chat", messages: [{ role: "user", content: "hello" }] }) }));
+  assert.equal(retired.status, 410);
+  assert.equal((await retired.json()).error.code, "LEGACY_CHAT_DISABLED");
+  assert.equal(retiredRouteCalls, 0);
 });
 
 test("proxy routes authenticated speech requests to the JWT-verified Gemini TTS function", async () => {

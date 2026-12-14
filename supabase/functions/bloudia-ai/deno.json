@@ -1,5 +1,0 @@
-{
-  "imports": {
-    "ollama": "npm:ollama@0.6.4"
-  }
-}

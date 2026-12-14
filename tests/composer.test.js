@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Composer } from "../components/Composer.js";
-import { DEFAULT_MODEL_ID, getSelectableModels } from "../services/modelCatalog.js";
 
 const dailyQuota = {
   dailyLimitMs: 18_000_000,
@@ -15,10 +14,9 @@ const dailyQuota = {
 
 function makeComposer(quota = null) {
   const composer = Object.create(Composer.prototype);
-  composer.availableModels = getSelectableModels(null);
-  composer.selectedModelId = DEFAULT_MODEL_ID;
   composer.dailyQuota = quota;
-  composer.modelOptions = { innerHTML: "" };
+  composer.modelLabel = { textContent: "" };
+  composer.modelStatus = { attributes: new Map(), setAttribute(name, value) { this.attributes.set(name, value); } };
   return composer;
 }
 
@@ -68,7 +66,7 @@ test("Chat and Agente mode controls stay in sync with the submitted mode", () =>
   assert.match(composer.textarea.placeholder, /web ou consultar apps conectados/);
   composer.submit();
   assert.equal(submission[0], "Consulte meu Gmail");
-  assert.equal(submission[3], "agent");
+  assert.equal(submission[2], "agent");
 
   composer.textarea.value = "Crie um portfólio responsivo";
   assert.equal(composer.setConversationMode("site"), "site");
@@ -76,52 +74,45 @@ test("Chat and Agente mode controls stay in sync with the submitted mode", () =>
   assert.deepEqual(active, { chat: false, agent: false, site: true });
   assert.match(composer.textarea.placeholder, /site, o público e o estilo visual/);
   composer.submit();
-  assert.equal(submission[3], "site");
+  assert.equal(submission[2], "site");
 
   composer.textarea.value = "Converse comigo";
   assert.equal(composer.setAgentMode(false), false);
   assert.deepEqual(pressed, { chat: "true", agent: "false", site: "false" });
   assert.deepEqual(active, { chat: true, agent: false, site: false });
   composer.submit();
-  assert.equal(submission[3], "chat");
+  assert.equal(submission[2], "chat");
 
   composer.demoMode = true;
   assert.equal(composer.setAgentMode(true), false);
 });
 
-test("normal chat presents automatic provider fallback instead of a retired model name", () => {
+test("the composer indicates automatic provider fallback without exposing a model picker", () => {
   const composer = makeComposer();
-  const attributes = new Map();
   composer.demoMode = false;
   composer.agentMode = false;
   composer.siteMode = false;
-  composer.modelProviderIcon = { hidden: false, dataset: {}, setAttribute() {} };
-  composer.modelLabel = { textContent: "" };
-  composer.modelSelector = { setAttribute(name, value) { attributes.set(name, value); } };
 
   composer.updateModelLabel();
-  composer.updateModelSelectorState();
   assert.equal(composer.modelLabel.textContent, "Auto");
-  assert.equal(composer.modelProviderIcon.hidden, true);
-  assert.match(attributes.get("aria-label"), /NVIDIA NIM, Groq e Gemini/);
-  assert.match(composer.modelSelector.title, /alterna automaticamente/i);
+  assert.match(composer.modelStatus.attributes.get("aria-label"), /NVIDIA NIM, Groq e Gemini/);
+  assert.match(composer.modelStatus.title, /alterna automaticamente/i);
+  assert.equal(typeof composer.openModelPicker, "undefined");
 
   composer.agentMode = true;
   composer.updateModelLabel();
   assert.equal(composer.modelLabel.textContent, "Agente");
+  composer.agentMode = false;
+  composer.siteMode = true;
+  composer.updateModelLabel();
+  assert.equal(composer.modelLabel.textContent, "Site");
+  composer.siteMode = false;
+  composer.demoMode = true;
+  composer.updateModelLabel();
+  assert.equal(composer.modelLabel.textContent, "Demo");
 });
 
-test("model picker renders all models without exposing a per-response quota cost", () => {
-  const composer = makeComposer();
-
-  assert.doesNotThrow(() => composer.renderModelOptions());
-  assert.match(composer.modelOptions.innerHTML, /Ollama/);
-  assert.match(composer.modelOptions.innerHTML, /GLM 5\.3 Flash/);
-  assert.doesNotMatch(composer.modelOptions.innerHTML, /Gemini|Groq|OpenRouter|GPT-OSS|Gemma|DeepSeek/);
-  assert.doesNotMatch(composer.modelOptions.innerHTML, /\d+ min por resposta/);
-});
-
-test("loading a daily quota updates the model picker without interrupting status", () => {
+test("loading a daily quota preserves the composer without model-selection state", () => {
   const composer = makeComposer();
   composer.attachments = [];
   composer.isGenerating = false;
@@ -134,10 +125,7 @@ test("loading a daily quota updates the model picker without interrupting status
 
   assert.doesNotThrow(() => composer.setDailyQuota(dailyQuota));
   assert.equal(composer.dailyQuota.remainingMs, 14_400_000);
-  assert.match(composer.modelOptions.innerHTML, /Ollama/);
-  assert.match(composer.modelOptions.innerHTML, /GLM 5\.3 Flash/);
-  assert.doesNotMatch(composer.modelOptions.innerHTML, /Gemini|Groq|OpenRouter|GPT-OSS|Gemma|DeepSeek/);
-  assert.doesNotMatch(composer.modelOptions.innerHTML, /\d+ min por resposta/);
+  assert.equal(Object.hasOwn(composer, "availableModels"), false);
 });
 
 test("the shared Supabase balance is shown in Agent and Site modes, not normal chat", () => {

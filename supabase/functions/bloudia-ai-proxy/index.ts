@@ -87,15 +87,29 @@ Deno.serve(async (request) => {
     return jsonResponse({ error: { code: "REQUEST_TOO_LARGE", message: "A mensagem é muito grande." } }, 413, requestId);
   }
 
-  let targetFunction = "bloudia-ai";
+  let parsedPayload: unknown;
   try {
-    const payload = JSON.parse(new TextDecoder().decode(body));
-    if (payload?.action === "provider-chat" || payload?.action === "provider-status") targetFunction = "bloudia-provider-chat";
-    else if (payload?.action === "speech") targetFunction = "bloudia-speech";
-    else if (payload?._route === "integrations") targetFunction = "bloudia-integrations";
-    else if (payload?._route === "agent") targetFunction = "bloudia-agent";
+    parsedPayload = JSON.parse(new TextDecoder().decode(body));
   } catch {
-    // Let the main handler return its existing structured invalid-request error.
+    return jsonResponse({ error: { code: "INVALID_REQUEST", message: "Envie um corpo JSON válido." } }, 400, requestId);
+  }
+  if (!parsedPayload || typeof parsedPayload !== "object" || Array.isArray(parsedPayload)) {
+    return jsonResponse({ error: { code: "INVALID_REQUEST", message: "Envie um corpo JSON válido." } }, 400, requestId);
+  }
+  const payload = parsedPayload as Record<string, unknown>;
+
+  let targetFunction = "";
+  if (payload._route === "integrations") targetFunction = "bloudia-integrations";
+  else if (payload._route === "agent") targetFunction = "bloudia-agent";
+  else if (payload.action === "provider-chat" || payload.action === "provider-status") targetFunction = "bloudia-provider-chat";
+  else if (payload.action === "speech") targetFunction = "bloudia-speech";
+  else if (payload.action === "usage") targetFunction = "bloudia-ai";
+  else if (payload.action === "chat" || payload.action === "status") {
+    return jsonResponse({
+      error: { code: "LEGACY_CHAT_DISABLED", message: "Esta rota antiga foi desativada. Atualize o Bloudia e use o chat hospedado." },
+    }, 410, requestId);
+  } else {
+    return jsonResponse({ error: { code: "UNKNOWN_ACTION", message: "A solicitação não foi reconhecida." } }, 400, requestId);
   }
 
   const upstreamHeaders = new Headers();

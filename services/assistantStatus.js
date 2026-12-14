@@ -1,4 +1,4 @@
-import { isKnownModelId, isSupportedModelId } from "./modelCatalog.js";
+import { isKnownModelId } from "./modelUsage.js";
 
 export const DAILY_QUOTA_LIMIT_MILLISECONDS = 18_000_000;
 export const QUOTA_HOUR_MILLISECONDS = 3_600_000;
@@ -20,10 +20,6 @@ export function isAssistantConfigured(status) {
 
 export function canAttemptChat(session) {
   return Boolean(session);
-}
-
-export function shouldDisableModelPicker({ demoMode = false, canAttemptChat: canTry = false, isGenerating = false, availableModelCount = 0 } = {}) {
-  return Boolean(demoMode || !canTry || isGenerating || availableModelCount < 2);
 }
 
 export function normalizeDailyQuota(value) {
@@ -81,16 +77,9 @@ export function normalizeDailyModelUsage(value) {
 }
 
 export function normalizeAssistantStatus(responseOk, payload) {
-  const modelIds = Array.isArray(payload?.modelIds)
-    ? [...new Set(payload.modelIds.filter(isSupportedModelId))]
-    : [];
-  const configured = Boolean(responseOk && payload?.configured === true && modelIds.length > 0);
-
   return {
-    configured,
+    configured: Boolean(responseOk && payload?.configured === true),
     checked: true,
-    // null deliberately means: let the UI fall back to its fixed cloud-model allowlist.
-    modelIds: configured ? modelIds : null,
     dailyQuota: responseOk ? normalizeDailyQuota(payload?.dailyQuota) : null,
   };
 }
