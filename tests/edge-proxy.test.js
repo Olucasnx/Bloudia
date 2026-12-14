@@ -325,7 +325,7 @@ test("proxy persists safe Agent diagnostics when the gateway fails before the ha
   ].sort());
   assert.equal(diagnosticRows[0].source, "proxy");
   assert.equal(diagnosticRows[0].action, "run");
-  assert.equal(diagnosticRows[0].failure_code, "AGENT_REQUEST_FAILED");
+  assert.equal(diagnosticRows[0].failure_code, "FUNCTION_BOOT_FAILED");
   assert.equal(diagnosticRows[0].stage, "proxy.agent_upstream_unreached");
   assert.equal(diagnosticRows[0].provider, null);
   assert.equal(diagnosticRows[0].error_type, "ResponseError");
@@ -382,8 +382,34 @@ test("proxy records safe Agent HTTP diagnostics even when the Agent handler retu
   assert.equal(diagnosticRows.length, 1);
   assert.equal(diagnosticRows[0].source, "proxy");
   assert.equal(diagnosticRows[0].stage, "proxy.agent_handler_http");
+  assert.equal(diagnosticRows[0].failure_code, "AGENT_UNAVAILABLE");
   assert.equal(diagnosticRows[0].error_kind, "agent_http_failure");
   assert.equal(diagnosticRows[0].http_status, 502);
+});
+
+test("proxy stores only a safe error code for Agent responses below 500", async () => {
+  const diagnosticRows = [];
+  const response = await invoke(async (input, init) => {
+    const url = new URL(String(input));
+    if (url.pathname === "/rest/v1/bloudia_agent_failure_diagnostics") {
+      diagnosticRows.push(JSON.parse(String(init.body)));
+      return new Response(null, { status: 204 });
+    }
+    return Response.json({ error: {
+      code: "MODEL_RATE_LIMITED",
+      message: "private provider message and prompt detail",
+    } }, {
+      status: 429,
+      headers: { "X-Bloudia-Handler": "bloudia-agent" },
+    });
+  }, makeRequest({ body: JSON.stringify({ _route: "agent", action: "run", messages: [{ role: "user", content: "private prompt" }] }) }));
+
+  assert.equal(response.status, 429);
+  assert.equal(diagnosticRows.length, 1);
+  assert.equal(diagnosticRows[0].failure_code, "MODEL_RATE_LIMITED");
+  assert.equal(diagnosticRows[0].http_status, 429);
+  assert.equal(JSON.stringify(diagnosticRows).includes("private provider message"), false);
+  assert.equal(JSON.stringify(diagnosticRows).includes("private prompt"), false);
 });
 
 test("proxy rejects oversized requests before contacting the chat function", async () => {

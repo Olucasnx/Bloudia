@@ -58,17 +58,28 @@ function jsonResponse(payload, status, requestId = "") {
   return new Response(JSON.stringify(payload), { status, headers });
 }
 
-async function persistAgentProxyFailure({ baseUrl, payload, stage, errorType, errorKind, status = null }) {
+async function safeAgentFailureCode(response) {
+  try {
+    const payload = await response.clone().json();
+    const code = payload?.error?.code;
+    return typeof code === "string" && /^[A-Z_]{3,64}$/.test(code) ? code : "AGENT_REQUEST_FAILED";
+  } catch {
+    return "AGENT_REQUEST_FAILED";
+  }
+}
+
+async function persistAgentProxyFailure({ baseUrl, payload, stage, errorType, errorKind, status = null, failureCode = "AGENT_REQUEST_FAILED" }) {
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim() ?? "";
   if (!baseUrl || !serviceRoleKey) return;
   const action = ["run", "approve", "reject", "status"].includes(payload?.action) ? payload.action : "unknown";
   const safeErrorType = /^[A-Za-z][A-Za-z0-9]{0,31}$/.test(errorType) ? errorType : "UnknownError";
+  const safeFailureCode = /^[A-Z_]{3,64}$/.test(failureCode) ? failureCode : "AGENT_REQUEST_FAILED";
   const row = {
     singleton: true,
     source: "proxy",
     occurred_at: new Date().toISOString(),
     action,
-    failure_code: "AGENT_REQUEST_FAILED",
+    failure_code: safeFailureCode,
     stage,
     provider: null,
     error_type: safeErrorType,
@@ -206,7 +217,7 @@ Deno.serve(async (request) => {
       handlerReached,
       supabaseRequestId: safeLogId(upstream.headers.get("sb-request-id")) || undefined,
     });
-    if (targetFunction === "bloudia-agent" && upstream.status >= 500) {
+    if (targetFunction === "bloudia-agent" && upstream.status >= 400 && upstream.status !== 499) {
       await persistAgentProxyFailure({
         baseUrl,
         payload,
@@ -214,6 +225,7 @@ Deno.serve(async (request) => {
         errorType: "ResponseError",
         errorKind: handlerReached ? "agent_http_failure" : "edge_gateway_http",
         status: upstream.status,
+        failureCode: await safeAgentFailureCode(upstream),
       });
     }
   }
