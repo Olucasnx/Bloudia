@@ -164,10 +164,24 @@ test("the route rejects unsupported methods and sanitizes Supabase connection fa
   assert.equal(method.statusCode, 405);
   assert.equal(method.headers.get("allow"), "GET, POST, OPTIONS");
 
-  await withFetch(async () => { throw new TypeError("private network credential detail"); }, async () => {
-    const response = await invoke(makeRequest({ body: { prompt: "Olá" } }));
-    assert.equal(response.statusCode, 502);
-    assert.equal(response.json().error.code, "EDGE_UPSTREAM_UNAVAILABLE");
-    assert.equal(response.body.includes("private network credential detail"), false);
-  });
+  const originalConsoleError = console.error;
+  const entries = [];
+  console.error = (...args) => entries.push(args);
+  try {
+    await withFetch(async () => { throw new TypeError("private network credential detail"); }, async () => {
+      const response = await invoke(makeRequest({ body: { prompt: "Olá" } }));
+      assert.equal(response.statusCode, 502);
+      assert.equal(response.json().error.code, "EDGE_UPSTREAM_UNAVAILABLE");
+      assert.equal(response.body.includes("private network credential detail"), false);
+    });
+  } finally {
+    console.error = originalConsoleError;
+  }
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0][0], "[api/agent] Supabase proxy request failed");
+  assert.equal(entries[0][1].action, "provider-chat");
+  assert.equal(entries[0][1].phase, "supabase_proxy");
+  assert.equal(entries[0][1].errorType, "TypeError");
+  assert.equal(typeof entries[0][1].requestId, "string");
+  assert.equal(JSON.stringify(entries).includes("private network credential detail"), false);
 });

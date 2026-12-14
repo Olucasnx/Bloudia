@@ -81,6 +81,27 @@ function fail(code: string, message: string, status = 400): Response {
   return response({ error: { code, message } }, status);
 }
 
+function safeErrorDiagnostics(error: unknown): { errorType: string; errorKind: string; status?: number } {
+  const name = error instanceof Error ? error.name : "UnknownError";
+  const errorType = /^[A-Za-z][A-Za-z0-9]{0,31}$/.test(name) ? name : "UnknownError";
+  const message = error instanceof Error ? error.message : "";
+  const statusMatch = message.match(/^supabase_rest_(\d{3}):/);
+  const errorKind = statusMatch
+    ? "supabase_rest_http"
+    : /(?:SUPABASE_URL|SUPABASE_SERVICE_ROLE_KEY) is not configured/.test(message)
+      ? "supabase_configuration"
+      : errorType === "TypeError"
+        ? "type_error"
+        : errorType === "SyntaxError"
+          ? "invalid_response"
+          : "unexpected";
+  return {
+    errorType,
+    errorKind,
+    ...(statusMatch ? { status: Number(statusMatch[1]) } : {}),
+  };
+}
+
 async function readBoundedRequestBody(request: Request): Promise<Uint8Array | null> {
   const declaredBytes = Number(request.headers.get("content-length") ?? 0);
   if (Number.isFinite(declaredBytes) && declaredBytes > MAX_AGENT_REQUEST_BYTES) return null;
@@ -1076,7 +1097,13 @@ function userExplicitlyRequestsSingleScreen(messages: AgentMessage[]): boolean {
   return /\b(?:tela\s+única|uma\s+(?:só|única)\s+tela|uma\s+tela\s+só|single[- ]screen|one[- ]screen|sem\s+(?:rolagem|scroll)|sem\s+precisar\s+(?:rolar|descer))\b/i.test(latestUserText);
 }
 
-async function agentRun(userId: string, input: Record<string, unknown>, signal: AbortSignal): Promise<Response> {
+async function agentRun(
+  userId: string,
+  input: Record<string, unknown>,
+  signal: AbortSignal,
+  setStage: (stage: string) => void = () => {},
+): Promise<Response> {
+  setStage("agent.input_validation");
   if (signal.aborted) return fail("AGENT_CANCELLED", "A solicitação foi interrompida.", 499);
   const staticSiteMode = input.mode === "static-site";
   const messages = normalizedMessages(input.messages, { allowImages: staticSiteMode });
@@ -1094,8 +1121,16 @@ async function agentRun(userId: string, input: Record<string, unknown>, signal: 
   const hasStaticSiteImageReferences = messages.some((message) => Boolean(message.images?.length));
   const allowBloudiaBrand = staticSiteMode && userExplicitlyRequestsBloudiaBrand(messages);
   const allowSingleScreen = staticSiteMode && userExplicitlyRequestsSingleScreen(messages);
-  if (!staticSiteMode) await expireStalePendingActions(userId);
-  const connections: Partial<Record<Provider, ConnectionRow>> = staticSiteMode ? {} : await loadConnections(userId);
+  if (!staticSiteMode) {
+    setStage("agent.expire_stale_actions");
+    await expireStalePendingActions(userId);
+  }
+  let connections: Partial<Record<Provider, ConnectionRow>> = {};
+  if (!staticSiteMode) {
+    setStage("agent.load_connections");
+    connections = await loadConnections(userId);
+  }
+  setStage("agent.build_context");
   const tools = staticSiteMode ? [] : toolDefinitions(connections);
   const systemPrompt = safetyPrompt(input.systemPrompt, staticSiteMode);
   const contents: Record<string, unknown>[] = messages.map((message) => ({
@@ -1118,10 +1153,12 @@ async function agentRun(userId: string, input: Record<string, unknown>, signal: 
   let staticReviewAttempts = 0;
   let activeModelId = MODEL_ID;
   let activeModelProvider: "gemini" | "groq" = "gemini";
+  setStage("agent.prepare_quota_reservation");
   const startedAt = Date.now();
   const requestId = randomToken(24);
   let reserved = false;
 
+  setStage("agent.reserve_daily_quota");
   const reservation = await supabaseRequest<unknown>("rpc/bloudia_reserve_daily_chat_quota", {
     method: "POST",
     body: JSON.stringify({ p_user_id: userId, p_model_id: MODEL_ID, p_request_id: requestId }),
@@ -1139,6 +1176,7 @@ async function agentRun(userId: string, input: Record<string, unknown>, signal: 
     reservedMs = await extendAgentQuotaLease(userId, requestId, reservedMs, targetMs);
   };
 
+  setStage("agent.model_and_tools");
   try {
     let toolCallCount = 0;
     for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
@@ -1429,19 +1467,45 @@ Deno.serve(async (request) => {
   try { input = safeRecord(JSON.parse(new TextDecoder().decode(requestBytes))); } catch { /* response below */ }
   if (!input) return fail("INVALID_REQUEST", "A solicitação não é válida.", 400);
 
+  let stage = "agent.dispatch";
+  const action = input.action === "run" || input.action === "approve" || input.action === "reject" || input.action === "status"
+    ? input.action
+    : "unknown";
   try {
-    if (input.action === "run") return await agentRun(userId, input, request.signal);
-    if (input.action === "approve") return await approveAction(userId, cleanText(input.actionId, 80));
-    if (input.action === "reject") return await rejectAction(userId, cleanText(input.actionId, 80));
-    if (input.action === "status") return await pendingActionStatus(userId, cleanText(input.actionId, 80));
+    if (action === "run") {
+      return await agentRun(userId, input, request.signal, (nextStage) => { stage = nextStage; });
+    }
+    if (action === "approve") {
+      stage = "agent.approve_action";
+      return await approveAction(userId, cleanText(input.actionId, 80));
+    }
+    if (action === "reject") {
+      stage = "agent.reject_action";
+      return await rejectAction(userId, cleanText(input.actionId, 80));
+    }
+    if (action === "status") {
+      stage = "agent.check_action_status";
+      return await pendingActionStatus(userId, cleanText(input.actionId, 80));
+    }
     return fail("UNKNOWN_ACTION", "A ação solicitada não foi reconhecida.", 400);
   } catch (error) {
     const message = error instanceof Error ? error.message : "agent_service_unavailable";
+    const diagnostics = safeErrorDiagnostics(error);
     if (message.startsWith("supabase_rest_")) {
-      console.error("[bloudia-agent] Storage operation failed", { code: "STORAGE_UNAVAILABLE" });
+      console.error("[bloudia-agent] Storage operation failed", {
+        code: "STORAGE_UNAVAILABLE",
+        action,
+        stage,
+        ...diagnostics,
+      });
       return fail("AGENT_STORAGE_UNAVAILABLE", "O serviço do agente está indisponível. Tente novamente.", 503);
     }
-    console.error("[bloudia-agent] Request failed", { code: "AGENT_REQUEST_FAILED" });
+    console.error("[bloudia-agent] Request failed", {
+      code: "AGENT_REQUEST_FAILED",
+      action,
+      stage,
+      ...diagnostics,
+    });
     return fail("AGENT_UNAVAILABLE", "Não foi possível concluir a solicitação. Tente novamente.", 503);
   }
 });

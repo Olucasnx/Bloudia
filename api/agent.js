@@ -24,6 +24,11 @@ class ApiError extends Error {
   }
 }
 
+function safeErrorType(error) {
+  const name = error instanceof Error ? error.name : "UnknownError";
+  return /^[A-Za-z][A-Za-z0-9]{0,31}$/.test(name) ? name : "UnknownError";
+}
+
 function headerValue(request, name) {
   const headers = request?.headers;
   if (!headers) return "";
@@ -245,6 +250,7 @@ async function writeUpstreamResponse(upstream, response, signal) {
 
 async function proxyToSupabase(request, response, action, input, authorization) {
   const requestId = makeRequestId();
+  const upstreamStartedAt = Date.now();
   const connection = createRequestSignal(request, response);
   const controller = new AbortController();
   const abortForConnection = () => controller.abort();
@@ -268,6 +274,13 @@ async function proxyToSupabase(request, response, action, input, authorization) 
     await writeUpstreamResponse(upstream, response, signal);
   } catch (error) {
     if (!connection.signal.aborted) {
+      console.error("[api/agent] Supabase proxy request failed", {
+        requestId,
+        action,
+        phase: "supabase_proxy",
+        errorType: safeErrorType(error),
+        elapsedMs: Math.max(0, Date.now() - upstreamStartedAt),
+      });
       sendJson(response, 502, {
         error: {
           code: "EDGE_UPSTREAM_UNAVAILABLE",

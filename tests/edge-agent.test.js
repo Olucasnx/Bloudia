@@ -923,3 +923,34 @@ test("agent and site preserve Gemini's limit if no Groq key is configured", asyn
     environment.set("GROQ_API_KEY", oldKey);
   }
 });
+
+test("agent setup failures log only the safe stage and error class", async () => {
+  const scenario = createScenario("github");
+  scenario.fetchMock = async () => { throw new TypeError("private request body or credential detail"); };
+  const originalConsoleError = console.error;
+  const entries = [];
+  console.error = (...args) => entries.push(args);
+  let response;
+  try {
+    response = await invoke(scenario, {
+      action: "run",
+      messages: [{ role: "user", content: "Nunca deve aparecer no log." }],
+    });
+  } finally {
+    console.error = originalConsoleError;
+  }
+
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).error.code, "AGENT_UNAVAILABLE");
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0][0], "[bloudia-agent] Request failed");
+  assert.deepEqual(entries[0][1], {
+    code: "AGENT_REQUEST_FAILED",
+    action: "run",
+    stage: "agent.expire_stale_actions",
+    errorType: "TypeError",
+    errorKind: "type_error",
+  });
+  assert.equal(JSON.stringify(entries).includes("private request body or credential detail"), false);
+  assert.equal(JSON.stringify(entries).includes("Nunca deve aparecer no log."), false);
+});
