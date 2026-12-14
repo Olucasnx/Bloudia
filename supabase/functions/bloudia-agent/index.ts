@@ -8,7 +8,9 @@ import {
 } from "../_shared/integrations.ts";
 
 const MODEL_ID = "gemini-3.5-flash-lite";
+const GROQ_MODEL_ID = "openai/gpt-oss-20b";
 const MODEL_ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_ID}:generateContent`;
+const GROQ_MODEL_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
 const DAILY_QUOTA_LIMIT_MS = 18_000_000;
 const MAX_TOOL_ROUNDS = 5;
 const MAX_TOOL_CALLS = 5;
@@ -37,7 +39,7 @@ type ConnectionRow = {
   token_expires_at: string | null;
   installation_id: number | null;
 };
-type ToolCall = { name: string; args: Record<string, unknown> };
+type ToolCall = { name: string; args: Record<string, unknown>; id?: string };
 type PendingAction = {
   id: string;
   provider: Provider;
@@ -743,6 +745,172 @@ async function callGemini(contents: unknown[], systemPrompt: string, tools: Reco
   return payload as Record<string, unknown>;
 }
 
+function groqJsonSchema(value: unknown): Record<string, unknown> {
+  const schema = safeRecord(value) ?? {};
+  const normalized: Record<string, unknown> = {};
+  for (const [key, item] of Object.entries(schema)) {
+    if (key === "type" && typeof item === "string") normalized.type = item.toLowerCase();
+    else if (key === "properties") {
+      const properties = safeRecord(item) ?? {};
+      normalized.properties = Object.fromEntries(
+        Object.entries(properties).map(([name, property]) => [name, groqJsonSchema(property)]),
+      );
+    } else if (key === "items" || (key === "additionalProperties" && item && typeof item === "object")) {
+      normalized[key] = groqJsonSchema(item);
+    } else {
+      normalized[key] = item;
+    }
+  }
+  return normalized;
+}
+
+function groqToolDefinitions(tools: Record<string, unknown>[]): Record<string, unknown>[] {
+  return tools.flatMap((tool) => {
+    if (typeof tool.name !== "string") return [];
+    return [{
+      type: "function",
+      function: {
+        name: tool.name,
+        description: typeof tool.description === "string" ? tool.description : "",
+        parameters: groqJsonSchema(tool.parameters),
+      },
+    }];
+  });
+}
+
+function groqMessages(contents: unknown[]): Record<string, unknown>[] {
+  const messages: Record<string, unknown>[] = [];
+  const pendingCallIds = new Map<string, string[]>();
+  let fallbackCallSequence = 0;
+  const nextFallbackCallId = () => `agent_call_${fallbackCallSequence++}`;
+
+  for (const item of contents) {
+    const content = safeRecord(item);
+    if (!content || (content.role !== "user" && content.role !== "model")) continue;
+    const parts = Array.isArray(content.parts) ? content.parts : [];
+    const text = parts.flatMap((partValue) => {
+      const part = safeRecord(partValue);
+      return typeof part?.text === "string" ? [part.text] : [];
+    }).join("");
+
+    if (content.role === "model") {
+      const toolCalls = parts.flatMap((partValue) => {
+        const part = safeRecord(partValue);
+        const call = safeRecord(part?.functionCall ?? part?.function_call);
+        if (!call || typeof call.name !== "string") return [];
+        const args = safeRecord(call.args) ?? {};
+        const id = typeof call.id === "string" && call.id ? call.id : nextFallbackCallId();
+        const idsForName = pendingCallIds.get(call.name) ?? [];
+        idsForName.push(id);
+        pendingCallIds.set(call.name, idsForName);
+        return [{ id, type: "function", function: { name: call.name, arguments: JSON.stringify(args) } }];
+      });
+      if (toolCalls.length) messages.push({ role: "assistant", ...(text ? { content: text } : {}), tool_calls: toolCalls });
+      else if (text) messages.push({ role: "assistant", content: text });
+      continue;
+    }
+
+    const functionResponses = parts.flatMap((partValue) => {
+      const part = safeRecord(partValue);
+      const functionResponse = safeRecord(part?.functionResponse ?? part?.function_response);
+      if (!functionResponse || typeof functionResponse.name !== "string") return [];
+      const idsForName = pendingCallIds.get(functionResponse.name) ?? [];
+      const queuedId = idsForName.shift();
+      const id = typeof functionResponse.id === "string" && functionResponse.id
+        ? functionResponse.id
+        : queuedId ?? nextFallbackCallId();
+      if (idsForName.length === 0) pendingCallIds.delete(functionResponse.name);
+      else pendingCallIds.set(functionResponse.name, idsForName);
+      const responseValue = safeRecord(functionResponse.response);
+      const result = responseValue?.result;
+      return [{
+        role: "tool",
+        tool_call_id: id,
+        name: functionResponse.name,
+        content: typeof result === "string" ? result : JSON.stringify(result ?? {}),
+      }];
+    });
+    if (functionResponses.length) messages.push(...functionResponses);
+    else if (text) messages.push({ role: "user", content: text });
+  }
+
+  return messages;
+}
+
+function groqModelPayload(payload: Record<string, unknown>): Record<string, unknown> {
+  const choices = Array.isArray(payload.choices) ? payload.choices : [];
+  const choice = safeRecord(choices[0]);
+  const message = safeRecord(choice?.message);
+  const parts: Record<string, unknown>[] = [];
+  if (typeof message?.content === "string" && message.content) parts.push({ text: message.content });
+  else if (Array.isArray(message?.content)) {
+    for (const item of message.content) {
+      const part = safeRecord(item);
+      if (typeof part?.text === "string") parts.push({ text: part.text });
+    }
+  }
+  const toolCalls = Array.isArray(message?.tool_calls) ? message.tool_calls : [];
+  for (const item of toolCalls) {
+    const toolCall = safeRecord(item);
+    const functionCall = safeRecord(toolCall?.function);
+    if (!functionCall || typeof functionCall.name !== "string") continue;
+    let args: Record<string, unknown> = {};
+    if (typeof functionCall.arguments === "string") {
+      try { args = safeRecord(JSON.parse(functionCall.arguments)) ?? {}; } catch { /* invalid arguments are safely ignored */ }
+    } else {
+      args = safeRecord(functionCall.arguments) ?? {};
+    }
+    parts.push({ functionCall: {
+      ...(typeof toolCall?.id === "string" ? { id: toolCall.id } : {}),
+      name: functionCall.name,
+      args,
+    } });
+  }
+  const legacyCall = safeRecord(message?.function_call);
+  if (legacyCall && typeof legacyCall.name === "string") {
+    let args: Record<string, unknown> = {};
+    if (typeof legacyCall.arguments === "string") {
+      try { args = safeRecord(JSON.parse(legacyCall.arguments)) ?? {}; } catch { /* invalid arguments are safely ignored */ }
+    } else {
+      args = safeRecord(legacyCall.arguments) ?? {};
+    }
+    parts.push({ functionCall: { name: legacyCall.name, args } });
+  }
+  return { candidates: [{ content: { parts } }] };
+}
+
+async function callGroq(contents: unknown[], systemPrompt: string, tools: Record<string, unknown>[], signal: AbortSignal, staticSiteMode = false): Promise<Record<string, unknown>> {
+  const apiKey = (Deno.env.get("GROQ_API_KEY") ?? "").replace(/\s+/g, "");
+  if (!apiKey) throw new Error("agent_groq_not_configured");
+  if (!/^[\x21-\x7E]+$/.test(apiKey)) throw new Error("agent_groq_not_configured");
+
+  const body: Record<string, unknown> = {
+    model: GROQ_MODEL_ID,
+    messages: [{ role: "system", content: systemPrompt }, ...groqMessages(contents)],
+    temperature: staticSiteMode ? 0.3 : 0.4,
+    max_completion_tokens: staticSiteMode ? 8192 : 4096,
+    reasoning_effort: "low",
+    include_reasoning: false,
+  };
+  if (staticSiteMode) body.response_format = { type: "json_object" };
+  if (tools.length) {
+    body.tools = groqToolDefinitions(tools);
+    body.tool_choice = "auto";
+  }
+
+  const response = await fetchWithTimeout(GROQ_MODEL_ENDPOINT, {
+    method: "POST",
+    signal,
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+    body: JSON.stringify(body),
+  }, 60_000);
+  const payload = safeRecord(await response.json().catch(() => null));
+  if (!response.ok || !payload) {
+    throw new Error(response.status === 429 ? "agent_groq_rate_limited" : "agent_groq_request_failed");
+  }
+  return groqModelPayload(payload);
+}
+
 function modelContent(payload: Record<string, unknown>): { text: string; calls: ToolCall[]; modelParts: Record<string, unknown>[] } {
   const candidates = Array.isArray(payload.candidates) ? payload.candidates : [];
   const candidate = safeRecord(candidates[0]);
@@ -761,8 +929,9 @@ function modelContent(payload: Record<string, unknown>): { text: string; calls: 
     const functionCall = safeRecord(part.functionCall ?? part.function_call);
     if (functionCall && typeof functionCall.name === "string") {
       const args = safeRecord(functionCall.args) ?? {};
-      calls.push({ name: functionCall.name, args });
-      modelParts.push({ functionCall: { name: functionCall.name, args } });
+      const id = typeof functionCall.id === "string" && functionCall.id ? functionCall.id : undefined;
+      calls.push({ name: functionCall.name, args, ...(id ? { id } : {}) });
+      modelParts.push({ functionCall: { ...(id ? { id } : {}), name: functionCall.name, args } });
     }
   }
   return { text, calls, modelParts };
@@ -862,6 +1031,8 @@ async function agentRun(userId: string, input: Record<string, unknown>, signal: 
   const context: ToolContext = { userId, connections, pendingActions: [], sources: [], signal };
   let finalText = "";
   let staticProject: StaticSiteProject | null = null;
+  let activeModelId = MODEL_ID;
+  let activeModelProvider: "gemini" | "groq" = "gemini";
   const startedAt = Date.now();
   const requestId = randomToken(24);
   let reserved = false;
@@ -887,7 +1058,22 @@ async function agentRun(userId: string, input: Record<string, unknown>, signal: 
     let toolCallCount = 0;
     for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
       await ensureQuotaLease();
-      const result = await callGemini(contents, systemPrompt, tools, signal, staticSiteMode);
+      let result: Record<string, unknown>;
+      if (activeModelProvider === "gemini") {
+        try {
+          result = await callGemini(contents, systemPrompt, tools, signal, staticSiteMode);
+        } catch (error) {
+          if (signal.aborted || (error instanceof Error && error.message === "agent_cancelled")) throw error;
+          activeModelProvider = "groq";
+          activeModelId = GROQ_MODEL_ID;
+          console.warn("[bloudia-agent] Gemini request failed; trying Groq", {
+            reason: error instanceof Error ? error.message : "unknown_model_error",
+          });
+          result = await callGroq(contents, systemPrompt, tools, signal, staticSiteMode);
+        }
+      } else {
+        result = await callGroq(contents, systemPrompt, tools, signal, staticSiteMode);
+      }
       await ensureQuotaLease();
       const parsed = modelContent(result);
       if (staticSiteMode && parsed.calls.length > 0) throw new Error("agent_static_site_tools_disabled");
@@ -917,7 +1103,11 @@ async function agentRun(userId: string, input: Record<string, unknown>, signal: 
         } catch (error) {
           toolResult = { error: publicToolError(error) };
         }
-        functionResponses.push({ functionResponse: { name: call.name, response: { result: boundedToolResult(toolResult) } } });
+        functionResponses.push({ functionResponse: {
+          ...(call.id ? { id: call.id } : {}),
+          name: call.name,
+          response: { result: boundedToolResult(toolResult) },
+        } });
       }
       contents.push({ role: "user", parts: functionResponses });
       if (round === MAX_TOOL_ROUNDS - 1) finalText = "Concluí as consultas disponíveis. Posso continuar se você pedir uma próxima etapa.";
@@ -938,7 +1128,7 @@ async function agentRun(userId: string, input: Record<string, unknown>, signal: 
       text: finalText,
       pendingActions: context.pendingActions,
       sources: context.sources,
-      modelId: MODEL_ID,
+      modelId: activeModelId,
       ...(staticSiteMode ? { staticProject } : {}),
     });
   } catch (error) {
@@ -955,19 +1145,19 @@ async function agentRun(userId: string, input: Record<string, unknown>, signal: 
     }
     const message = error instanceof Error ? error.message : "agent_run_failed";
     const status = message === "agent_cancelled" ? 499
-      : message === "agent_model_not_configured" ? 503
-      : message === "agent_model_rate_limited" || message === "agent_quota_extension_denied" ? 429
+      : message === "agent_model_not_configured" || message === "agent_groq_not_configured" ? 503
+      : message === "agent_model_rate_limited" || message === "agent_groq_rate_limited" || message === "agent_quota_extension_denied" ? 429
       : message === "agent_duration_exceeded" ? 504
       : 502;
     const code = message === "agent_cancelled" ? "AGENT_CANCELLED"
-      : message === "agent_model_not_configured" ? "AGENT_NOT_CONFIGURED"
-      : message === "agent_model_rate_limited" ? "MODEL_RATE_LIMITED"
+      : message === "agent_model_not_configured" || message === "agent_groq_not_configured" ? "AGENT_NOT_CONFIGURED"
+      : message === "agent_model_rate_limited" || message === "agent_groq_rate_limited" ? "MODEL_RATE_LIMITED"
       : message === "agent_quota_extension_denied" ? "DAILY_QUOTA_EXCEEDED"
       : message === "agent_duration_exceeded" ? "AGENT_TIMEOUT"
       : message === "agent_static_project_invalid" || message === "agent_static_site_tools_disabled" ? "STATIC_PROJECT_INVALID"
       : "AGENT_UNAVAILABLE";
-    console.error("[bloudia-agent] Agent run failed", { code });
-    return fail(code, message === "agent_model_not_configured"
+    console.error("[bloudia-agent] Agent run failed", { code, provider: activeModelProvider });
+    return fail(code, message === "agent_model_not_configured" || message === "agent_groq_not_configured"
       ? "O modo Agente ainda está sendo configurado."
       : "Não foi possível concluir esta tarefa agora. Tente novamente.", status);
   }

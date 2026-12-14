@@ -9,6 +9,7 @@ const environment = new Map([
   ["SUPABASE_URL", "https://supabase.test"],
   ["SUPABASE_SERVICE_ROLE_KEY", "service-role-test-key"],
   ["GEMINI_API_KEY", "gemini-test-key"],
+  ["GROQ_API_KEY", "groq-test-key"],
   ["GOOGLE_OAUTH_CLIENT_ID", "google-client-test"],
   ["GOOGLE_OAUTH_CLIENT_SECRET", "google-secret-test"],
   ["GITHUB_APP_ID", "123456"],
@@ -492,6 +493,150 @@ test("static-site requests skip connectors and return only a bounded structured 
   assert.match(staticSystemPrompt, /@keyframes/);
   assert.match(staticSystemPrompt, /prefers-reduced-motion/);
   assert.ok(geminiRequest.contents.some((item) => item.parts?.some((part) => /copie a interface do aplicativo atual/i.test(part.text ?? ""))));
+});
+
+test("static-site generation falls back to Groq when Gemini is unavailable", async () => {
+  const scenario = createScenario("github", null, null, false);
+  const baseFetch = scenario.fetchMock;
+  const staticProject = {
+    title: "Portfólio com identidade própria",
+    files: [
+      { path: "index.html", content: "<!doctype html><main><svg role=\"img\" aria-label=\"Arte\"></svg></main>" },
+      { path: "styles.css", content: "main { color: #222; }" },
+      { path: "script.js", content: "document.documentElement.dataset.ready = 'true';" },
+    ],
+  };
+  let geminiCalls = 0;
+  let groqRequest;
+  scenario.fetchMock = async (input, init = {}) => {
+    const url = new URL(typeof input === "string" ? input : input.url);
+    if (url.hostname === "generativelanguage.googleapis.com") {
+      geminiCalls += 1;
+      return Response.json({ error: { message: "Gemini unavailable" } }, { status: 503 });
+    }
+    if (url.hostname === "api.groq.com") {
+      groqRequest = JSON.parse(init.body);
+      assert.equal(new Headers(init.headers).get("authorization"), "Bearer groq-test-key");
+      return Response.json({ choices: [{ message: { role: "assistant", content: JSON.stringify({
+        text: "Preparei o portfólio para revisão.",
+        staticProject,
+      }) } }] });
+    }
+    return await baseFetch(input, init);
+  };
+
+  const response = await invoke(scenario, {
+    action: "run",
+    mode: "static-site",
+    messages: [{ role: "user", content: "Crie um portfólio moderno com imagens." }],
+  });
+
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.equal(payload.text, "Preparei o portfólio para revisão.");
+  assert.deepEqual(payload.staticProject, staticProject);
+  assert.equal(payload.modelId, "openai/gpt-oss-20b");
+  assert.equal(payload.pendingActions.length, 0);
+  assert.equal(geminiCalls, 1);
+  assert.equal(groqRequest.model, "openai/gpt-oss-20b");
+  assert.deepEqual(groqRequest.response_format, { type: "json_object" });
+  assert.equal(groqRequest.tools, undefined);
+  assert.match(groqRequest.messages[0].content, /IMAGENS E ILUSTRAÇÕES OBRIGATÓRIAS/);
+});
+
+test("Groq fallback keeps tool calls paired and still waits for approval before writes", async () => {
+  const scenario = createScenario("github");
+  const baseFetch = scenario.fetchMock;
+  const groqRequests = [];
+  scenario.fetchMock = async (input, init = {}) => {
+    const url = new URL(typeof input === "string" ? input : input.url);
+    if (url.hostname === "generativelanguage.googleapis.com") {
+      return Response.json({ error: { message: "Gemini unavailable" } }, { status: 503 });
+    }
+    if (url.hostname === "api.groq.com") {
+      const request = JSON.parse(init.body);
+      groqRequests.push(request);
+      if (groqRequests.length === 1) {
+        return Response.json({ choices: [{ message: { tool_calls: [{
+          id: "call_issue_123",
+          type: "function",
+          function: {
+            name: "github_create_issue",
+            arguments: JSON.stringify({ owner: "acme", repo: "roadmap", title: "Falha do agente", body: "Revisar o fallback do modelo." }),
+          },
+        }] } }] });
+      }
+      const assistantToolCall = request.messages.find((message) => message.role === "assistant" && message.tool_calls?.length);
+      const toolResult = request.messages.find((message) => message.role === "tool");
+      assert.equal(assistantToolCall.tool_calls[0].id, "call_issue_123");
+      assert.equal(toolResult.tool_call_id, "call_issue_123");
+      assert.equal(toolResult.name, "github_create_issue");
+      return Response.json({ choices: [{ message: { content: "Preparei a issue para sua revisão." } }] });
+    }
+    return await baseFetch(input, init);
+  };
+
+  const response = await invoke(scenario, {
+    action: "run",
+    messages: [{ role: "user", content: "Crie uma issue para revisar o fallback." }],
+  });
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.match(payload.text, /para sua revisão/);
+  assert.equal(payload.modelId, "openai/gpt-oss-20b");
+  assert.equal(payload.pendingActions.length, 1);
+  assert.equal(scenario.writes.length, 0);
+  assert.equal(groqRequests.length, 2);
+
+  const approval = await invoke(scenario, { action: "approve", actionId: payload.pendingActions[0].id });
+  assert.equal(approval.status, 200);
+  assert.equal(scenario.writes.length, 1);
+  assert.equal(scenario.writes[0].body.title, "Falha do agente");
+});
+
+test("fallback to Groq preserves an earlier Gemini tool call and its result", async () => {
+  const scenario = createScenario("github");
+  const baseFetch = scenario.fetchMock;
+  let geminiCalls = 0;
+  let groqMessages;
+  scenario.fetchMock = async (input, init = {}) => {
+    const url = new URL(typeof input === "string" ? input : input.url);
+    if (url.hostname === "generativelanguage.googleapis.com") {
+      geminiCalls += 1;
+      if (geminiCalls === 1) {
+        return Response.json({ candidates: [{ content: { parts: [{ functionCall: {
+          name: "github_create_issue",
+          args: { owner: "acme", repo: "roadmap", title: "Revisão do agente", body: "A ação precisa de aprovação." },
+        } }] } }] });
+      }
+      return Response.json({ error: { message: "Gemini unavailable" } }, { status: 503 });
+    }
+    if (url.hostname === "api.groq.com") {
+      const request = JSON.parse(init.body);
+      groqMessages = request.messages;
+      const assistantToolCall = groqMessages.find((message) => message.role === "assistant" && message.tool_calls?.length);
+      const toolResult = groqMessages.find((message) => message.role === "tool");
+      assert.equal(assistantToolCall.tool_calls[0].id, "agent_call_0");
+      assert.equal(assistantToolCall.tool_calls[0].function.name, "github_create_issue");
+      assert.equal(toolResult.tool_call_id, "agent_call_0");
+      assert.equal(toolResult.name, "github_create_issue");
+      assert.match(toolResult.content, /Revisão do agente/);
+      return Response.json({ choices: [{ message: { content: "Preparei a ação para revisão." } }] });
+    }
+    return await baseFetch(input, init);
+  };
+
+  const response = await invoke(scenario, {
+    action: "run",
+    messages: [{ role: "user", content: "Prepare uma issue para revisão." }],
+  });
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.equal(payload.modelId, "openai/gpt-oss-20b");
+  assert.equal(payload.pendingActions.length, 1);
+  assert.equal(scenario.writes.length, 0);
+  assert.equal(geminiCalls, 2);
+  assert.ok(groqMessages);
 });
 
 test("agent requests require an authenticated user before reading connections or calling Gemini", async () => {

@@ -933,6 +933,9 @@ export class BloudiaApp {
         const currentProject = staticSiteMode ? this.getCurrentStaticProject(chat.id) : null;
         const agentResult = await this.requestAgent(history, controller.signal, { staticSiteMode, currentProject });
         result = agentResult.text;
+        if (agentResult.modelId === DEFAULT_GROQ_MODEL_ID) {
+          this.showToast("Gemini indisponível; continuei pela Groq.");
+        }
         if (agentResult.pendingActions.length) assistantMessage.pendingActions = agentResult.pendingActions;
         else delete assistantMessage.pendingActions;
         if (agentResult.sources.length) assistantMessage.sources = agentResult.sources;
@@ -1121,6 +1124,7 @@ export class BloudiaApp {
     if (staticSiteMode && !staticProject) throw new Error("O agente não retornou um conjunto válido de arquivos para o site. Tente novamente.");
     return {
       text: payload.text.trim().slice(0, 30_000),
+      modelId: typeof payload.modelId === "string" ? payload.modelId : "",
       pendingActions: this.normalizePendingAgentActions(payload.pendingActions),
       sources: normalizeSources(payload.sources),
       ...(staticSiteMode ? { staticProject } : {}),

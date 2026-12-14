@@ -100,6 +100,7 @@ test("agent-mode generation calls the dedicated agent route and preserves pendin
       request = { payload, signal };
       return Response.json({
         text: "Preparei a solicitação para sua revisão.",
+        modelId: DEFAULT_GROQ_MODEL_ID,
         sources: [
           { title: "Fonte oficial", url: "https://example.com/guia" },
           { title: "URL insegura", url: "javascript:alert(1)" },
@@ -133,6 +134,7 @@ test("agent-mode generation calls the dedicated agent route and preserves pendin
       preview: { repository: "acme/roadmap", title: "Ajustar guia", body: "Adicionar detalhes." },
       status: "pending",
     }]);
+    assert.deepEqual(app.toasts, [{ message: "Gemini indisponível; continuei pela Groq.", type: undefined }]);
   });
 });
 
