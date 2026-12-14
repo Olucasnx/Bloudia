@@ -59,6 +59,28 @@ test("preview HTML keeps self-contained imagery available behind a network-denyi
   assert.equal(buildStaticProjectPreviewDocument({ title: "bad", files: [] }), "");
 });
 
+test("the isolated preview guards app navigation and form submission before project scripts run", () => {
+  const project = makeProject({
+    files: [
+      { path: "index.html", content: '<!doctype html><html><head><title>Site local</title><meta http-equiv="refresh" content="0; url=/"></head><body><a href="/">Início</a><a href="#sobre">Sobre</a><form action="/entrar"><button>Enviar</button></form><main id="sobre">Conteúdo</main></body></html>' },
+      { path: "styles.css", content: "body { color: black; }" },
+      { path: "script.js", content: 'document.body.dataset.ready = "true";' },
+    ],
+  });
+
+  const preview = buildStaticProjectPreviewDocument(project);
+  const guardIndex = preview.indexOf('document.addEventListener("click"');
+  const projectScriptIndex = preview.indexOf('document.body.dataset.ready');
+
+  assert.notEqual(guardIndex, -1);
+  assert.ok(guardIndex < projectScriptIndex, "the guard must run before project JavaScript");
+  assert.match(preview, /href\.startsWith\("#"\)/);
+  assert.match(preview, /event\.stopImmediatePropagation\(\)/);
+  assert.match(preview, /document\.addEventListener\("submit"/);
+  assert.match(preview, /window\.open = \(\) => null/);
+  assert.doesNotMatch(preview, /http-equiv="refresh"/i);
+});
+
 test("ZIP export contains three UTF-8 project files and a valid end-of-directory record", () => {
   const project = makeProject({
     files: [

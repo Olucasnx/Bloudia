@@ -474,6 +474,9 @@ test("static-site requests skip connectors and return only a bounded structured 
   assert.match(staticSystemPrompt, /caso contrário, sintetize os padrões recorrentes e escolha uma direção coesa/i);
   assert.match(staticSystemPrompt, /MARCA E IDENTIDADE DO BLOUDIA/);
   assert.match(staticSystemPrompt, /Só use esses elementos quando o pedido atual ou a revisão claramente do mesmo projeto os solicitar explicitamente/i);
+  assert.match(staticSystemPrompt, /não reproduza a tela interna do app \(sidebar, chat, composer, seletor Chat\/Agente\/Site/i);
+  assert.match(staticSystemPrompt, /NAVEGAÇÃO ISOLADA.*links <a> devem apontar somente para #id/i);
+  assert.match(staticSystemPrompt, /não redirecione window\.location nem abra janelas/i);
   assert.match(staticSystemPrompt, /não force três ilustrações, 3D, gradientes ou animações/i);
   assert.match(staticSystemPrompt, /site estático local, completo e offline/i);
   assert.match(staticSystemPrompt, /REVISÃO SÊNIOR ANTES DA ENTREGA.*passagens independentes/i);
@@ -545,10 +548,18 @@ test("static-site image validation rejects unsupported formats and oversized ref
   assert.equal(scenario.getGeminiCalls(), 0);
 });
 
-test("a static-site visual review retries a branded, network-dependent draft with concrete review tracks", async () => {
+test("a static-site visual review retries a cloned, network-dependent draft with concrete review tracks", async () => {
   const scenario = createScenario("github", null, null, false);
   const baseFetch = scenario.fetchMock;
   const weakProject = makeReviewedStaticSiteProject({ title: "Cafeteria Aurora", brand: true });
+  const weakHtml = weakProject.files.find(({ path }) => path === "index.html");
+  const weakScript = weakProject.files.find(({ path }) => path === "script.js");
+  weakHtml.content = weakHtml.content
+    .replace('<a class="hero-link" href="#historia"', '<a class="hero-link" href="/"')
+    .concat(`
+<div id="composer-form"><span>Plano gratuito</span><p>Como posso ajudar você hoje?</p><button>Chat</button><button>Agente</button><button>Site</button></div>`);
+  weakScript.content += `
+window.location.assign("/");`;
   weakProject.files.find(({ path }) => path === "styles.css").content += "\n@import url('https://fonts.example.invalid/type.css');";
   const polishedProject = makeReviewedStaticSiteProject({ title: "Cafeteria Aurora" });
   const requests = [];
@@ -577,8 +588,44 @@ test("a static-site visual review retries a branded, network-dependent draft wit
   assert.equal(requests.length, 2);
   const reviewNote = requests[1].contents.at(-1).parts[0].text;
   assert.match(reviewNote, /Trilha context-data/);
+  assert.match(reviewNote, /Trilha functionality/);
   assert.match(reviewNote, /Trilha security/);
+  assert.match(reviewNote, /Não copie a interface do Bloudia nem navegue para o app hospedeiro/i);
   assert.match(reviewNote, /retorne novamente o JSON completo/i);
+});
+
+test("an explicit one-screen site brief is not forced into a multi-section layout", async () => {
+  const scenario = createScenario("github", null, null, false);
+  const baseFetch = scenario.fetchMock;
+  const singleScreenProject = makeReviewedStaticSiteProject({ title: "Cafeteria em uma tela" });
+  const html = singleScreenProject.files.find(({ path }) => path === "index.html");
+  html.content = html.content
+    .replace(/<section class="story"[\s\S]*?<\/section>/, "")
+    .replace(/<section class="principles"[\s\S]*?<\/section>/, "")
+    .replaceAll('href="#historia"', 'href="#inicio"')
+    .replaceAll('href="#principios"', 'href="#inicio"');
+  let geminiCalls = 0;
+  scenario.fetchMock = async (input, init = {}) => {
+    const url = new URL(typeof input === "string" ? input : input.url);
+    if (url.hostname === "generativelanguage.googleapis.com") {
+      geminiCalls += 1;
+      return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify({
+        text: "Preparei uma página compacta.",
+        staticProject: singleScreenProject,
+      }) }] } }] });
+    }
+    return await baseFetch(input, init);
+  };
+
+  const response = await invoke(scenario, {
+    action: "run",
+    mode: "static-site",
+    messages: [{ role: "user", content: "Crie uma tela única para uma cafeteria, sem rolagem." }],
+  });
+
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).staticProject, singleScreenProject);
+  assert.equal(geminiCalls, 1);
 });
 
 test("a static-site request respects an explicit instruction to omit the Bloudia name", async () => {

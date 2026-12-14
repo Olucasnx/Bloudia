@@ -65,12 +65,30 @@ function escapeRawTextEndTag(value, tagName) {
   return String(value ?? "").replace(pattern, `<\\/${tagName}`);
 }
 
+const PREVIEW_NAVIGATION_GUARD = `<script>(() => {
+  document.addEventListener("click", (event) => {
+    const anchor = event.target?.closest?.("a[href]");
+    if (!anchor) return;
+    const href = (anchor.getAttribute("href") ?? "").trim();
+    const target = (anchor.getAttribute("target") ?? "").trim().toLowerCase();
+    if ((href.startsWith("#") || /^(?:mailto|tel):/i.test(href)) && (!target || target === "_self")) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
+  document.addEventListener("submit", (event) => {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
+  window.open = () => null;
+})();</script>`;
+
 export function buildStaticProjectPreviewDocument(value) {
   const proposal = normalizeStaticProjectProposal(value);
   if (!proposal) return "";
 
   const fileMap = new Map(proposal.files.map((file) => [file.path, file.content]));
   let html = fileMap.get("index.html") ?? "";
+  html = html.replace(/<meta\b[^>]*\bhttp-equiv\s*=\s*(?:"\s*refresh\s*"|'\s*refresh\s*'|refresh\b)[^>]*>/gi, "");
   const styles = fileMap.get("styles.css") ?? "";
   const script = fileMap.get("script.js") ?? "";
   const styleTag = styles ? `<style>${escapeRawTextEndTag(styles, "style")}</style>` : "";
@@ -81,6 +99,9 @@ export function buildStaticProjectPreviewDocument(value) {
     else if (/<head\b[^>]*>/i.test(html)) html = html.replace(/<head\b[^>]*>/i, (head) => `${head}${styleTag}`);
     else html = `<head>${styleTag}</head>${html}`;
   }
+  if (/<head\b[^>]*>/i.test(html)) html = html.replace(/<head\b[^>]*>/i, (head) => `${head}${PREVIEW_NAVIGATION_GUARD}`);
+  else if (/<\/head\s*>/i.test(html)) html = html.replace(/<\/head\s*>/i, `${PREVIEW_NAVIGATION_GUARD}</head>`);
+  else html = `<head>${PREVIEW_NAVIGATION_GUARD}</head>${html}`;
   if (scriptTag) {
     if (/<\/body\s*>/i.test(html)) html = html.replace(/<\/body\s*>/i, `${scriptTag}</body>`);
     else html += scriptTag;

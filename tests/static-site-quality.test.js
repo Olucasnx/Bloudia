@@ -32,6 +32,72 @@ test("an explicit request to use Bloudia branding does not trigger the anti-bran
   assert.equal(review.findings.some(({ code }) => code === "unrequested-bloudia-brand"), false);
 });
 
+test("the quality review rejects redirects and app-root links that could render Bloudia inside the preview", () => {
+  const project = makeReviewedStaticSiteProject();
+  const html = project.files.find(({ path }) => path === "index.html");
+  const script = project.files.find(({ path }) => path === "script.js");
+  html.content = html.content.replace('<a class="hero-link" href="#historia"', '<a class="hero-link" href="&#x2F;entrar"');
+  script.content = 'window.location.assign("/");';
+
+  const review = reviewStaticSiteProject(project);
+  const codes = new Set(review.findings.map(({ code }) => code));
+
+  assert.equal(review.passed, false);
+  assert.equal(codes.has("unsafe-navigation-target"), true);
+  assert.equal(codes.has("script-navigation-escape"), true);
+  assert.match(formatStaticSiteReview(review.findings), /navegação apenas por âncoras válidas/i);
+  assert.match(review.findings.find(({ code }) => code === "unsafe-navigation-target").message, /interface do Bloudia/i);
+
+  html.content += '<button onclick="window.open(\'/\')">Continuar</button>';
+  script.content = "";
+  assert.equal(reviewStaticSiteProject(project).findings.some(({ code }) => code === "script-navigation-escape"), true);
+});
+
+test("forms must handle submit locally rather than reloading the preview", () => {
+  const project = makeReviewedStaticSiteProject();
+  project.files.find(({ path }) => path === "index.html").content += '<form action="/"><button type="submit">Enviar</button></form>';
+
+  const unsafeReview = reviewStaticSiteProject(project);
+  project.files.find(({ path }) => path === "script.js").content += '\ndocument.querySelector("form")?.addEventListener("submit", (event) => event.preventDefault());';
+  const safeReview = reviewStaticSiteProject(project);
+
+  assert.equal(unsafeReview.findings.some(({ code }) => code === "unsafe-form-submission"), true);
+  assert.equal(safeReview.findings.some(({ code }) => code === "unsafe-form-submission"), false);
+});
+
+test("the quality review rejects copied Bloudia app chrome even when the site is about the brand", () => {
+  const project = makeReviewedStaticSiteProject({ brand: true });
+  project.files.find(({ path }) => path === "index.html").content += `
+<div id="composer-form">
+  <span>Plano gratuito</span>
+  <p>Como posso ajudar você hoje?</p>
+  <button>Chat</button><button>Agente</button><button>Site</button>
+  <p>Não foi possível salvar as conversas neste dispositivo.</p>
+</div>`;
+
+  const review = reviewStaticSiteProject(project, { allowBloudiaBrand: true });
+
+  assert.equal(review.passed, false);
+  assert.equal(review.findings.some(({ code }) => code === "unrequested-bloudia-brand"), false);
+  assert.equal(review.findings.some(({ code }) => code === "copied-bloudia-app-shell"), true);
+});
+
+test("a logo alone is not accepted as a visual focal point and a single-screen brief can stay intentionally compact", () => {
+  const project = makeReviewedStaticSiteProject();
+  const html = project.files.find(({ path }) => path === "index.html");
+  html.content = html.content
+    .replace(/<svg[\s\S]*?<\/svg>/, '<svg role="img" aria-label="Logotipo da marca"><path d="M0 0" /></svg>')
+    .replace(/<section class="story"[\s\S]*?<\/section>/, "")
+    .replace(/<section class="principles"[\s\S]*?<\/section>/, "");
+
+  const defaultReview = reviewStaticSiteProject(project);
+  const compactReview = reviewStaticSiteProject(project, { allowSingleScreen: true });
+
+  assert.equal(defaultReview.findings.some(({ code }) => code === "missing-visual-anchor"), true);
+  assert.equal(defaultReview.findings.some(({ code }) => code === "shallow-page-structure"), true);
+  assert.equal(compactReview.findings.some(({ code }) => code === "shallow-page-structure"), false);
+});
+
 test("the senior review identifies offline, responsive, keyboard, reduced-motion and functional regressions", () => {
   const project = makeReviewedStaticSiteProject();
   const html = project.files.find(({ path }) => path === "index.html");
