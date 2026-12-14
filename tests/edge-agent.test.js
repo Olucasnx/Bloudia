@@ -47,6 +47,7 @@ function makeRequest(body, subject = userId, signal) {
 function createScenario(provider, gmailAccessCiphertext = null, customToolCall = null, connected = true) {
   const pendingActions = new Map();
   const writes = [];
+  const failureDiagnostics = [];
   const appTokenRequests = [];
   let geminiCalls = 0;
   const integration = provider === "gmail"
@@ -88,6 +89,15 @@ function createScenario(provider, gmailAccessCiphertext = null, customToolCall =
       }
       if (path === "rpc/bloudia_complete_daily_chat_quota") return Response.json(true);
       if (path === "rpc/bloudia_release_daily_chat_quota") return Response.json([]);
+      if (path === "bloudia_agent_failure_diagnostics" && method === "POST") {
+        const row = JSON.parse(init.body);
+        assert.equal(row.singleton, true);
+        assert.deepEqual(Object.keys(row).sort(), [
+          "action", "error_kind", "error_type", "failure_code", "http_status", "occurred_at", "provider", "singleton", "stage",
+        ].sort());
+        failureDiagnostics.splice(0, failureDiagnostics.length, row);
+        return new Response(null, { status: 204 });
+      }
       if (path === "bloudia_pending_agent_actions") {
         const id = url.searchParams.get("id")?.replace(/^eq\./, "");
         const requestedUser = url.searchParams.get("user_id")?.replace(/^eq\./, "");
@@ -159,7 +169,14 @@ function createScenario(provider, gmailAccessCiphertext = null, customToolCall =
     assert.fail(`Unexpected outbound request: ${method} ${url}`);
   };
 
-  return { fetchMock, pendingActions, writes, appTokenRequests, getGeminiCalls: () => geminiCalls };
+  return {
+    fetchMock,
+    pendingActions,
+    writes,
+    appTokenRequests,
+    failureDiagnostics,
+    getGeminiCalls: () => geminiCalls,
+  };
 }
 
 async function invoke(scenario, body, subject = userId, signal) {
@@ -926,7 +943,14 @@ test("agent and site preserve Gemini's limit if no Groq key is configured", asyn
 
 test("agent setup failures log only the safe stage and error class", async () => {
   const scenario = createScenario("github");
-  scenario.fetchMock = async () => { throw new TypeError("private request body or credential detail"); };
+  const baseFetch = scenario.fetchMock;
+  scenario.fetchMock = async (input, init) => {
+    const url = new URL(typeof input === "string" ? input : input.url);
+    if (url.hostname === "supabase.test" && url.pathname.includes("bloudia_pending_agent_actions")) {
+      throw new TypeError("private request body or credential detail");
+    }
+    return baseFetch(input, init);
+  };
   const originalConsoleError = console.error;
   const entries = [];
   console.error = (...args) => entries.push(args);
@@ -953,4 +977,85 @@ test("agent setup failures log only the safe stage and error class", async () =>
   });
   assert.equal(JSON.stringify(entries).includes("private request body or credential detail"), false);
   assert.equal(JSON.stringify(entries).includes("Nunca deve aparecer no log."), false);
+  assert.equal(scenario.failureDiagnostics.length, 1);
+  assert.equal(scenario.failureDiagnostics[0].failure_code, "AGENT_REQUEST_FAILED");
+  assert.equal(scenario.failureDiagnostics[0].action, "run");
+  assert.equal(scenario.failureDiagnostics[0].stage, "agent.expire_stale_actions");
+  assert.equal(scenario.failureDiagnostics[0].provider, null);
+  assert.equal(scenario.failureDiagnostics[0].error_type, "TypeError");
+  assert.equal(scenario.failureDiagnostics[0].error_kind, "type_error");
+  assert.equal(scenario.failureDiagnostics[0].http_status, null);
+});
+
+test("agent provider failures log the safe stage, provider, and error class", async () => {
+  const scenario = createScenario("github", null, null, false);
+  const baseFetch = scenario.fetchMock;
+  scenario.fetchMock = async (input, init) => {
+    const url = new URL(typeof input === "string" ? input : input.url);
+    if (["generativelanguage.googleapis.com", "api.groq.com"].includes(url.hostname)) {
+      throw new TypeError("private provider payload or credential detail");
+    }
+    return baseFetch(input, init);
+  };
+  const originalConsoleError = console.error;
+  const entries = [];
+  console.error = (...args) => entries.push(args);
+  let response;
+  try {
+    response = await invoke(scenario, {
+      action: "run",
+      messages: [{ role: "user", content: "Prompt confidencial que não deve aparecer." }],
+    });
+  } finally {
+    console.error = originalConsoleError;
+  }
+
+  assert.equal(response.status, 502);
+  assert.equal((await response.json()).error.code, "AGENT_UNAVAILABLE");
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0][0], "[bloudia-agent] Agent run failed");
+  assert.equal(entries[0][1].stage, "agent.groq_fallback_request");
+  assert.equal(entries[0][1].provider, "groq");
+  assert.equal(entries[0][1].action, "run");
+  assert.equal(entries[0][1].errorType, "TypeError");
+  assert.equal(entries[0][1].errorKind, "type_error");
+  assert.match(entries[0][1].requestId, /^[A-Za-z0-9_-]{1,80}$/);
+  assert.equal(JSON.stringify(entries).includes("private provider payload or credential detail"), false);
+  assert.equal(JSON.stringify(entries).includes("Prompt confidencial que não deve aparecer."), false);
+  assert.equal(scenario.failureDiagnostics.length, 1);
+  assert.equal(scenario.failureDiagnostics[0].action, "run");
+  assert.equal(scenario.failureDiagnostics[0].failure_code, "AGENT_UNAVAILABLE");
+  assert.equal(scenario.failureDiagnostics[0].stage, "agent.groq_fallback_request");
+  assert.equal(scenario.failureDiagnostics[0].provider, "groq");
+  assert.equal(scenario.failureDiagnostics[0].error_type, "TypeError");
+  assert.equal(scenario.failureDiagnostics[0].error_kind, "type_error");
+  assert.equal(scenario.failureDiagnostics[0].http_status, null);
+  assert.equal(JSON.stringify(scenario.failureDiagnostics).includes("private provider payload or credential detail"), false);
+  assert.equal(JSON.stringify(scenario.failureDiagnostics).includes("Prompt confidencial que não deve aparecer."), false);
+});
+
+test("agent provider HTTP failures persist safe upstream status diagnostics", async () => {
+  const scenario = createScenario("github", null, null, false);
+  const baseFetch = scenario.fetchMock;
+  scenario.fetchMock = async (input, init) => {
+    const url = new URL(typeof input === "string" ? input : input.url);
+    if (["generativelanguage.googleapis.com", "api.groq.com"].includes(url.hostname)) {
+      return Response.json({ error: { message: "private upstream response detail" } }, { status: 503 });
+    }
+    return baseFetch(input, init);
+  };
+  const response = await invoke(scenario, {
+    action: "run",
+    messages: [{ role: "user", content: "Verifique o serviço." }],
+  });
+
+  assert.equal(response.status, 502);
+  assert.equal((await response.json()).error.code, "AGENT_UNAVAILABLE");
+  assert.equal(scenario.failureDiagnostics.length, 1);
+  assert.equal(scenario.failureDiagnostics[0].stage, "agent.groq_fallback_request");
+  assert.equal(scenario.failureDiagnostics[0].provider, "groq");
+  assert.equal(scenario.failureDiagnostics[0].error_type, "Error");
+  assert.equal(scenario.failureDiagnostics[0].error_kind, "provider_request_failed");
+  assert.equal(scenario.failureDiagnostics[0].http_status, 503);
+  assert.equal(JSON.stringify(scenario.failureDiagnostics).includes("private upstream response detail"), false);
 });
