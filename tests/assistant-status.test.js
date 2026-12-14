@@ -34,20 +34,20 @@ test("failed model preflight falls back to the allowlist without blocking authen
   });
   assert.deepEqual(normalizeAssistantStatus(true, {
     configured: true,
-    modelIds: ["openai/gpt-oss-20b", "meta/muse-ember-1.1:free", "not-allowlisted", "gemini-3.5-flash-lite", "openai/gpt-oss-20b"],
+    modelIds: ["openai/gpt-oss-20b", "meta/muse-ember-1.1:free", "not-allowlisted", "glm-5.3-flash", "glm-5.3-flash"],
   }), {
     configured: true,
     checked: true,
-    modelIds: ["openai/gpt-oss-20b", "gemini-3.5-flash-lite"],
+    modelIds: ["glm-5.3-flash"],
     dailyQuota: null,
   });
   assert.deepEqual(normalizeAssistantStatus(true, {
     configured: true,
-    modelIds: ["gemini-3.5-flash-lite"],
+    modelIds: ["glm-5.3-flash"],
   }), {
     configured: true,
     checked: true,
-    modelIds: ["gemini-3.5-flash-lite"],
+    modelIds: ["glm-5.3-flash"],
     dailyQuota: null,
   });
 
@@ -83,10 +83,10 @@ test("assistant status accepts only a valid five-hour millisecond quota and keep
   };
   const status = normalizeAssistantStatus(true, {
     configured: true,
-    modelIds: ["openai/gpt-oss-20b", "meta/muse-ember-1.1:free"],
+    modelIds: ["openai/gpt-oss-20b", "meta/muse-ember-1.1:free", "glm-5.3-flash"],
     dailyQuota: validQuota,
   });
-  assert.deepEqual(status.modelIds, ["openai/gpt-oss-20b"]);
+  assert.deepEqual(status.modelIds, ["glm-5.3-flash"]);
   assert.deepEqual(status.dailyQuota, validQuota);
   assert.deepEqual(normalizeAssistantStatus(false, null).dailyQuota, null);
   assert.equal(normalizeDailyQuota({ ...validQuota, dailyLimitMs: 5 }), null);

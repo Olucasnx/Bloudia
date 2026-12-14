@@ -7,9 +7,9 @@
   "scripts": {
     "start": "python3 -m http.server 4173 --bind 0.0.0.0",
     "test": "node --test tests/*.test.js",
-    "openrouter:chat": "node scripts/openrouter-chat.mjs"
+    "ollama:chat": "node --env-file-if-exists=.env scripts/ollama-chat.mjs"
   },
   "dependencies": {
-    "@openrouter/sdk": "^1.5.197"
+    "ollama": "^0.6.4"
   }
 }

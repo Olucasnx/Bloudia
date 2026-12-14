@@ -1,3 +1,5 @@
+import { Ollama } from "ollama";
+
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-client-request-id",
@@ -6,24 +8,11 @@ const CORS_HEADERS = {
   "Access-Control-Expose-Headers": "X-Request-Id, sb-request-id, X-Chat-Quota-Limit-Milliseconds, X-Chat-Quota-Used-Milliseconds, X-Chat-Quota-Reserved-Milliseconds, X-Chat-Quota-Remaining-Milliseconds, X-Chat-Quota-Request-Reservation-Milliseconds, X-Chat-Quota-Limit-Minutes, X-Chat-Quota-Used-Minutes, X-Chat-Quota-Reserved-Minutes, X-Chat-Quota-Remaining-Minutes, X-Chat-Quota-Request-Cost-Minutes, X-Chat-Quota-Reset, X-Chat-Quota-Day",
 };
 
-const GROQ_CHAT_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
-const GROQ_MODELS_ENDPOINT = "https://api.groq.com/openai/v1/models";
-const GEMINI_MODELS_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
-const DEFAULT_CHAT_MODEL_ID = "gemini-3.5-flash-lite";
-const OPENROUTER_REQUEST_TIMEOUT_MS = 60000;
+const OLLAMA_CLOUD_HOST = "https://ollama.com";
+const DEFAULT_CHAT_MODEL_ID = "glm-5.3-flash";
 const MAX_REQUEST_BYTES = 700000;
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
-type GeminiModelConfig = { maxOutputTokens: number; googleSearch?: boolean };
-type OpenRouterModelConfig = { maxCompletionTokens: number };
-type GroqModelConfig = {
-  maxCompletionTokens: number;
-  reasoningEffort?: "low" | "none";
-  includeReasoning?: boolean;
-  preview?: boolean;
-};
-type GroqErrorSummary = { code: string; type: string; param: string };
-type GeminiErrorSummary = { code: string; status: string };
 type NetworkFailureCode =
   | "timeout"
   | "dns"
@@ -50,31 +39,11 @@ const DAILY_QUOTA_LIMIT_MINUTES = 300;
 const QUOTA_RESERVATION_LEASE_MS = 60_000;
 const QUOTA_RENEWAL_MAX_DELAY_MS = 15_000;
 const SUPPORTED_QUOTA_MODELS = new Set([
+  "glm-5.3-flash",
   "openai/gpt-oss-20b",
   "gemini-3.5-flash-lite",
   "gemma-4-31b-it",
 ]);
-
-const GEMINI_MODELS: Record<string, GeminiModelConfig> = Object.freeze({
-  "gemini-3.5-flash-lite": {
-    maxOutputTokens: 4096,
-    googleSearch: true,
-  },
-  "gemma-4-31b-it": {
-    maxOutputTokens: 4096,
-  },
-});
-
-const GROQ_MODELS: Record<string, GroqModelConfig> = Object.freeze({
-  "openai/gpt-oss-20b": {
-    maxCompletionTokens: 4096,
-    reasoningEffort: "low",
-    includeReasoning: false,
-  },
-});
-
-// OpenRouter models are temporarily disabled while the Muse response issue is investigated.
-const OPENROUTER_MODELS: Record<string, OpenRouterModelConfig> = Object.freeze({});
 
 function jsonResponse(payload: unknown, status = 200, requestId?: string): Response {
   return new Response(JSON.stringify(payload), {
@@ -121,63 +90,17 @@ function makeRequestId(request: Request): string {
   }
 }
 
-type GroqCredential = { apiKey: string; invalid: boolean };
+type OllamaCredential = { apiKey: string; invalid: boolean };
 
-function normalizeGroqCredential(value: string | undefined): GroqCredential {
-  // Secrets are entered as plain values, but copied .env strings can contain
-  // whitespace or line breaks that make the Authorization header invalid.
-  const apiKey = (value ?? "").replace(/\s+/g, "");
-  if (!apiKey) return { apiKey: "", invalid: false };
-  if (!/^[\x21-\x7E]+$/.test(apiKey)) return { apiKey: "", invalid: true };
-  return { apiKey, invalid: false };
-}
-
-function getGroqCredential(): GroqCredential {
-  const primary = normalizeGroqCredential(Deno.env.get("GROQ_API_KEY"));
-  if (primary.apiKey || primary.invalid) return primary;
-  for (let slot = 1; slot <= 10; slot += 1) {
-    const credential = normalizeGroqCredential(Deno.env.get(`GROQ_API_KEY_${slot}`));
-    if (credential.apiKey || credential.invalid) return credential;
-  }
-  return { apiKey: "", invalid: false };
-}
-
-type OpenRouterCredential = { apiKey: string; invalid: boolean };
-
-function normalizeOpenRouterCredential(value: string | undefined): OpenRouterCredential {
+function normalizeOllamaCredential(value: string | undefined): OllamaCredential {
   const apiKey = (value ?? "").trim();
   if (!apiKey) return { apiKey: "", invalid: false };
   if (!/^[\x21-\x7E]+$/.test(apiKey)) return { apiKey: "", invalid: true };
   return { apiKey, invalid: false };
 }
 
-function getOpenRouterCredential(): OpenRouterCredential {
-  return normalizeOpenRouterCredential(Deno.env.get("OPENROUTER_API_KEY"));
-}
-
-type GeminiCredential = { apiKey: string; invalid: boolean };
-
-function normalizeGeminiCredential(value: string | undefined): GeminiCredential {
-  const apiKey = (value ?? "").replace(/\s+/g, "");
-  if (!apiKey) return { apiKey: "", invalid: false };
-  if (!/^[\x21-\x7E]+$/.test(apiKey)) return { apiKey: "", invalid: true };
-  return { apiKey, invalid: false };
-}
-
-function getGeminiCredential(): GeminiCredential {
-  return normalizeGeminiCredential(Deno.env.get("GEMINI_API_KEY"));
-}
-
-async function createOpenRouterClient(apiKey: string) {
-  // OpenRouter is disabled in OPENROUTER_MODELS; defer npm resolution so this
-  // optional provider cannot prevent Groq/Gemini requests from booting.
-  const { OpenRouter } = await import("npm:@openrouter/sdk@1.5.197");
-  return new OpenRouter({
-    apiKey,
-    appTitle: "Bloudia",
-    retryConfig: { strategy: "none" },
-    timeoutMs: OPENROUTER_REQUEST_TIMEOUT_MS,
-  });
+function getOllamaCredential(): OllamaCredential {
+  return normalizeOllamaCredential(Deno.env.get("OLLAMA_API_KEY"));
 }
 
 const USER_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -412,12 +335,6 @@ async function readLimitedBody(request: Request): Promise<string | null> {
   return new TextDecoder().decode(body);
 }
 
-function safeProviderField(value: unknown): string {
-  if (typeof value !== "string") return "";
-  const field = value.replace(/[^a-zA-Z0-9_.:-]/g, "");
-  return /AIza[\w-]{30,}|(?:gsk_|sk-|sb_secret_|eyJ)[\w.-]{12,}/i.test(field) ? "" : field.slice(0, 80);
-}
-
 function classifyNetworkFailure(error: unknown): NetworkFailureCode {
   const message = error instanceof Error ? error.message.toLowerCase().slice(0, 500) : "";
   if (/timed out|timeout|deadline/.test(message)) return "timeout";
@@ -427,189 +344,6 @@ function classifyNetworkFailure(error: unknown): NetworkFailureCode {
   if (/connection reset|reset by peer|broken pipe/.test(message)) return "connection_reset";
   if (/invalid header|header value.*invalid|invalid character.*header/.test(message)) return "request_configuration";
   return "network_error";
-}
-
-async function readGroqError(response: Response): Promise<GroqErrorSummary> {
-  let payload: unknown;
-  try {
-    payload = await response.json();
-  } catch {
-    try { await response.body?.cancel(); } catch { /* resposta já encerrada */ }
-    return { code: "", type: "", param: "" };
-  }
-  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
-    return { code: "", type: "", param: "" };
-  }
-  const error = (payload as Record<string, unknown>).error;
-  if (!error || typeof error !== "object" || Array.isArray(error)) {
-    return { code: "", type: "", param: "" };
-  }
-  const details = error as Record<string, unknown>;
-  return {
-    code: safeProviderField(details.code),
-    type: safeProviderField(details.type),
-    param: safeProviderField(details.param),
-  };
-}
-
-function logGroqFailure(
-  operation: "models" | "chat",
-  requestId: string,
-  response: Response,
-  summary: GroqErrorSummary,
-  modelId?: string,
-): void {
-  console.error("[bloudia-ai] Groq request failed", {
-    operation,
-    requestId,
-    modelId,
-    status: response.status,
-    providerCode: summary.code || undefined,
-    providerType: summary.type || undefined,
-    providerParam: summary.param || undefined,
-    providerRequestId: safeProviderField(response.headers.get("x-request-id")),
-  });
-}
-
-async function readGeminiError(response: Response): Promise<GeminiErrorSummary> {
-  let payload: unknown;
-  try {
-    payload = await response.json();
-  } catch {
-    try { await response.body?.cancel(); } catch { /* resposta já encerrada */ }
-    return { code: "", status: "" };
-  }
-  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return { code: "", status: "" };
-  const error = (payload as Record<string, unknown>).error;
-  if (!error || typeof error !== "object" || Array.isArray(error)) return { code: "", status: "" };
-  const details = error as Record<string, unknown>;
-  return {
-    code: safeProviderField(typeof details.code === "number" ? String(details.code) : details.code),
-    status: safeProviderField(details.status),
-  };
-}
-
-function logGeminiFailure(
-  operation: "chat",
-  requestId: string,
-  modelId: string,
-  response: Response,
-  summary: GeminiErrorSummary,
-): void {
-  console.error("[bloudia-ai] Gemini request failed", {
-    operation,
-    requestId,
-    modelId,
-    status: response.status,
-    providerCode: summary.code || undefined,
-    providerStatus: summary.status || undefined,
-    providerRequestId: safeProviderField(
-      response.headers.get("x-goog-request-id") ?? response.headers.get("x-request-id"),
-    ),
-  });
-}
-
-async function getModelStatus(apiKey: string, request: Request, requestId: string): Promise<{ configured: boolean; modelIds: string[] }> {
-  if (!apiKey) return { configured: false, modelIds: [] };
-
-  let response: Response;
-  try {
-    response = await fetch(GROQ_MODELS_ENDPOINT, {
-      method: "GET",
-      headers: { Authorization: `Bearer ${apiKey}` },
-      signal: request.signal,
-    });
-  } catch (error) {
-    if (request.signal.aborted || (error as Error)?.name === "AbortError") throw error;
-    console.error("[bloudia-ai] Groq model check failed", {
-      operation: "models",
-      requestId,
-      cause: (error as Error)?.name ?? "UnknownError",
-    });
-    return { configured: false, modelIds: [] };
-  }
-
-  if (!response.ok) {
-    const summary = await readGroqError(response);
-    logGroqFailure("models", requestId, response, summary);
-    return { configured: false, modelIds: [] };
-  }
-
-  let payload: unknown;
-  try {
-    payload = await response.json();
-  } catch (error) {
-    console.error("[bloudia-ai] Groq model check returned invalid data", {
-      operation: "models",
-      requestId,
-      status: response.status,
-      cause: (error as Error)?.name ?? "UnknownError",
-    });
-    return { configured: false, modelIds: [] };
-  }
-  if (!payload || typeof payload !== "object" || !Array.isArray((payload as Record<string, unknown>).data)) {
-    console.error("[bloudia-ai] Groq model check returned invalid data", {
-      operation: "models",
-      requestId,
-      status: response.status,
-      cause: "InvalidModelList",
-    });
-    return { configured: false, modelIds: [] };
-  }
-
-  const activeModelIds = new Set(
-    ((payload as { data: unknown[] }).data)
-      .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object" && !Array.isArray(item))
-      .map((item) => item.id)
-      .filter((id): id is string => typeof id === "string"),
-  );
-  const modelIds = Object.keys(GROQ_MODELS).filter((modelId) => activeModelIds.has(modelId));
-  return { configured: modelIds.length > 0, modelIds };
-}
-
-async function getOpenRouterModelStatus(
-  apiKey: string,
-  request: Request,
-  requestId: string,
-): Promise<{ configured: boolean; modelIds: string[] }> {
-  if (!apiKey || Object.keys(OPENROUTER_MODELS).length === 0) return { configured: false, modelIds: [] };
-
-  const client = await createOpenRouterClient(apiKey);
-  const modelIds: string[] = [];
-  for (const modelId of Object.keys(OPENROUTER_MODELS)) {
-    const separator = modelId.indexOf("/");
-    if (separator < 1) continue;
-    try {
-      const result = await client.models.get({
-        author: modelId.slice(0, separator),
-        slug: modelId.slice(separator + 1),
-      }, {
-        signal: request.signal,
-        retries: { strategy: "none" },
-        timeoutMs: OPENROUTER_REQUEST_TIMEOUT_MS,
-      });
-      if (result.data?.id === modelId && result.data.endpoints?.includes("/api/v1/chat/completions")) {
-        modelIds.push(modelId);
-      }
-    } catch (error) {
-      if (request.signal.aborted || (error as Error)?.name === "AbortError") throw error;
-      const status = Number((error as { statusCode?: unknown })?.statusCode);
-      console.error("[bloudia-ai] OpenRouter model check failed", {
-        operation: "models",
-        requestId,
-        modelId,
-        status: Number.isInteger(status) && status >= 100 && status <= 599 ? status : undefined,
-        cause: (error as Error)?.name ?? "UnknownError",
-      });
-    }
-  }
-  return { configured: modelIds.length > 0, modelIds };
-}
-
-function getGeminiModelStatus(credential: GeminiCredential): { configured: boolean; modelIds: string[] } {
-  if (!credential.apiKey || credential.invalid) return { configured: false, modelIds: [] };
-  const modelIds = Object.keys(GEMINI_MODELS);
-  return { configured: modelIds.length > 0, modelIds };
 }
 
 function quotaPayload(dailyQuota: DailyQuota): Record<string, unknown> {
@@ -644,287 +378,6 @@ function setQuotaHeaders(headers: Headers, dailyQuota: DailyQuota): void {
   headers.set("X-Chat-Quota-Request-Cost-Minutes", String(legacy.requestCostMinutes));
   headers.set("X-Chat-Quota-Reset", dailyQuota.resetAt);
   headers.set("X-Chat-Quota-Day", dailyQuota.usageDay);
-}
-
-function translateGroqFailure(status: number, summary: GroqErrorSummary): { status: number; code: string; message: string } {
-  if (status === 429) {
-    return { status: 429, code: "RATE_LIMITED", message: "O assistente está ocupado. Aguarde um pouco e tente novamente." };
-  }
-  if (status === 401 || status === 403) {
-    return { status: 503, code: "PROVIDER_AUTH_ERROR", message: "O assistente está indisponível no momento." };
-  }
-  const providerCode = `${summary.code} ${summary.type}`.toLowerCase();
-  if (status === 404 || /model.*(not.?found|decommission|unavailable)|model_not_found/.test(providerCode)) {
-    return { status: 422, code: "MODEL_UNAVAILABLE", message: "Este modelo não está disponível no momento." };
-  }
-  if (status === 400 || status === 422) {
-    return { status: 422, code: "MODEL_REQUEST_REJECTED", message: "Não foi possível processar a solicitação agora." };
-  }
-  return { status: 502, code: "PROVIDER_UNAVAILABLE", message: "Não foi possível gerar uma resposta agora." };
-}
-
-function translateGeminiFailure(status: number, summary: GeminiErrorSummary): { status: number; code: string; message: string } {
-  if (status === 429 || summary.status === "RESOURCE_EXHAUSTED") {
-    return { status: 429, code: "RATE_LIMITED", message: "O Gemini atingiu um limite de uso. Aguarde um pouco e tente novamente." };
-  }
-  if (status === 401 || status === 403 || summary.status === "UNAUTHENTICATED" || summary.status === "PERMISSION_DENIED") {
-    return { status: 503, code: "PROVIDER_AUTH_ERROR", message: "A autenticação do Gemini falhou no servidor." };
-  }
-  if (status === 404 || summary.status === "NOT_FOUND") {
-    return { status: 422, code: "MODEL_UNAVAILABLE", message: "O modelo Gemini escolhido não está disponível no momento." };
-  }
-  if (status === 400 || status === 422 || summary.status === "INVALID_ARGUMENT") {
-    return { status: 422, code: "MODEL_REQUEST_REJECTED", message: "O Gemini não aceitou os parâmetros desta solicitação." };
-  }
-  return { status: 502, code: "PROVIDER_UNAVAILABLE", message: "Não foi possível gerar uma resposta pelo Gemini agora." };
-}
-
-function openRouterErrorStatus(error: unknown): number | null {
-  if (!error || typeof error !== "object") return null;
-  const status = Number((error as { statusCode?: unknown }).statusCode);
-  return Number.isInteger(status) && status >= 100 && status <= 599 ? status : null;
-}
-
-function openRouterRequestReference(error: unknown): string {
-  if (!error || typeof error !== "object") return "";
-  const headers = (error as { headers?: Headers }).headers;
-  if (!headers || typeof headers.get !== "function") return "";
-  return safeProviderField(headers.get("x-openrouter-request-id") ?? headers.get("x-request-id"));
-}
-
-function translateOpenRouterFailure(status: number | null): { status: number; code: string; message: string } {
-  if (status === 429) return { status: 429, code: "RATE_LIMITED", message: "O OpenRouter está ocupado. Aguarde um pouco e tente novamente." };
-  if (status === 401 || status === 403) return { status: 503, code: "PROVIDER_AUTH_ERROR", message: "A autenticação do OpenRouter falhou no servidor." };
-  if (status === 402) return { status: 402, code: "PROVIDER_PAYMENT_REQUIRED", message: "A conta OpenRouter precisa de créditos para concluir esta solicitação." };
-  if (status === 404) return { status: 422, code: "MODEL_UNAVAILABLE", message: "Este modelo OpenRouter não está disponível no momento." };
-  if (status === 400 || status === 422) return { status: 422, code: "MODEL_REQUEST_REJECTED", message: "O OpenRouter não aceitou os parâmetros desta solicitação." };
-  return { status: 502, code: "PROVIDER_UNAVAILABLE", message: "Não foi possível gerar uma resposta pelo OpenRouter agora." };
-}
-
-function makeOpenRouterEventStream(source: AsyncIterable<unknown>): ReadableStream<Uint8Array> {
-  const encoder = new TextEncoder();
-  let iterator: AsyncIterator<unknown> | undefined;
-  let cancelled = false;
-  return new ReadableStream<Uint8Array>({
-    start() {
-      iterator = source[Symbol.asyncIterator]();
-    },
-    async pull(controller) {
-      if (cancelled) return;
-      try {
-        const next = await iterator!.next();
-        if (next.done) {
-          controller.enqueue(encoder.encode("data: [DONE]\n\n"));
-          controller.close();
-        } else {
-          controller.enqueue(encoder.encode(`data: ${JSON.stringify(next.value)}\n\n`));
-        }
-      } catch (error) {
-        controller.error(error);
-      }
-    },
-    async cancel(reason) {
-      cancelled = true;
-      try { await iterator?.return?.(reason); } catch { /* o provedor já encerrou o fluxo */ }
-    },
-  }, { highWaterMark: 0 });
-}
-
-function geminiChunkText(payload: Record<string, unknown>): string {
-  const candidates = Array.isArray(payload.candidates) ? payload.candidates : [];
-  const candidate = candidates[0];
-  if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) return "";
-  const content = (candidate as Record<string, unknown>).content;
-  if (!content || typeof content !== "object" || Array.isArray(content)) return "";
-  const parts = (content as Record<string, unknown>).parts;
-  if (!Array.isArray(parts)) return "";
-  return parts.map((part) => {
-    if (!part || typeof part !== "object" || Array.isArray(part)) return "";
-    const item = part as Record<string, unknown>;
-    return item.thought !== true && typeof item.text === "string" ? item.text : "";
-  }).join("");
-}
-
-function geminiGroundingPayload(payload: Record<string, unknown>): {
-  sources: Array<{ title: string; url: string }>;
-  searchSuggestionsHtml?: string;
-} | null {
-  const candidates = Array.isArray(payload.candidates) ? payload.candidates : [];
-  const firstCandidate = candidates[0];
-  if (!firstCandidate || typeof firstCandidate !== "object" || Array.isArray(firstCandidate)) return null;
-  const metadata = (firstCandidate as Record<string, unknown>).groundingMetadata;
-  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return null;
-  const grounding = metadata as Record<string, unknown>;
-  const chunks = Array.isArray(grounding.groundingChunks) ? grounding.groundingChunks : [];
-  const sources: Array<{ title: string; url: string }> = [];
-  const seen = new Set<string>();
-
-  for (const chunk of chunks) {
-    if (!chunk || typeof chunk !== "object" || Array.isArray(chunk)) continue;
-    const web = (chunk as Record<string, unknown>).web;
-    if (!web || typeof web !== "object" || Array.isArray(web)) continue;
-    const record = web as Record<string, unknown>;
-    const rawUrl = typeof record.uri === "string" ? record.uri.trim() : "";
-    if (!rawUrl || rawUrl.length > 2048) continue;
-    let parsedUrl: URL;
-    try {
-      parsedUrl = new URL(rawUrl);
-    } catch {
-      continue;
-    }
-    if (!["https:", "http:"].includes(parsedUrl.protocol) || parsedUrl.username || parsedUrl.password) continue;
-    const url = parsedUrl.href;
-    if (seen.has(url)) continue;
-    seen.add(url);
-    const title = typeof record.title === "string" ? record.title.replace(/\s+/g, " ").trim().slice(0, 180) : "";
-    sources.push({ title: title || parsedUrl.hostname, url });
-    if (sources.length >= 6) break;
-  }
-
-  const entryPoint = grounding.searchEntryPoint;
-  const renderedContent = entryPoint && typeof entryPoint === "object" && !Array.isArray(entryPoint)
-    ? (entryPoint as Record<string, unknown>).renderedContent
-    : undefined;
-  const searchSuggestionsHtml = typeof renderedContent === "string" && renderedContent.length <= 30_000
-    ? renderedContent
-    : undefined;
-  if (sources.length === 0 && !searchSuggestionsHtml) return null;
-  return { sources, ...(searchSuggestionsHtml ? { searchSuggestionsHtml } : {}) };
-}
-
-function makeGeminiEventStream(source: ReadableStream<Uint8Array>): ReadableStream<Uint8Array> {
-  const reader = source.getReader();
-  const encoder = new TextEncoder();
-  const decoder = new TextDecoder();
-  let buffer = "";
-  let eventName = "";
-  let dataLines: string[] = [];
-  let upstreamDone = false;
-  let providerFinished = false;
-  let terminal = false;
-  let cancelled = false;
-
-  const closeWithError = (controller: ReadableStreamDefaultController<Uint8Array>) => {
-    controller.enqueue(encoder.encode('event: error\ndata: {"error":true}\n\n'));
-    controller.close();
-    terminal = true;
-  };
-
-  const dispatchFrame = (controller: ReadableStreamDefaultController<Uint8Array>): "output" | "terminal" | null => {
-    if (dataLines.length === 0) {
-      eventName = "";
-      return null;
-    }
-    const data = dataLines.join("\n");
-    const currentEvent = eventName;
-    dataLines = [];
-    eventName = "";
-    if (data.trim() === "[DONE]") {
-      controller.enqueue(encoder.encode("data: [DONE]\n\n"));
-      controller.close();
-      terminal = true;
-      return "terminal";
-    }
-
-    let payload: unknown;
-    try {
-      payload = JSON.parse(data);
-    } catch {
-      return null;
-    }
-    if (!payload || typeof payload !== "object" || Array.isArray(payload)) return null;
-    const record = payload as Record<string, unknown>;
-    const candidates = Array.isArray(record.candidates) ? record.candidates : [];
-    const firstCandidate = candidates[0] && typeof candidates[0] === "object" && !Array.isArray(candidates[0])
-      ? candidates[0] as Record<string, unknown>
-      : undefined;
-    const finishReason = typeof firstCandidate?.finishReason === "string" ? firstCandidate.finishReason : "";
-    if (finishReason) providerFinished = true;
-    const blocked = Boolean(
-      record.error
-      || record.promptFeedback && typeof record.promptFeedback === "object"
-        && (record.promptFeedback as Record<string, unknown>).blockReason
-      || ["SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII"].includes(finishReason),
-    );
-    if (currentEvent === "error" || blocked) {
-      closeWithError(controller);
-      return "terminal";
-    }
-
-    const grounding = geminiGroundingPayload(record);
-    if (grounding) controller.enqueue(encoder.encode(`event: sources\ndata: ${JSON.stringify(grounding)}\n\n`));
-
-    const content = geminiChunkText(record);
-    if (!content) return null;
-    const openAiChunk = { choices: [{ delta: { content } }] };
-    controller.enqueue(encoder.encode(`data: ${JSON.stringify(openAiChunk)}\n\n`));
-    return "output";
-  };
-
-  const processLine = (line: string, controller: ReadableStreamDefaultController<Uint8Array>): "output" | "terminal" | null => {
-    if (line === "") return dispatchFrame(controller);
-    if (line.startsWith(":")) return null;
-    if (line.startsWith("event:")) eventName = line.slice(6).trim();
-    else if (line.startsWith("data:")) dataLines.push(line.slice(5).replace(/^ /, ""));
-    return null;
-  };
-
-  return new ReadableStream<Uint8Array>({
-    async pull(controller) {
-      if (terminal || cancelled) return;
-      try {
-        while (!terminal && !cancelled) {
-          const delimiterIndex = buffer.search(/[\r\n]/);
-          if (delimiterIndex >= 0) {
-            if (buffer[delimiterIndex] === "\r" && delimiterIndex === buffer.length - 1 && !upstreamDone) {
-              // Wait for a possible LF byte so CRLF is consumed as one delimiter.
-            } else {
-              const delimiterLength = buffer[delimiterIndex] === "\r" && buffer[delimiterIndex + 1] === "\n" ? 2 : 1;
-              const line = buffer.slice(0, delimiterIndex);
-              buffer = buffer.slice(delimiterIndex + delimiterLength);
-              const result = processLine(line, controller);
-              if (result) return;
-              continue;
-            }
-          }
-
-          if (upstreamDone) {
-            if (buffer) {
-              const line = buffer;
-              buffer = "";
-              const result = processLine(line, controller);
-              if (result) return;
-            }
-            const result = dispatchFrame(controller);
-            if (result) return;
-            if (!providerFinished) {
-              closeWithError(controller);
-              return;
-            }
-            controller.enqueue(encoder.encode("data: [DONE]\n\n"));
-            controller.close();
-            terminal = true;
-            return;
-          }
-
-          const { value, done } = await reader.read();
-          if (done) {
-            upstreamDone = true;
-            buffer += decoder.decode();
-          } else {
-            buffer += decoder.decode(value, { stream: true });
-          }
-        }
-      } catch (error) {
-        if (cancelled || terminal) return;
-        controller.error(error);
-      }
-    },
-    async cancel(reason) {
-      cancelled = true;
-      try { await reader.cancel(reason); } catch { /* fluxo já encerrado */ }
-    },
-  }, { highWaterMark: 0 });
 }
 
 function streamedText(value: unknown): string {
@@ -1241,133 +694,92 @@ function makeQuotaEventStream(source: ReadableStream<Uint8Array>, {
   }, { highWaterMark: 0 });
 }
 
-async function sendGeminiChat({
-  apiKey,
-  modelId,
-  modelConfig,
-  request,
-  requestId,
-  userId,
-  dailyQuota,
-  messages,
-  systemPrompt,
-  responseStartedAt,
-}: {
-  apiKey: string;
-  modelId: string;
-  modelConfig: GeminiModelConfig;
-  request: Request;
-  requestId: string;
-  userId: string;
-  dailyQuota: DailyQuota;
-  messages: ChatMessage[];
-  systemPrompt: string;
-  responseStartedAt: number;
-}): Promise<Response> {
-  const endpoint = `${GEMINI_MODELS_ENDPOINT}/${encodeURIComponent(modelId)}:streamGenerateContent?alt=sse`;
-  const body: Record<string, unknown> = {
-    contents: messages.map(({ role, content }) => ({
-      role: role === "assistant" ? "model" : "user",
-      parts: [{ text: content }],
-    })),
-    generationConfig: {
-      maxOutputTokens: modelConfig.maxOutputTokens,
-    },
-  };
-  if (modelConfig.googleSearch) body.tools = [{ google_search: {} }];
-  if (systemPrompt) body.systemInstruction = { parts: [{ text: systemPrompt }] };
+type OllamaChatStream = AsyncIterable<unknown> & { abort?: () => void };
 
-  let upstream: Response;
-  try {
-    upstream = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": apiKey,
-      },
-      body: JSON.stringify(body),
-      signal: request.signal,
-    });
-  } catch (error) {
-    const releasedQuota = await releaseDailyQuota(request, userId, modelId, requestId);
-    if (request.signal.aborted || (error as Error)?.name === "AbortError") throw error;
-    const networkCode = classifyNetworkFailure(error);
-    console.error("[bloudia-ai] Gemini request failed", {
-      operation: "chat",
-      requestId,
-      modelId,
-      cause: (error as Error)?.name ?? "UnknownError",
-      networkCode,
-    });
-    return errorResponse("PROVIDER_UNAVAILABLE", "Não foi possível gerar uma resposta agora.", 502, requestId, {
-      provider: "gemini",
-      failureStage: "upstream_network",
-      networkCode,
-      ...quotaDiagnostics(releasedQuota ?? dailyQuota),
-    });
-  }
-
-  if (!upstream.ok) {
-    const summary = await readGeminiError(upstream);
-    logGeminiFailure("chat", requestId, modelId, upstream, summary);
-    const failure = translateGeminiFailure(upstream.status, summary);
-    const releasedQuota = await releaseDailyQuota(request, userId, modelId, requestId);
-    return errorResponse(failure.code, failure.message, failure.status, requestId, {
-      provider: "gemini",
-      upstreamStatus: upstream.status,
-      providerCode: summary.code,
-      providerType: summary.status,
-      providerRequestId: safeProviderField(
-        upstream.headers.get("x-goog-request-id") ?? upstream.headers.get("x-request-id"),
-      ),
-      ...quotaDiagnostics(releasedQuota ?? dailyQuota),
-    });
-  }
-
-  if (!upstream.body) {
-    const releasedQuota = await releaseDailyQuota(request, userId, modelId, requestId);
-    return errorResponse("PROVIDER_UNAVAILABLE", "O Gemini retornou um fluxo de resposta vazio.", 502, requestId, {
-      provider: "gemini",
-      ...quotaDiagnostics(releasedQuota ?? dailyQuota),
-    });
-  }
-
-  let eventSource = upstream.body;
-  if (upstream.headers.get("content-type")?.toLowerCase().includes("application/json")) {
-    let payload: unknown;
-    try {
-      payload = await upstream.json();
-    } catch {
-      const releasedQuota = await releaseDailyQuota(request, userId, modelId, requestId);
-      return errorResponse("PROVIDER_UNAVAILABLE", "A resposta do Gemini não pôde ser interpretada.", 502, requestId, {
-        provider: "gemini",
-        ...quotaDiagnostics(releasedQuota ?? dailyQuota),
-      });
-    }
-    eventSource = new Response(`data: ${JSON.stringify(payload)}\n\n`).body!;
-  }
-
-  const headers = new Headers(CORS_HEADERS);
-  headers.set("Cache-Control", "no-store");
-  headers.set("Content-Type", "text/event-stream; charset=utf-8");
-  headers.set("X-Request-Id", requestId);
-  setQuotaHeaders(headers, dailyQuota);
-  const managedStream = makeQuotaEventStream(makeGeminiEventStream(eventSource), {
-    request,
-    requestId,
-    userId,
-    modelId,
-    provider: "Gemini",
-    quotaAtReservation: dailyQuota,
-    responseStartedAt,
-  });
-  return new Response(managedStream, { status: 200, headers });
+function ollamaErrorStatus(error: unknown): number | null {
+  if (!error || typeof error !== "object") return null;
+  const status = Number((error as { status_code?: unknown; statusCode?: unknown }).status_code
+    ?? (error as { statusCode?: unknown }).statusCode);
+  return Number.isInteger(status) && status >= 100 && status <= 599 ? status : null;
 }
 
-async function sendOpenRouterChat({
+function translateOllamaFailure(status: number | null): { status: number; code: string; message: string } {
+  if (status === 429) return { status: 429, code: "RATE_LIMITED", message: "Ollama Cloud atingiu um limite de uso. Aguarde antes de tentar novamente." };
+  if (status === 401 || status === 403) return { status: 502, code: "PROVIDER_AUTH_ERROR", message: "A autenticação do Ollama Cloud falhou no servidor." };
+  if (status === 402) return { status: 402, code: "PROVIDER_PAYMENT_REQUIRED", message: "A conta Ollama Cloud precisa de créditos para concluir esta solicitação." };
+  if (status === 404) return { status: 503, code: "MODEL_UNAVAILABLE", message: "O modelo glm-5.3-flash não está disponível no Ollama Cloud." };
+  if (status === 400 || status === 422) return { status: 422, code: "MODEL_REQUEST_REJECTED", message: "O Ollama Cloud não aceitou os parâmetros desta solicitação." };
+  return { status: 502, code: "PROVIDER_UNAVAILABLE", message: "Não foi possível gerar uma resposta pelo Ollama Cloud agora." };
+}
+
+function makeOllamaEventStream(source: OllamaChatStream, signal: AbortSignal): ReadableStream<Uint8Array> {
+  const iterator = source[Symbol.asyncIterator]();
+  const encoder = new TextEncoder();
+  let terminal = false;
+  let cancelled = false;
+  const abort = () => {
+    try { source.abort?.(); } catch { /* solicitação já encerrada */ }
+  };
+  const detachAbort = () => signal.removeEventListener("abort", abort);
+
+  return new ReadableStream<Uint8Array>({
+    start() {
+      if (signal.aborted) abort();
+      else signal.addEventListener("abort", abort, { once: true });
+    },
+    async pull(controller) {
+      if (terminal || cancelled) return;
+      try {
+        while (!terminal && !cancelled) {
+          const next = await iterator.next();
+          if (next.done) {
+            controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+            controller.close();
+            terminal = true;
+            detachAbort();
+            return;
+          }
+          const payload = next.value && typeof next.value === "object" && !Array.isArray(next.value)
+            ? next.value as Record<string, unknown>
+            : {};
+          const message = payload.message && typeof payload.message === "object" && !Array.isArray(payload.message)
+            ? payload.message as Record<string, unknown>
+            : {};
+          const content = typeof message.content === "string" ? message.content : "";
+          if (!content) continue;
+          const openAiChunk = { choices: [{ delta: { content } }] };
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify(openAiChunk)}\n\n`));
+          return;
+        }
+      } catch (error) {
+        if (terminal || cancelled) return;
+        terminal = true;
+        detachAbort();
+        controller.error(error);
+      }
+    },
+    async cancel(reason) {
+      if (cancelled) return;
+      cancelled = true;
+      detachAbort();
+      abort();
+      try { await iterator.return?.(reason); } catch { /* fluxo cancelado */ }
+    },
+  }, { highWaterMark: 0 });
+}
+
+function ollamaFetchForRequest(request: Request): typeof fetch {
+  return (input, init = {}) => {
+    const signals = [request.signal, init.signal]
+      .filter((signal): signal is AbortSignal => signal instanceof AbortSignal);
+    const signal = signals.length > 1 ? AbortSignal.any(signals) : signals[0];
+    return fetch(input, { ...init, ...(signal ? { signal } : {}) });
+  };
+}
+
+async function sendOllamaChat({
   apiKey,
   modelId,
-  modelConfig,
   request,
   requestId,
   userId,
@@ -1379,7 +791,6 @@ async function sendOpenRouterChat({
 }: {
   apiKey: string;
   modelId: string;
-  modelConfig: OpenRouterModelConfig;
   request: Request;
   requestId: string;
   userId: string;
@@ -1389,53 +800,59 @@ async function sendOpenRouterChat({
   temperature: number;
   responseStartedAt: number;
 }): Promise<Response> {
-  const sdkMessages = [
-    ...(systemPrompt ? [{ role: "system" as const, content: systemPrompt }] : []),
-    ...messages,
-  ];
-
-  let stream: AsyncIterable<unknown>;
+  let stream: OllamaChatStream | null = null;
+  let requestFailed = false;
+  let requestFailure: unknown;
   try {
-    const client = await createOpenRouterClient(apiKey);
-    stream = await client.chat.send({
-      chatRequest: {
-        model: modelId,
-        messages: sdkMessages,
-        temperature,
-        maxCompletionTokens: modelConfig.maxCompletionTokens,
-        stream: true,
-      },
-    }, {
-      signal: request.signal,
-      retries: { strategy: "none" },
-      timeoutMs: OPENROUTER_REQUEST_TIMEOUT_MS,
-    }) as AsyncIterable<unknown>;
+    const client = new Ollama({
+      host: OLLAMA_CLOUD_HOST,
+      headers: { Authorization: `Bearer ${apiKey}` },
+      fetch: ollamaFetchForRequest(request),
+    });
+    const chatMessages = [
+      ...(systemPrompt ? [{ role: "system" as const, content: systemPrompt }] : []),
+      ...messages,
+    ];
+    // The SDK awaits HTTP headers here, so upstream auth, payment, model and
+    // rate-limit errors are returned before the Edge Function starts SSE.
+    stream = await client.chat({
+      model: modelId,
+      messages: chatMessages,
+      options: { temperature, num_predict: 4096 },
+      stream: true,
+    }) as unknown as OllamaChatStream;
   } catch (error) {
+    requestFailed = true;
+    requestFailure = error;
+  }
+
+  if (requestFailed) {
     const releasedQuota = await releaseDailyQuota(request, userId, modelId, requestId);
-    if (request.signal.aborted || (error as Error)?.name === "AbortError") throw error;
-    const upstreamStatus = openRouterErrorStatus(error);
-    const failure = translateOpenRouterFailure(upstreamStatus);
-    const reference = openRouterRequestReference(error);
-    console.error("[bloudia-ai] OpenRouter request failed", {
+    if (request.signal.aborted || (requestFailure as Error)?.name === "AbortError") throw requestFailure;
+    const upstreamStatus = ollamaErrorStatus(requestFailure);
+    const failure = translateOllamaFailure(upstreamStatus);
+    const networkCode = upstreamStatus ? "" : classifyNetworkFailure(requestFailure);
+    console.error("[bloudia-ai] Ollama request failed", {
       operation: "chat",
       requestId,
       modelId,
       status: upstreamStatus ?? undefined,
-      providerRequestId: reference || undefined,
-      cause: (error as Error)?.name ?? "UnknownError",
+      cause: (requestFailure as Error)?.name ?? "UnknownError",
+      ...(networkCode ? { networkCode } : {}),
     });
     return errorResponse(failure.code, failure.message, failure.status, requestId, {
-      provider: "openrouter",
-      ...(upstreamStatus ? { upstreamStatus } : { failureStage: "upstream_network", networkCode: classifyNetworkFailure(error) }),
-      ...(reference ? { providerRequestId: reference } : {}),
+      provider: "ollama",
+      ...(upstreamStatus
+        ? { upstreamStatus }
+        : { failureStage: "upstream_network", networkCode }),
       ...quotaDiagnostics(releasedQuota ?? dailyQuota),
     });
   }
 
   if (!stream || typeof stream[Symbol.asyncIterator] !== "function") {
     const releasedQuota = await releaseDailyQuota(request, userId, modelId, requestId);
-    return errorResponse("PROVIDER_UNAVAILABLE", "O OpenRouter retornou uma resposta inválida.", 502, requestId, {
-      provider: "openrouter",
+    return errorResponse("PROVIDER_UNAVAILABLE", "Ollama Cloud retornou uma resposta inválida.", 502, requestId, {
+      provider: "ollama",
       ...quotaDiagnostics(releasedQuota ?? dailyQuota),
     });
   }
@@ -1445,13 +862,12 @@ async function sendOpenRouterChat({
   headers.set("Content-Type", "text/event-stream; charset=utf-8");
   headers.set("X-Request-Id", requestId);
   setQuotaHeaders(headers, dailyQuota);
-  const source = makeOpenRouterEventStream(stream);
-  const managedStream = makeQuotaEventStream(source, {
+  const managedStream = makeQuotaEventStream(makeOllamaEventStream(stream, request.signal), {
     request,
     requestId,
     userId,
     modelId,
-    provider: "OpenRouter",
+    provider: "Ollama",
     quotaAtReservation: dailyQuota,
     responseStartedAt,
   });
@@ -1502,107 +918,60 @@ Deno.serve(async (request: Request): Promise<Response> => {
     }
   }
 
-  const credential = getGroqCredential();
+  const credential = getOllamaCredential();
   const apiKey = credential.apiKey;
-  const openRouterCredential = getOpenRouterCredential();
-  const geminiCredential = getGeminiCredential();
 
   if (input.action === "status") {
     if (credential.invalid) {
-      console.error("[bloudia-ai] Groq credential has invalid header characters", { operation: "models", requestId });
+      console.error("[bloudia-ai] Ollama credential has invalid header characters", { operation: "models", requestId });
     }
-    if (openRouterCredential.invalid) {
-      console.error("[bloudia-ai] OpenRouter credential has invalid header characters", { operation: "models", requestId });
-    }
-    if (geminiCredential.invalid) {
-      console.error("[bloudia-ai] Gemini credential has invalid header characters", { operation: "models", requestId });
-    }
-    const [groqStatus, openRouterStatus, geminiStatus, dailyQuota] = await Promise.all([
-      getModelStatus(apiKey, request, requestId),
-      getOpenRouterModelStatus(openRouterCredential.apiKey, request, requestId),
-      Promise.resolve(getGeminiModelStatus(geminiCredential)),
-      getDailyQuotaStatus(request, userId).catch((error) => {
-        logQuotaFailure("status", requestId, error);
-        return null;
-      }),
-    ]);
-    const modelIds = [...groqStatus.modelIds, ...openRouterStatus.modelIds, ...geminiStatus.modelIds];
-    return jsonResponse({ configured: modelIds.length > 0, modelIds, dailyQuota: dailyQuota ? quotaPayload(dailyQuota) : null }, 200, requestId);
+    const modelIds = apiKey ? [DEFAULT_CHAT_MODEL_ID] : [];
+    const dailyQuota = await getDailyQuotaStatus(request, userId).catch((error) => {
+      logQuotaFailure("status", requestId, error);
+      return null;
+    });
+    return jsonResponse({
+      configured: modelIds.length > 0,
+      modelIds,
+      dailyQuota: dailyQuota ? quotaPayload(dailyQuota) : null,
+    }, 200, requestId);
   }
   if (input.action !== "chat") {
     return errorResponse("UNKNOWN_ACTION", "A solicitação não foi reconhecida.", 400, requestId);
   }
 
   const requestedModelId = input.modelId === undefined ? DEFAULT_CHAT_MODEL_ID : input.modelId;
-  if (typeof requestedModelId !== "string"
-    || (!Object.hasOwn(GROQ_MODELS, requestedModelId)
-      && !Object.hasOwn(OPENROUTER_MODELS, requestedModelId)
-      && !Object.hasOwn(GEMINI_MODELS, requestedModelId))) {
-    return errorResponse("MODEL_NOT_ALLOWED", "Este modelo não está disponível. Escolha outro modelo.", 400, requestId);
+  if (typeof requestedModelId !== "string" || requestedModelId !== DEFAULT_CHAT_MODEL_ID) {
+    return errorResponse("MODEL_NOT_ALLOWED", "Este modelo não está disponível. Escolha glm-5.3-flash.", 400, requestId);
   }
   const messages = validateMessages(input.messages);
   if (!messages) return errorResponse("INVALID_MESSAGES", "A mensagem está vazia ou é grande demais.", 400, requestId);
 
-  const useGemini = Object.hasOwn(GEMINI_MODELS, requestedModelId);
-  const useOpenRouter = Object.hasOwn(OPENROUTER_MODELS, requestedModelId);
-  if (useGemini) {
-    if (geminiCredential.invalid) {
-      console.error("[bloudia-ai] Gemini credential has invalid header characters", { operation: "chat", requestId });
-      return errorResponse("ASSISTANT_CONFIGURATION_ERROR", "A credencial Gemini contém caracteres inválidos no servidor.", 503, requestId, {
-        provider: "gemini",
-        failureStage: "configuration",
-      });
-    }
-    if (!geminiCredential.apiKey) {
-      return errorResponse(
-        "ASSISTANT_UNAVAILABLE",
-        "Gemini não está configurado no servidor. Configure GEMINI_API_KEY nas secrets da Edge Function.",
-        503,
-        requestId,
-        { provider: "gemini", failureStage: "configuration" },
-      );
-    }
-  } else if (useOpenRouter) {
-    if (openRouterCredential.invalid) {
-      console.error("[bloudia-ai] OpenRouter credential has invalid header characters", { operation: "chat", requestId });
-      return errorResponse("ASSISTANT_CONFIGURATION_ERROR", "A credencial OpenRouter contém caracteres inválidos no servidor.", 503, requestId, {
-        provider: "openrouter",
-        failureStage: "configuration",
-      });
-    }
-    if (!openRouterCredential.apiKey) {
-      return errorResponse(
-        "ASSISTANT_UNAVAILABLE",
-        "OpenRouter não está configurado no servidor. Crie uma chave em https://openrouter.ai/keys e configure OPENROUTER_API_KEY nas secrets da Edge Function.",
-        503,
-        requestId,
-        { provider: "openrouter", failureStage: "configuration" },
-      );
-    }
-  } else {
-    if (credential.invalid) {
-      console.error("[bloudia-ai] Groq credential has invalid header characters", { operation: "chat", requestId });
-      return errorResponse("ASSISTANT_CONFIGURATION_ERROR", "A credencial do assistente contém caracteres inválidos no servidor.", 503, requestId, {
-        provider: "groq",
-        failureStage: "configuration",
-      });
-    }
-    if (!apiKey) return errorResponse("ASSISTANT_UNAVAILABLE", "O assistente está indisponível agora.", 503, requestId, {
-      provider: "groq",
+  if (credential.invalid) {
+    console.error("[bloudia-ai] Ollama credential has invalid header characters", { operation: "chat", requestId });
+    return errorResponse("ASSISTANT_CONFIGURATION_ERROR", "A credencial do Ollama contém caracteres inválidos no servidor.", 503, requestId, {
+      provider: "ollama",
       failureStage: "configuration",
     });
+  }
+  if (!apiKey) {
+    return errorResponse(
+      "ASSISTANT_UNAVAILABLE",
+      "Ollama Cloud não está configurado no servidor. Configure OLLAMA_API_KEY nas secrets da Edge Function.",
+      503,
+      requestId,
+      { provider: "ollama", failureStage: "configuration" },
+    );
   }
 
   let reservation: QuotaReservation;
   try {
     reservation = await reserveDailyQuota(request, userId, requestedModelId, requestId);
   } catch (error) {
-    // A timed-out RPC may have committed before its response was lost. Releasing
-    // by the same request ID is idempotent and prevents an ambiguous charge.
     const releasedQuota = await releaseDailyQuota(request, userId, requestedModelId, requestId);
     logQuotaFailure("reserve", requestId, error);
     return errorResponse("QUOTA_SERVICE_UNAVAILABLE", "Não foi possível verificar seu orçamento diário compartilhado. Tente novamente.", 503, requestId, {
-      provider: useGemini ? "gemini" : useOpenRouter ? "openrouter" : "groq",
+      provider: "ollama",
       failureStage: "quota",
       ...(releasedQuota ? quotaDiagnostics(releasedQuota) : {}),
     });
@@ -1620,131 +989,16 @@ Deno.serve(async (request: Request): Promise<Response> => {
   const systemPrompt = typeof input.systemPrompt === "string" ? input.systemPrompt.slice(0, 10000).trim() : "";
   const temperature = clampNumber(input.temperature, 0, 2, 0.7);
   const responseStartedAt = performance.now();
-  if (useGemini) {
-    return await sendGeminiChat({
-      apiKey: geminiCredential.apiKey,
-      modelId: requestedModelId,
-      modelConfig: GEMINI_MODELS[requestedModelId],
-      request,
-      requestId,
-      userId,
-      dailyQuota: reservation.dailyQuota,
-      messages,
-      responseStartedAt,
-      systemPrompt,
-    });
-  }
-  if (useOpenRouter) {
-    return await sendOpenRouterChat({
-      apiKey: openRouterCredential.apiKey,
-      modelId: requestedModelId,
-      modelConfig: OPENROUTER_MODELS[requestedModelId],
-      request,
-      requestId,
-      userId,
-      dailyQuota: reservation.dailyQuota,
-      messages,
-      responseStartedAt,
-      systemPrompt,
-      temperature,
-    });
-  }
-  const modelConfig = GROQ_MODELS[requestedModelId];
-  const body: Record<string, unknown> = {
-    model: requestedModelId,
-    messages: [
-      ...(systemPrompt ? [{ role: "system", content: systemPrompt }] : []),
-      ...messages,
-    ],
-    temperature,
-    max_completion_tokens: modelConfig.maxCompletionTokens,
-    stream: true,
-  };
-  if (modelConfig.reasoningEffort) body.reasoning_effort = modelConfig.reasoningEffort;
-  if (modelConfig.includeReasoning !== undefined) body.include_reasoning = modelConfig.includeReasoning;
-
-  let upstream: Response;
-  try {
-    upstream = await fetch(GROQ_CHAT_ENDPOINT, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify(body),
-      signal: request.signal,
-    });
-  } catch (error) {
-    const releasedQuota = await releaseDailyQuota(request, userId, requestedModelId, requestId);
-    if (request.signal.aborted || (error as Error)?.name === "AbortError") throw error;
-    const networkCode = classifyNetworkFailure(error);
-    console.error("[bloudia-ai] Groq request failed", {
-      operation: "chat",
-      requestId,
-      modelId: requestedModelId,
-      cause: (error as Error)?.name ?? "UnknownError",
-      networkCode,
-    });
-    return errorResponse("PROVIDER_UNAVAILABLE", "Não foi possível gerar uma resposta agora.", 502, requestId, {
-      provider: "groq",
-      failureStage: "upstream_network",
-      networkCode,
-      ...quotaDiagnostics(releasedQuota ?? reservation.dailyQuota),
-    });
-  }
-
-  if (!upstream.ok) {
-    const summary = await readGroqError(upstream);
-    logGroqFailure("chat", requestId, upstream, summary, requestedModelId);
-    const failure = translateGroqFailure(upstream.status, summary);
-    const releasedQuota = await releaseDailyQuota(request, userId, requestedModelId, requestId);
-    return errorResponse(failure.code, failure.message, failure.status, requestId, {
-      provider: "groq",
-      upstreamStatus: upstream.status,
-      providerCode: summary.code,
-      providerType: summary.type,
-      providerParam: summary.param,
-      providerRequestId: safeProviderField(upstream.headers.get("x-request-id")),
-      ...quotaDiagnostics(releasedQuota ?? reservation.dailyQuota),
-    });
-  }
-
-  if (!upstream.body) {
-    const releasedQuota = await releaseDailyQuota(request, userId, requestedModelId, requestId);
-    return errorResponse("PROVIDER_UNAVAILABLE", "O Groq retornou um fluxo de resposta vazio.", 502, requestId, {
-      provider: "groq",
-      ...quotaDiagnostics(releasedQuota ?? reservation.dailyQuota),
-    });
-  }
-
-  let eventSource = upstream.body;
-  if (upstream.headers.get("content-type")?.toLowerCase().includes("application/json")) {
-    let payload: unknown;
-    try {
-      payload = await upstream.json();
-    } catch {
-      const releasedQuota = await releaseDailyQuota(request, userId, requestedModelId, requestId);
-      return errorResponse("PROVIDER_UNAVAILABLE", "A resposta do Groq não pôde ser interpretada.", 502, requestId, {
-        provider: "groq",
-        ...quotaDiagnostics(releasedQuota ?? reservation.dailyQuota),
-      });
-    }
-    eventSource = new Response(`data: ${JSON.stringify(payload)}\n\ndata: [DONE]\n\n`).body!;
-  }
-
-  const headers = new Headers(CORS_HEADERS);
-  headers.set("Cache-Control", "no-store");
-  headers.set("Content-Type", "text/event-stream; charset=utf-8");
-  headers.set("X-Request-Id", requestId);
-  setQuotaHeaders(headers, reservation.dailyQuota);
-  const managedStream = makeQuotaEventStream(eventSource, {
+  return await sendOllamaChat({
+    apiKey,
+    modelId: requestedModelId,
     request,
     requestId,
     userId,
-    modelId: requestedModelId,
-    provider: "Groq",
-    quotaAtReservation: reservation.dailyQuota,
+    dailyQuota: reservation.dailyQuota,
+    messages,
+    systemPrompt,
+    temperature,
     responseStartedAt,
   });
-  return new Response(managedStream, { status: 200, headers });
 });

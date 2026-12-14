@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Composer } from "../components/Composer.js";
-import { DEFAULT_MODEL_ID, getSelectableModels } from "../services/groqModels.js";
+import { DEFAULT_MODEL_ID, getSelectableModels } from "../services/modelCatalog.js";
 
 const dailyQuota = {
   dailyLimitMs: 18_000_000,
@@ -92,10 +92,9 @@ test("model picker renders all models without exposing a per-response quota cost
   const composer = makeComposer();
 
   assert.doesNotThrow(() => composer.renderModelOptions());
-  assert.match(composer.modelOptions.innerHTML, /Gemma 4 31B IT/);
-  assert.match(composer.modelOptions.innerHTML, /Gemini 3\.5 Flash-Lite/);
-  assert.match(composer.modelOptions.innerHTML, /GPT-OSS 20B/);
-  assert.doesNotMatch(composer.modelOptions.innerHTML, /DeepSeek/);
+  assert.match(composer.modelOptions.innerHTML, /Ollama/);
+  assert.match(composer.modelOptions.innerHTML, /GLM 5\.3 Flash/);
+  assert.doesNotMatch(composer.modelOptions.innerHTML, /Gemini|Groq|OpenRouter|GPT-OSS|Gemma|DeepSeek/);
   assert.doesNotMatch(composer.modelOptions.innerHTML, /\d+ min por resposta/);
 });
 
@@ -112,10 +111,9 @@ test("loading a daily quota updates the model picker without interrupting status
 
   assert.doesNotThrow(() => composer.setDailyQuota(dailyQuota));
   assert.equal(composer.dailyQuota.remainingMs, 14_400_000);
-  assert.match(composer.modelOptions.innerHTML, /Gemma 4 31B IT/);
-  assert.match(composer.modelOptions.innerHTML, /Gemini 3\.5 Flash-Lite/);
-  assert.match(composer.modelOptions.innerHTML, /GPT-OSS 20B/);
-  assert.doesNotMatch(composer.modelOptions.innerHTML, /DeepSeek/);
+  assert.match(composer.modelOptions.innerHTML, /Ollama/);
+  assert.match(composer.modelOptions.innerHTML, /GLM 5\.3 Flash/);
+  assert.doesNotMatch(composer.modelOptions.innerHTML, /Gemini|Groq|OpenRouter|GPT-OSS|Gemma|DeepSeek/);
   assert.doesNotMatch(composer.modelOptions.innerHTML, /\d+ min por resposta/);
 });
 

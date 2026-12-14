@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" role="img" aria-label="OpenRouter">
-  <circle cx="12" cy="12" r="10" fill="#6D5DFB" />
-  <path d="M7 7h6a3 3 0 0 1 0 6h-2m0 0 2.2-2.2M11 13l2.2 2.2M17 17h-2a3 3 0 0 1-3-3v-1" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" />
-  <circle cx="7" cy="7" r="1.1" fill="#fff" />
-  <circle cx="17" cy="17" r="1.1" fill="#fff" />
-</svg>

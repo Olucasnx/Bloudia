@@ -25,11 +25,17 @@ O Client Secret deve ser cadastrado somente no painel do Supabase; não o coloqu
 
 ## Modelo e cota
 
-O app oferece **Gemini 3.5 Flash-Lite pela API Gemini** como modelo padrão e **GPT-OSS 20B pela Groq** como alternativa. Muse/OpenRouter continua oculto enquanto a falha nas respostas é investigada. Falhas liberam a reserva e não consomem a cota.
+O chat do PWA e a CLI usam **Ollama Cloud com `glm-5.3-flash`**. Este modelo substitui os provedores de chat anteriores; não há seleção nem fallback para Gemini, Groq ou OpenRouter no chat. O PWA envia as solicitações à Edge Function do Supabase, que lê `OLLAMA_API_KEY` somente no servidor e transmite a resposta. Nunca inclua essa chave no navegador, em `localStorage` ou em arquivos versionados.
 
-A cota interna compartilhada é de **5 horas por usuário/dia**, renovada à meia-noite UTC. O saldo é descontado pelo tempo real de geração de cada resposta concluída; respostas interrompidas ou com falha liberam a reserva e não consomem cota. Durante a geração, o app mostra um cronômetro ao vivo; o saldo é exibido em horas. O Google e a Groq aplicam limites próprios; a disponibilidade da faixa gratuita do Gemini depende das cotas e regras atuais da conta e não representa uso ilimitado.
+Para habilitar o chat conectado, configure `OLLAMA_API_KEY` nas secrets do projeto Supabase (Dashboard → Edge Functions → Secrets), aplique as migrations (`supabase db push`) e publique a função `bloudia-ai` e seu proxy. A chave pode ser criada nas [configurações de chaves do Ollama Cloud](https://ollama.com/settings/keys). A tela de status só confirma que existe uma chave configurada; ela não faz uma chamada de inferência.
 
-Para habilitar a Gemini, configure `GEMINI_API_KEY` nas secrets da Edge Function do projeto Supabase (Dashboard → Edge Functions → Secrets). Para a Groq, configure `GROQ_API_KEY`; secrets antigas `GROQ_API_KEY_1` a `GROQ_API_KEY_10` também são aceitas, usando apenas a primeira chave disponível. A chave Gemini para a API é separada do OAuth Google usado no login. As credenciais ficam no servidor; nunca as inclua no navegador, no `.env` versionado, no `localStorage` ou no Git.
+A chave pode ser criada nas [configurações de chaves do Ollama Cloud](https://ollama.com/settings/keys). A CLI também usa `glm-5.3-flash`. Configure a mesma variável apenas no ambiente local (por exemplo, em um arquivo `.env`, já ignorado pelo Git) e execute:
+
+```bash
+npm run ollama:chat -- "Responda em português com uma frase curta."
+```
+
+A cota interna compartilhada permanece em **5 horas por usuário/dia**, renovada à meia-noite UTC. O saldo é descontado pelo tempo real de cada resposta concluída; respostas interrompidas ou com falha liberam a reserva e não consomem cota. Os limites e requisitos de crédito do Ollama Cloud continuam aplicáveis à conta configurada.
 
 ## Apps conectados e modo Agente
 

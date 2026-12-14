@@ -1,4 +1,4 @@
-import { DEFAULT_MODEL_ID, normalizeModelId } from "./groqModels.js";
+import { DEFAULT_MODEL_ID, normalizeModelId } from "./modelCatalog.js";
 import { formatQuotaHours, normalizeDailyQuota } from "./assistantStatus.js";
 import { normalizeSources } from "../utils/sourceLinks.js";
 
@@ -75,14 +75,12 @@ function safeNetworkCode(value) {
   return typeof value === "string" && Object.hasOwn(NETWORK_FAILURE_MESSAGES, value) ? value : "";
 }
 
-function providerLabel(value) {
-  if (value === "openrouter") return "OpenRouter";
-  if (value === "gemini") return "Gemini";
-  return "Groq";
+function providerLabel() {
+  return "Ollama";
 }
 
-function providerWithArticle(value) {
-  return `o ${providerLabel(value)}`;
+function providerWithArticle() {
+  return "o Ollama";
 }
 
 function quotaRenewalText(quota) {
@@ -165,7 +163,6 @@ function upstreamDiagnostic(details) {
 function responseError(status, details = {}) {
   const { code = "" } = details;
   const upstreamStatus = details.upstreamStatus ?? status;
-  const provider = providerLabel(details.provider);
   const reference = errorReference(details);
   const diagnostic = upstreamDiagnostic(details);
   const networkCode = safeNetworkCode(details.networkCode);
@@ -182,42 +179,36 @@ function responseError(status, details = {}) {
   }
   if (code === "QUOTA_SERVICE_UNAVAILABLE") return new Error(`Não foi possível verificar seu orçamento diário compartilhado. Tente novamente em instantes.${reference}`);
   if (status === 429 || code === "RATE_LIMITED") {
-    const message = details.provider === "gemini"
-      ? "O Gemini atingiu um limite de uso. Aguarde um pouco e tente novamente."
-      : "O assistente está ocupado. Aguarde um pouco e tente novamente.";
-    return new Error(`${message}${diagnostic}${reference}`);
+    return new Error(`Ollama Cloud atingiu um limite de uso. Aguarde antes de tentar novamente.${diagnostic}${reference}`);
   }
-  if (code === "MODEL_UNAVAILABLE" || code === "MODEL_NOT_ALLOWED") return new Error(`Este modelo não está disponível agora. Escolha outro modelo e tente novamente.${diagnostic}${reference}`);
-  if (code === "MODEL_REQUEST_REJECTED") return new Error(`Este modelo não conseguiu processar a solicitação. Tente outro modelo.${diagnostic}${reference}`);
-  if (code === "PROVIDER_PAYMENT_REQUIRED") return new Error(`A conta ${provider} precisa de créditos para concluir esta solicitação.${reference}`);
+  if (code === "MODEL_UNAVAILABLE" && details.provider === "ollama") {
+    return new Error(`O Ollama Cloud não encontrou o modelo glm-5.3-flash. Confira se o modelo está disponível na conta.${diagnostic}${reference}`);
+  }
+  if (code === "MODEL_UNAVAILABLE" || code === "MODEL_NOT_ALLOWED") return new Error(`Este modelo não está disponível agora. Escolha glm-5.3-flash e tente novamente.${diagnostic}${reference}`);
+  if (code === "MODEL_REQUEST_REJECTED") return new Error(`O Ollama Cloud não aceitou os parâmetros desta solicitação.${diagnostic}${reference}`);
+  if (code === "PROVIDER_PAYMENT_REQUIRED") return new Error(`A conta ${providerLabel()} Cloud precisa de créditos para concluir esta solicitação.${reference}`);
   if (code === "ASSISTANT_UNAVAILABLE") {
-    const message = details.provider === "openrouter"
-      ? "OpenRouter não está configurado no servidor. Configure OPENROUTER_API_KEY nas secrets da Edge Function."
-      : details.provider === "gemini"
-        ? "Gemini não está configurado no servidor. Configure GEMINI_API_KEY nas secrets da Edge Function."
-        : "O assistente não está configurado no servidor no momento.";
+    const message = details.provider === "ollama"
+      ? "Ollama Cloud não está configurado no servidor. Configure OLLAMA_API_KEY nas secrets da Edge Function."
+      : "O assistente não está configurado no servidor no momento.";
     return new Error(`${message}${reference}`);
   }
   if (code === "ASSISTANT_CONFIGURATION_ERROR") {
-    const message = details.provider === "openrouter"
-      ? "A credencial OpenRouter está malformada no servidor. Corrija a configuração e tente novamente."
-      : details.provider === "gemini"
-        ? "A credencial Gemini está malformada no servidor. Corrija a configuração e tente novamente."
-        : "A credencial do assistente está malformada no servidor. Corrija a configuração e tente novamente.";
+    const message = details.provider === "ollama"
+      ? "A credencial Ollama está malformada no servidor. Corrija OLLAMA_API_KEY e tente novamente."
+      : "A credencial do assistente está malformada no servidor. Corrija a configuração e tente novamente.";
     return new Error(`${message}${reference}`);
   }
   if (code === "PROVIDER_AUTH_ERROR") {
-    const message = details.provider === "openrouter"
-      ? `A autenticação do OpenRouter falhou${providerDiagnostic}. Verifique a credencial nas configurações do servidor.`
-      : details.provider === "gemini"
-        ? `A autenticação do Gemini falhou${providerDiagnostic}. Verifique GEMINI_API_KEY nas secrets da Edge Function.`
-        : `A autenticação do assistente falhou${providerDiagnostic}. Verifique a credencial nas configurações do servidor.`;
+    const message = details.provider === "ollama"
+      ? `A autenticação do Ollama Cloud falhou${providerDiagnostic}. Verifique OLLAMA_API_KEY nas secrets da Edge Function.`
+      : `A autenticação do assistente falhou${providerDiagnostic}. Verifique a credencial nas configurações do servidor.`;
     return new Error(`${message}${reference}`);
   }
   if (code === "PROVIDER_UNAVAILABLE") {
     const reason = details.failureStage === "upstream_network"
-      ? NETWORK_FAILURE_MESSAGES[networkCode]?.(details.provider) ?? `Não foi possível conectar ao ${provider}`
-      : `${providerWithArticle(details.provider).replace(/^o /, "O ")} não conseguiu concluir a solicitação`;
+      ? NETWORK_FAILURE_MESSAGES[networkCode]?.("ollama") ?? "Não foi possível conectar ao Ollama Cloud"
+      : "O Ollama Cloud não conseguiu concluir a solicitação";
     return new Error(`${reason}${providerDiagnostic}. Tente novamente.${reference}`);
   }
   if (status === 503) {

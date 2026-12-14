@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { streamChat } from "../services/aiProvider.js";
+import { DEFAULT_MODEL_ID } from "../services/modelCatalog.js";
 import { SupabaseClient } from "../services/supabaseClient.js";
 
 test("chat sends only the selected model ID and conversation preferences through the authenticated client", async () => {
@@ -19,7 +20,7 @@ test("chat sends only the selected model ID and conversation preferences through
   };
 
   const response = await streamChat({
-    modelId: "openai/gpt-oss-20b",
+    modelId: DEFAULT_MODEL_ID,
     model: { provider: "untrusted", modelId: "client-controlled-model", apiKey: "client-secret" },
     routeId: "untrusted-route",
     endpoint: "https://attacker.example/chat",
@@ -34,7 +35,7 @@ test("chat sends only the selected model ID and conversation preferences through
   assert.equal(streamedText, response);
   assert.deepEqual(requestPayload, {
     action: "chat",
-    modelId: "openai/gpt-oss-20b",
+    modelId: DEFAULT_MODEL_ID,
     messages: [{ role: "user", content: "teste" }],
     systemPrompt: "Responda com clareza.",
     temperature: 0.4,
@@ -44,7 +45,7 @@ test("chat sends only the selected model ID and conversation preferences through
   assert.equal(JSON.stringify(requestPayload).includes("attacker.example"), false);
 });
 
-test("streaming transports verified source links and the Google search suggestions widget", async () => {
+test("chat streaming sanitizes source events and suggestions before rendering", async () => {
   let answer = "";
   const sourceUpdates = [];
   await streamChat({
@@ -77,7 +78,7 @@ test("streaming transports verified source links and the Google search suggestio
   }]);
 });
 
-test("retired Muse model IDs safely fall back to the Gemini default", async () => {
+test("retired model IDs safely fall back to the Ollama default", async () => {
   let requestPayload;
   let streamedText = "";
   const response = await streamChat({
@@ -86,7 +87,7 @@ test("retired Muse model IDs safely fall back to the Gemini default", async () =
       async invokeFunction(payload) {
         requestPayload = payload;
         return new Response(
-          'data: {"choices":[{"delta":{"content":"Groq respondeu"}}]}\n\n' + "data: [DONE]\n\n",
+          'data: {"choices":[{"delta":{"content":"Ollama respondeu"}}]}\n\n' + "data: [DONE]\n\n",
           { status: 200, headers: { "content-type": "text/event-stream" } },
         );
       },
@@ -95,9 +96,9 @@ test("retired Muse model IDs safely fall back to the Gemini default", async () =
     onDelta: (delta) => { streamedText += delta; },
   });
 
-  assert.equal(response, "Groq respondeu");
+  assert.equal(response, "Ollama respondeu");
   assert.equal(streamedText, response);
-  assert.equal(requestPayload.modelId, "gemini-3.5-flash-lite");
+  assert.equal(requestPayload.modelId, DEFAULT_MODEL_ID);
 });
 
 test("client request falls back to the fixed default for an unrecognized model ID", async () => {
@@ -112,7 +113,7 @@ test("client request falls back to the fixed default for an unrecognized model I
     },
     messages: [{ role: "user", content: "teste" }],
   });
-  assert.equal(requestPayload.modelId, "gemini-3.5-flash-lite");
+  assert.equal(requestPayload.modelId, DEFAULT_MODEL_ID);
 });
 
 test("standard chat completion JSON responses are streamed to the interface", async () => {
@@ -137,7 +138,7 @@ test("streaming updates parse completion events and ignore upstream error detail
     supabaseClient: {
       async invokeFunction() {
         return new Response(
-          'data: {"choices":[{"delta":{"content":"Groq "}}]}\n\n' +
+          'data: {"choices":[{"delta":{"content":"Ollama "}}]}\n\n' +
             'data: {"choices":[{"delta":{"content":"respondeu"}}]}\n\n' +
             "data: [DONE]\n\n",
           { status: 200, headers: { "content-type": "text/event-stream" } },
@@ -148,7 +149,7 @@ test("streaming updates parse completion events and ignore upstream error detail
     onDelta: (delta) => { streamedText += delta; },
   });
 
-  assert.equal(result, "Groq respondeu");
+  assert.equal(result, "Ollama respondeu");
   assert.equal(streamedText, result);
 });
 
@@ -208,7 +209,7 @@ test("successful chat responses expose the shared five-hour quota and update it 
         );
       },
     },
-    modelId: "openai/gpt-oss-20b",
+    modelId: DEFAULT_MODEL_ID,
     messages: [{ role: "user", content: "teste" }],
     onQuota: (quota) => { quotaSnapshot = quota; },
   });
@@ -240,7 +241,7 @@ test("shared quota exhaustion is distinct from provider rate limiting and update
           }, { status: 429 });
         },
       },
-      modelId: "openai/gpt-oss-20b",
+      modelId: DEFAULT_MODEL_ID,
       messages: [{ role: "user", content: "teste" }],
       onQuota: (quota) => { quotaSnapshot = quota; },
     }),
@@ -355,7 +356,7 @@ test("local demo never calls Supabase and remains cancellable", async () => {
 test("upstream failures are translated into short, non-technical messages", async (context) => {
   for (const [status, expected] of [
     [401, /sessão expirou/i],
-    [429, /ocupado/i],
+    [429, /limite de uso/i],
     [502, /HTTP 502/i],
     [503, /indisponível/i],
   ]) {
@@ -441,11 +442,12 @@ test("server-side model diagnostics become safe, useful client messages", async 
             return Response.json({
               error: {
                 code: "MODEL_UNAVAILABLE",
+                provider: "ollama",
                 message: "private upstream model detail",
                 upstreamStatus: 404,
                 providerCode: "model_not_found",
                 requestId: "req-model-not-found-123",
-                providerRequestId: "groq-model-err-456",
+                providerRequestId: "ollama-model-err-456",
               },
             }, { status: 422 });
           },
@@ -453,10 +455,10 @@ test("server-side model diagnostics become safe, useful client messages", async 
         messages: [{ role: "user", content: "teste" }],
       }),
       (error) => {
-        assert.match(error.message, /este modelo não está disponível/i);
-        assert.match(error.message, /HTTP 404; código Groq model_not_found/);
+        assert.match(error.message, /Ollama Cloud não encontrou o modelo glm-5\.3-flash/i);
+        assert.match(error.message, /HTTP 404; código Ollama model_not_found/);
         assert.match(error.message, /req-model-not-found-123/);
-        assert.match(error.message, /groq-model-err-456/);
+        assert.match(error.message, /ollama-model-err-456/);
         assert.equal(error.message.includes("private upstream model detail"), false);
         return true;
       },
@@ -471,6 +473,7 @@ test("server-side model diagnostics become safe, useful client messages", async 
             return Response.json({
               error: {
                 code: "MODEL_REQUEST_REJECTED",
+                provider: "ollama",
                 message: "private upstream detail",
                 upstreamStatus: 400,
                 providerCode: "invalid_parameter",
@@ -481,8 +484,8 @@ test("server-side model diagnostics become safe, useful client messages", async 
         messages: [{ role: "user", content: "teste" }],
       }),
       (error) => {
-        assert.match(error.message, /não conseguiu processar/i);
-        assert.match(error.message, /HTTP 400; código Groq invalid_parameter/);
+        assert.match(error.message, /Ollama Cloud não aceitou os parâmetros/i);
+        assert.match(error.message, /HTTP 400; código Ollama invalid_parameter/);
         assert.equal(error.message.includes("private upstream detail"), false);
         return true;
       },
@@ -512,13 +515,13 @@ test("server-side model diagnostics become safe, useful client messages", async 
       streamChat({
         supabaseClient: {
           async invokeFunction() {
-            return Response.json({ error: { code: "ASSISTANT_UNAVAILABLE", message: "private config detail" } }, { status: 503 });
+            return Response.json({ error: { code: "ASSISTANT_UNAVAILABLE", provider: "ollama", message: "private config detail" } }, { status: 503 });
           },
         },
         messages: [{ role: "user", content: "teste" }],
       }),
       (error) => {
-        assert.match(error.message, /não está configurado no servidor/i);
+        assert.match(error.message, /Ollama Cloud não está configurado no servidor/i);
         assert.equal(error.message.includes("private config detail"), false);
         return true;
       },
@@ -533,6 +536,7 @@ test("server-side model diagnostics become safe, useful client messages", async 
             return Response.json({
               error: {
                 code: "ASSISTANT_CONFIGURATION_ERROR",
+                provider: "ollama",
                 message: "private header detail",
                 requestId: "req-invalid-credential-123",
               },
@@ -542,7 +546,7 @@ test("server-side model diagnostics become safe, useful client messages", async 
         messages: [{ role: "user", content: "teste" }],
       }),
       (error) => {
-        assert.match(error.message, /credencial do assistente está malformada no servidor/i);
+        assert.match(error.message, /credencial Ollama está malformada no servidor/i);
         assert.match(error.message, /req-invalid-credential-123/);
         assert.equal(error.message.includes("private header detail"), false);
         return true;
@@ -555,54 +559,34 @@ test("server-side model diagnostics become safe, useful client messages", async 
       streamChat({
         supabaseClient: {
           async invokeFunction() {
-            return Response.json({ error: { code: "PROVIDER_AUTH_ERROR", message: "private auth detail" } }, { status: 503 });
+            return Response.json({ error: { code: "PROVIDER_AUTH_ERROR", provider: "ollama", message: "private auth detail" } }, { status: 502 });
           },
         },
         messages: [{ role: "user", content: "teste" }],
       }),
       (error) => {
-        assert.match(error.message, /autenticação do assistente falhou/i);
+        assert.match(error.message, /autenticação do Ollama Cloud falhou/i);
         assert.equal(error.message.includes("private auth detail"), false);
         return true;
       },
     );
   });
 
-  await context.test("Gemini rate limit", async () => {
+  await context.test("Ollama Cloud rate limit", async () => {
     await assert.rejects(
       streamChat({
+        modelId: DEFAULT_MODEL_ID,
         supabaseClient: {
           async invokeFunction() {
             return Response.json({
-              error: { code: "RATE_LIMITED", provider: "gemini", message: "private rate detail" },
+              error: { code: "RATE_LIMITED", provider: "ollama", message: "private rate detail" },
             }, { status: 429 });
           },
         },
         messages: [{ role: "user", content: "teste" }],
       }),
       (error) => {
-        assert.match(error.message, /Gemini atingiu um limite de uso/i);
-        assert.equal(error.message.includes("private rate detail"), false);
-        return true;
-      },
-    );
-  });
-
-  await context.test("Groq rate limit uses the generic safe message", async () => {
-    await assert.rejects(
-      streamChat({
-        modelId: "openai/gpt-oss-20b",
-        supabaseClient: {
-          async invokeFunction() {
-            return Response.json({
-              error: { code: "RATE_LIMITED", provider: "groq", message: "private rate detail" },
-            }, { status: 429 });
-          },
-        },
-        messages: [{ role: "user", content: "teste" }],
-      }),
-      (error) => {
-        assert.match(error.message, /O assistente está ocupado/i);
+        assert.match(error.message, /Ollama Cloud atingiu um limite de uso/i);
         assert.equal(error.message.includes("private rate detail"), false);
         return true;
       },
@@ -619,6 +603,7 @@ test("provider failures include safe HTTP details and request references", async
             return Response.json({
               error: {
                 code: "PROVIDER_UNAVAILABLE",
+                provider: "ollama",
                 message: "private provider detail",
                 requestId: "req-20261206-abc123",
                 failureStage: "upstream_network",
@@ -630,7 +615,7 @@ test("provider failures include safe HTTP details and request references", async
         messages: [{ role: "user", content: "teste" }],
       }),
       (error) => {
-        assert.match(error.message, /conexão com o Groq expirou/i);
+        assert.match(error.message, /conexão com o Ollama expirou/i);
         assert.match(error.message, /HTTP 502/);
         assert.match(error.message, /req-20261206-abc123/);
         assert.equal(error.message.includes("private provider detail"), false);
@@ -647,11 +632,12 @@ test("provider failures include safe HTTP details and request references", async
             return Response.json({
               error: {
                 code: "PROVIDER_UNAVAILABLE",
+                provider: "ollama",
                 message: "private provider detail",
                 requestId: "req-20261206-def456",
                 upstreamStatus: 500,
                 providerCode: "server_error",
-                providerRequestId: "groq-request-789",
+                providerRequestId: "ollama-request-789",
               },
             }, { status: 502 });
           },
@@ -659,10 +645,10 @@ test("provider failures include safe HTTP details and request references", async
         messages: [{ role: "user", content: "teste" }],
       }),
       (error) => {
-        assert.match(error.message, /Groq não conseguiu concluir/i);
-        assert.match(error.message, /HTTP 500; código Groq server_error/);
+        assert.match(error.message, /Ollama Cloud não conseguiu concluir/i);
+        assert.match(error.message, /HTTP 500; código Ollama server_error/);
         assert.match(error.message, /req-20261206-def456/);
-        assert.match(error.message, /groq-request-789/);
+        assert.match(error.message, /ollama-request-789/);
         assert.equal(error.message.includes("private provider detail"), false);
         return true;
       },

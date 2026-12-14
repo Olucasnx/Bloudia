@@ -1,6 +1,6 @@
 import { renderDailyQuotaMarkup } from "./DailyQuota.js";
 import { normalizeDailyModelUsage, normalizeDailyQuota } from "../services/assistantStatus.js";
-import { getModel } from "../services/groqModels.js";
+import { getModel } from "../services/modelCatalog.js";
 import { escapeHtml, icon } from "../utils/dom.js";
 
 function dayGroup(timestamp) {

@@ -1,5 +1,5 @@
 {
   "imports": {
-    "@openrouter/sdk": "npm:@openrouter/sdk@1.5.197"
+    "ollama": "npm:ollama@0.6.4"
   }
 }

@@ -5,9 +5,11 @@ import vm from "node:vm";
 
 const serviceWorkerSource = await readFile(new URL("../service-worker.js", import.meta.url), "utf8");
 
-test("the shell cache no longer precaches the retired provider logo", () => {
+test("the shell cache precaches Ollama and omits retired chat-provider logos", () => {
   assert.doesNotMatch(serviceWorkerSource, /deepseek/i);
-  assert.match(serviceWorkerSource, /bloudia-shell-v91/);
+  assert.match(serviceWorkerSource, /bloudia-shell-v92/);
+  assert.match(serviceWorkerSource, /provider-logos\/ollama\.svg/);
+  assert.doesNotMatch(serviceWorkerSource, /provider-logos\/(?:openrouter|groq|gemini)\.svg/);
   assert.match(serviceWorkerSource, /\.\/services\/voiceChat\.js/);
   assert.match(serviceWorkerSource, /\.\/components\/VoiceConversation\.js/);
   assert.match(serviceWorkerSource, /\.\/components\/ConnectorsModal\.js/);

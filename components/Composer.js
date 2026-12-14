@@ -1,4 +1,4 @@
-import { DEFAULT_MODEL_ID, MODEL_CATALOG, getModel, getProvider, getSelectableModels, groupModelsByProvider, normalizeModelId } from "../services/groqModels.js";
+import { DEFAULT_MODEL_ID, MODEL_CATALOG, getModel, getProvider, getSelectableModels, groupModelsByProvider, normalizeModelId } from "../services/modelCatalog.js";
 import { formatQuotaHours, normalizeDailyQuota, shouldDisableModelPicker } from "../services/assistantStatus.js";
 import { escapeHtml, icon, makeId } from "../utils/dom.js";
 import {

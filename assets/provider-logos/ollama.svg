@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" role="img" aria-label="Ollama">
+  <rect x="1" y="1" width="30" height="30" rx="10" fill="#F5F2EA"/>
+  <path d="M9 12.4a7 7 0 0 1 14 0v7.2a7 7 0 0 1-14 0v-7.2Z" stroke="#1B1B19" stroke-width="2.2"/>
+  <path d="M12.1 13.2v5.5m7.8-5.5v5.5" stroke="#1B1B19" stroke-width="2.2" stroke-linecap="round"/>
+  <circle cx="12.1" cy="10.2" r="1.35" fill="#1B1B19"/>
+  <circle cx="19.9" cy="10.2" r="1.35" fill="#1B1B19"/>
+</svg>

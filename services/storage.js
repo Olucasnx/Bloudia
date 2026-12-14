@@ -1,4 +1,4 @@
-import { DEFAULT_GROQ_MODEL_ID, DEFAULT_MODEL_ID, isSupportedModelId } from "./groqModels.js";
+import { DEFAULT_MODEL_ID, isSupportedModelId } from "./modelCatalog.js";
 import { normalizeStaticProjectMessage, normalizeStaticProjectRecord } from "../utils/staticProject.js";
 
 const STORAGE_KEYS = Object.freeze({
@@ -81,14 +81,10 @@ export function loadSettings() {
 
   try {
     const migrationVersion = window.localStorage.getItem(STORAGE_KEYS.modelSelectionMigration);
-    if (migrationVersion !== "gemini-flash-v1") {
-      // Before Gemini was added, GPT-OSS 20B was the only selectable model.
-      // Move that implicit default once, while preserving future explicit Groq choices.
-      if (settings.modelId === DEFAULT_GROQ_MODEL_ID) {
-        settings.modelId = DEFAULT_MODEL_ID;
-        shouldPersist = true;
-      }
-      window.localStorage.setItem(STORAGE_KEYS.modelSelectionMigration, "gemini-flash-v1");
+    if (migrationVersion !== "ollama-glm-5-3-flash-v1") {
+      // Move every previously selected cloud provider to the single Ollama chat model.
+      if (typeof storedModelId === "string" && storedModelId !== settings.modelId) shouldPersist = true;
+      window.localStorage.setItem(STORAGE_KEYS.modelSelectionMigration, "ollama-glm-5-3-flash-v1");
     }
   } catch (error) {
     console.warn("Não foi possível migrar o modelo padrão salvo.", error);

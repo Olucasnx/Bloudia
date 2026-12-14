@@ -1,4 +1,4 @@
-import { isSupportedModelId } from "./groqModels.js";
+import { isKnownModelId, isSupportedModelId } from "./modelCatalog.js";
 
 export const DAILY_QUOTA_LIMIT_MILLISECONDS = 18_000_000;
 export const QUOTA_HOUR_MILLISECONDS = 3_600_000;
@@ -70,7 +70,7 @@ export function normalizeDailyModelUsage(value) {
     if (modelId === "deepseek-flash") continue;
     const responseCount = Number(item.responseCount ?? item.response_count);
     const totalDurationMs = Number(item.totalDurationMs ?? item.total_duration_ms);
-    if (!isSupportedModelId(modelId)
+    if (!isKnownModelId(modelId)
       || modelIds.has(modelId)
       || !Number.isSafeInteger(responseCount) || responseCount < 1
       || !Number.isSafeInteger(totalDurationMs) || totalDurationMs < 0) return null;

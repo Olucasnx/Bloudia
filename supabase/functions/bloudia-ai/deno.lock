@@ -1,23 +1,22 @@
 {
   "version": "5",
   "specifiers": {
-    "npm:@openrouter/sdk@1.5.197": "1.5.197"
+    "npm:ollama@0.6.4": "0.6.4"
   },
   "npm": {
-    "@openrouter/sdk@1.5.197": {
-      "integrity": "sha512-UWEmyRE70S+TRi/9Rc/I5tEDGexM+TRsz3CK/vNx5fS8t62n4U5hxUArXWOYo9ZvynWb67umUJp+IpiAYs+pGQ==",
+    "ollama@0.6.4": {
+      "integrity": "sha512-KzM6b5Sq0TgipeMTdImuELr/V4eNqrTf37PRzUTHCPPieFmboYw6qPn+pX7+lg0nSP1jsKwy4AFkiQFXhqHeZA==",
       "dependencies": [
-        "zod"
-      ],
-      "scripts": true
+        "whatwg-fetch@3.6.20"
+      ]
     },
-    "zod@4.6.7": {
-      "integrity": "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="
+    "whatwg-fetch@3.6.20": {
+      "integrity": "sha512-EqhiFU6daOA8kpjOWTL0olhVOF3i7OrFzSYiGsEMB8GcXS+RrzauAERX65xMeNWVqxA6HXH2m69Z9LaKKdisfg=="
     }
   },
   "workspace": {
     "dependencies": [
-      "npm:@openrouter/sdk@1.5.197"
+      "npm:ollama@0.6.4"
     ]
   }
 }

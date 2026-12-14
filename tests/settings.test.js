@@ -20,7 +20,7 @@ function withLocalStorage(initialEntries, callback) {
   }
 }
 
-test("legacy settings migrate to the minimal preferences and default to Gemini Flash", () => {
+test("legacy settings migrate to the minimal preferences and default to Ollama glm-5.3-flash", () => {
   withLocalStorage({
     "bloudia:settings:v1": {
       theme: "light",
@@ -36,7 +36,7 @@ test("legacy settings migrate to the minimal preferences and default to Gemini F
       theme: "light",
       systemPrompt: "Seja objetivo.",
       temperature: 1.3,
-      modelId: "gemini-3.5-flash-lite",
+      modelId: "glm-5.3-flash",
       deviceMode: "auto",
       voiceMode: false,
     });
@@ -60,7 +60,7 @@ test("saved preferences clamp creativity and discard unrelated model or credenti
     });
     assert.equal(settings.temperature, 2);
     assert.equal(settings.systemPrompt.length, 10000);
-    assert.equal(settings.modelId, "gemini-3.5-flash-lite");
+    assert.equal(settings.modelId, "glm-5.3-flash");
     assert.deepEqual(Object.keys(settings).sort(), ["deviceMode", "modelId", "systemPrompt", "temperature", "theme", "voiceMode"]);
     const persisted = entries.get("bloudia:settings:v1");
     assert.equal(persisted.includes("never-store-this"), false);
@@ -69,49 +69,52 @@ test("saved preferences clamp creativity and discard unrelated model or credenti
   });
 });
 
-test("a saved Gemini 2.5 Flash choice migrates to the active Gemini default", () => {
+test("a saved Gemini 2.5 Flash choice migrates to Ollama glm-5.3-flash", () => {
   withLocalStorage({
     "bloudia:settings:v1": { modelId: "gemini-2.5-flash" },
     "bloudia:model-selection-migration": "gemini-flash-v1",
   }, (entries) => {
-    assert.equal(loadSettings().modelId, "gemini-3.5-flash-lite");
-    assert.equal(JSON.parse(entries.get("bloudia:settings:v1")).modelId, "gemini-3.5-flash-lite");
+    assert.equal(loadSettings().modelId, "glm-5.3-flash");
+    assert.equal(JSON.parse(entries.get("bloudia:settings:v1")).modelId, "glm-5.3-flash");
+    assert.equal(entries.get("bloudia:model-selection-migration"), "ollama-glm-5-3-flash-v1");
   });
 });
 
-test("the existing implicit Groq default migrates to Gemini once, but later Groq choices persist", () => {
+test("legacy Groq selections migrate to Ollama and cannot be selected again", () => {
   withLocalStorage({
     "bloudia:settings:v1": { modelId: "openai/gpt-oss-20b" },
-  }, () => {
-    assert.equal(loadSettings().modelId, "gemini-3.5-flash-lite");
+  }, (entries) => {
+    assert.equal(loadSettings().modelId, "glm-5.3-flash");
+    assert.equal(JSON.parse(entries.get("bloudia:settings:v1")).modelId, "glm-5.3-flash");
     saveSettings({ modelId: "openai/gpt-oss-20b" });
-    assert.equal(loadSettings().modelId, "openai/gpt-oss-20b");
+    assert.equal(loadSettings().modelId, "glm-5.3-flash");
   });
 });
 
-test("the selected Groq model is persisted only when it is supported", () => {
+test("only the Ollama model can be persisted as a chat selection", () => {
   withLocalStorage({}, (entries) => {
-    const settings = saveSettings({ modelId: "openai/gpt-oss-20b" });
-    assert.equal(settings.modelId, "openai/gpt-oss-20b");
-    assert.equal(JSON.parse(entries.get("bloudia:settings:v1")).modelId, "openai/gpt-oss-20b");
+    const legacySettings = saveSettings({ modelId: "openai/gpt-oss-20b" });
+    assert.equal(legacySettings.modelId, "glm-5.3-flash");
+    const settings = saveSettings({ modelId: "glm-5.3-flash" });
+    assert.equal(settings.modelId, "glm-5.3-flash");
+    assert.equal(JSON.parse(entries.get("bloudia:settings:v1")).modelId, "glm-5.3-flash");
   });
 });
 
-test("Gemini and Gemma cloud model selections are persisted", () => {
+test("Gemini and Gemma chat selections migrate to the sole supported Ollama model", () => {
   withLocalStorage({}, (entries) => {
-    const settings = saveSettings({ modelId: "gemini-3.5-flash-lite" });
-    assert.equal(settings.modelId, "gemini-3.5-flash-lite");
-    assert.equal(JSON.parse(entries.get("bloudia:settings:v1")).modelId, "gemini-3.5-flash-lite");
-    const gemmaSettings = saveSettings({ modelId: "gemma-4-31b-it" });
-    assert.equal(gemmaSettings.modelId, "gemma-4-31b-it");
-    assert.equal(JSON.parse(entries.get("bloudia:settings:v1")).modelId, "gemma-4-31b-it");
+    for (const modelId of ["gemini-3.5-flash-lite", "gemma-4-31b-it"]) {
+      const settings = saveSettings({ modelId });
+      assert.equal(settings.modelId, "glm-5.3-flash");
+      assert.equal(JSON.parse(entries.get("bloudia:settings:v1")).modelId, "glm-5.3-flash");
+    }
   });
 });
 
 test("unknown legacy settings are discarded when preferences load", () => {
   withLocalStorage({
-    "bloudia:settings:v1": { modelId: "gemini-3.5-flash-lite", obsoleteOption: "unused" },
-    "bloudia:model-selection-migration": "gemini-flash-v1",
+    "bloudia:settings:v1": { modelId: "glm-5.3-flash", obsoleteOption: "unused" },
+    "bloudia:model-selection-migration": "ollama-glm-5-3-flash-v1",
   }, (entries) => {
     const settings = loadSettings();
     assert.equal(Object.hasOwn(settings, "obsoleteOption"), false);

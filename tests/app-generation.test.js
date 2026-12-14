@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DEFAULT_GROQ_MODEL_ID, DEFAULT_MODEL_ID, GEMMA_MODEL_ID, MODEL_CATALOG } from "../services/groqModels.js";
+import { DEFAULT_GROQ_MODEL_ID, DEFAULT_MODEL_ID, MODEL_CATALOG } from "../services/modelCatalog.js";
 
 globalThis.window = { addEventListener() {}, localStorage: { setItem() {} } };
 const { BloudiaApp } = await import("../app.js");
@@ -19,7 +19,7 @@ function makeApp({ invokeFunction, controller = new AbortController() }) {
   app.searchSuggestionsByMessage = new Map();
   app.composer = { availableModels: MODEL_CATALOG };
   app.toasts = [];
-  app.selectedModelId = GEMMA_MODEL_ID;
+  app.selectedModelId = DEFAULT_MODEL_ID;
   app.scheduleStreamRender = () => {};
   app.updateDailyQuota = () => {};
   app.selectModel = (modelId) => { app.selectedModelId = modelId; };
@@ -31,14 +31,14 @@ function makeApp({ invokeFunction, controller = new AbortController() }) {
   return { app, chat, assistantMessage, controller };
 }
 
-function quotaLimitedGemmaResponse() {
+function ollamaRateLimitedResponse() {
   return Response.json({
-    error: { code: "RATE_LIMITED", provider: "gemini", message: "rate limited" },
+    error: { code: "RATE_LIMITED", provider: "ollama", message: "rate limited" },
   }, { status: 429 });
 }
 
-const groqStreamResponse = () => new Response([
-  `data: ${JSON.stringify({ choices: [{ delta: { content: "Resposta da Groq." } }] })}\n\n`,
+const ollamaStreamResponse = () => new Response([
+  `data: ${JSON.stringify({ choices: [{ delta: { content: "Resposta do Ollama." } }] })}\n\n`,
   "data: [DONE]\n\n",
 ].join(""), { status: 200, headers: { "content-type": "text/event-stream" } });
 
@@ -51,8 +51,8 @@ const groundedStreamResponse = () => new Response([
   "data: [DONE]\n\n",
 ].join(""), { status: 200, headers: { "content-type": "text/event-stream" } });
 
-const partialGemmaFailureResponse = () => {
-  const partial = JSON.stringify({ choices: [{ delta: { content: "Gemma parcial." } }] });
+const partialOllamaFailureResponse = () => {
+  const partial = JSON.stringify({ choices: [{ delta: { content: "Ollama parcial." } }] });
   const failure = JSON.stringify({ error: { code: "PROVIDER_UNAVAILABLE" } });
   return new Response(`data: ${partial}\n\nevent: error\ndata: ${failure}\n\n`, {
     status: 200,
@@ -115,7 +115,7 @@ test("agent-mode generation calls the dedicated agent route and preserves pendin
       });
     };
 
-    await app.runGeneration(chat, [{ role: "user", content: "Crie uma issue." }], assistantMessage, controller, GEMMA_MODEL_ID, "agent");
+    await app.runGeneration(chat, [{ role: "user", content: "Crie uma issue." }], assistantMessage, controller, DEFAULT_MODEL_ID, "agent");
 
     assert.deepEqual(request.payload, {
       action: "run",
@@ -329,7 +329,7 @@ test("site mode stores a reviewable, unsaved HTML CSS and JavaScript proposal on
       };
     };
 
-    await app.runGeneration(chat, [{ role: "user", content: "Crie um portfólio." }], assistantMessage, controller, GEMMA_MODEL_ID, "site");
+    await app.runGeneration(chat, [{ role: "user", content: "Crie um portfólio." }], assistantMessage, controller, DEFAULT_MODEL_ID, "site");
 
     assert.equal(requestOptions.staticSiteMode, true);
     assert.equal(requestOptions.currentProject, null);
@@ -379,69 +379,68 @@ test("agent writes require a second explicit browser confirmation before the app
   }
 });
 
-test("Gemma rate limits automatically fall back to Groq and notify the user", async () => {
+test("Ollama rate limits do not trigger a second provider request", async () => {
   await withLocalStorage(async () => {
     const modelIds = [];
     const { app, chat, assistantMessage, controller } = makeApp({
       invokeFunction: async ({ modelId }) => {
         modelIds.push(modelId);
-        return modelId === GEMMA_MODEL_ID ? quotaLimitedGemmaResponse() : groqStreamResponse();
+        return ollamaRateLimitedResponse();
       },
     });
 
-    await app.runGeneration(chat, [{ role: "user", content: "Olá" }], assistantMessage, controller, GEMMA_MODEL_ID);
+    await app.runGeneration(chat, [{ role: "user", content: "Olá" }], assistantMessage, controller, DEFAULT_MODEL_ID);
 
-    assert.deepEqual(modelIds, [GEMMA_MODEL_ID, DEFAULT_GROQ_MODEL_ID]);
-    assert.equal(assistantMessage.status, "complete");
-    assert.equal(assistantMessage.content, "Resposta da Groq.");
-    assert.equal(app.selectedModelId, DEFAULT_GROQ_MODEL_ID);
-    assert.deepEqual(app.toasts, [{ message: "Gemma indisponível; continuei pela Groq.", type: undefined }]);
+    assert.deepEqual(modelIds, [DEFAULT_MODEL_ID]);
+    assert.equal(assistantMessage.status, "error");
+    assert.match(assistantMessage.error, /Ollama Cloud atingiu um limite de uso/i);
+    assert.equal(app.selectedModelId, DEFAULT_MODEL_ID);
+    assert.deepEqual(app.toasts, [{ message: assistantMessage.error, type: "error" }]);
     assert.equal(app.generations.has(chat.id), false);
   });
 });
 
-test("partial Gemma output is discarded before the Groq fallback streams", async () => {
+test("partial Ollama output is not hidden by a fallback to another provider", async () => {
   await withLocalStorage(async () => {
     const modelIds = [];
     const { app, chat, assistantMessage, controller } = makeApp({
       invokeFunction: async ({ modelId }) => {
         modelIds.push(modelId);
-        return modelId === GEMMA_MODEL_ID ? partialGemmaFailureResponse() : groqStreamResponse();
+        return partialOllamaFailureResponse();
       },
     });
 
-    await app.runGeneration(chat, [{ role: "user", content: "Olá" }], assistantMessage, controller, GEMMA_MODEL_ID);
+    await app.runGeneration(chat, [{ role: "user", content: "Olá" }], assistantMessage, controller, DEFAULT_MODEL_ID);
 
-    assert.deepEqual(modelIds, [GEMMA_MODEL_ID, DEFAULT_GROQ_MODEL_ID]);
-    assert.equal(assistantMessage.status, "complete");
-    assert.equal(assistantMessage.content, "Resposta da Groq.");
-    assert.doesNotMatch(assistantMessage.content, /Gemma/);
+    assert.deepEqual(modelIds, [DEFAULT_MODEL_ID]);
+    assert.equal(assistantMessage.status, "error");
+    assert.equal(assistantMessage.content, "Ollama parcial.");
+    assert.equal(app.generations.has(chat.id), false);
   });
 });
 
-test("failed Groq fallback reports both the original model failure and fallback failure", async () => {
+test("Ollama authentication errors are shown without trying a different provider", async () => {
   await withLocalStorage(async () => {
     const modelIds = [];
     const { app, chat, assistantMessage, controller } = makeApp({
       invokeFunction: async ({ modelId }) => {
         modelIds.push(modelId);
-        if (modelId === GEMMA_MODEL_ID) return quotaLimitedGemmaResponse();
         return Response.json({
-          error: { code: "PROVIDER_UNAVAILABLE", provider: "groq", message: "temporarily unavailable" },
+          error: { code: "PROVIDER_AUTH_ERROR", provider: "ollama", upstreamStatus: 401, message: "private auth detail" },
         }, { status: 502 });
       },
     });
 
-    await app.runGeneration(chat, [{ role: "user", content: "Olá" }], assistantMessage, controller, GEMMA_MODEL_ID);
+    await app.runGeneration(chat, [{ role: "user", content: "Olá" }], assistantMessage, controller, DEFAULT_MODEL_ID);
 
-    assert.deepEqual(modelIds, [GEMMA_MODEL_ID, DEFAULT_GROQ_MODEL_ID]);
+    assert.deepEqual(modelIds, [DEFAULT_MODEL_ID]);
     assert.equal(assistantMessage.status, "error");
-    assert.ok(assistantMessage.error.startsWith("Gemma indisponível; a Groq também falhou."));
-    assert.deepEqual(app.toasts, [{ message: assistantMessage.error, type: "error" }]);
+    assert.match(assistantMessage.error, /autenticação do Ollama Cloud falhou.*HTTP 401/i);
+    assert.equal(assistantMessage.error.includes("private auth detail"), false);
   });
 });
 
-test("completed Gemini responses display sources but keep Google grounding out of saved chats", async () => {
+test("chat source events remain separate from the normal Ollama system prompt", async () => {
   await withLocalStorage(async (entries) => {
     let capturedSystemPrompt = "";
     const { app, chat, assistantMessage, controller } = makeApp({
@@ -455,7 +454,7 @@ test("completed Gemini responses display sources but keep Google grounding out o
 
     assert.equal(assistantMessage.status, "complete");
     assert.equal(assistantMessage.content, "Resposta pesquisada.");
-    assert.match(capturedSystemPrompt, /pesquisa na web disponível/i);
+    assert.doesNotMatch(capturedSystemPrompt, /pesquisa na web disponível/i);
     assert.deepEqual(assistantMessage.sources, [{ title: "Fonte oficial", url: "https://example.com/fonte" }]);
     assert.equal(app.searchSuggestionsByMessage.get(assistantMessage.id), "<a>Google</a>");
     const savedChat = JSON.parse(entries.get("bloudia:chats:v1"))[0];
@@ -480,7 +479,7 @@ test("a voice conversation speaks completed answers and resumes listening after 
     const { app, chat, assistantMessage, controller } = makeApp({
       invokeFunction: async (payload) => {
         capturedSystemPrompt = payload.systemPrompt;
-        return groqStreamResponse();
+        return ollamaStreamResponse();
       },
     });
     const spoken = [];
@@ -512,7 +511,7 @@ test("a voice conversation speaks completed answers and resumes listening after 
 
     await app.runGeneration(chat, [{ role: "user", content: "Olá" }], assistantMessage, controller, DEFAULT_GROQ_MODEL_ID);
 
-    assert.deepEqual(spoken, [{ text: "Resposta da Groq.", options: { waitForEnd: true } }]);
+    assert.deepEqual(spoken, [{ text: "Resposta do Ollama.", options: { waitForEnd: true } }]);
     assert.match(capturedSystemPrompt, /conversa por voz/i);
     assert.match(capturedSystemPrompt, /uma a três frases curtas/i);
     assert.match(capturedSystemPrompt, /Não invente fatos/i);
@@ -520,13 +519,13 @@ test("a voice conversation speaks completed answers and resumes listening after 
     assert.ok(voiceViewUpdates.every((state) => !Object.hasOwn(state, "userText") && !Object.hasOwn(state, "responseText")));
     assert.deepEqual(listeningDelays, [420]);
     assert.equal(assistantMessage.status, "complete");
-    assert.equal(assistantMessage.content, "Resposta da Groq.");
+    assert.equal(assistantMessage.content, "Resposta do Ollama.");
   });
 });
 
 test("a failed voice playback stays visible instead of silently resuming microphone listening", async () => {
   await withLocalStorage(async () => {
-    const { app, chat, assistantMessage, controller } = makeApp({ invokeFunction: async () => groqStreamResponse() });
+    const { app, chat, assistantMessage, controller } = makeApp({ invokeFunction: async () => ollamaStreamResponse() });
     const listeningDelays = [];
     app.voiceConversation = {
       active: true,
@@ -543,7 +542,7 @@ test("a failed voice playback stays visible instead of silently resuming microph
 
     await app.runGeneration(chat, [{ role: "user", content: "Olá" }], assistantMessage, controller, DEFAULT_GROQ_MODEL_ID);
 
-    assert.equal(assistantMessage.content, "Resposta da Groq.");
+    assert.equal(assistantMessage.content, "Resposta do Ollama.");
     assert.equal(app.voiceConversation.state, "error");
     assert.match(app.voiceConversation.error, /não consegui iniciar o áudio/i);
     assert.deepEqual(listeningDelays, []);
@@ -557,7 +556,7 @@ test("voice mode speaks a completed response only while its conversation is acti
     const { app, chat, assistantMessage, controller } = makeApp({
       invokeFunction: async (payload) => {
         capturedSystemPrompt = payload.systemPrompt;
-        return groqStreamResponse();
+        return ollamaStreamResponse();
       },
     });
     const spoken = [];
@@ -566,7 +565,7 @@ test("voice mode speaks a completed response only while its conversation is acti
 
     await app.runGeneration(chat, [{ role: "user", content: "Olá" }], assistantMessage, controller, DEFAULT_GROQ_MODEL_ID);
 
-    assert.deepEqual(spoken, ["Resposta da Groq."]);
+    assert.deepEqual(spoken, ["Resposta do Ollama."]);
     assert.match(capturedSystemPrompt, /Não invente fatos/i);
     assert.match(capturedSystemPrompt, /não invente.*URLs/i);
     assert.equal(assistantMessage.status, "complete");
@@ -589,7 +588,7 @@ test("voice mode does not read failed or stopped responses aloud", async () => {
   });
 });
 
-test("stopping a Gemma request does not start a Groq fallback", async () => {
+test("stopping an Ollama request does not start another provider request", async () => {
   await withLocalStorage(async () => {
     const modelIds = [];
     let controller;
@@ -597,7 +596,7 @@ test("stopping a Gemma request does not start a Groq fallback", async () => {
       invokeFunction: async ({ modelId }) => {
         modelIds.push(modelId);
         controller.abort();
-        return quotaLimitedGemmaResponse();
+        return ollamaRateLimitedResponse();
       },
     });
     controller = result.controller;
@@ -607,29 +606,13 @@ test("stopping a Gemma request does not start a Groq fallback", async () => {
       [{ role: "user", content: "Olá" }],
       result.assistantMessage,
       controller,
-      GEMMA_MODEL_ID,
+      DEFAULT_MODEL_ID,
     );
 
-    assert.deepEqual(modelIds, [GEMMA_MODEL_ID]);
+    assert.deepEqual(modelIds, [DEFAULT_MODEL_ID]);
     assert.equal(result.assistantMessage.status, "stopped");
     assert.deepEqual(result.app.toasts, []);
   });
-});
-
-test("Gemini provider limits fall back to Groq without changing the selected model", async () => {
-  const modelIds = [];
-  const { app, chat, assistantMessage, controller } = makeApp({
-    invokeFunction: async ({ modelId }) => {
-      modelIds.push(modelId);
-      return modelId === DEFAULT_MODEL_ID ? quotaLimitedGemmaResponse() : groqStreamResponse();
-    },
-  });
-  app.selectedModelId = DEFAULT_MODEL_ID;
-  await app.runGeneration(chat, [{ role: "user", content: "Olá" }], assistantMessage, controller, DEFAULT_MODEL_ID);
-  assert.deepEqual(modelIds, [DEFAULT_MODEL_ID, DEFAULT_GROQ_MODEL_ID]);
-  assert.equal(assistantMessage.status, "complete");
-  assert.equal(assistantMessage.content, "Resposta da Groq.");
-  assert.equal(app.selectedModelId, DEFAULT_MODEL_ID);
 });
 
 test("shared app quota exhaustion does not start a second provider request", async () => {

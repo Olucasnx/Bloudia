@@ -11,7 +11,7 @@ import { streamChat } from "./services/aiProvider.js";
 import { VoiceChat } from "./services/voiceChat.js";
 import { SupabaseClient } from "./services/supabaseClient.js";
 import { canAttemptChat, isAssistantConfigured, normalizeAssistantStatus, normalizeDailyQuota } from "./services/assistantStatus.js";
-import { DEFAULT_GROQ_MODEL_ID, DEFAULT_MODEL_ID, GEMMA_MODEL_ID, isSupportedModelId } from "./services/groqModels.js";
+import { DEFAULT_GROQ_MODEL_ID, DEFAULT_MODEL_ID, isSupportedModelId } from "./services/modelCatalog.js";
 import { normalizeDeviceMode, resolveDeviceLayout } from "./services/deviceMode.js";
 import {
   clearLegacyRegistry,
@@ -34,7 +34,6 @@ import {
 } from "./utils/siteImageReference.js";
 
 const DEFAULT_RESPONSE_STYLE_INSTRUCTION = "Responda primeiro ao que foi perguntado, com clareza, concisão e precisão. Aprofunde quando pedirem detalhes. Não invente fatos, estatísticas, referências ou URLs e explicite incertezas relevantes.";
-const WEB_RESEARCH_STYLE_INSTRUCTION = "Para informações atuais ou que exijam verificação, use a pesquisa na web disponível e priorize fontes confiáveis. Baseie as afirmações nos resultados e não invente citações.";
 const VOICE_RESPONSE_STYLE_INSTRUCTION = "Para esta conversa por voz, responda normalmente em uma a três frases curtas. Aprofunde quando a pergunta pedir detalhes e evite introduções ou listas desnecessárias.";
 const MAX_AGENT_MESSAGES = 24;
 const MAX_AGENT_MESSAGE_CHARS = 20_000;
@@ -994,10 +993,9 @@ export class BloudiaApp {
 
   async runGeneration(chat, history, assistantMessage, controller, modelId = DEFAULT_MODEL_ID, mode = "chat") {
     const voiceTurnActive = this.isVoiceConversationActiveFor(chat.id);
-    const buildSystemPrompt = (selectedModelId) => {
+    const buildSystemPrompt = () => {
       const responseStyleInstructions = [
         DEFAULT_RESPONSE_STYLE_INSTRUCTION,
-        ...(selectedModelId === DEFAULT_MODEL_ID && !this.authSession?.demo ? [WEB_RESEARCH_STYLE_INSTRUCTION] : []),
         ...(voiceTurnActive ? [VOICE_RESPONSE_STYLE_INSTRUCTION] : []),
       ];
       const additionalSystemPrompt = responseStyleInstructions.join("\n\n");
@@ -1021,7 +1019,7 @@ export class BloudiaApp {
       demoMode: Boolean(this.authSession?.demo),
       messages: history,
       modelId: selectedModelId,
-      systemPrompt: buildSystemPrompt(selectedModelId),
+      systemPrompt: buildSystemPrompt(),
       temperature: this.settings.temperature,
       signal: controller.signal,
       onQuota: (quota) => this.updateDailyQuota(quota),
@@ -1063,30 +1061,6 @@ export class BloudiaApp {
           delete assistantMessage.staticProject;
         }
         void this.refreshDailyQuota().catch(() => null);
-      } else if ((modelId === GEMMA_MODEL_ID || modelId === DEFAULT_MODEL_ID) && !this.authSession?.demo) {
-        const modelName = modelId === GEMMA_MODEL_ID ? "Gemma" : "Gemini";
-        try {
-          result = await cloudRequest(modelId);
-        } catch (error) {
-          if (controller.signal.aborted || error?.name === "AbortError") throw error;
-          if (modelId === DEFAULT_MODEL_ID && error?.code !== "RATE_LIMITED") throw error;
-          assistantMessage.content = "";
-          delete assistantMessage.sources;
-          this.searchSuggestionsByMessage?.delete(assistantMessage.id);
-          this.scheduleStreamRender(chat, assistantMessage);
-          saveChats(this.chats);
-          try {
-            result = await cloudRequest(DEFAULT_GROQ_MODEL_ID);
-          } catch (fallbackError) {
-            if (controller.signal.aborted || fallbackError?.name === "AbortError") throw fallbackError;
-            const reason = fallbackError instanceof Error ? fallbackError.message : "Tente novamente.";
-            throw new Error(`${modelName} indisponível; a Groq também falhou. ${reason}`);
-          }
-          if (modelId === GEMMA_MODEL_ID && this.composer?.availableModels?.some(({ id }) => id === DEFAULT_GROQ_MODEL_ID)) {
-            this.selectModel(DEFAULT_GROQ_MODEL_ID);
-          }
-          this.showToast(`${modelName} indisponível; continuei pela Groq.`);
-        }
       } else {
         result = await cloudRequest(modelId);
       }

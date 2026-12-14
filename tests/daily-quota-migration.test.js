@@ -31,6 +31,10 @@ const elapsedQuotaMigration = await readFile(
   new URL("../supabase/migrations/20261210120000_charge_daily_quota_by_elapsed_time.sql", import.meta.url),
   "utf8",
 );
+const ollamaQuotaMigration = await readFile(
+  new URL("../supabase/migrations/20261211120000_add_ollama_glm_53_flash.sql", import.meta.url),
+  "utf8",
+);
 
 test("shared quota migrations disambiguate the usage-day conflict target", () => {
   for (const sql of quotaMigrations) {
@@ -125,6 +129,37 @@ test("daily model response durations are aggregated privately and recorded atomi
   assert.match(usageSql, /GRANT EXECUTE ON FUNCTION public\.bloudia_get_daily_model_response_usage\(uuid\) TO service_role/);
   const usageTable = usageSql.match(/CREATE TABLE public\.bloudia_daily_model_response_usage \([\s\S]*?\n\);/)?.[0] ?? "";
   assert.doesNotMatch(usageTable, /prompt|messages/i);
+});
+
+test("Ollama glm-5.3-flash is added to quota constraints and elapsed-time reserve/release allowlists", () => {
+  for (const constraintName of [
+    "bloudia_daily_chat_quota_reservations_model_id_check",
+    "bloudia_daily_model_response_usage_model_id_check",
+  ]) {
+    const start = ollamaQuotaMigration.indexOf(`ADD CONSTRAINT ${constraintName}`);
+    const end = ollamaQuotaMigration.indexOf("));", start);
+    assert.notEqual(start, -1);
+    assert.notEqual(end, -1);
+    assert.ok(ollamaQuotaMigration.slice(start, end).includes("'glm-5.3-flash'"));
+  }
+
+  const reservationStart = ollamaQuotaMigration.indexOf("ADD CONSTRAINT bloudia_daily_chat_quota_reservations_model_id_check");
+  const reservationEnd = ollamaQuotaMigration.indexOf("));", reservationStart);
+  const reservationConstraint = ollamaQuotaMigration.slice(reservationStart, reservationEnd);
+  assert.ok(reservationConstraint.includes("'openai/gpt-oss-120b'"));
+  assert.ok(reservationConstraint.includes("'meta/muse-ember-1.1:free'"));
+
+  for (const functionName of ["reserve", "release"]) {
+    const start = ollamaQuotaMigration.indexOf(`CREATE OR REPLACE FUNCTION public.bloudia_${functionName}_daily_chat_quota(`);
+    const end = ollamaQuotaMigration.indexOf("$$;", start);
+    assert.notEqual(start, -1);
+    assert.notEqual(end, -1);
+    const functionSql = ollamaQuotaMigration.slice(start, end);
+    assert.ok(functionSql.includes("'glm-5.3-flash'"));
+    assert.ok(functionSql.includes("'gemma-4-31b-it'"));
+    assert.ok(functionSql.includes("'gemini-3.5-flash-lite'"));
+    assert.ok(functionSql.includes("'openai/gpt-oss-20b'"));
+  }
 });
 
 test("the forward quota migration converts balances to milliseconds and charges only actual completed duration", () => {
