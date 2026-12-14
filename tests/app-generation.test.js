@@ -242,6 +242,60 @@ test("site agent requests send only approved local project files and require a s
   assert.equal(result.text, "Atualizei o portfólio.");
 });
 
+test("site visual references are sent to generation but their image bytes are never persisted in chat history", () => {
+  const { app, chat } = makeApp({ invokeFunction: async () => Response.json({}) });
+  app.generations.clear();
+  app.staticProjects = [];
+  chat.messages = [];
+  const imageData = "QUJDRA==";
+  const attachment = {
+    id: "image-1",
+    name: "referencia.png",
+    kind: "image",
+    type: "image/jpeg",
+    size: 12,
+    data: imageData,
+  };
+  let history;
+  app.beginGeneration = (_chat, messages) => { history = messages; return true; };
+
+  assert.equal(app.submitMessage("Crie um site inspirado nesta referência.", [attachment], DEFAULT_MODEL_ID, "site"), true);
+  assert.deepEqual(history.at(-1).images, [{ mimeType: "image/jpeg", data: imageData }]);
+  assert.deepEqual(chat.messages[0].attachments, [{ name: "referencia.png", kind: "image" }]);
+  assert.equal(JSON.stringify(chat.messages[0]).includes(imageData), false);
+  assert.match(chat.messages[0].content, /imagem não é retida no histórico local/i);
+  assert.equal(chat.messages[0].displayContent, "Crie um site inspirado nesta referência.");
+});
+
+test("visual references are rejected outside Site mode without consuming the draft", () => {
+  const { app, chat } = makeApp({ invokeFunction: async () => Response.json({}) });
+  app.generations.clear();
+  chat.messages = [];
+  const attachment = { name: "referencia.jpg", kind: "image", type: "image/jpeg", data: "QUJDRA==" };
+  app.beginGeneration = () => assert.fail("no generation should start outside Site mode");
+
+  assert.equal(app.submitMessage("Analise", [attachment], DEFAULT_MODEL_ID, "chat"), false);
+  assert.equal(chat.messages.length, 0);
+  assert.match(app.toasts[0].message, /modo Site/i);
+});
+
+test("site requests preserve the last visual reference when preparing agent context", async () => {
+  const { app } = makeApp({ invokeFunction: async () => Response.json({}) });
+  let request;
+  app.supabaseClient.invokeAgentFunction = async (payload) => {
+    request = payload;
+    return Response.json({ text: "Site pronto.", pendingActions: [], sources: [], staticProject: makeStaticProject() });
+  };
+  const image = { mimeType: "image/webp", data: "QUJDRA==" };
+
+  await app.requestAgent([{ role: "user", content: "Siga esta referência.", images: [image] }], new AbortController().signal, {
+    staticSiteMode: true,
+  });
+
+  assert.deepEqual(request.messages[0].images, [image]);
+  assert.equal(request.mode, "static-site");
+});
+
 test("a follow-up site request can use the latest unapproved draft from the same conversation", () => {
   const { app, chat } = makeApp({ invokeFunction: async () => Response.json({}) });
   app.staticProjects = [];

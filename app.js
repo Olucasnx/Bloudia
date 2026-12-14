@@ -27,6 +27,11 @@ import {
 import { icon, makeId } from "./utils/dom.js";
 import { normalizeSources } from "./utils/sourceLinks.js";
 import { normalizeStaticProjectProposal, normalizeStaticProjectRecord } from "./utils/staticProject.js";
+import {
+  MAX_SITE_IMAGE_REFERENCES,
+  MAX_SITE_IMAGE_REFERENCE_CHARS,
+  MAX_SITE_IMAGE_REFERENCE_FILE_CHARS,
+} from "./utils/siteImageReference.js";
 
 const DEFAULT_RESPONSE_STYLE_INSTRUCTION = "Responda primeiro ao que foi perguntado, com clareza, concisão e precisão. Aprofunde quando pedirem detalhes. Não invente fatos, estatísticas, referências ou URLs e explicite incertezas relevantes.";
 const WEB_RESEARCH_STYLE_INSTRUCTION = "Para informações atuais ou que exijam verificação, use a pesquisa na web disponível e priorize fontes confiáveis. Baseie as afirmações nos resultados e não invente citações.";
@@ -34,10 +39,32 @@ const VOICE_RESPONSE_STYLE_INSTRUCTION = "Para esta conversa por voz, responda n
 const MAX_AGENT_MESSAGES = 24;
 const MAX_AGENT_MESSAGE_CHARS = 20_000;
 const MAX_AGENT_CONTEXT_CHARS = 70_000;
+const MAX_AGENT_REQUEST_BYTES = 650_000;
 // Deixa espaço no corpo de 700 KB para instruções e outros campos, mesmo com escapes JSON.
 const MAX_CHAT_CONTEXT_BYTES = 625_000;
+const SITE_IMAGE_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
-function prepareHistory(history, { agent = false, projectContext = null } = {}) {
+function normalizeSiteImageReferences(attachments) {
+  const images = (Array.isArray(attachments) ? attachments : []).filter((attachment) => (
+    attachment?.kind === "image" || typeof attachment?.mimeType === "string"
+  ));
+  if (images.length > MAX_SITE_IMAGE_REFERENCES) return null;
+  let totalChars = 0;
+  const references = [];
+  for (const image of images) {
+    const mimeType = typeof image.mimeType === "string" ? image.mimeType : typeof image.type === "string" ? image.type : "";
+    const data = typeof image.data === "string" ? image.data : "";
+    if (!SITE_IMAGE_MIME_TYPES.has(mimeType) || data.length === 0
+      || data.length > MAX_SITE_IMAGE_REFERENCE_FILE_CHARS || data.length % 4 !== 0
+      || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(data)) return null;
+    totalChars += data.length;
+    if (totalChars > MAX_SITE_IMAGE_REFERENCE_CHARS) return null;
+    references.push({ mimeType, data });
+  }
+  return references;
+}
+
+function prepareHistory(history, { agent = false, projectContext = null, imageReferences = [] } = {}) {
   const projectChars = projectContext ? JSON.stringify(projectContext).length + 100 : 0;
   const maxChars = agent ? Math.max(0, MAX_AGENT_CONTEXT_CHARS - projectChars) : 550_000;
   const maxMessageChars = agent ? MAX_AGENT_MESSAGE_CHARS : 500_000;
@@ -52,12 +79,18 @@ function prepareHistory(history, { agent = false, projectContext = null } = {}) 
   let chars = 0;
   let bytes = 2;
   let omitted = false;
+  const maxAgentMessagesBytes = MAX_AGENT_REQUEST_BYTES - 50_000;
   for (let index = candidates.length - 1; index >= 0; index -= 1) {
     const { role, content } = candidates[index];
-    const item = { role, content };
+    const currentImages = agent && role === "user" && index === candidates.length - 1 && Array.isArray(imageReferences)
+      ? imageReferences
+      : [];
+    const item = { role, content, ...(currentImages.length ? { images: currentImages } : {}) };
     const itemBytes = encoder.encode(JSON.stringify(item)).length + 1;
     if (messages.length >= maxMessages || content.length > maxMessageChars
-      || chars + content.length > maxChars || (!agent && bytes + itemBytes > MAX_CHAT_CONTEXT_BYTES)) {
+      || chars + content.length > maxChars
+      || (!agent && bytes + itemBytes > MAX_CHAT_CONTEXT_BYTES)
+      || (agent && bytes + itemBytes > maxAgentMessagesBytes)) {
       if (messages.length === 0) {
         throw new Error(agent
           ? "A mensagem e os anexos são grandes demais para este modo. Reduza o conteúdo ou use o Chat."
@@ -855,18 +888,42 @@ export class BloudiaApp {
     const cleanText = String(text ?? "").trim();
     const safeAttachments = Array.isArray(attachments) ? attachments.slice(0, 5) : [];
     if (!cleanText && safeAttachments.length === 0) return false;
+    const selectedMode = (mode === "agent" || mode === "site") && !this.authSession?.demo ? mode : "chat";
+    const imageAttachments = safeAttachments.filter((attachment) => (
+      attachment?.kind === "image" || typeof attachment?.mimeType === "string"
+    ));
+    const imageReferences = normalizeSiteImageReferences(imageAttachments);
+    if (imageReferences === null) {
+      this.showToast("Uma imagem de referência não está em formato válido. Remova-a e anexe um JPEG, PNG ou WebP.", "error");
+      return false;
+    }
+    if (imageReferences.length && selectedMode !== "site") {
+      this.showToast("As referências visuais são usadas no modo Site. Selecione esse modo para continuar.", "error");
+      return false;
+    }
     this.voiceChat?.cancelSpeech();
 
-    const displayContent = cleanText || "Analise o conteúdo dos arquivos anexados.";
-    const fileContext = safeAttachments.map((attachment) => `Conteúdo do arquivo “${attachment.name}”:\n${attachment.text}`).join("\n\n");
-    const content = [cleanText, fileContext].filter(Boolean).join("\n\n");
-    const selectedMode = (mode === "agent" || mode === "site") && !this.authSession?.demo ? mode : "chat";
+    const textAttachments = safeAttachments.filter((attachment) => !imageAttachments.includes(attachment));
+    const fileContext = textAttachments.map((attachment) => (
+      `Conteúdo do arquivo “${String(attachment?.name ?? "arquivo").slice(0, 240)}”:\n${String(attachment?.text ?? "")}`
+    )).join("\n\n");
+    const imageContext = imageAttachments.length
+      ? `Referências visuais anexadas: ${imageAttachments.map((attachment, index) => `${index + 1}. “${String(attachment?.name ?? "imagem").slice(0, 240)}”`).join("; ")}. Use-as para orientar a direção visual.`
+      : "";
+    const requestContent = [cleanText, fileContext, imageContext].filter(Boolean).join("\n\n");
+    const imageHistoryNote = imageAttachments.length
+      ? "Observação de contexto: a referência visual foi usada nesta geração, mas a imagem não é retida no histórico local; reanexe-a se for necessária em outra revisão."
+      : "";
+    const storedContent = [cleanText, fileContext, imageHistoryNote].filter(Boolean).join("\n\n");
+    const displayContent = cleanText || (imageAttachments.length
+      ? "Crie o site com base nas referências visuais anexadas."
+      : "Analise o conteúdo dos arquivos anexados.");
     const projectContext = selectedMode === "site" && chat
       ? normalizeStaticProjectProposal(this.getCurrentStaticProject(chat.id)) : null;
     let prepared;
     try {
-      prepared = prepareHistory([...(chat?.messages ?? []), { role: "user", content }], {
-        agent: selectedMode !== "chat", projectContext,
+      prepared = prepareHistory([...(chat?.messages ?? []), { role: "user", content: requestContent }], {
+        agent: selectedMode !== "chat", projectContext, imageReferences,
       });
     } catch (error) {
       this.showToast(error.message, "error");
@@ -876,9 +933,12 @@ export class BloudiaApp {
     const userMessage = {
       id: makeId("message"),
       role: "user",
-      content,
+      content: storedContent,
       displayContent,
-      attachments: safeAttachments.map(({ name }) => ({ name })),
+      attachments: safeAttachments.map((attachment) => ({
+        name: String(attachment?.name ?? "arquivo").slice(0, 240),
+        ...(imageAttachments.includes(attachment) ? { kind: "image" } : {}),
+      })),
       createdAt: Date.now(),
     };
     const isFirstMessage = chat.messages.length === 0;
@@ -1117,21 +1177,34 @@ export class BloudiaApp {
     const projectContext = normalizedProjectContext
       ? { title: normalizedProjectContext.title, files: normalizedProjectContext.files }
       : null;
-    const { messages } = prepareHistory(history, { agent: true, projectContext });
+    const latestUserMessage = staticSiteMode
+      ? [...(Array.isArray(history) ? history : [])].reverse().find((message) => message?.role === "user")
+      : null;
+    const latestUserWithImages = Array.isArray(latestUserMessage?.images) ? latestUserMessage : null;
+    const imageReferences = latestUserWithImages ? normalizeSiteImageReferences(latestUserWithImages.images) : [];
+    if (imageReferences === null) throw new Error("Uma imagem de referência está inválida. Remova-a e anexe um JPEG, PNG ou WebP.");
+    const { messages } = prepareHistory(history, { agent: true, projectContext, imageReferences });
     if (!messages.some((message) => message.role === "user")) {
       throw new Error("Não encontrei uma mensagem recente para enviar ao agente.");
     }
+    const requestPayload = {
+      action: "run",
+      messages,
+      systemPrompt: this.settings.systemPrompt,
+      ...(staticSiteMode ? {
+        mode: "static-site",
+        ...(projectContext ? { projectContext } : {}),
+      } : {}),
+    };
+    const requestBytes = new TextEncoder().encode(JSON.stringify(requestPayload)).length;
+    if (requestBytes > MAX_AGENT_REQUEST_BYTES) {
+      throw new Error(imageReferences.length
+        ? "As referências visuais e o contexto ficaram grandes demais. Remova uma imagem ou reduza os arquivos do projeto."
+        : "O contexto do projeto ficou grande demais para enviar. Reduza os arquivos e tente novamente.");
+    }
     let response;
     try {
-      response = await this.supabaseClient.invokeAgentFunction({
-        action: "run",
-        messages,
-        systemPrompt: this.settings.systemPrompt,
-        ...(staticSiteMode ? {
-          mode: "static-site",
-          ...(projectContext ? { projectContext } : {}),
-        } : {}),
-      }, signal);
+      response = await this.supabaseClient.invokeAgentFunction(requestPayload, signal);
     } catch (cause) {
       if (signal?.aborted || cause?.name === "AbortError") throw cause;
       const error = new Error("Não foi possível conectar ao agente agora. Tente novamente.");
@@ -1152,6 +1225,9 @@ export class BloudiaApp {
         AGENT_TIMEOUT: "A tarefa demorou mais do que o esperado. Tente um pedido menor.",
         AGENT_UNAVAILABLE: "O serviço de IA não conseguiu concluir a tarefa. Tente novamente em instantes.",
         STATIC_PROJECT_INVALID: "Não consegui estruturar os arquivos do site nesta resposta. Tente novamente com um pedido menor.",
+        STATIC_PROJECT_QUALITY_FAILED: "Não consegui concluir um site que passasse pela revisão de qualidade. Detalhe o pedido ou tente novamente com uma referência visual mais clara.",
+        STATIC_SITE_REFERENCE_UNAVAILABLE: "O serviço de análise visual está indisponível. Suas referências não foram ignoradas; tente novamente mais tarde.",
+        REQUEST_TOO_LARGE: "Os arquivos e as referências visuais excedem o limite. Remova uma imagem ou reduza o contexto do projeto.",
         INVALID_STATIC_PROJECT_CONTEXT: "O projeto salvo não pôde ser preparado para revisão. Abra uma cópia local ou tente novamente.",
       };
       const error = new Error((response.status === 401 || response.status === 403)

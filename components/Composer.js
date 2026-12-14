@@ -1,6 +1,12 @@
 import { DEFAULT_MODEL_ID, MODEL_CATALOG, getModel, getProvider, getSelectableModels, groupModelsByProvider, normalizeModelId } from "../services/groqModels.js";
 import { formatQuotaHours, normalizeDailyQuota, shouldDisableModelPicker } from "../services/assistantStatus.js";
 import { escapeHtml, icon, makeId } from "../utils/dom.js";
+import {
+  isSupportedSiteImage,
+  MAX_SITE_IMAGE_REFERENCES,
+  MAX_SITE_IMAGE_REFERENCE_CHARS,
+  prepareSiteImageReference,
+} from "../utils/siteImageReference.js";
 
 const MAX_FILE_BYTES = 80 * 1024;
 const TEXT_FILE_EXTENSIONS = new Set(["txt", "md", "markdown", "csv", "json", "log", "xml", "yaml", "yml", "ini", "js", "ts", "css", "html", "py", "java", "sql"]);
@@ -49,9 +55,9 @@ export class Composer {
             <label class="visually-hidden" for="message-input">Sua mensagem</label>
             <textarea class="composer-textarea" id="message-input" rows="1" maxlength="30000" placeholder="Escreva sua mensagem..." enterkeyhint="send" autocapitalize="sentences" spellcheck="true"></textarea>
             <div class="composer-toolbar">
-              <input class="file-input-hidden" id="context-file-input" type="file" accept=".txt,.md,.markdown,.csv,.json,.log,.xml,.yaml,.yml,.ini,.js,.ts,.css,.html,.py,.java,.sql,text/*,application/json" multiple />
+              <input class="file-input-hidden" id="context-file-input" type="file" accept=".txt,.md,.markdown,.csv,.json,.log,.xml,.yaml,.yml,.ini,.js,.ts,.css,.html,.py,.java,.sql,.jpg,.jpeg,.png,.webp,text/*,application/json,image/jpeg,image/png,image/webp" multiple />
               <div class="composer-toolbar-primary">
-                <button class="composer-tool-button" type="button" data-action="attach-file" aria-label="Anexar arquivo de texto" title="Anexar arquivo">${icon("plus", 20)}<span class="attach-label">Anexar</span></button>
+                <button class="composer-tool-button" type="button" data-action="attach-file" aria-label="Anexar texto ou referência visual" title="Anexar arquivo ou imagem de referência">${icon("plus", 20)}<span class="attach-label">Anexar</span></button>
                 <div class="composer-mode-switch" role="group" aria-label="Modo da conversa">
                   <button class="composer-mode-option is-active" type="button" data-action="set-conversation-mode" data-mode="chat" id="composer-chat-mode" aria-pressed="true" title="Usar o chat normal">Chat</button>
                   <button class="composer-mode-option" type="button" data-action="set-conversation-mode" data-mode="agent" id="composer-agent-mode" aria-pressed="false" title="Ativar agente com pesquisa na web e apps conectados">Agente</button>
@@ -157,7 +163,7 @@ export class Composer {
     const defaultHint = this.agentMode
       ? "Agente ativo · pesquisa na web e consulta apps conectados; pede aprovação antes de enviar ou alterar algo."
       : this.siteMode
-        ? "Criação de sites · descreva o público e o estilo visual; revise a prévia antes de salvar localmente."
+        ? "Criação de sites · descreva o público e o estilo. Referências visuais são enviadas para análise e não ficam no histórico local; reenvie-as em revisões futuras."
         : this.demoMode
           ? "Enter envia · Shift + Enter quebra linha"
           : !this.canAttemptChat
@@ -481,18 +487,52 @@ export class Composer {
     if (!files.length) return;
 
     const accepted = [];
+    let pendingImageChars = this.attachments
+      .filter((attachment) => attachment.kind === "image")
+      .reduce((total, attachment) => total + String(attachment.data ?? "").length, 0);
+    let pendingImageCount = this.attachments.filter((attachment) => attachment.kind === "image").length;
     for (const file of files) {
+      if (this.attachments.length + accepted.length >= 5) {
+        this.handlers.onFileError?.("Você pode anexar até cinco arquivos por mensagem.");
+        break;
+      }
+      if (isSupportedSiteImage(file)) {
+        if (pendingImageCount >= MAX_SITE_IMAGE_REFERENCES) {
+          this.handlers.onFileError?.(`Use no máximo ${MAX_SITE_IMAGE_REFERENCES} imagens de referência por mensagem.`);
+          continue;
+        }
+        try {
+          const reference = await prepareSiteImageReference(file);
+          if (pendingImageChars + reference.data.length > MAX_SITE_IMAGE_REFERENCE_CHARS) {
+            this.handlers.onFileError?.("As referências visuais ficaram grandes demais. Remova uma imagem ou escolha versões menores.");
+            continue;
+          }
+          accepted.push({
+            id: makeId("attachment"),
+            name: file.name,
+            type: reference.mimeType,
+            size: file.size,
+            kind: "image",
+            data: reference.data,
+          });
+          pendingImageCount += 1;
+          pendingImageChars += reference.data.length;
+        } catch (error) {
+          this.handlers.onFileError?.(`${file.name}: ${error instanceof Error ? error.message : "não foi possível preparar a imagem."}`);
+        }
+        continue;
+      }
       if (!isTextFile(file)) {
-        this.handlers.onFileError?.(`${file.name}: anexe arquivos de texto (.txt, .md, .csv, .json ou código).`);
+        this.handlers.onFileError?.(`${file.name}: anexe texto/código ou uma imagem JPEG, PNG ou WebP.`);
         continue;
       }
       if (file.size > MAX_FILE_BYTES) {
-        this.handlers.onFileError?.(`${file.name}: o limite por arquivo é de 80 KB.`);
+        this.handlers.onFileError?.(`${file.name}: o limite por arquivo de texto é de 80 KB.`);
         continue;
       }
       try {
         const text = await file.text();
-        accepted.push({ id: makeId("attachment"), name: file.name, type: file.type || "text/plain", size: file.size, text });
+        accepted.push({ id: makeId("attachment"), name: file.name, type: file.type || "text/plain", size: file.size, kind: "text", text });
       } catch {
         this.handlers.onFileError?.(`Não foi possível ler ${file.name}.`);
       }
@@ -505,8 +545,8 @@ export class Composer {
   renderAttachments() {
     this.attachmentsRoot.hidden = this.attachments.length === 0;
     this.attachmentsRoot.innerHTML = this.attachments.map((attachment) => `
-      <span class="attachment-chip" title="${escapeHtml(attachment.name)}">
-        ${icon("file", 14)}<span class="attachment-chip-name">${escapeHtml(attachment.name)}</span>
+      <span class="attachment-chip" title="${attachment.kind === "image" ? "Referência visual: " : "Arquivo: "}${escapeHtml(attachment.name)}">
+        ${icon("file", 14)}<span class="attachment-chip-name">${attachment.kind === "image" ? "Imagem · " : ""}${escapeHtml(attachment.name)}</span>
         <button class="attachment-chip-remove" type="button" data-action="remove-attachment" data-id="${escapeHtml(attachment.id)}" aria-label="Remover ${escapeHtml(attachment.name)}">${icon("close", 14)}</button>
       </span>
     `).join("");

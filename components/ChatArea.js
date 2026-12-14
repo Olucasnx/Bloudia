@@ -32,7 +32,7 @@ function formatStatus(message) {
 function renderAttachments(attachments = []) {
   if (!attachments.length) return "";
   return `<div class="user-attachments">${attachments.map((attachment) => `
-    <span class="user-attachment">${icon("file", 13)}<span>${escapeHtml(attachment?.name ?? attachment)}</span></span>
+    <span class="user-attachment" title="${attachment?.kind === "image" ? "Referência visual anexada" : "Arquivo anexado"}">${icon("file", 13)}<span>${attachment?.kind === "image" ? "Imagem · " : ""}${escapeHtml(attachment?.name ?? attachment)}</span></span>
   `).join("")}</div>`;
 }
 
