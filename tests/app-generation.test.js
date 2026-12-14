@@ -159,6 +159,64 @@ test("agent requests cap long chat history to the backend message and context li
   assert.equal(request.messages.at(-1).role, "user");
 });
 
+test("new messages send recent valid history without failed or interrupted assistant responses", () => {
+  const { app, chat } = makeApp({ invokeFunction: async () => Response.json({}) });
+  app.generations.clear();
+  chat.messages = Array.from({ length: 90 }, (_, index) => ({
+    role: index % 2 ? "assistant" : "user", content: `mensagem ${index}`,
+    ...(index === 89 ? { status: "error", content: "resposta incompleta" } : {}),
+  }));
+  let history;
+  app.beginGeneration = (_chat, messages) => { history = messages; return true; };
+  assert.equal(app.submitMessage("Pergunta atual"), true);
+  assert.ok(history.length <= 80);
+  assert.equal(history[0].role, "user");
+  assert.equal(history.at(-1).content, "Pergunta atual");
+  assert.equal(history.some((message) => message.content === "resposta incompleta"), false);
+  assert.match(app.toasts[0].message, /mensagens recentes/i);
+});
+
+test("large latest agent input is rejected before creating a message or losing the draft", () => {
+  const { app, chat } = makeApp({ invokeFunction: async () => Response.json({}) });
+  chat.messages = [];
+  app.generations.clear();
+  assert.equal(app.submitMessage("Analise", [{ name: "arquivo.txt", text: "x".repeat(20_000) }], DEFAULT_MODEL_ID, "agent"), false);
+  assert.equal(chat.messages.length, 0);
+  assert.match(app.toasts[0].message, /grandes demais.*Chat/i);
+});
+
+test("chat bounds JSON bytes without cutting a current attachment or old messages in half", () => {
+  const { app, chat } = makeApp({ invokeFunction: async () => Response.json({}) });
+  app.generations.clear();
+  chat.messages = [
+    { role: "user", content: "\\".repeat(320_000) },
+    { role: "assistant", content: "Resposta anterior", status: "complete" },
+  ];
+  let history;
+  app.beginGeneration = (_chat, messages) => { history = messages; return true; };
+  const attachment = "Olá mundo".repeat(1_000);
+  assert.equal(app.submitMessage("Veja", [{ name: "texto.txt", text: attachment }]), true);
+  assert.deepEqual(history, [{ role: "user", content: `Veja\n\nConteúdo do arquivo “texto.txt”:\n${attachment}` }]);
+});
+
+test("regeneration excludes failed prior answers from its context", () => {
+  const { app, chat } = makeApp({ invokeFunction: async () => Response.json({}) });
+  app.generations.clear();
+  chat.messages = [
+    { id: "u1", role: "user", content: "Primeira pergunta" },
+    { id: "a1", role: "assistant", content: "Resposta parcial", status: "stopped" },
+    { id: "u2", role: "user", content: "Segunda pergunta" },
+    { id: "a2", role: "assistant", content: "Erro", status: "error" },
+  ];
+  let history;
+  app.beginGeneration = (_chat, messages) => { history = messages; };
+  app.regenerateResponse(chat.id, "a2");
+  assert.deepEqual(history, [
+    { role: "user", content: "Primeira pergunta" },
+    { role: "user", content: "Segunda pergunta" },
+  ]);
+});
+
 test("site agent requests send only approved local project files and require a structured project response", async () => {
   const { app } = makeApp({ invokeFunction: async () => Response.json({}) });
   const approvedProject = { id: "site-1", chatId: "chat-1", ...makeStaticProject("Projeto aprovado") };
@@ -349,6 +407,16 @@ test("completed Gemini responses display sources but keep Google grounding out o
     const savedChat = JSON.parse(entries.get("bloudia:chats:v1"))[0];
     assert.equal(Object.hasOwn(savedChat.messages[0], "sources"), false);
     assert.equal(JSON.stringify(savedChat).includes("searchSuggestionsHtml"), false);
+  });
+});
+
+test("sources remain available when the user switches chats during generation", async () => {
+  await withLocalStorage(async () => {
+    const { app, chat, assistantMessage, controller } = makeApp({ invokeFunction: async () => groundedStreamResponse() });
+    app.activeChatId = "outro-chat";
+    await app.runGeneration(chat, [{ role: "user", content: "Pesquise" }], assistantMessage, controller, DEFAULT_MODEL_ID);
+    assert.deepEqual(assistantMessage.sources, [{ title: "Fonte oficial", url: "https://example.com/fonte" }]);
+    assert.equal(app.searchSuggestionsByMessage.get(assistantMessage.id), "<a>Google</a>");
   });
 });
 

@@ -34,6 +34,48 @@ const VOICE_RESPONSE_STYLE_INSTRUCTION = "Para esta conversa por voz, responda n
 const MAX_AGENT_MESSAGES = 24;
 const MAX_AGENT_MESSAGE_CHARS = 20_000;
 const MAX_AGENT_CONTEXT_CHARS = 70_000;
+// Deixa espaço no corpo de 700 KB para instruções e outros campos, mesmo com escapes JSON.
+const MAX_CHAT_CONTEXT_BYTES = 625_000;
+
+function prepareHistory(history, { agent = false, projectContext = null } = {}) {
+  const projectChars = projectContext ? JSON.stringify(projectContext).length + 100 : 0;
+  const maxChars = agent ? Math.max(0, MAX_AGENT_CONTEXT_CHARS - projectChars) : 550_000;
+  const maxMessageChars = agent ? MAX_AGENT_MESSAGE_CHARS : 500_000;
+  const maxMessages = agent ? MAX_AGENT_MESSAGES : 80;
+  const candidates = (Array.isArray(history) ? history : []).filter((message) => (
+    (message?.role === "user" || message?.role === "assistant")
+    && typeof message.content === "string" && message.content.trim()
+    && (message.role !== "assistant" || !message.status || message.status === "complete")
+  ));
+  const encoder = new TextEncoder();
+  const messages = [];
+  let chars = 0;
+  let bytes = 2;
+  let omitted = false;
+  for (let index = candidates.length - 1; index >= 0; index -= 1) {
+    const { role, content } = candidates[index];
+    const item = { role, content };
+    const itemBytes = encoder.encode(JSON.stringify(item)).length + 1;
+    if (messages.length >= maxMessages || content.length > maxMessageChars
+      || chars + content.length > maxChars || (!agent && bytes + itemBytes > MAX_CHAT_CONTEXT_BYTES)) {
+      if (messages.length === 0) {
+        throw new Error(agent
+          ? "A mensagem e os anexos são grandes demais para este modo. Reduza o conteúdo ou use o Chat."
+          : "A mensagem e os anexos são grandes demais para enviar juntos. Reduza o conteúdo e tente novamente.");
+      }
+      omitted = true;
+      break;
+    }
+    messages.unshift(item);
+    chars += content.length;
+    bytes += itemBytes;
+  }
+  while (messages[0]?.role === "assistant") {
+    messages.shift();
+    omitted = true;
+  }
+  return { messages, omitted };
+}
 
 export class BloudiaApp {
   constructor() {
@@ -805,8 +847,7 @@ export class BloudiaApp {
       return false;
     }
     let chat = this.getActiveChat();
-    if (!chat) chat = this.createChat();
-    if (this.generations.has(chat.id)) {
+    if (chat && this.generations.has(chat.id)) {
       this.showToast("Esta conversa ainda está gerando uma resposta. Aguarde ou interrompa a geração.", "error");
       return false;
     }
@@ -819,6 +860,19 @@ export class BloudiaApp {
     const displayContent = cleanText || "Analise o conteúdo dos arquivos anexados.";
     const fileContext = safeAttachments.map((attachment) => `Conteúdo do arquivo “${attachment.name}”:\n${attachment.text}`).join("\n\n");
     const content = [cleanText, fileContext].filter(Boolean).join("\n\n");
+    const selectedMode = (mode === "agent" || mode === "site") && !this.authSession?.demo ? mode : "chat";
+    const projectContext = selectedMode === "site" && chat
+      ? normalizeStaticProjectProposal(this.getCurrentStaticProject(chat.id)) : null;
+    let prepared;
+    try {
+      prepared = prepareHistory([...(chat?.messages ?? []), { role: "user", content }], {
+        agent: selectedMode !== "chat", projectContext,
+      });
+    } catch (error) {
+      this.showToast(error.message, "error");
+      return false;
+    }
+    if (!chat) chat = this.createChat();
     const userMessage = {
       id: makeId("message"),
       role: "user",
@@ -832,11 +886,12 @@ export class BloudiaApp {
     if (isFirstMessage) chat.title = this.makeConversationTitle(cleanText || safeAttachments[0].name);
     chat.updatedAt = Date.now();
 
+    if (prepared.omitted) this.showToast("Para continuar, usei apenas as mensagens recentes desta conversa.");
     return this.beginGeneration(
       chat,
-      chat.messages.map(({ role, content: messageContent }) => ({ role, content: messageContent })),
+      prepared.messages,
       isSupportedModelId(modelId) ? modelId : this.settings.modelId,
-      { forceScrollToBottom: true, mode: (mode === "agent" || mode === "site") && !this.authSession?.demo ? mode : "chat" },
+      { forceScrollToBottom: true, mode: selectedMode },
     );
   }
 
@@ -914,15 +969,11 @@ export class BloudiaApp {
       onSources: (sources, { searchSuggestionsHtml = "" } = {}) => {
         this.searchSuggestionsByMessage ??= new Map();
         this.searchSuggestionsByMessage.delete(assistantMessage.id);
-        if (this.activeChatId === chat.id) {
-          if (sources.length) assistantMessage.sources = sources;
-          else delete assistantMessage.sources;
-          if (searchSuggestionsHtml) this.searchSuggestionsByMessage.set(assistantMessage.id, searchSuggestionsHtml);
-          chat.updatedAt = Date.now();
-          this.scheduleStreamRender(chat, assistantMessage);
-        } else {
-          delete assistantMessage.sources;
-        }
+        if (sources.length) assistantMessage.sources = sources;
+        else delete assistantMessage.sources;
+        if (searchSuggestionsHtml) this.searchSuggestionsByMessage.set(assistantMessage.id, searchSuggestionsHtml);
+        chat.updatedAt = Date.now();
+        this.scheduleStreamRender(chat, assistantMessage);
       },
     });
 
@@ -1064,23 +1115,7 @@ export class BloudiaApp {
     const projectContext = normalizedProjectContext
       ? { title: normalizedProjectContext.title, files: normalizedProjectContext.files }
       : null;
-    const projectContextChars = projectContext ? JSON.stringify(projectContext).length + 100 : 0;
-    let remainingChars = Math.max(0, MAX_AGENT_CONTEXT_CHARS - projectContextChars);
-    const boundedMessages = [];
-    const recentMessages = (Array.isArray(history) ? history : []).slice(-MAX_AGENT_MESSAGES).reverse();
-    for (const message of recentMessages) {
-      if ((message?.role !== "user" && message?.role !== "assistant") || typeof message.content !== "string") continue;
-      const source = message.content.trim();
-      if (!source || remainingChars <= 0) continue;
-      const maxLength = Math.min(MAX_AGENT_MESSAGE_CHARS, remainingChars);
-      const marker = "\n[conteúdo truncado]";
-      const content = source.length > maxLength
-        ? maxLength > marker.length ? `${source.slice(0, maxLength - marker.length).trimEnd()}${marker}` : source.slice(0, maxLength)
-        : source;
-      boundedMessages.push({ role: message.role, content });
-      remainingChars -= content.length;
-    }
-    const messages = boundedMessages.reverse();
+    const { messages } = prepareHistory(history, { agent: true, projectContext });
     if (!messages.some((message) => message.role === "user")) {
       throw new Error("Não encontrei uma mensagem recente para enviar ao agente.");
     }
@@ -1250,7 +1285,14 @@ export class BloudiaApp {
     if (!chat || this.generations.has(chatId)) return;
     const index = chat.messages.findIndex((message) => message.id === messageId && message.role === "assistant");
     if (index < 0) return;
-    const history = chat.messages.slice(0, index).map(({ role, content }) => ({ role, content }));
+    let prepared;
+    try {
+      prepared = prepareHistory(chat.messages.slice(0, index));
+    } catch (error) {
+      this.showToast(error.message, "error");
+      return;
+    }
+    const { messages: history } = prepared;
     if (!history.some((message) => message.role === "user")) {
       this.showToast("Não há uma mensagem anterior para regenerar.", "error");
       return;
@@ -1258,6 +1300,7 @@ export class BloudiaApp {
     chat.messages = chat.messages.slice(0, index);
     chat.updatedAt = Date.now();
     this.activeChatId = chat.id;
+    if (prepared.omitted) this.showToast("Para continuar, usei apenas as mensagens recentes desta conversa.");
     this.beginGeneration(chat, history);
   }
 
