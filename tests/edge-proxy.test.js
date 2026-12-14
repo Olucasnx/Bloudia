@@ -3,7 +3,10 @@ import test from "node:test";
 
 let handler;
 const originalFetch = globalThis.fetch;
-const environment = new Map([["SUPABASE_URL", "https://supabase.test"]]);
+const environment = new Map([
+  ["SUPABASE_URL", "https://supabase.test"],
+  ["SUPABASE_SERVICE_ROLE_KEY", "service-role-test-key"],
+]);
 globalThis.Deno = {
   env: { get: (name) => environment.get(name) },
   serve: (callback) => { handler = callback; },
@@ -72,6 +75,7 @@ test("proxy forwards the authenticated hosted chat to the dedicated JWT-verified
         "Content-Type": "text/event-stream; charset=utf-8",
         "Cache-Control": "no-store",
         "X-Request-Id": requestId,
+        "X-Bloudia-Handler": "bloudia-provider-chat",
         "sb-request-id": "sb-main-response-123",
         "X-Bloudia-Provider": "nvidia",
         "X-Chat-Quota-Remaining-Milliseconds": "18000000",
@@ -286,6 +290,100 @@ test("proxy logs only safe correlation and routing fields for an upstream 503", 
   assert.equal(logEntries[0][1].supabaseRequestId, "sb-gateway-123");
   assert.equal(JSON.stringify(logEntries).includes("private prompt or credential detail"), false);
   assert.equal(JSON.stringify(logEntries).includes("user-session-token"), false);
+});
+
+test("proxy persists safe Agent diagnostics when the gateway fails before the handler", async () => {
+  const requestBody = { _route: "agent", action: "run", messages: [{ role: "user", content: "private prompt must not be stored" }] };
+  const diagnosticRows = [];
+  const originalConsoleError = console.error;
+  const logEntries = [];
+  console.error = (...args) => logEntries.push(args);
+  let response;
+  try {
+    response = await invoke(async (input, init) => {
+      const url = new URL(String(input));
+      if (url.pathname === "/rest/v1/bloudia_agent_failure_diagnostics") {
+        assert.equal(new Headers(init.headers).get("authorization"), "Bearer service-role-test-key");
+        diagnosticRows.push(JSON.parse(String(init.body)));
+        return new Response(null, { status: 204 });
+      }
+      assert.equal(url.pathname, "/functions/v1/bloudia-agent");
+      return Response.json({ error: { code: "FUNCTION_BOOT_FAILED", message: "private prompt or token detail" } }, {
+        status: 503,
+        headers: { "sb-request-id": "safe-gateway-id", "X-Request-Id": "req_proxy_2026_abc123" },
+      });
+    }, makeRequest({ body: JSON.stringify(requestBody) }));
+  } finally {
+    console.error = originalConsoleError;
+  }
+
+  assert.equal(response.status, 503);
+  assert.equal(response.headers.get("x-bloudia-handler"), null);
+  assert.equal(diagnosticRows.length, 1);
+  assert.deepEqual(Object.keys(diagnosticRows[0]).sort(), [
+    "action", "error_kind", "error_type", "failure_code", "http_status", "occurred_at", "provider", "singleton", "source", "stage",
+  ].sort());
+  assert.equal(diagnosticRows[0].source, "proxy");
+  assert.equal(diagnosticRows[0].action, "run");
+  assert.equal(diagnosticRows[0].failure_code, "AGENT_REQUEST_FAILED");
+  assert.equal(diagnosticRows[0].stage, "proxy.agent_upstream_unreached");
+  assert.equal(diagnosticRows[0].provider, null);
+  assert.equal(diagnosticRows[0].error_type, "ResponseError");
+  assert.equal(diagnosticRows[0].error_kind, "edge_gateway_http");
+  assert.equal(diagnosticRows[0].http_status, 503);
+  assert.equal(JSON.stringify(diagnosticRows).includes("private prompt must not be stored"), false);
+  assert.equal(JSON.stringify(diagnosticRows).includes("private prompt or token detail"), false);
+  assert.equal(JSON.stringify(logEntries).includes("private prompt"), false);
+  assert.equal(JSON.stringify(logEntries).includes("private prompt or token detail"), false);
+});
+
+test("proxy persists safe Agent diagnostics when the upstream fetch fails", async () => {
+  const requestBody = { _route: "agent", action: "run", messages: [{ role: "user", content: "private prompt" }] };
+  const diagnosticRows = [];
+  const response = await invoke(async (input, init) => {
+    const url = new URL(String(input));
+    if (url.pathname === "/rest/v1/bloudia_agent_failure_diagnostics") {
+      diagnosticRows.push(JSON.parse(String(init.body)));
+      return new Response(null, { status: 204 });
+    }
+    throw new TypeError("private upstream network detail");
+  }, makeRequest({ body: JSON.stringify(requestBody) }));
+  const payload = await response.json();
+
+  assert.equal(response.status, 502);
+  assert.equal(payload.error.code, "EDGE_UPSTREAM_UNAVAILABLE");
+  assert.equal(diagnosticRows.length, 1);
+  assert.equal(diagnosticRows[0].source, "proxy");
+  assert.equal(diagnosticRows[0].stage, "proxy.agent_upstream_fetch");
+  assert.equal(diagnosticRows[0].error_type, "TypeError");
+  assert.equal(diagnosticRows[0].error_kind, "upstream_fetch_failed");
+  assert.equal(diagnosticRows[0].http_status, null);
+  assert.equal(JSON.stringify(diagnosticRows).includes("private prompt"), false);
+  assert.equal(JSON.stringify(diagnosticRows).includes("private upstream network detail"), false);
+});
+
+test("proxy records safe Agent HTTP diagnostics even when the Agent handler returns a 5xx", async () => {
+  const requestBody = { _route: "agent", action: "run", messages: [{ role: "user", content: "hello" }] };
+  const diagnosticRows = [];
+  const response = await invoke(async (input, init) => {
+    const url = new URL(String(input));
+    if (url.pathname === "/rest/v1/bloudia_agent_failure_diagnostics") {
+      diagnosticRows.push(JSON.parse(String(init.body)));
+      return new Response(null, { status: 204 });
+    }
+    return Response.json({ error: { code: "AGENT_UNAVAILABLE", message: "safe generic error" } }, {
+      status: 502,
+      headers: { "X-Bloudia-Handler": "bloudia-agent" },
+    });
+  }, makeRequest({ body: JSON.stringify(requestBody) }));
+
+  assert.equal(response.status, 502);
+  assert.equal(response.headers.get("x-bloudia-handler"), "bloudia-agent");
+  assert.equal(diagnosticRows.length, 1);
+  assert.equal(diagnosticRows[0].source, "proxy");
+  assert.equal(diagnosticRows[0].stage, "proxy.agent_handler_http");
+  assert.equal(diagnosticRows[0].error_kind, "agent_http_failure");
+  assert.equal(diagnosticRows[0].http_status, 502);
 });
 
 test("proxy rejects oversized requests before contacting the chat function", async () => {

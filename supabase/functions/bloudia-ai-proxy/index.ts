@@ -12,6 +12,7 @@ const CORS_HEADERS = {
 };
 
 const MAX_REQUEST_BYTES = 700000;
+const FAILURE_DIAGNOSTICS_TABLE = "bloudia_agent_failure_diagnostics";
 const FORWARDED_RESPONSE_HEADERS = [
   "cache-control",
   "content-type",
@@ -55,6 +56,44 @@ function jsonResponse(payload, status, requestId = "") {
   headers.set("Cache-Control", "no-store");
   if (requestId) headers.set("X-Request-Id", requestId);
   return new Response(JSON.stringify(payload), { status, headers });
+}
+
+async function persistAgentProxyFailure({ baseUrl, payload, stage, errorType, errorKind, status = null }) {
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim() ?? "";
+  if (!baseUrl || !serviceRoleKey) return;
+  const action = ["run", "approve", "reject", "status"].includes(payload?.action) ? payload.action : "unknown";
+  const safeErrorType = /^[A-Za-z][A-Za-z0-9]{0,31}$/.test(errorType) ? errorType : "UnknownError";
+  const row = {
+    singleton: true,
+    source: "proxy",
+    occurred_at: new Date().toISOString(),
+    action,
+    failure_code: "AGENT_REQUEST_FAILED",
+    stage,
+    provider: null,
+    error_type: safeErrorType,
+    error_kind: errorKind,
+    http_status: Number.isInteger(status) && status >= 100 && status <= 599 ? status : null,
+  };
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 1500);
+  try {
+    await fetch(`${baseUrl}/rest/v1/${FAILURE_DIAGNOSTICS_TABLE}`, {
+      method: "POST",
+      signal: controller.signal,
+      headers: {
+        apikey: serviceRoleKey,
+        Authorization: `Bearer ${serviceRoleKey}`,
+        "Content-Type": "application/json",
+        Prefer: "resolution=merge-duplicates,return=minimal",
+      },
+      body: JSON.stringify(row),
+    });
+  } catch {
+    // Best effort: diagnostics must never change the upstream response.
+  } finally {
+    clearTimeout(timeoutId);
+  }
 }
 
 Deno.serve(async (request) => {
@@ -138,6 +177,15 @@ Deno.serve(async (request) => {
       elapsedMs: Math.max(0, Math.round(performance.now() - upstreamStartedAt)),
       cause: error instanceof Error ? error.name : "UnknownError",
     });
+    if (targetFunction === "bloudia-agent") {
+      await persistAgentProxyFailure({
+        baseUrl,
+        payload,
+        stage: "proxy.agent_upstream_fetch",
+        errorType: error instanceof Error ? error.name : "UnknownError",
+        errorKind: "upstream_fetch_failed",
+      });
+    }
     return jsonResponse({
       error: {
         code: "EDGE_UPSTREAM_UNAVAILABLE",
@@ -148,8 +196,7 @@ Deno.serve(async (request) => {
   }
 
   const expectedHandler = targetFunction;
-  const handlerReached = upstream.headers.get("x-bloudia-handler") === expectedHandler
-    || Boolean(requestId && upstream.headers.get("x-request-id") === requestId);
+  const handlerReached = upstream.headers.get("x-bloudia-handler") === expectedHandler;
   if (!upstream.ok) {
     console.error("[bloudia-ai-proxy] upstream returned non-success", {
       requestId: requestId || undefined,
@@ -159,6 +206,16 @@ Deno.serve(async (request) => {
       handlerReached,
       supabaseRequestId: safeLogId(upstream.headers.get("sb-request-id")) || undefined,
     });
+    if (targetFunction === "bloudia-agent" && upstream.status >= 500) {
+      await persistAgentProxyFailure({
+        baseUrl,
+        payload,
+        stage: handlerReached ? "proxy.agent_handler_http" : "proxy.agent_upstream_unreached",
+        errorType: "ResponseError",
+        errorKind: handlerReached ? "agent_http_failure" : "edge_gateway_http",
+        status: upstream.status,
+      });
+    }
   }
 
   const responseHeaders = new Headers(CORS_HEADERS);
