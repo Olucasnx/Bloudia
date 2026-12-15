@@ -92,6 +92,20 @@ function hasSubstantiveVisualAnchor(html, css) {
   return /\b(?:background-image|background)\s*:\s*(?:url\s*\(|(?:linear|radial|conic)-gradient\s*\()/i.test(css);
 }
 
+function hasDesignSystemTokens(css) {
+  const root = css.match(/:root\s*\{([^}]*)\}/i)?.[1] ?? "";
+  const declared = [...root.matchAll(/--[a-z0-9_-]+\s*:/gi)].length;
+  const used = new Set(
+    [...css.matchAll(/var\(\s*(--[a-z0-9_-]+)/gi)].map((match) => match[1]),
+  );
+  return declared >= 4 && used.size >= 3;
+}
+
+function hasComposedLayout(css) {
+  return /\bdisplay\s*:\s*(?:grid|flex)\b/i.test(css)
+    && /(?:\bmax-width\s*:|\bminmax\s*\(|\bclamp\s*\()/i.test(css);
+}
+
 function hasMultipleContentSections(html) {
   const main = html.match(/<main\b[^>]*>([\s\S]*?)<\/main\s*>/i)?.[1] ?? "";
   const sections = main.match(/<(?:section|article)\b/gi) ?? [];
@@ -161,6 +175,12 @@ export function reviewStaticSiteProject(project, { allowBloudiaBrand = false, al
   const add = (track, code, message, blocking = true) => findings.push({ track, code, message, blocking });
 
   // Design and content review.
+  if (!hasDesignSystemTokens(css)) {
+    add("design", "missing-design-system", "Defina um sistema visual reutilizável em :root, com pelo menos quatro tokens de cor, tipografia, espaçamento ou acabamento, e reutilize-os com var().");
+  }
+  if (!hasComposedLayout(css)) {
+    add("design", "weak-layout-composition", "Construa uma composição com CSS Grid ou Flexbox e limites de largura ou medidas fluidas; evite uma página formada apenas por blocos empilhados.");
+  }
   if (!hasNonEmptyTag(html, "title")) add("design", "missing-title", "Defina um título de página claro e específico.");
   if (!hasNonEmptyTag(html, "h1")) add("design", "missing-heading", "Crie um título principal visível que deixe claro o propósito do site.");
   if (!/<main\b/i.test(html)) add("design", "missing-main", "Organize o conteúdo principal dentro de um elemento main semântico.");
@@ -236,6 +256,6 @@ export function formatStaticSiteReview(findings) {
   return [
     "REVISÃO DE QUALIDADE — uma revisão local por especialidades encontrou pontos que precisam de correção antes da entrega.",
     ...items.map((finding) => `Trilha ${finding.track}: ${finding.message}`),
-    "Revise o briefing e as referências do usuário. Crie uma página visualmente completa, com ponto focal autoral, conteúdo específico e navegação apenas por âncoras válidas no mesmo documento. Não copie a interface do Bloudia nem navegue para o app hospedeiro. Corrija os defeitos e retorne novamente o JSON completo dos três arquivos. Não mencione esta revisão interna ao usuário.",
+    "Revise o briefing e as referências do usuário. Entregue direção de arte própria, sistema de design consistente, composição editorial bem resolvida, conteúdo específico e responsividade real. Evite templates genéricos e repetição de cartões. Preserve a navegação apenas por âncoras válidas no mesmo documento. Não copie a interface do Bloudia nem navegue para o app hospedeiro. Corrija os defeitos e retorne novamente o JSON completo dos três arquivos. Não mencione esta revisão interna ao usuário.",
   ].join("\n");
 }
