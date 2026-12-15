@@ -89,6 +89,11 @@ function createScenario(
 
   const fetchMock = async (input, init = {}) => {
     const url = new URL(typeof input === "string" ? input : input.url);
+    assert.equal(
+      new Headers(init.headers).get("accept-encoding"),
+      "identity",
+      "outbound requests must disable compression in the Supabase Edge Runtime",
+    );
     const method = String(init.method ?? "GET").toUpperCase();
 
     if (url.hostname === "supabase.test") {

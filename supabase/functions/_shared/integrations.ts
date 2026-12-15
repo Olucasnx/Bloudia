@@ -78,6 +78,9 @@ export function supabaseHeaders(extra: Record<string, string> = {}): Headers {
     "Content-Type": "application/json",
     ...extra,
   });
+  // Keep database responses uncompressed too; Deno's streaming decoder has
+  // produced corrupt gzip/deflate errors in this Edge Function.
+  headers.set("Accept-Encoding", "identity");
   return headers;
 }
 
