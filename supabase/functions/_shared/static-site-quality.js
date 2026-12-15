@@ -115,7 +115,7 @@ function hasBloudiaAppShellImitation(source) {
 }
 
 function hasExternalRuntimeDependency(html, css, script) {
-  const externalHtmlResource = /<(?:script|link|iframe|img|source|video|audio|object|embed|image|use)\b[^>]*\b(?:src|srcset|href|data)\s*=\s*(?:"|')?\s*(?:https?:)?\/\//i.test(html);
+  const embeddedFrame = /<iframe\b/i.test(html) || /createElement\s*\(\s*["']iframe["']\s*\)|(?:\.src|setAttribute\s*\(\s*["']src["'])[^;\n]{0,160}(?:["']\/|["']https?:)/i.test(script);\n  const externalHtmlResource = /<(?:script|link|iframe|img|source|video|audio|object|embed|image|use)\b[^>]*\b(?:src|srcset|href|data)\s*=\s*(?:"|')?\s*(?:https?:)?\/\//i.test(html);
   const unavailableLocalMedia = /<(?:img|source|video|audio)\b[^>]*\b(?:src|srcset)\s*=\s*(?:"|')\s*(?!data:|blob:|#)[^"']+/i.test(html);
   const cssResourceValues = Array.from(css.matchAll(/url\(\s*(["']?)(.*?)\1\s*\)/gi), (match) => match[2].trim());
   const externalCssResource = /@import\b/i.test(css)
@@ -123,7 +123,7 @@ function hasExternalRuntimeDependency(html, css, script) {
   const externalScriptRequest = /\b(?:fetch|XMLHttpRequest|WebSocket|EventSource)\b|\bnavigator\s*\.\s*sendBeacon\s*\(|\bimport\s*(?:\(|["'])|\bimport\s+[\w*{]/i.test(script);
   const scriptExecutionEscape = /\b(?:eval|Function)\s*\(/i.test(script)
     || /\bjavascript\s*:/i.test(html);
-  return externalHtmlResource || unavailableLocalMedia || externalCssResource || externalScriptRequest || scriptExecutionEscape;
+  return embeddedFrame || externalHtmlResource || unavailableLocalMedia || externalCssResource || externalScriptRequest || scriptExecutionEscape;
 }
 
 function hasOnlyConsoleOutput(script) {
@@ -213,7 +213,7 @@ export function reviewStaticSiteProject(project, { allowBloudiaBrand = false, al
     add("functionality", "unwired-button", "Conecte cada botão a uma ação real ou use um link semântico se ele apenas navega.");
   }
   if (hasExternalRuntimeDependency(html, css, script)) {
-    add("security", "external-or-unsafe-runtime", "Remova dependências, imagens, fontes, imports e chamadas de rede externas; o site precisa funcionar offline com segurança.");
+    add("security", "external-or-unsafe-runtime", "Remova iframes, aplicações incorporadas, dependências, imagens, fontes, imports e chamadas de rede externas. O site deve ser independente: nenhum botão pode carregar ou reproduzir a interface do Bloudia dentro dele; implemente ações locais no próprio documento.");
   }
   if (/\btransition\s*:\s*all\b/i.test(css)) {
     add("performance", "transition-all", "Anime apenas propriedades necessárias em vez de transition: all para manter a interface fluida.", false);
