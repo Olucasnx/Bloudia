@@ -70,6 +70,8 @@ self.addEventListener("fetch", (event) => {
         return response;
       })
       .catch(async () => {
+        const exactCached = await caches.match(request);
+        if (exactCached) return exactCached;
         const cached = await caches.match(request, { ignoreSearch: true });
         if (cached) return cached;
         if (request.mode === "navigate") {
