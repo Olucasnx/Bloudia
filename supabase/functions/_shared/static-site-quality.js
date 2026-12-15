@@ -185,10 +185,10 @@ export function reviewStaticSiteProject(project, { allowBloudiaBrand = false, al
   if (!hasNonEmptyTag(html, "h1")) add("design", "missing-heading", "Crie um título principal visível que deixe claro o propósito do site.");
   if (!/<main\b/i.test(html)) add("design", "missing-main", "Organize o conteúdo principal dentro de um elemento main semântico.");
   if (!hasSubstantiveVisualAnchor(html, css)) {
-    add("design", "missing-visual-anchor", "Inclua um ponto focal visual autoral no conteúdo principal; um logotipo isolado não substitui a arte da página.");
+    add("design", "missing-visual-anchor", "Inclua um ponto focal visual autoral no conteúdo principal; um logotipo isolado não substitui a arte da página.", false);
   }
   if (!allowSingleScreen && !hasMultipleContentSections(html)) {
-    add("design", "shallow-page-structure", "Desenvolva a página além do hero: crie ao menos duas seções substantivas com conteúdo específico; preserve uma tela única apenas quando isso tiver sido solicitado explicitamente.");
+    add("design", "shallow-page-structure", "Desenvolva a página além do hero: crie ao menos duas seções substantivas com conteúdo específico; preserve uma tela única apenas quando isso tiver sido solicitado explicitamente.", false);
   }
   if (/\b(?:lorem\s+ipsum|placeholder\s+text|image\s+placeholder|your\s+(?:company|text|brand)\s+here|texto\s+de\s+exemplo|insira\s+(?:seu|sua)\s+(?:texto|imagem|nome)|\[\s*todo\s*\])\b/i.test(source)) {
     add("context-data", "placeholder-content", "Substitua placeholders por conteúdo útil baseado no pedido; não invente dados específicos.");
