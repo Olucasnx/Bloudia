@@ -500,7 +500,10 @@ async function fetchWithTimeout(
     timeoutMs,
   );
   try {
-    return await fetch(input, { ...init, signal: controller.signal });
+    // Avoid flaky upstream gzip/deflate streams in the Supabase Edge Runtime.
+    const headers = new Headers(init.headers);
+    headers.set("Accept-Encoding", "identity");
+    return await fetch(input, { ...init, headers, signal: controller.signal });
   } finally {
     clearTimeout(timer);
     externalSignal?.removeEventListener("abort", abortFromCaller);
