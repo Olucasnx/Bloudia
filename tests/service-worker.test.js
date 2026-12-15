@@ -52,7 +52,9 @@ test("service worker fallback finds cached app-shell files with versioned URLs",
     async match(request, options) {
       fallbackOptions = options;
       const url = new URL(request.url);
-      return url.pathname === "/app.js" ? new Response("cached app", { status: 200 }) : undefined;
+      return options?.ignoreSearch && url.pathname === "/app.js"
+        ? new Response("cached app", { status: 200 })
+        : undefined;
     },
   };
 
@@ -73,4 +75,43 @@ test("service worker fallback finds cached app-shell files with versioned URLs",
   const response = await responsePromise;
   assert.equal(fallbackOptions.ignoreSearch, true);
   assert.equal(await response.text(), "cached app");
+});
+
+test("service worker prefers an exact versioned cache entry over an older shell asset", async () => {
+  let fetchHandler;
+  const self = {
+    location: { origin: "https://bloudia.test" },
+    addEventListener(type, handler) {
+      if (type === "fetch") fetchHandler = handler;
+    },
+  };
+  const caches = {
+    async match(request, options) {
+      const url = new URL(request.url);
+      if (!options && url.pathname === "/app.js" && url.search === "?v=39") {
+        return new Response("exact version", { status: 200 });
+      }
+      if (options?.ignoreSearch && url.pathname === "/app.js") {
+        return new Response("older shell asset", { status: 200 });
+      }
+      return undefined;
+    },
+  };
+
+  vm.runInNewContext(serviceWorkerSource, {
+    self,
+    caches,
+    fetch: async () => { throw new Error("network unavailable"); },
+    URL,
+    Response,
+  });
+
+  let responsePromise;
+  fetchHandler({
+    request: new Request("https://bloudia.test/app.js?v=39"),
+    respondWith(promise) { responsePromise = promise; },
+  });
+
+  const response = await responsePromise;
+  assert.equal(await response.text(), "exact version");
 });
