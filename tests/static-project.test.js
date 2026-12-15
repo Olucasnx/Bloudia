@@ -75,6 +75,12 @@ test("the isolated preview guards app navigation and form submission before proj
   assert.notEqual(guardIndex, -1);
   assert.ok(guardIndex < projectScriptIndex, "the guard must run before project JavaScript");
   assert.match(preview, /href\.startsWith\("#"\)/);
+  assert.match(preview, /isSameDocumentHash/);
+  assert.match(preview, /event\.preventDefault\(\)/);
+  assert.match(preview, /document\.getElementById\(id\)/);
+  assert.match(preview, /destination\?\.scrollIntoView/);
+  assert.match(preview, /prefers-reduced-motion: reduce/);
+  assert.match(preview, /behavior: \\"instant\\"/);
   assert.match(preview, /event\.stopImmediatePropagation\(\)/);
   assert.match(preview, /document\.addEventListener\("submit"/);
   assert.match(preview, /window\.open = \(\) => null/);

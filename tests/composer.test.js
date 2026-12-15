@@ -193,3 +193,38 @@ test("a missing daily balance is reported with a retry action instead of disappe
   assert.equal(composer.quotaLoading, false);
   assert.equal(composer.quotaStatusMessage.textContent, "Não foi possível carregar o saldo de uso.");
 });
+
+test("switching from exhausted Site mode to Chat immediately re-enables Send", () => {
+  const composer = makeComposer({
+    ...dailyQuota,
+    usedMs: 18_000_000,
+    reservedMs: 0,
+    remainingMs: 0,
+    requestReservationMs: 0,
+  });
+  composer.demoMode = false;
+  composer.canAttemptChat = true;
+  composer.canChat = true;
+  composer.voiceConversationActive = false;
+  composer.isGenerating = false;
+  composer.agentMode = false;
+  composer.siteMode = true;
+  composer.attachments = [];
+  composer.textarea = { value: "Olá" };
+  composer.submitButton = {
+    disabled: true,
+    classList: { add() {}, remove() {} },
+    setAttribute() {},
+    innerHTML: "",
+  };
+  composer.updateAgentModeButton = () => {};
+  composer.updateModelLabel = () => {};
+  composer.updateAssistantStatus = () => {};
+  composer.renderDailyQuotaStatus = () => {};
+
+  composer.setConversationMode("chat");
+  assert.equal(composer.submitButton.disabled, false);
+
+  composer.setConversationMode("site");
+  assert.equal(composer.submitButton.disabled, true);
+});
