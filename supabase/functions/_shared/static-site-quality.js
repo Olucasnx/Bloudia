@@ -176,10 +176,10 @@ export function reviewStaticSiteProject(project, { allowBloudiaBrand = false, al
 
   // Design and content review.
   if (!hasDesignSystemTokens(css)) {
-    add("design", "missing-design-system", "Defina um sistema visual reutilizável em :root, com pelo menos quatro tokens de cor, tipografia, espaçamento ou acabamento, e reutilize-os com var().");
+    add("design", "missing-design-system", "Melhore a consistência visual com tokens reutilizáveis em :root.", false);
   }
   if (!hasComposedLayout(css)) {
-    add("design", "weak-layout-composition", "Construa uma composição com CSS Grid ou Flexbox e limites de largura ou medidas fluidas; evite uma página formada apenas por blocos empilhados.");
+    add("design", "weak-layout-composition", "Considere aprimorar a composição com CSS Grid/Flexbox e medidas fluidas.", false);
   }
   if (!hasNonEmptyTag(html, "title")) add("design", "missing-title", "Defina um título de página claro e específico.");
   if (!hasNonEmptyTag(html, "h1")) add("design", "missing-heading", "Crie um título principal visível que deixe claro o propósito do site.");
