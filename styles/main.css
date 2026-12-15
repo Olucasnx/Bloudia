@@ -620,7 +620,7 @@ button { background: none; border: 0; cursor: pointer; }
   display: block;
   width: var(--mark-size);
   height: var(--mark-size);
-  color: #7ac96e;
+  color: #8ab0ff;
   animation: mark-float 7s ease-in-out infinite;
 }
 
@@ -636,7 +636,7 @@ button { background: none; border: 0; cursor: pointer; }
   margin: 0 auto 22px;
 }
 
-:root[data-theme="light"] .app-mark { color: #31a24c; }
+:root[data-theme="light"] .app-mark { color: #2f6bff; }
 
 @keyframes mark-float {
   0%, 100% { transform: translateY(0); }
@@ -2248,9 +2248,8 @@ button { background: none; border: 0; cursor: pointer; }
   }
 }
 
-/* ---------------------------------------------------------- freebuff ----- */
-/* Camada final de estilo: monocromático, plano e silencioso — sem gradientes,
-   sem relevo, sem azul. Uma única cor de marca (o verde do símbolo).         */
+/* ------------------------------------------------------- identidade Bloudia -- */
+/* Mantém as superfícies cinza atuais e aplica azul apenas aos elementos de marca e ação. */
 
 :root {
   color-scheme: light;
@@ -2278,18 +2277,18 @@ button { background: none; border: 0; cursor: pointer; }
   --text-soft: #2e2e2e;
   --muted: #6b6b6b;
   --subtle: #8f8f8f;
-  --accent: #141414;
-  --accent-hover: #000000;
+  --accent: #2f6bff;
+  --accent-hover: #1f57e6;
   --accent-ink: #ffffff;
-  --accent-soft: rgb(0 0 0 / 6%);
-  --accent-line: rgb(0 0 0 / 22%);
-  --accent-text: #141414;
-  --accent-fill: #141414;
-  --accent-fill-hover: #000000;
-  --action-bg: #141414;
+  --accent-soft: rgb(47 107 255 / 9%);
+  --accent-line: rgb(47 107 255 / 30%);
+  --accent-text: #2f6bff;
+  --accent-fill: #2f6bff;
+  --accent-fill-hover: #1f57e6;
+  --action-bg: #2f6bff;
   --action-ink: #ffffff;
-  --action-hover: #000000;
-  --brand-ink: #31a24c;
+  --action-hover: #1f57e6;
+  --brand-ink: #2f6bff;
   --live: #31a24c;
   --success: #31a24c;
   --shadow-xs: 0 0 0 0 transparent;
@@ -2301,7 +2300,7 @@ button { background: none; border: 0; cursor: pointer; }
   --edge-accent: 0 0 0 0 transparent;
   --edge-press: 0 0 0 0 transparent;
   --gloss: 0 0 0 0 transparent;
-  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px rgb(0 0 0 / 30%);
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent-line);
 }
 
 :root[data-theme="dark"] {
@@ -2330,21 +2329,21 @@ button { background: none; border: 0; cursor: pointer; }
   --text-soft: #c9c9c9;
   --muted: #9a9a9a;
   --subtle: #767676;
-  --accent: #ededed;
-  --accent-hover: #ffffff;
-  --accent-ink: #141414;
-  --accent-soft: rgb(255 255 255 / 8%);
-  --accent-line: rgb(255 255 255 / 24%);
-  --accent-text: #ededed;
-  --accent-fill: #ededed;
-  --accent-fill-hover: #ffffff;
-  --action-bg: #ededed;
-  --action-ink: #141414;
-  --action-hover: #ffffff;
-  --brand-ink: #7ac96e;
+  --accent: #8ab0ff;
+  --accent-hover: #a9c4ff;
+  --accent-ink: #08101f;
+  --accent-soft: rgb(111 155 255 / 13%);
+  --accent-line: rgb(111 155 255 / 36%);
+  --accent-text: #a9c4ff;
+  --accent-fill: #4a80ff;
+  --accent-fill-hover: #6493ff;
+  --action-bg: #4a80ff;
+  --action-ink: #ffffff;
+  --action-hover: #6493ff;
+  --brand-ink: #8ab0ff;
   --live: #7ac96e;
   --success: #7ac96e;
-  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px rgb(255 255 255 / 30%);
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent-line);
   --scrim: rgb(0 0 0 / 55%);
 }
 
