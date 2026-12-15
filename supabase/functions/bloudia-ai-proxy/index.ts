@@ -50,6 +50,37 @@ function safeLogId(value) {
   return typeof value === "string" && /^[A-Za-z0-9_.:-]{1,80}$/.test(value) ? value : "";
 }
 
+async function readLimitedBody(request) {
+  const reader = request.body?.getReader();
+  if (!reader) return new Uint8Array();
+
+  const chunks = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      if (totalBytes + value.byteLength > MAX_REQUEST_BYTES) {
+        try { await reader.cancel(); } catch { /* o corpo já pode estar cancelado */ }
+        return null;
+      }
+      totalBytes += value.byteLength;
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const body = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return body;
+}
+
 function jsonResponse(payload, status, requestId = "", diagnosticStore = "") {
   const headers = new Headers(CORS_HEADERS);
   headers.set("Content-Type", "application/json; charset=utf-8");
@@ -139,11 +170,11 @@ Deno.serve(async (request) => {
 
   let body;
   try {
-    body = await request.arrayBuffer();
+    body = await readLimitedBody(request);
   } catch {
     return jsonResponse({ error: { code: "INVALID_REQUEST", message: "Não foi possível ler a mensagem." } }, 400, requestId);
   }
-  if (body.byteLength > MAX_REQUEST_BYTES) {
+  if (body === null) {
     return jsonResponse({ error: { code: "REQUEST_TOO_LARGE", message: "A mensagem é muito grande." } }, 413, requestId);
   }
 

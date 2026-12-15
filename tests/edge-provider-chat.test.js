@@ -64,6 +64,10 @@ test("provider chat uses Nemotron first, applies NVIDIA's requested settings, an
     assert.equal(payload.stream, true);
     assert.equal(payload.messages[0].role, "system");
     assert.match(payload.messages[0].content, /português brasileiro/i);
+    assert.match(payload.messages[0].content, /planeje primeiro em etapas/);
+    assert.match(payload.messages[0].content, /cada arquivo completo e utilizável/);
+    assert.match(payload.messages[0].content, /revise sintaxe, imports\/nomes/);
+    assert.match(payload.messages[0].content, /Finalize com poucas linhas/);
     assert.match(payload.messages[0].content, /Instrução do app/);
     assert.deepEqual(payload.messages.slice(1), [{ role: "user", content: "Faça um exemplo." }]);
     return stream("Resposta final.", "não deve aparecer no chat");
@@ -92,12 +96,18 @@ test("missing providers are skipped and failures fall through from Groq to Gemin
     const payload = JSON.parse(init.body);
     if (url.includes("groq.com")) {
       assert.equal(payload.model, "llama-3.3-70b-versatile");
+      assert.equal(payload.temperature, 0.35);
+      assert.equal(Object.hasOwn(payload, "max_tokens"), false);
+      assert.equal(Object.hasOwn(payload, "max_completion_tokens"), false);
       return Response.json({ error: { message: "rate limited" } }, { status: 429 });
     }
     assert.equal(url, "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions");
-    assert.equal(payload.model, "gemini-2.5-flash");
+    assert.equal(payload.model, "gemini-3.5-flash-lite");
+    assert.equal(Object.hasOwn(payload, "temperature"), false);
+    assert.equal(Object.hasOwn(payload, "max_tokens"), false);
+    assert.equal(Object.hasOwn(payload, "max_completion_tokens"), false);
     return Response.json({ choices: [{ message: { content: "Resposta do Gemini." } }] });
-  }, { action: "provider-chat", prompt: "Olá" });
+  }, { action: "provider-chat", prompt: "Olá", temperature: 0.35 });
 
   assert.deepEqual(calls, [
     "https://api.groq.com/openai/v1/chat/completions",

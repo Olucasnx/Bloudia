@@ -1186,10 +1186,12 @@ export class BloudiaApp {
         AGENT_STORAGE_UNAVAILABLE: "O serviço do agente está indisponível. Tente novamente.",
         MODEL_RATE_LIMITED: "O provedor de IA atingiu um limite de uso. Aguarde um pouco e tente novamente.",
         AGENT_TIMEOUT: "A tarefa demorou mais do que o esperado. Tente um pedido menor.",
+        AGENT_PROVIDERS_UNAVAILABLE: "A chamada ao Gemini falhou e o provedor alternativo também não concluiu a tarefa. Tente novamente em instantes; se persistir, confira a configuração das APIs.",
+        AGENT_RESPONSE_TRUNCATED: "A resposta foi cortada pelo limite de saída do modelo. Divida o pedido em partes menores e tente novamente.",
         AGENT_UNAVAILABLE: "O serviço de IA não conseguiu concluir a tarefa. Tente novamente em instantes.",
         STATIC_PROJECT_INVALID: "Não consegui estruturar os arquivos do site nesta resposta. Tente novamente com um pedido menor.",
         STATIC_PROJECT_QUALITY_FAILED: "Não consegui concluir um site que passasse pela revisão de qualidade. Detalhe o pedido ou tente novamente com uma referência visual mais clara.",
-        STATIC_SITE_REFERENCE_UNAVAILABLE: "O serviço de análise visual está indisponível. Suas referências não foram ignoradas; tente novamente mais tarde.",
+        STATIC_SITE_REFERENCE_UNAVAILABLE: "O Gemini não conseguiu analisar a referência visual; ela não foi ignorada. Tente novamente mais tarde.",
         REQUEST_TOO_LARGE: "Os arquivos e as referências visuais excedem o limite. Remova uma imagem ou reduza o contexto do projeto.",
         INVALID_STATIC_PROJECT_CONTEXT: "O projeto salvo não pôde ser preparado para revisão. Abra uma cópia local ou tente novamente.",
       };

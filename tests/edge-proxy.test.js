@@ -29,6 +29,21 @@ function makeRequest({ method = "POST", body = "{\"action\":\"provider-chat\",\"
   });
 }
 
+function makeStreamingRequest(body) {
+  return new Request("https://supabase.test/functions/v1/bloudia-ai-proxy", {
+    method: "POST",
+    headers: {
+      Origin: "https://app.test",
+      Authorization: "Bearer user-session-token",
+      apikey: "sb_publishable_test",
+      "Content-Type": "application/json",
+      "X-Client-Info": "bloudia-web; request-id=req_proxy_2026_abc123",
+    },
+    body,
+    duplex: "half",
+  });
+}
+
 async function invoke(mockFetch, request) {
   globalThis.fetch = mockFetch;
   try {
@@ -452,5 +467,54 @@ test("proxy rejects oversized requests before contacting the chat function", asy
   assert.equal(response.status, 413);
   assert.equal(response.headers.get("access-control-allow-origin"), "*");
   assert.equal((await response.json()).error.code, "REQUEST_TOO_LARGE");
+  assert.equal(upstreamCalls, 0);
+});
+
+test("proxy still forwards a valid body exactly at the byte limit", async () => {
+  const prefix = '{"action":"provider-chat","prompt":"';
+  const suffix = '"}';
+  const body = `${prefix}${"x".repeat(700_000 - prefix.length - suffix.length)}${suffix}`;
+  assert.equal(new TextEncoder().encode(body).byteLength, 700_000);
+
+  let forwardedBody = "";
+  const response = await invoke(async (_url, init) => {
+    forwardedBody = new TextDecoder().decode(init.body);
+    return Response.json({ ok: true });
+  }, makeRequest({ body }));
+
+  assert.equal(response.status, 200);
+  assert.equal(forwardedBody, body);
+});
+
+test("proxy cancels an oversized streamed body as soon as the byte limit is crossed", async () => {
+  const chunk = new Uint8Array(100_000);
+  let producedBytes = 0;
+  let cancelled = false;
+  let chunksProduced = 0;
+  const request = makeStreamingRequest(new ReadableStream({
+    pull(controller) {
+      if (chunksProduced >= 20) {
+        controller.close();
+        return;
+      }
+      chunksProduced += 1;
+      producedBytes += chunk.byteLength;
+      controller.enqueue(chunk);
+    },
+    cancel() { cancelled = true; },
+  }));
+  assert.equal(request.headers.get("content-length"), null);
+
+  let upstreamCalls = 0;
+  const response = await invoke(async () => {
+    upstreamCalls += 1;
+    assert.fail("oversized streamed requests must not be forwarded");
+  }, request);
+
+  assert.equal(response.status, 413);
+  assert.equal((await response.json()).error.code, "REQUEST_TOO_LARGE");
+  assert.equal(cancelled, true);
+  assert.ok(producedBytes < 2_000_000, `read ${producedBytes} bytes from a 2,000,000-byte stream`);
+  assert.ok(chunksProduced < 20);
   assert.equal(upstreamCalls, 0);
 });

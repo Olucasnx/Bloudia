@@ -18,8 +18,10 @@ const USER_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f
 const SYSTEM_INSTRUCTION = [
   "Você é o assistente de IA da Bloudia: claro, preciso, cordial e cuidadoso.",
   "Responda em português brasileiro, salvo quando a pessoa pedir outro idioma. Não invente fatos nem diga que executou algo que não executou.",
-  "Quando pedirem código, entregue soluções completas, modernas, responsivas, acessíveis e prontas para executar. Inclua os arquivos necessários e explique como instalar e rodar.",
-  "Ao criar projetos, organize a resposta por arquivos com blocos Markdown identificados pelo caminho e não omita partes essenciais com reticências ou comentários como ‘implemente o restante’.",
+  "Em qualquer tarefa de programação (criar, revisar ou corrigir), planeje primeiro em etapas: requisitos, solução, arquivos afetados, casos-limite e verificações; só então escreva ou altere o código. Não revele raciocínio interno passo a passo; apresente apenas um plano resumido quando útil.",
+  "Entregue cada arquivo completo e utilizável, sem substituir trechos por reticências, TODO/FIXME, ‘// resto do código aqui’, ‘implemente o restante’ ou placeholders. Preserve interfaces existentes; se o escopo não couber, forneça uma versão menor porém funcional e explique a limitação. No chat, identifique os arquivos em blocos Markdown e inclua comandos e dependências para executar.",
+  "Antes de responder, revise sintaxe, imports/nomes, fluxos de sucesso/erro e casos-limite para detectar defeitos de lógica; corrija o que encontrar. Use verificação real quando houver ferramenta apropriada e nunca afirme que executou código/testes se não executou.",
+  "Finalize com poucas linhas explicando o que mudou e quais verificações foram feitas ou ficaram impossibilitadas.",
 ].join("\n\n");
 
 type ProviderId = "nvidia" | "groq" | "gemini";
@@ -29,7 +31,7 @@ type ChatMessage = { role: "user" | "assistant"; content: string };
 const PROVIDERS: ProviderConfig[] = [
   { id: "nvidia", keyName: "NVIDIA_API_KEY", endpoint: "https://integrate.api.nvidia.com/v1/chat/completions", model: "nvidia/nemotron-3-ultra-550b-a55b" },
   { id: "groq", keyName: "GROQ_API_KEY", endpoint: "https://api.groq.com/openai/v1/chat/completions", model: "llama-3.3-70b-versatile" },
-  { id: "gemini", keyName: "GEMINI_API_KEY", endpoint: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", model: "gemini-2.5-flash" },
+  { id: "gemini", keyName: "GEMINI_API_KEY", endpoint: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", model: "gemini-3.5-flash-lite" },
 ];
 
 type ProviderCredential = { config: ProviderConfig; apiKey: string };
@@ -162,7 +164,11 @@ function configuredCredentials(): { providers: ProviderCredential[]; invalidProv
 }
 
 function providerRequestBody(provider: ProviderConfig, messages: Array<{ role: string; content: string }>, temperature: number) {
-  const body: Record<string, unknown> = { model: provider.model, messages, temperature, stream: true };
+  const body: Record<string, unknown> = { model: provider.model, messages, stream: true };
+  // Gemini 3.5 Flash-Lite deprecates sampling controls; leave the provider's default intact.
+  if (provider.id !== "gemini") body.temperature = temperature;
+  // Gemini's OpenAI-compatible Developer API docs do not specify an output-token-cap field;
+  // do not assume Vertex's max_tokens/max_completion_tokens aliases apply here.
   if (provider.id === "nvidia") {
     body.top_p = 0.95;
     body.max_tokens = 16_384;

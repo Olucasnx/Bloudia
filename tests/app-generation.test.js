@@ -166,6 +166,38 @@ test("unknown Agent errors show a safe diagnostic reference without response con
   );
 });
 
+test("Agent provider outages and truncated responses show clear safe guidance", async () => {
+  const cases = [
+    {
+      code: "AGENT_PROVIDERS_UNAVAILABLE",
+      status: 502,
+      expected: /chamada ao Gemini falhou.*provedor alternativo/i,
+    },
+    {
+      code: "AGENT_RESPONSE_TRUNCATED",
+      status: 502,
+      expected: /cortada pelo limite de saída.*partes menores/i,
+    },
+  ];
+
+  for (const item of cases) {
+    const { app } = makeApp({ invokeFunction: async () => Response.json({}) });
+    app.supabaseClient.invokeAgentFunction = async () => Response.json({
+      error: { code: item.code, message: "private provider response" },
+    }, { status: item.status });
+
+    await assert.rejects(
+      () => app.requestAgent([{ role: "user", content: "Crie uma implementação completa." }], new AbortController().signal),
+      (error) => {
+        assert.equal(error.code, item.code);
+        assert.match(error.message, item.expected);
+        assert.equal(error.message.includes("private provider response"), false);
+        return true;
+      },
+    );
+  }
+});
+
 test("new messages send recent valid history without failed or interrupted assistant responses", () => {
   const { app, chat } = makeApp({ invokeFunction: async () => Response.json({}) });
   app.generations.clear();
