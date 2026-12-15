@@ -130,3 +130,22 @@ test("the senior review identifies offline, responsive, keyboard, reduced-motion
     "unwired-button",
   ]) assert.equal(codes.has(code), true, `expected review finding ${code}`);
 });
+
+
+test("the quality review rejects embedded applications and dynamically created iframe previews", () => {
+  const project = makeReviewedStaticSiteProject();
+  const html = project.files.find(({ path }) => path === "index.html");
+  const script = project.files.find(({ path }) => path === "script.js");
+
+  html.content += '<iframe src="/"></iframe>';
+  const embeddedHtmlReview = reviewStaticSiteProject(project);
+  assert.equal(embeddedHtmlReview.passed, false);
+  assert.equal(embeddedHtmlReview.findings.some(({ code }) => code === "external-or-unsafe-runtime"), true);
+
+  html.content = html.content.replace('<iframe src="/"></iframe>', "");
+  script.content += '\ndocument.querySelector("button")?.addEventListener("click", () => { const frame = document.createElement("iframe"); frame.src = "/"; document.body.append(frame); });';
+  const dynamicFrameReview = reviewStaticSiteProject(project);
+  assert.equal(dynamicFrameReview.passed, false);
+  assert.equal(dynamicFrameReview.findings.some(({ code }) => code === "external-or-unsafe-runtime"), true);
+  assert.match(dynamicFrameReview.findings.find(({ code }) => code === "external-or-unsafe-runtime").message, /interface do Bloudia/i);
+});
