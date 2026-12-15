@@ -115,7 +115,8 @@ function hasBloudiaAppShellImitation(source) {
 }
 
 function hasExternalRuntimeDependency(html, css, script) {
-  const embeddedFrame = /<iframe\b/i.test(html) || /createElement\s*\(\s*["']iframe["']\s*\)|(?:\.src|setAttribute\s*\(\s*["']src["'])[^;\n]{0,160}(?:["']\/|["']https?:)/i.test(script);\n  const externalHtmlResource = /<(?:script|link|iframe|img|source|video|audio|object|embed|image|use)\b[^>]*\b(?:src|srcset|href|data)\s*=\s*(?:"|')?\s*(?:https?:)?\/\//i.test(html);
+  const embeddedFrame = /<iframe\b/i.test(html) || /createElement\s*\(\s*["']iframe["']\s*\)|(?:\.src|setAttribute\s*\(\s*["']src["'])[^;\n]{0,160}(?:["']\/|["']https?:)/i.test(script);
+  const externalHtmlResource = /<(?:script|link|iframe|img|source|video|audio|object|embed|image|use)\b[^>]*\b(?:src|srcset|href|data)\s*=\s*(?:"|')?\s*(?:https?:)?\/\//i.test(html);
   const unavailableLocalMedia = /<(?:img|source|video|audio)\b[^>]*\b(?:src|srcset)\s*=\s*(?:"|')\s*(?!data:|blob:|#)[^"']+/i.test(html);
   const cssResourceValues = Array.from(css.matchAll(/url\(\s*(["']?)(.*?)\1\s*\)/gi), (match) => match[2].trim());
   const externalCssResource = /@import\b/i.test(css)
