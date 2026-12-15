@@ -98,7 +98,7 @@ const PREVIEW_NAVIGATION_GUARD = `<script>(() => {
     const destination = document.getElementById(id)
       || Array.from(document.getElementsByName(id))[0];
     destination?.scrollIntoView({
-      behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
       block: "start",
     });
   }, true);
