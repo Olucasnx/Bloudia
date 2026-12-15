@@ -357,6 +357,7 @@ export class Composer {
     this.updateModelLabel();
     this.updateAssistantStatus();
     this.renderDailyQuotaStatus();
+    this.updateSubmitButton();
     return this.siteMode ? "site" : this.agentMode ? "agent" : "chat";
   }
 
