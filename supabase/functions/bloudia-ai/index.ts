@@ -1,58 +1,48 @@
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-client-request-id",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Max-Age": "86400",
+  "Access-Control-Expose-Headers": "X-Request-Id, sb-request-id",
 };
 
-const GROQ_CHAT_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
-const GROQ_MODELS_ENDPOINT = "https://api.groq.com/openai/v1/models";
-const DEFAULT_GROQ_MODEL_ID = "openai/gpt-oss-120b";
-const MAX_REQUEST_BYTES = 700000;
+const MAX_REQUEST_BYTES = 700_000;
+const USER_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+// Keep the retired chat ID readable in historical latency summaries; no chat is handled here.
+const HISTORICAL_USAGE_MODEL_IDS = new Set([
+  "glm-5.3-flash",
+  "openai/gpt-oss-20b",
+  "gemini-3.5-flash-lite",
+  "gemma-4-31b-it",
+]);
 
-type ChatMessage = { role: "user" | "assistant"; content: string };
-type GroqModelConfig = {
-  maxCompletionTokens: number;
-  reasoningEffort?: "low" | "none";
-  includeReasoning?: boolean;
-  preview?: boolean;
-};
-type GroqErrorSummary = { code: string; type: string; param: string };
+type DailyModelUsage = { modelId: string; responseCount: number; totalDurationMs: number };
 
-const GROQ_MODELS: Record<string, GroqModelConfig> = Object.freeze({
-  "openai/gpt-oss-120b": {
-    maxCompletionTokens: 4096,
-    reasoningEffort: "low",
-    includeReasoning: false,
-  },
-  "openai/gpt-oss-20b": {
-    maxCompletionTokens: 4096,
-    reasoningEffort: "low",
-    includeReasoning: false,
-  },
-  "qwen/qwen3.8-27b": {
-    maxCompletionTokens: 4096,
-    reasoningEffort: "none",
-    preview: true,
-  },
-});
-
-function jsonResponse(payload: unknown, status = 200): Response {
+function jsonResponse(payload: unknown, status = 200, requestId = ""): Response {
   return new Response(JSON.stringify(payload), {
     status,
     headers: {
       ...CORS_HEADERS,
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store",
+      ...(requestId ? { "X-Request-Id": requestId } : {}),
     },
   });
 }
 
-function errorResponse(code: string, message: string, status: number, requestId?: string): Response {
-  return jsonResponse({ error: { code, message, ...(requestId ? { requestId } : {}) } }, status);
+function errorResponse(code: string, message: string, status: number, requestId = ""): Response {
+  return jsonResponse({ error: { code, message, ...(requestId ? { requestId } : {}) } }, status, requestId);
 }
 
-function makeRequestId(): string {
+function makeRequestId(request: Request): string {
+  const clientRequestId = request.headers.get("x-client-request-id")?.trim() ?? "";
+  if (/^[A-Za-z0-9_-]{1,80}$/.test(clientRequestId)) return clientRequestId;
+  const clientInfoRequestId = (request.headers.get("x-client-info") ?? "")
+    .split(/[;,]/)
+    .map((part) => part.trim())
+    .find((part) => /^request-id=[A-Za-z0-9_-]{1,80}$/i.test(part))
+    ?.slice("request-id=".length) ?? "";
+  if (/^[A-Za-z0-9_-]{1,80}$/.test(clientInfoRequestId)) return clientInfoRequestId;
   try {
     return crypto.randomUUID();
   } catch {
@@ -60,37 +50,25 @@ function makeRequestId(): string {
   }
 }
 
-function getGroqApiKey(): string {
-  const primary = Deno.env.get("GROQ_API_KEY")?.trim();
-  if (primary) return primary;
-  for (let slot = 1; slot <= 10; slot += 1) {
-    const key = Deno.env.get(`GROQ_API_KEY_${slot}`)?.trim();
-    if (key) return key;
+function getAuthenticatedUserId(request: Request): string | null {
+  const authorization = request.headers.get("Authorization") ?? "";
+  const token = authorization.match(/^Bearer\s+(.+)$/i)?.[1];
+  const payloadSegment = token?.split(".")[1];
+  if (!payloadSegment) return null;
+  try {
+    const base64 = payloadSegment.replace(/-/g, "+").replace(/_/g, "/");
+    const binary = atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, "="));
+    const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+    const payload = JSON.parse(new TextDecoder().decode(bytes));
+    return typeof payload?.sub === "string" && USER_ID_PATTERN.test(payload.sub) ? payload.sub : null;
+  } catch {
+    return null;
   }
-  return "";
-}
-
-function clampNumber(value: unknown, minimum: number, maximum: number, fallback: number): number {
-  const parsed = Number(value);
-  if (!Number.isFinite(parsed)) return fallback;
-  return Math.min(maximum, Math.max(minimum, parsed));
-}
-
-function validateMessages(value: unknown): ChatMessage[] | null {
-  if (!Array.isArray(value) || value.length === 0 || value.length > 80) return null;
-  const messages: ChatMessage[] = [];
-  let totalLength = 0;
-  for (const item of value) {
-    if (!item || (item.role !== "user" && item.role !== "assistant") || typeof item.content !== "string") return null;
-    if (item.content.length > 500000) return null;
-    totalLength += item.content.length;
-    if (totalLength > 550000) return null;
-    messages.push({ role: item.role, content: item.content });
-  }
-  return messages;
 }
 
 async function readLimitedBody(request: Request): Promise<string | null> {
+  const declaredBytes = Number(request.headers.get("content-length") ?? 0);
+  if (Number.isFinite(declaredBytes) && declaredBytes > MAX_REQUEST_BYTES) return null;
   const reader = request.body?.getReader();
   if (!reader) return "";
   const chunks: Uint8Array[] = [];
@@ -99,6 +77,7 @@ async function readLimitedBody(request: Request): Promise<string | null> {
     while (true) {
       const { value, done } = await reader.read();
       if (done) break;
+      if (!value) continue;
       totalBytes += value.byteLength;
       if (totalBytes > MAX_REQUEST_BYTES) {
         await reader.cancel();
@@ -118,224 +97,113 @@ async function readLimitedBody(request: Request): Promise<string | null> {
   return new TextDecoder().decode(body);
 }
 
-function safeProviderField(value: unknown): string {
-  if (typeof value !== "string") return "";
-  return value.replace(/[^a-zA-Z0-9_.:-]/g, "").slice(0, 80);
+function parseDailyModelUsageRows(value: unknown): DailyModelUsage[] | null {
+  if (!Array.isArray(value)) return null;
+  const rows: DailyModelUsage[] = [];
+  const seenModelIds = new Set<string>();
+  for (const item of value) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return null;
+    const row = item as Record<string, unknown>;
+    const modelId = typeof row.model_id === "string" ? row.model_id : "";
+    if (modelId === "deepseek-flash") continue;
+    const responseCount = Number(row.response_count);
+    const totalDurationMs = Number(row.total_duration_ms);
+    if (!HISTORICAL_USAGE_MODEL_IDS.has(modelId)
+      || seenModelIds.has(modelId)
+      || !Number.isSafeInteger(responseCount) || responseCount < 1
+      || !Number.isSafeInteger(totalDurationMs) || totalDurationMs < 0) return null;
+    seenModelIds.add(modelId);
+    rows.push({ modelId, responseCount, totalDurationMs });
+  }
+  return rows;
 }
 
-async function readGroqError(response: Response): Promise<GroqErrorSummary> {
-  let payload: unknown;
-  try {
-    payload = await response.json();
-  } catch {
-    try { await response.body?.cancel(); } catch { /* resposta já encerrada */ }
-    return { code: "", type: "", param: "" };
-  }
-  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
-    return { code: "", type: "", param: "" };
-  }
-  const error = (payload as Record<string, unknown>).error;
-  if (!error || typeof error !== "object" || Array.isArray(error)) {
-    return { code: "", type: "", param: "" };
-  }
-  const details = error as Record<string, unknown>;
-  return {
-    code: safeProviderField(details.code),
-    type: safeProviderField(details.type),
-    param: safeProviderField(details.param),
-  };
-}
-
-function logGroqFailure(
-  operation: "models" | "chat",
-  requestId: string,
-  response: Response,
-  summary: GroqErrorSummary,
-  modelId?: string,
-): void {
-  console.error("[bloudia-ai] Groq request failed", {
-    operation,
-    requestId,
-    modelId,
-    status: response.status,
-    providerCode: summary.code || undefined,
-    providerType: summary.type || undefined,
-    providerParam: summary.param || undefined,
-    providerRequestId: safeProviderField(response.headers.get("x-request-id")),
-  });
-}
-
-async function getModelStatus(apiKey: string, request: Request, requestId: string): Promise<{ configured: boolean; modelIds: string[] }> {
-  if (!apiKey) return { configured: false, modelIds: [] };
-
+async function getDailyModelUsage(request: Request, userId: string): Promise<DailyModelUsage[]> {
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim();
+  if (!serviceRoleKey) throw new Error("usage_service_configuration_missing");
+  const baseUrl = (Deno.env.get("SUPABASE_URL") || new URL(request.url).origin).replace(/\/+$/, "");
   let response: Response;
   try {
-    response = await fetch(GROQ_MODELS_ENDPOINT, {
-      method: "GET",
-      headers: { Authorization: `Bearer ${apiKey}` },
+    response = await fetch(`${baseUrl}/rest/v1/rpc/bloudia_get_daily_model_response_usage`, {
+      method: "POST",
+      headers: {
+        apikey: serviceRoleKey,
+        Authorization: `Bearer ${serviceRoleKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ p_user_id: userId }),
       signal: request.signal,
     });
-  } catch (error) {
-    if (request.signal.aborted || (error as Error)?.name === "AbortError") throw error;
-    console.error("[bloudia-ai] Groq model check failed", {
-      operation: "models",
-      requestId,
-      cause: (error as Error)?.name ?? "UnknownError",
-    });
-    return { configured: false, modelIds: [] };
+  } catch {
+    throw new Error("usage_service_request_failed");
   }
-
   if (!response.ok) {
-    const summary = await readGroqError(response);
-    logGroqFailure("models", requestId, response, summary);
-    return { configured: false, modelIds: [] };
+    try { await response.body?.cancel(); } catch { /* resposta já encerrada */ }
+    throw new Error(`usage_service_http_${response.status}`);
   }
-
-  let payload: unknown;
+  let value: unknown;
   try {
-    payload = await response.json();
-  } catch (error) {
-    console.error("[bloudia-ai] Groq model check returned invalid data", {
-      operation: "models",
-      requestId,
-      status: response.status,
-      cause: (error as Error)?.name ?? "UnknownError",
-    });
-    return { configured: false, modelIds: [] };
+    value = await response.json();
+  } catch {
+    throw new Error("usage_service_invalid_response");
   }
-  if (!payload || typeof payload !== "object" || !Array.isArray((payload as Record<string, unknown>).data)) {
-    console.error("[bloudia-ai] Groq model check returned invalid data", {
-      operation: "models",
-      requestId,
-      status: response.status,
-      cause: "InvalidModelList",
-    });
-    return { configured: false, modelIds: [] };
-  }
-
-  const activeModelIds = new Set(
-    ((payload as { data: unknown[] }).data)
-      .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object" && !Array.isArray(item))
-      .map((item) => item.id)
-      .filter((id): id is string => typeof id === "string"),
-  );
-  const modelIds = Object.keys(GROQ_MODELS).filter((modelId) => activeModelIds.has(modelId));
-  return { configured: modelIds.length > 0, modelIds };
+  const modelUsage = parseDailyModelUsageRows(value);
+  if (!modelUsage) throw new Error("usage_service_invalid_usage");
+  return modelUsage;
 }
 
-function translateGroqFailure(status: number, summary: GroqErrorSummary): { status: number; code: string; message: string } {
-  if (status === 429) {
-    return { status: 429, code: "RATE_LIMITED", message: "O assistente está ocupado. Aguarde um pouco e tente novamente." };
-  }
-  if (status === 401 || status === 403) {
-    return { status: 503, code: "PROVIDER_AUTH_ERROR", message: "O assistente está indisponível no momento." };
-  }
-  const providerCode = `${summary.code} ${summary.type}`.toLowerCase();
-  if (status === 404 || /model.*(not.?found|decommission|unavailable)|model_not_found/.test(providerCode)) {
-    return { status: 422, code: "MODEL_UNAVAILABLE", message: "Este modelo não está disponível no momento." };
-  }
-  if (status === 400 || status === 422) {
-    return { status: 422, code: "MODEL_REQUEST_REJECTED", message: "Não foi possível processar a solicitação agora." };
-  }
-  return { status: 502, code: "PROVIDER_UNAVAILABLE", message: "Não foi possível gerar uma resposta agora." };
+function logUsageFailure(requestId: string, error: unknown): void {
+  const message = error instanceof Error ? error.message : "UnknownError";
+  const cause = /^usage_service_(configuration_missing|request_failed|invalid_response|invalid_usage|http_\d{3})$/.test(message)
+    ? message
+    : "usage_service_error";
+  console.error("[bloudia-ai] Historical usage lookup failed", { requestId, cause });
 }
 
 Deno.serve(async (request: Request): Promise<Response> => {
-  if (request.method === "OPTIONS") return new Response("ok", { headers: CORS_HEADERS });
-  if (request.method !== "POST") return errorResponse("METHOD_NOT_ALLOWED", "Use POST para enviar uma mensagem.", 405);
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
+  const requestId = makeRequestId(request);
+  if (request.method !== "POST") return errorResponse("METHOD_NOT_ALLOWED", "Use POST para consultar o histórico de latência.", 405, requestId);
   if (!request.headers.get("Authorization")?.startsWith("Bearer ")) {
-    return errorResponse("AUTH_REQUIRED", "Entre ou crie uma conta para conversar.", 401);
+    return errorResponse("AUTH_REQUIRED", "Entre na sua conta do Bloudia para continuar.", 401, requestId);
   }
 
-  const requestId = makeRequestId();
+  const userId = getAuthenticatedUserId(request);
+  if (!userId) return errorResponse("AUTH_REQUIRED", "Entre na sua conta do Bloudia para continuar.", 401, requestId);
   const contentLength = Number(request.headers.get("content-length") ?? 0);
-  if (contentLength > MAX_REQUEST_BYTES) {
-    return errorResponse("REQUEST_TOO_LARGE", "A mensagem é muito grande.", 413, requestId);
-  }
+  if (contentLength > MAX_REQUEST_BYTES) return errorResponse("REQUEST_TOO_LARGE", "A solicitação é muito grande.", 413, requestId);
 
   let bodyText: string | null;
   try {
     bodyText = await readLimitedBody(request);
   } catch {
-    return errorResponse("INVALID_REQUEST", "Não foi possível ler a mensagem.", 400, requestId);
+    return errorResponse("INVALID_REQUEST", "Não foi possível ler a solicitação.", 400, requestId);
   }
-  if (bodyText === null) return errorResponse("REQUEST_TOO_LARGE", "A mensagem é muito grande.", 413, requestId);
+  if (bodyText === null) return errorResponse("REQUEST_TOO_LARGE", "A solicitação é muito grande.", 413, requestId);
 
-  let parsedInput: unknown;
+  let input: unknown;
   try {
-    parsedInput = JSON.parse(bodyText);
+    input = JSON.parse(bodyText);
   } catch {
-    return errorResponse("INVALID_REQUEST", "Não foi possível ler a mensagem.", 400, requestId);
+    return errorResponse("INVALID_REQUEST", "Envie um corpo JSON válido.", 400, requestId);
   }
-  if (!parsedInput || typeof parsedInput !== "object" || Array.isArray(parsedInput)) {
-    return errorResponse("INVALID_REQUEST", "Não foi possível ler a mensagem.", 400, requestId);
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    return errorResponse("INVALID_REQUEST", "Envie um corpo JSON válido.", 400, requestId);
   }
-  const input = parsedInput as Record<string, unknown>;
-  const apiKey = getGroqApiKey();
-
-  if (input.action === "status") {
-    return jsonResponse(await getModelStatus(apiKey, request, requestId));
-  }
-  if (input.action !== "chat") {
+  const action = (input as Record<string, unknown>).action;
+  if (action !== "usage") {
+    if (action === "chat" || action === "status") {
+      return errorResponse("LEGACY_CHAT_DISABLED", "Esta rota antiga foi desativada. Use o chat hospedado atualizado.", 410, requestId);
+    }
     return errorResponse("UNKNOWN_ACTION", "A solicitação não foi reconhecida.", 400, requestId);
   }
 
-  const requestedModelId = input.modelId === undefined ? DEFAULT_GROQ_MODEL_ID : input.modelId;
-  if (typeof requestedModelId !== "string" || !Object.hasOwn(GROQ_MODELS, requestedModelId)) {
-    return errorResponse("MODEL_NOT_ALLOWED", "Este modelo não está disponível. Escolha outro modelo.", 400, requestId);
-  }
-  const modelConfig = GROQ_MODELS[requestedModelId];
-  const messages = validateMessages(input.messages);
-  if (!messages) return errorResponse("INVALID_MESSAGES", "A mensagem está vazia ou é grande demais.", 400, requestId);
-  if (!apiKey) return errorResponse("ASSISTANT_UNAVAILABLE", "O assistente está indisponível agora.", 503, requestId);
-
-  const systemPrompt = typeof input.systemPrompt === "string" ? input.systemPrompt.slice(0, 10000).trim() : "";
-  const temperature = clampNumber(input.temperature, 0, 2, 0.7);
-  const body: Record<string, unknown> = {
-    model: requestedModelId,
-    messages: [
-      ...(systemPrompt ? [{ role: "system", content: systemPrompt }] : []),
-      ...messages,
-    ],
-    temperature,
-    max_completion_tokens: modelConfig.maxCompletionTokens,
-    stream: true,
-  };
-  if (modelConfig.reasoningEffort) body.reasoning_effort = modelConfig.reasoningEffort;
-  if (modelConfig.includeReasoning !== undefined) body.include_reasoning = modelConfig.includeReasoning;
-
-  let upstream: Response;
   try {
-    upstream = await fetch(GROQ_CHAT_ENDPOINT, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify(body),
-      signal: request.signal,
-    });
+    const modelUsage = await getDailyModelUsage(request, userId);
+    return jsonResponse({ modelUsage }, 200, requestId);
   } catch (error) {
-    if (request.signal.aborted || (error as Error)?.name === "AbortError") throw error;
-    console.error("[bloudia-ai] Groq request failed", {
-      operation: "chat",
-      requestId,
-      modelId: requestedModelId,
-      cause: (error as Error)?.name ?? "UnknownError",
-    });
-    return errorResponse("PROVIDER_UNAVAILABLE", "Não foi possível gerar uma resposta agora.", 502, requestId);
+    if (request.signal.aborted) throw error;
+    logUsageFailure(requestId, error);
+    return errorResponse("USAGE_SERVICE_UNAVAILABLE", "Não foi possível carregar seus tempos de resposta por modelo agora. Tente novamente.", 503, requestId);
   }
-
-  if (!upstream.ok) {
-    const summary = await readGroqError(upstream);
-    logGroqFailure("chat", requestId, upstream, summary, requestedModelId);
-    const failure = translateGroqFailure(upstream.status, summary);
-    return errorResponse(failure.code, failure.message, failure.status, requestId);
-  }
-
-  const headers = new Headers(CORS_HEADERS);
-  headers.set("Cache-Control", "no-store");
-  headers.set("Content-Type", upstream.headers.get("content-type") ?? "text/event-stream; charset=utf-8");
-  headers.set("X-Request-Id", requestId);
-  return new Response(upstream.body, { status: upstream.status, headers });
 });

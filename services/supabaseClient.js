@@ -1,8 +1,40 @@
-const SUPABASE_URL = "https://xzvuihlchawfpskumukw.supabase.co";
-// This key is intended for browser use; the Groq secret remains outside the client.
-const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_FLq1NnCUGebQpKCH4kylOQ_fwQGXF2v";
-const EDGE_FUNCTION_NAME = "bloudia-ai";
+export const SUPABASE_URL = "https://xzvuihlchawfpskumukw.supabase.co";
+// This publishable key is intentionally public; provider secrets remain server-side.
+export const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_FLq1NnCUGebQpKCH4kylOQ_fwQGXF2v";
+const EDGE_FUNCTION_NAME = "bloudia-ai-proxy";
 const SESSION_KEY = "bloudia:supabase-session:v1";
+const PKCE_VERIFIER_KEY = `${SESSION_KEY}:pkce-verifier`;
+const AVATAR_BUCKET = "avatars";
+const MAX_AVATAR_BYTES = 3 * 1024 * 1024;
+const AVATAR_TYPES = Object.freeze({
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+});
+
+function makeClientRequestId() {
+  try {
+    return globalThis.crypto.randomUUID();
+  } catch {
+    return `req-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  }
+}
+
+function base64UrlEncode(bytes) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+async function createPkcePair() {
+  if (!globalThis.crypto?.getRandomValues || !globalThis.crypto?.subtle) {
+    throw new Error("O login com Google exige um navegador atualizado em uma conexão segura.");
+  }
+  const random = globalThis.crypto.getRandomValues(new Uint8Array(32));
+  const verifier = base64UrlEncode(random);
+  const digest = await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+  return { verifier, challenge: base64UrlEncode(new Uint8Array(digest)) };
+}
 
 function sessionExpiredError() {
   const error = new Error("Sua sessão expirou. Entre novamente no Bloudia.");
@@ -10,7 +42,14 @@ function sessionExpiredError() {
   return error;
 }
 
-function authErrorMessage(_payload, status) {
+function authErrorMessage(payload, status) {
+  const details = String(payload?.msg ?? payload?.message ?? payload?.error_description ?? "").toLowerCase();
+  if (/already.*(registered|in use|exist)|email.*(already|in use|exist)/i.test(details)) {
+    return "Este e-mail já está em uso. Confira o endereço e tente outro.";
+  }
+  if (status === 422 && /email/i.test(details)) {
+    return "O Supabase não aceitou esse e-mail. Confira o endereço e tente novamente.";
+  }
   if (status === 400 || status === 401) return "E-mail ou senha inválidos. Confira os dados e tente novamente.";
   if (status === 429) return "Muitas tentativas. Aguarde um pouco e tente novamente.";
   return "Não foi possível autenticar. Tente novamente.";
@@ -22,9 +61,29 @@ export class SupabaseClient {
   }
 
   readStoredSession() {
+    let localValue = null;
     try {
-      const value = window.sessionStorage.getItem(SESSION_KEY);
-      return value ? JSON.parse(value) : null;
+      localValue = window.localStorage.getItem(SESSION_KEY);
+    } catch { /* armazenamento persistente indisponível */ }
+
+    if (localValue) {
+      try {
+        const session = JSON.parse(localValue);
+        if (session) return session;
+      } catch { /* tenta migrar uma sessão antiga */ }
+    }
+
+    let sessionValue = null;
+    try { sessionValue = window.sessionStorage.getItem(SESSION_KEY); } catch { /* armazenamento temporário indisponível */ }
+    if (!sessionValue) return null;
+
+    try {
+      const session = JSON.parse(sessionValue);
+      if (session) {
+        try { window.localStorage.setItem(SESSION_KEY, JSON.stringify(session)); } catch { /* mantém o fallback da sessão atual */ }
+      }
+      try { window.sessionStorage.removeItem(SESSION_KEY); } catch { /* migração tolerante */ }
+      return session;
     } catch {
       return null;
     }
@@ -32,19 +91,107 @@ export class SupabaseClient {
 
   storeSession(session) {
     this.session = session;
+    let persisted = false;
     try {
-      if (session) window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+      if (session) window.localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+      else window.localStorage.removeItem(SESSION_KEY);
+      persisted = Boolean(session);
+    } catch { /* tenta manter a sessão até o fim da navegação */ }
+
+    try {
+      if (session && !persisted) window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
       else window.sessionStorage.removeItem(SESSION_KEY);
+    } catch { /* a sessão permanece em memória se o navegador bloquear armazenamento */ }
+  }
+
+  async googleProviderEnabled() {
+    try {
+      const response = await fetch(`${SUPABASE_URL}/auth/v1/settings`, {
+        headers: { apikey: SUPABASE_PUBLISHABLE_KEY },
+      });
+      if (!response.ok) return null;
+      const settings = await response.json();
+      return typeof settings?.external?.google === "boolean" ? settings.external.google : null;
     } catch {
-      // A sessão permanece em memória durante a navegação atual.
+      return null;
     }
   }
 
-  async authRequest(path, body, accessToken = "") {
+  async signInWithGoogle() {
+    if (typeof window === "undefined" || !window.location?.origin) {
+      throw new Error("Não foi possível iniciar o login com Google neste navegador.");
+    }
+
+    const providerEnabled = await this.googleProviderEnabled();
+    if (providerEnabled === false) {
+      throw new Error("O login com Google ainda não foi ativado nas configurações do Supabase. Ative Google em Authentication → Providers e configure o OAuth Client ID e o Client Secret.");
+    }
+
+    const { verifier, challenge } = await createPkcePair();
+    try {
+      window.sessionStorage.setItem(PKCE_VERIFIER_KEY, verifier);
+    } catch {
+      throw new Error("Não foi possível iniciar o login com Google neste navegador. Verifique as permissões de armazenamento.");
+    }
+
+    const authorizationUrl = new URL(`${SUPABASE_URL}/auth/v1/authorize`);
+    authorizationUrl.searchParams.set("provider", "google");
+    authorizationUrl.searchParams.set("redirect_to", window.location.origin);
+    authorizationUrl.searchParams.set("code_challenge", challenge);
+    authorizationUrl.searchParams.set("code_challenge_method", "s256");
+    window.location.assign(authorizationUrl.toString());
+  }
+
+  clearOAuthCallback(url) {
+    for (const key of ["code", "error", "error_code", "error_description", "state"]) {
+      url.searchParams.delete(key);
+    }
+    try {
+      window.history?.replaceState?.(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+    } catch {
+      // A autenticação pode continuar mesmo se a URL não puder ser limpa.
+    }
+  }
+
+  async completeOAuthCallback() {
+    if (typeof window === "undefined" || typeof window.location?.href !== "string") return null;
+    const url = new URL(window.location.href);
+    const code = url.searchParams.get("code");
+    const error = url.searchParams.get("error");
+    const errorDescription = url.searchParams.get("error_description");
+    if (!code && !error && !errorDescription) return null;
+
+    let verifier = "";
+    try { verifier = window.sessionStorage.getItem(PKCE_VERIFIER_KEY) ?? ""; } catch { /* tratamento abaixo */ }
+    try { window.sessionStorage.removeItem(PKCE_VERIFIER_KEY); } catch { /* armazenamento indisponível */ }
+    this.clearOAuthCallback(url);
+
+    if (error || errorDescription) {
+      throw new Error(error === "access_denied"
+        ? "O acesso com Google foi cancelado."
+        : "Não foi possível entrar com Google. Verifique a configuração do provedor no Supabase e tente novamente.");
+    }
+    if (!verifier) {
+      throw new Error("Não foi possível concluir o login com Google. Tente iniciar o acesso novamente.");
+    }
+
+    let payload;
+    try {
+      payload = await this.authRequest("token?grant_type=pkce", { auth_code: code, code_verifier: verifier });
+    } catch {
+      throw new Error("Não foi possível concluir o login com Google. Tente iniciar o acesso novamente.");
+    }
+    const session = this.normalizeSession(payload);
+    if (!session) throw new Error("O Google não retornou uma sessão válida. Tente entrar novamente.");
+    this.storeSession(session);
+    return session;
+  }
+
+  async authRequest(path, body, accessToken = "", method = "POST") {
     let response;
     try {
       response = await fetch(`${SUPABASE_URL}/auth/v1/${path}`, {
-        method: "POST",
+        method,
         headers: {
           apikey: SUPABASE_PUBLISHABLE_KEY,
           "Content-Type": "application/json",
@@ -91,6 +238,129 @@ export class SupabaseClient {
     return { session, user: payload.user ?? null };
   }
 
+  async requestAvatarUpload(file, userId) {
+    const extension = AVATAR_TYPES[file?.type];
+    if (!extension || Number(file?.size) > MAX_AVATAR_BYTES) {
+      throw new Error("Escolha uma foto JPG, PNG ou WebP de até 3 MB.");
+    }
+
+    const token = await this.getAccessToken();
+    const randomBytes = new Uint8Array(6);
+    globalThis.crypto?.getRandomValues?.(randomBytes);
+    const suffix = Array.from(randomBytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+    const path = `${encodeURIComponent(userId)}/${Date.now()}-${suffix}.${extension}`;
+    let response;
+    try {
+      response = await fetch(`${SUPABASE_URL}/storage/v1/object/${AVATAR_BUCKET}/${path}`, {
+        method: "POST",
+        headers: {
+          apikey: SUPABASE_PUBLISHABLE_KEY,
+          Authorization: `Bearer ${token}`,
+          "Content-Type": file.type,
+          "Cache-Control": "3600",
+        },
+        body: file,
+      });
+    } catch {
+      throw new Error("Não foi possível enviar a foto. Verifique sua conexão e tente novamente.");
+    }
+
+    if (!response.ok) {
+      let details = {};
+      try { details = await response.json(); } catch { /* resposta sem JSON */ }
+      const missingBucket = response.status === 404 || /bucket.*not found/i.test(String(details.message ?? details.error ?? ""));
+      throw new Error(missingBucket
+        ? "O armazenamento de fotos ainda não está configurado. Aplique a migration de avatares do projeto e tente novamente."
+        : "Não foi possível enviar a foto. Verifique o formato, o tamanho e tente novamente.");
+    }
+
+    const publicUrl = `${SUPABASE_URL}/storage/v1/object/public/${AVATAR_BUCKET}/${path}`;
+    return { path, url: `${publicUrl}?v=${Date.now()}` };
+  }
+
+  async deleteAvatar(path, userId) {
+    if (!path || !userId || !String(path).startsWith(`${userId}/`)) return;
+    try {
+      const token = await this.getAccessToken();
+      await fetch(`${SUPABASE_URL}/storage/v1/object/${AVATAR_BUCKET}`, {
+        method: "DELETE",
+        headers: {
+          apikey: SUPABASE_PUBLISHABLE_KEY,
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ prefixes: [path] }),
+      });
+    } catch {
+      // Uma imagem antiga órfã não deve invalidar a atualização do perfil.
+    }
+  }
+
+  async updateProfile({ displayName, email, avatarFile = null, removeAvatar = false } = {}) {
+    await this.getAccessToken();
+    const initialUserId = this.session?.user?.id;
+    if (!initialUserId) throw sessionExpiredError();
+
+    const cleanName = String(displayName ?? "").trim().slice(0, 80);
+    const cleanEmail = String(email ?? "").trim().toLowerCase();
+    if (!cleanName) throw new Error("Informe seu nome de exibição.");
+    if (!cleanEmail) throw new Error("Informe um e-mail válido.");
+
+    let uploadedAvatar = null;
+    if (avatarFile) uploadedAvatar = await this.requestAvatarUpload(avatarFile, initialUserId);
+    let profileUpdateAttempted = false;
+
+    try {
+      const accessToken = await this.getAccessToken();
+      const session = this.session;
+      const user = session?.user;
+      if (!user?.id) throw sessionExpiredError();
+
+      const metadata = { ...(user.user_metadata ?? {}) };
+      const previousAvatarPath = String(metadata.avatar_path ?? "");
+      const nextMetadata = {
+        ...metadata,
+        display_name: cleanName,
+        ...(uploadedAvatar ? { avatar_url: uploadedAvatar.url, avatar_path: uploadedAvatar.path } : {}),
+        ...(removeAvatar && !uploadedAvatar ? { avatar_url: null, avatar_path: null, picture: null } : {}),
+      };
+      const emailChanged = cleanEmail !== String(user.email ?? "").trim().toLowerCase();
+      profileUpdateAttempted = true;
+      const payload = await this.authRequest(
+        "user",
+        { data: nextMetadata, ...(emailChanged ? { email: cleanEmail } : {}) },
+        accessToken,
+        "PUT",
+      );
+
+      const responseUser = payload?.user ?? (payload?.id ? payload : null);
+      const updatedUser = {
+        ...user,
+        ...(responseUser ?? {}),
+        user_metadata: { ...nextMetadata, ...(responseUser?.user_metadata ?? {}) },
+      };
+      const updatedSession = { ...session, user: updatedUser };
+      this.storeSession(updatedSession);
+
+      const nextAvatarPath = uploadedAvatar?.path ?? (removeAvatar ? "" : previousAvatarPath);
+      if (previousAvatarPath && previousAvatarPath !== nextAvatarPath) {
+        await this.deleteAvatar(previousAvatarPath, user.id);
+      }
+
+      const emailChangePending = emailChanged
+        && String(updatedUser.email ?? "").trim().toLowerCase() !== cleanEmail;
+      return { session: updatedSession, emailChangePending };
+    } catch (error) {
+      // Once a profile update request has been sent, it may have succeeded even
+      // if the response or later local work fails. Keep the new object rather
+      // than risk deleting an avatar already referenced by saved metadata.
+      if (uploadedAvatar && !profileUpdateAttempted) {
+        await this.deleteAvatar(uploadedAvatar.path, initialUserId);
+      }
+      throw error;
+    }
+  }
+
   async refreshSession(session) {
     if (!session?.refresh_token) return null;
     try {
@@ -105,6 +375,9 @@ export class SupabaseClient {
   }
 
   async restoreSession() {
+    const oauthSession = await this.completeOAuthCallback();
+    if (oauthSession) return oauthSession;
+
     const stored = this.readStoredSession();
     if (!stored?.access_token) return null;
     this.session = stored;
@@ -134,23 +407,130 @@ export class SupabaseClient {
           },
         });
       } catch {
-        // A sessão local é removida mesmo se o endpoint de logout estiver offline.
+        // A sessão local é removida mesmo se o endpoint de logout estiver indisponível.
       }
     }
     this.storeSession(null);
+    try { window.sessionStorage.removeItem(PKCE_VERIFIER_KEY); } catch { /* armazenamento indisponível */ }
   }
 
-  async invokeFunction(payload, signal) {
+  async getDailyQuota() {
     const accessToken = await this.getAccessToken();
-    return fetch(`${SUPABASE_URL}/functions/v1/${EDGE_FUNCTION_NAME}`, {
+    return fetch(`${SUPABASE_URL}/rest/v1/rpc/bloudia_get_own_daily_chat_quota_status`, {
       method: "POST",
       headers: {
         apikey: SUPABASE_PUBLISHABLE_KEY,
         Authorization: `Bearer ${accessToken}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify(payload),
-      signal,
+      body: "{}",
     });
+  }
+
+  async invokeIntegrationFunction(payload, signal) {
+    const accessToken = await this.getAccessToken();
+    const requestId = makeClientRequestId();
+    try {
+      return await fetch(`${SUPABASE_URL}/functions/v1/${EDGE_FUNCTION_NAME}`, {
+        method: "POST",
+        headers: {
+          apikey: SUPABASE_PUBLISHABLE_KEY,
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+          "X-Client-Info": `bloudia-web; request-id=${requestId}`,
+        },
+        body: JSON.stringify({ ...payload, _route: "integrations" }),
+        signal,
+      });
+    } catch (cause) {
+      if (signal?.aborted || cause?.name === "AbortError") throw cause;
+      const error = new Error("Não foi possível conectar aos apps neste momento.");
+      error.code = "INTEGRATION_REQUEST_FAILED";
+      error.requestId = requestId;
+      throw error;
+    }
+  }
+
+  async invokeAgentFunction(payload, signal) {
+    const accessToken = await this.getAccessToken();
+    const requestId = makeClientRequestId();
+    try {
+      return await fetch(`${SUPABASE_URL}/functions/v1/${EDGE_FUNCTION_NAME}`, {
+        method: "POST",
+        headers: {
+          apikey: SUPABASE_PUBLISHABLE_KEY,
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+          "X-Client-Info": `bloudia-web; request-id=${requestId}`,
+        },
+        body: JSON.stringify({ ...payload, _route: "agent" }),
+        signal,
+      });
+    } catch (cause) {
+      if (signal?.aborted || cause?.name === "AbortError") throw cause;
+      const error = new Error("Não foi possível conectar ao agente neste momento.");
+      error.code = "AGENT_REQUEST_FAILED";
+      error.requestId = requestId;
+      throw error;
+    }
+  }
+
+  async invokeFunction(payload, signal) {
+    const accessToken = await this.getAccessToken();
+    const requestId = makeClientRequestId();
+    try {
+      return await fetch(`${SUPABASE_URL}/functions/v1/${EDGE_FUNCTION_NAME}`, {
+        method: "POST",
+        headers: {
+          apikey: SUPABASE_PUBLISHABLE_KEY,
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+          "X-Client-Info": `bloudia-web; request-id=${requestId}`,
+        },
+        body: JSON.stringify(payload),
+        signal,
+      });
+    } catch (cause) {
+      if (signal?.aborted || cause?.name === "AbortError") throw cause;
+      const error = new Error("edge_function_request_failed");
+      error.code = "EDGE_FUNCTION_REQUEST_FAILED";
+      error.requestId = requestId;
+      throw error;
+    }
+  }
+
+  async synthesizeSpeech(text, signal) {
+    const response = await this.invokeFunction({
+      action: "speech",
+      text: String(text ?? "").trim(),
+    }, signal);
+    if (!response.ok) {
+      let payload = null;
+      try { payload = await response.json(); } catch { /* resposta sem JSON */ }
+      const code = typeof payload?.error?.code === "string" ? payload.error.code : "SPEECH_GENERATION_FAILED";
+      const message = code === "SPEECH_TEXT_TOO_LONG"
+        ? "Esta parte da resposta ficou longa demais para a leitura por voz."
+        : response.status === 429
+          ? "O serviço de voz está ocupado. Tente novamente em instantes."
+          : "Não foi possível gerar a voz com IA agora.";
+      const error = new Error(message);
+      error.code = code;
+      error.requestId = typeof payload?.error?.requestId === "string" ? payload.error.requestId : "";
+      throw error;
+    }
+
+    const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
+    if (!contentType.startsWith("audio/wav")) {
+      const error = new Error("O serviço de voz retornou um formato de áudio incompatível.");
+      error.code = "SPEECH_AUDIO_INVALID";
+      throw error;
+    }
+    const audio = await response.blob();
+    if (audio.size <= 44) {
+      const error = new Error("O serviço de voz retornou um áudio vazio.");
+      error.code = "SPEECH_AUDIO_EMPTY";
+      throw error;
+    }
+    return audio;
   }
 }

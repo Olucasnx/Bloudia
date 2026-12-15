@@ -1,5 +1,3 @@
-import { DEFAULT_MODEL_ID, normalizeModelId } from "./groqModels.js";
-
 function createAbortError() {
   if (typeof DOMException !== "undefined") return new DOMException("A geração foi interrompida.", "AbortError");
   const error = new Error("A geração foi interrompida.");
@@ -54,27 +52,44 @@ async function streamDemo({ messages, signal, onDelta }) {
   return answer;
 }
 
-function responseError(status, code = "") {
-  if (status === 401 || code === "AUTH_REQUIRED") return new Error("Sua sessão expirou. Entre novamente no Bloudia.");
-  if (status === 403) return new Error("Não foi possível autorizar esta solicitação. Entre novamente e tente outra vez.");
-  if (status === 413) return new Error("A mensagem é muito grande. Tente enviar menos conteúdo.");
-  if (status === 429 || code === "RATE_LIMITED") return new Error("O assistente está ocupado. Aguarde um pouco e tente novamente.");
-  if (code === "MODEL_UNAVAILABLE" || code === "MODEL_NOT_ALLOWED") return new Error("Este modelo não está disponível agora. Escolha outro modelo e tente novamente.");
-  if (code === "MODEL_REQUEST_REJECTED") return new Error("Este modelo não conseguiu processar a solicitação. Tente outro modelo.");
-  if (code === "ASSISTANT_UNAVAILABLE") return new Error("O assistente não está configurado no servidor no momento.");
-  if (code === "PROVIDER_AUTH_ERROR") return new Error("A autenticação do assistente falhou. Tente novamente mais tarde.");
-  if (status === 503) return new Error("O assistente está indisponível no momento. Tente novamente mais tarde.");
-  return new Error("Não foi possível gerar uma resposta agora. Tente novamente.");
+export async function streamDemoChat({ messages, signal, onDelta = () => {} } = {}) {
+  assertNotAborted(signal);
+  return streamDemo({ messages: normalizedMessages(messages), signal, onDelta });
 }
 
-async function getResponseErrorCode(response) {
-  try {
-    const payload = await response.json();
-    const code = payload?.error?.code;
-    return typeof code === "string" ? code : "";
-  } catch {
-    return "";
+function safeDiagnostic(value) {
+  if (typeof value !== "string" || /AIza[\w-]{30,}|nvapi-[\w-]{20,}|(?:gsk_|sk-|sb_secret_|eyJ)[\w.-]{12,}/i.test(value)) return "";
+  return /^[a-zA-Z0-9_.:-]{1,80}$/.test(value) ? value : "";
+}
+
+function responseRequestReferences(response) {
+  const references = [];
+  const requestId = safeDiagnostic(response.headers?.get("X-Request-Id") ?? "");
+  const platformRequestId = safeDiagnostic(response.headers?.get("sb-request-id") ?? "");
+  if (requestId) references.push(`referência ${requestId}`);
+  if (platformRequestId && platformRequestId !== requestId) references.push(`Supabase ${platformRequestId}`);
+  return references;
+}
+
+function responseRequestReference(response) {
+  const references = responseRequestReferences(response);
+  return references.length ? ` Identificador: ${references.join(" · ")}.` : "";
+}
+
+function withResponseRequestId(error, response) {
+  const references = responseRequestReferences(response);
+  const message = error instanceof Error ? error.message : "A conexão foi interrompida antes da conclusão da resposta. Tente novamente.";
+  const missingReferences = references.filter((reference) => {
+    const id = reference.split(" ").at(-1);
+    return id && !message.includes(id);
+  });
+  if (missingReferences.length === 0) return error;
+  const diagnosticError = new Error(`${message} Identificador: ${missingReferences.join(" · ")}.`);
+  if (error instanceof Error) {
+    diagnosticError.name = error.name;
+    diagnosticError.cause = error;
   }
+  return diagnosticError;
 }
 
 function extractContent(value) {
@@ -86,9 +101,11 @@ function extractContent(value) {
 function extractText(payload, eventName = "") {
   if (!payload || typeof payload !== "object") return "";
   if (eventName === "error" || payload.type === "error" || payload.error) {
-    throw new Error("Não foi possível completar a resposta. Tente novamente.");
+    const requestId = safeDiagnostic(payload.requestId);
+    throw new Error(`O provedor não concluiu a resposta. Tente novamente.${requestId ? ` Identificador: ${requestId}.` : ""}`);
   }
-  const content = payload.choices?.[0]?.delta?.content ?? payload.choices?.[0]?.message?.content;
+  const choice = payload.choices?.[0];
+  const content = choice?.delta?.content ?? choice?.delta?.text ?? choice?.message?.content ?? choice?.text;
   return extractContent(content);
 }
 
@@ -97,10 +114,10 @@ async function readJsonResponse(response, onDelta, signal) {
   try {
     payload = await response.json();
   } catch {
-    throw new Error("A resposta não pôde ser interpretada. Tente novamente.");
+    throw new Error(`A resposta não pôde ser interpretada. Tente novamente.${responseRequestReference(response)}`);
   }
   assertNotAborted(signal);
-  const text = extractText(payload);
+  const text = typeof payload?.reply === "string" ? payload.reply : extractText(payload);
   if (text) onDelta(text);
   return text;
 }
@@ -114,6 +131,7 @@ async function readEventStream(response, onDelta, signal) {
   let dataLines = [];
   let eventName = "";
   let completeText = "";
+  let sawDone = false;
 
   const dispatch = () => {
     if (dataLines.length === 0) {
@@ -124,7 +142,10 @@ async function readEventStream(response, onDelta, signal) {
     dataLines = [];
     const currentEvent = eventName;
     eventName = "";
-    if (data.trim() === "[DONE]") return;
+    if (data.trim() === "[DONE]") {
+      sawDone = true;
+      return;
+    }
 
     let payload;
     try {
@@ -150,7 +171,7 @@ async function readEventStream(response, onDelta, signal) {
       for (const line of lines) {
         if (line === "") dispatch();
         else if (line.startsWith(":")) {
-          // Comentários e keep-alive do protocolo SSE.
+          // Ignore SSE comments and keep-alive events.
         } else if (line.startsWith("data:")) dataLines.push(line.slice(5).replace(/^ /, ""));
         else if (line.startsWith("event:")) eventName = line.slice(6).trim();
       }
@@ -158,55 +179,116 @@ async function readEventStream(response, onDelta, signal) {
     buffer += decoder.decode();
     if (buffer.startsWith("data:")) dataLines.push(buffer.slice(5).replace(/^ /, ""));
     dispatch();
+    if (!sawDone) throw new Error("A conexão foi encerrada antes da conclusão da resposta. Tente novamente.");
     return completeText;
   } catch (error) {
     try { await reader.cancel(error); } catch { /* fluxo já encerrado */ }
     if (signal?.aborted || error?.name === "AbortError") throw createAbortError();
-    throw error;
+    throw withResponseRequestId(error, response);
   } finally {
     reader.releaseLock?.();
   }
 }
 
-async function sendChatRequest(supabaseClient, payload, signal) {
-  try {
-    return await supabaseClient.invokeFunction(payload, signal);
-  } catch (error) {
-    if (signal?.aborted || error?.name === "AbortError") throw createAbortError();
-    if (error?.code === "SESSION_EXPIRED" || error?.code === "AUTH_REQUIRED") throw error;
-    if (typeof navigator !== "undefined" && navigator.onLine === false) {
-      throw new Error("Sem conexão com a internet. Verifique sua rede e tente novamente.");
-    }
-    throw new Error("Não foi possível conectar. Verifique sua conexão e tente novamente.");
+const API_PROVIDER_IDS = new Set(["nvidia", "groq", "gemini"]);
+
+function apiResponseError(payload, status) {
+  const rawError = payload?.error;
+  const message = typeof rawError === "string"
+    ? rawError.trim()
+    : typeof rawError?.message === "string"
+      ? rawError.message.trim()
+      : "";
+  if (message && message.length <= 400 && !/(?:AIza[\w-]{30,}|nvapi-[\w-]{20,}|(?:gsk_|sk-|sb_secret_|eyJ)[\w.-]{12,})/i.test(message)) {
+    return new Error(message);
   }
+  if (status === 401 || status === 403) return new Error("Sua sessão do Bloudia expirou. Entre novamente para continuar.");
+  if (status === 404) return new Error("A rota de IA não foi encontrada. Verifique a publicação da Vercel e da Edge Function do Supabase.");
+  if (status === 503) return new Error("O assistente ainda não está configurado. Confira as secrets NVIDIA, Groq e Gemini nas Edge Functions do Supabase.");
+  if (status === 502) return new Error("Os provedores de IA estão indisponíveis ou atingiram seus limites. Tente novamente em alguns instantes.");
+  return new Error("Não foi possível gerar uma resposta. Tente novamente.");
 }
 
-export async function streamChat({
+export async function requestApiChat({
   supabaseClient,
-  demoMode = false,
   messages,
-  modelId = DEFAULT_MODEL_ID,
+  prompt,
   systemPrompt = "",
   temperature = 0.7,
   signal,
   onDelta = () => {},
-}) {
+} = {}) {
   assertNotAborted(signal);
   const normalized = normalizedMessages(messages);
-  if (demoMode) return streamDemo({ messages: normalized, signal, onDelta });
-  if (!supabaseClient) throw new Error("Entre no Bloudia para começar uma conversa.");
+  if (normalized.length === 0 && typeof prompt !== "string") {
+    throw new Error("Escreva uma mensagem antes de enviar.");
+  }
 
-  const parsedTemperature = Number(temperature);
-  const response = await sendChatRequest(supabaseClient, {
-    action: "chat",
-    modelId: normalizeModelId(modelId),
-    messages: normalized,
-    systemPrompt: String(systemPrompt ?? "").slice(0, 10000),
-    temperature: Number.isFinite(parsedTemperature) ? Math.min(2, Math.max(0, parsedTemperature)) : 0.7,
-  }, signal);
+  let accessToken;
+  try {
+    accessToken = await supabaseClient?.getAccessToken?.();
+  } catch {
+    if (signal?.aborted) throw createAbortError();
+    throw new Error("Sua sessão expirou. Entre novamente no Bloudia para continuar.");
+  }
+  assertNotAborted(signal);
+  if (typeof accessToken !== "string" || !accessToken.trim()) {
+    throw new Error("Entre na sua conta do Bloudia para enviar mensagens.");
+  }
 
-  if (!response.ok) throw responseError(response.status, await getResponseErrorCode(response));
+  let response;
+  try {
+    response = await fetch("/api/agent", {
+      method: "POST",
+      headers: {
+        Accept: "text/event-stream, application/json",
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        ...(normalized.length ? { messages: normalized } : { prompt }),
+        systemPrompt: String(systemPrompt ?? "").slice(0, 10_000),
+        temperature: Number.isFinite(Number(temperature)) ? Math.min(2, Math.max(0, Number(temperature))) : 0.7,
+      }),
+      signal,
+    });
+  } catch (error) {
+    if (signal?.aborted || error?.name === "AbortError") throw createAbortError();
+    throw new Error("Não foi possível conectar à API de IA do Bloudia. Verifique a publicação da Vercel e da Edge Function do Supabase.");
+  }
+
+  if (!response.ok) {
+    let payload = null;
+    try { payload = await response.json(); } catch { /* resposta sem JSON */ }
+    assertNotAborted(signal);
+    throw apiResponseError(payload, response.status);
+  }
+
+  assertNotAborted(signal);
   const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
-  if (contentType.includes("text/event-stream")) return readEventStream(response, onDelta, signal);
-  return readJsonResponse(response, onDelta, signal);
+  let payload = null;
+  let reply = "";
+  if (contentType.includes("text/event-stream")) {
+    reply = await readEventStream(response, onDelta, signal);
+  } else {
+    try {
+      payload = await response.json();
+    } catch {
+      if (signal?.aborted) throw createAbortError();
+      throw new Error("A API de IA retornou uma resposta inválida. Tente novamente.");
+    }
+    assertNotAborted(signal);
+    reply = typeof payload?.reply === "string" ? payload.reply.trim() : extractText(payload).trim();
+    if (reply) onDelta(reply);
+  }
+  assertNotAborted(signal);
+  if (!reply.trim()) throw new Error("O assistente terminou sem enviar texto. Tente novamente.");
+  const responseProvider = response.headers.get("X-Bloudia-Provider")?.toLowerCase() ?? "";
+  const payloadProvider = typeof payload?.providerUsed === "string" ? payload.providerUsed.toLowerCase() : "";
+  const providerUsed = API_PROVIDER_IDS.has(responseProvider)
+    ? responseProvider
+    : API_PROVIDER_IDS.has(payloadProvider)
+      ? payloadProvider
+      : "";
+  return { reply: reply.trim(), providerUsed };
 }

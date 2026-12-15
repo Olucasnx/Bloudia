@@ -1,17 +1,21 @@
-import { DEFAULT_MODEL_ID, isSupportedModelId } from "./groqModels.js";
+import { normalizeStaticProjectMessage, normalizeStaticProjectRecord } from "../utils/staticProject.js";
 
 const STORAGE_KEYS = Object.freeze({
   legacyRegistry: "bloudia:registry:v1",
   settings: "bloudia:settings:v1",
   chats: "bloudia:chats:v1",
+  staticProjects: "bloudia:static-projects:v1",
   ui: "bloudia:ui:v1",
 });
+
+const CHAT_PROVIDERS = new Set(["nvidia", "groq", "gemini"]);
 
 const DEFAULT_SETTINGS = Object.freeze({
   theme: "dark",
   systemPrompt: "",
   temperature: 0.7,
-  modelId: DEFAULT_MODEL_ID,
+  deviceMode: "auto",
+  voiceMode: false,
 });
 
 function readJson(key, fallback) {
@@ -47,7 +51,8 @@ function normalizeSettings(candidate = {}) {
     theme: settings.theme === "light" || settings.theme === "dark" ? settings.theme : DEFAULT_SETTINGS.theme,
     systemPrompt: String(settings.systemPrompt ?? DEFAULT_SETTINGS.systemPrompt).slice(0, 10000),
     temperature: Math.round(clampNumber(settings.temperature, 0, 2, DEFAULT_SETTINGS.temperature) * 10) / 10,
-    modelId: isSupportedModelId(settings.modelId) ? settings.modelId : DEFAULT_SETTINGS.modelId,
+    deviceMode: settings.deviceMode === "mobile" ? "mobile" : DEFAULT_SETTINGS.deviceMode,
+    voiceMode: settings.voiceMode === true,
   };
 }
 
@@ -64,10 +69,19 @@ export function clearLegacyRegistry() {
 export function loadSettings() {
   const stored = readJson(STORAGE_KEYS.settings, {});
   const settings = normalizeSettings(stored);
-  const allowedKeys = new Set(["theme", "systemPrompt", "temperature", "modelId"]);
-  if (stored && typeof stored === "object" && Object.keys(stored).some((key) => !allowedKeys.has(key))) {
-    writeJson(STORAGE_KEYS.settings, settings);
+  const allowedKeys = new Set(["theme", "systemPrompt", "temperature", "deviceMode", "voiceMode"]);
+  const storedDeviceMode = stored && typeof stored === "object" ? stored.deviceMode : undefined;
+  const shouldPersist = Boolean(stored && typeof stored === "object"
+    && (Object.keys(stored).some((key) => !allowedKeys.has(key))
+      || (typeof storedDeviceMode === "string" && storedDeviceMode !== settings.deviceMode)));
+
+  try {
+    window.localStorage.removeItem("bloudia:model-selection-migration");
+  } catch (error) {
+    console.warn("Não foi possível limpar a migração de modelo obsoleta.", error);
   }
+
+  if (shouldPersist) writeJson(STORAGE_KEYS.settings, settings);
   return settings;
 }
 
@@ -75,6 +89,32 @@ export function saveSettings(settings) {
   const normalized = normalizeSettings(settings);
   writeJson(STORAGE_KEYS.settings, normalized);
   return normalized;
+}
+
+function normalizePendingAgentAction(action) {
+  if (!action || typeof action !== "object" || Array.isArray(action)) return null;
+  const id = String(action.id ?? "");
+  const provider = action.provider === "gmail" || action.provider === "github" ? action.provider : "";
+  const actionType = ["gmail_send_email", "github_create_issue", "github_add_issue_comment"].includes(action.actionType)
+    ? action.actionType
+    : "";
+  const status = ["pending", "executing", "rejecting", "checking", "executed", "rejected", "failed", "expired", "uncertain", "unavailable"].includes(action.status)
+    ? action.status
+    : "pending";
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)
+    || !provider || !actionType
+    || (actionType.startsWith("gmail_") ? provider !== "gmail" : provider !== "github")) return null;
+  const source = action.preview && typeof action.preview === "object" && !Array.isArray(action.preview) ? action.preview : {};
+  const allowedFields = new Set(["to", "subject", "body", "repository", "issue", "title"]);
+  const preview = {};
+  let totalLength = 0;
+  for (const [key, value] of Object.entries(source)) {
+    if (!allowedFields.has(key) || typeof value !== "string") continue;
+    const text = value.slice(0, key === "body" ? 10_000 : 500);
+    totalLength += text.length;
+    if (totalLength <= 12_000) preview[key] = text;
+  }
+  return { id, provider, actionType, status, preview };
 }
 
 function normalizeMessage(message) {
@@ -91,9 +131,16 @@ function normalizeMessage(message) {
     ...(Array.isArray(message.attachments)
       ? { attachments: message.attachments.map((item) => String(item?.name ?? item)).filter(Boolean).slice(0, 12) }
       : {}),
+    ...(CHAT_PROVIDERS.has(message.providerUsed) ? { providerUsed: message.providerUsed } : {}),
     createdAt: Number(message.createdAt) || Date.now(),
     ...(status ? { status: status === "streaming" ? "stopped" : status } : {}),
     ...(message.error ? { error: String(message.error) } : {}),
+    ...(message.agentMode === true ? { agentMode: true } : {}),
+    ...(message.siteMode === true ? { siteMode: true } : {}),
+    ...(message.staticProject ? { staticProject: normalizeStaticProjectMessage(message.staticProject) } : {}),
+    ...(Array.isArray(message.pendingActions)
+      ? { pendingActions: message.pendingActions.map(normalizePendingAgentAction).filter(Boolean).slice(0, 5) }
+      : {}),
   };
 }
 
@@ -123,12 +170,38 @@ function normalizeChat(chat) {
 export function loadChats() {
   const stored = readJson(STORAGE_KEYS.chats, []);
   if (!Array.isArray(stored)) return [];
-  return stored.map(normalizeChat).filter(Boolean);
+  const chats = stored.map(normalizeChat).filter(Boolean);
+  const containsGroundingMetadata = stored.some((chat) => Array.isArray(chat?.messages)
+    && chat.messages.some((message) => message && typeof message === "object"
+      && (Object.hasOwn(message, "sources") || Object.hasOwn(message, "searchSuggestionsHtml"))));
+  if (containsGroundingMetadata) writeJson(STORAGE_KEYS.chats, chats);
+  return chats;
 }
 
 export function saveChats(chats) {
   const normalized = Array.isArray(chats) ? chats.map(normalizeChat).filter(Boolean) : [];
   return writeJson(STORAGE_KEYS.chats, normalized);
+}
+
+export function loadStaticProjects() {
+  const stored = readJson(STORAGE_KEYS.staticProjects, []);
+  if (!Array.isArray(stored)) return [];
+  const seen = new Set();
+  return stored
+    .map(normalizeStaticProjectRecord)
+    .filter((project) => project && !seen.has(project.id) && seen.add(project.id))
+    .sort((left, right) => right.updatedAt - left.updatedAt)
+    .slice(0, 30);
+}
+
+export function saveStaticProjects(projects) {
+  const seen = new Set();
+  const normalized = (Array.isArray(projects) ? projects : [])
+    .map(normalizeStaticProjectRecord)
+    .filter((project) => project && !seen.has(project.id) && seen.add(project.id))
+    .sort((left, right) => right.updatedAt - left.updatedAt)
+    .slice(0, 30);
+  return writeJson(STORAGE_KEYS.staticProjects, normalized);
 }
 
 export function loadUiState() {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { loadChats, loadSettings, saveChats, saveSettings } from "../services/storage.js";
+import { loadChats, loadSettings, loadStaticProjects, saveChats, saveSettings, saveStaticProjects } from "../services/storage.js";
 
 function withLocalStorage(initialEntries, callback) {
   const entries = new Map(Object.entries(initialEntries).map(([key, value]) => [key, JSON.stringify(value)]));
@@ -20,33 +20,38 @@ function withLocalStorage(initialEntries, callback) {
   }
 }
 
-test("settings migrate to the minimal preferences plus a safe Groq model selection", () => {
+test("legacy preferences migrate to the minimal settings and discard obsolete model selections", () => {
   withLocalStorage({
     "bloudia:settings:v1": {
       theme: "light",
       systemPrompt: "Seja objetivo.",
       temperature: 1.3,
+      modelId: "glm-5.3-flash",
       maxTokens: 2048,
       selectedProfileId: "old-profile",
       profiles: [{ id: "old-profile", routeId: "custom", apiKey: "old-secret-value" }],
     },
+    "bloudia:model-selection-migration": "legacy-selection-v1",
   }, (entries) => {
     const settings = loadSettings();
     assert.deepEqual(settings, {
       theme: "light",
       systemPrompt: "Seja objetivo.",
       temperature: 1.3,
-      modelId: "openai/gpt-oss-120b",
+      deviceMode: "auto",
+      voiceMode: false,
     });
     const persisted = entries.get("bloudia:settings:v1");
     assert.equal(persisted.includes("old-profile"), false);
     assert.equal(persisted.includes("old-secret-value"), false);
     assert.equal(persisted.includes("routeId"), false);
     assert.equal(persisted.includes("maxTokens"), false);
+    assert.equal(persisted.includes("modelId"), false);
+    assert.equal(entries.has("bloudia:model-selection-migration"), false);
   });
 });
 
-test("saved preferences clamp creativity and discard unrelated model or credential fields", () => {
+test("saved preferences clamp creativity and discard model or credential fields", () => {
   withLocalStorage({}, (entries) => {
     const settings = saveSettings({
       theme: "dark",
@@ -58,20 +63,70 @@ test("saved preferences clamp creativity and discard unrelated model or credenti
     });
     assert.equal(settings.temperature, 2);
     assert.equal(settings.systemPrompt.length, 10000);
-    assert.equal(settings.modelId, "openai/gpt-oss-120b");
-    assert.deepEqual(Object.keys(settings).sort(), ["modelId", "systemPrompt", "temperature", "theme"]);
+    assert.equal(Object.hasOwn(settings, "modelId"), false);
+    assert.deepEqual(Object.keys(settings).sort(), ["deviceMode", "systemPrompt", "temperature", "theme", "voiceMode"]);
     const persisted = entries.get("bloudia:settings:v1");
     assert.equal(persisted.includes("never-store-this"), false);
     assert.equal(persisted.includes("untrusted-route"), false);
     assert.equal(persisted.includes("untrusted-model"), false);
+    assert.equal(persisted.includes("modelId"), false);
   });
 });
 
-test("the selected Groq model is persisted only when it is on the local allowlist", () => {
+test("previous model choices are removed from local storage without affecting other preferences", () => {
+  withLocalStorage({
+    "bloudia:settings:v1": { theme: "light", modelId: "gemini-2.5-flash" },
+    "bloudia:model-selection-migration": "previous-version",
+  }, (entries) => {
+    const settings = loadSettings();
+    assert.equal(settings.theme, "light");
+    assert.equal(Object.hasOwn(settings, "modelId"), false);
+    assert.equal(JSON.parse(entries.get("bloudia:settings:v1")).theme, "light");
+    assert.equal(Object.hasOwn(JSON.parse(entries.get("bloudia:settings:v1")), "modelId"), false);
+    assert.equal(entries.has("bloudia:model-selection-migration"), false);
+  });
+});
+
+test("model IDs cannot be persisted as a chat preference", () => {
   withLocalStorage({}, (entries) => {
-    const settings = saveSettings({ modelId: "openai/gpt-oss-20b" });
-    assert.equal(settings.modelId, "openai/gpt-oss-20b");
-    assert.equal(JSON.parse(entries.get("bloudia:settings:v1")).modelId, "openai/gpt-oss-20b");
+    for (const modelId of ["glm-5.3-flash", "openai/gpt-oss-20b", "gemini-3.5-flash-lite", "untrusted-model"]) {
+      const settings = saveSettings({ modelId });
+      assert.equal(Object.hasOwn(settings, "modelId"), false);
+      assert.equal(Object.hasOwn(JSON.parse(entries.get("bloudia:settings:v1")), "modelId"), false);
+    }
+  });
+});
+
+test("unknown legacy preferences are discarded when settings load", () => {
+  withLocalStorage({
+    "bloudia:settings:v1": { modelId: "glm-5.3-flash", obsoleteOption: "unused" },
+    "bloudia:model-selection-migration": "previous-version",
+  }, (entries) => {
+    const settings = loadSettings();
+    const persisted = JSON.parse(entries.get("bloudia:settings:v1"));
+    assert.equal(Object.hasOwn(settings, "obsoleteOption"), false);
+    assert.equal(Object.hasOwn(settings, "modelId"), false);
+    assert.equal(Object.hasOwn(persisted, "obsoleteOption"), false);
+    assert.equal(Object.hasOwn(persisted, "modelId"), false);
+  });
+});
+
+test("the device presentation choice is saved and invalid values fall back to automatic", () => {
+  withLocalStorage({}, (entries) => {
+    assert.equal(saveSettings({ deviceMode: "mobile" }).deviceMode, "mobile");
+    assert.equal(JSON.parse(entries.get("bloudia:settings:v1")).deviceMode, "mobile");
+    assert.equal(saveSettings({ deviceMode: "desktop" }).deviceMode, "auto");
+  });
+});
+
+test("voice mode is off by default and persists only as a boolean preference", () => {
+  withLocalStorage({}, (entries) => {
+    assert.equal(loadSettings().voiceMode, false);
+    const settings = saveSettings({ voiceMode: true });
+    assert.equal(settings.voiceMode, true);
+    assert.equal(JSON.parse(entries.get("bloudia:settings:v1")).voiceMode, true);
+    assert.equal(saveSettings({ voiceMode: "true" }).voiceMode, false);
+    assert.equal(saveSettings({ voiceMode: 0 }).voiceMode, false);
   });
 });
 

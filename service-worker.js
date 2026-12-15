@@ -1,4 +1,4 @@
-const CACHE_NAME = "bloudia-shell-v42";
+const CACHE_NAME = "bloudia-shell-v94";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -7,17 +7,28 @@ const APP_SHELL = [
   "./styles/main.css",
   "./services/storage.js",
   "./services/assistantStatus.js",
-  "./services/groqModels.js",
+  "./services/integrationStatus.js",
+  "./services/modelUsage.js",
   "./services/aiProvider.js",
   "./services/supabaseClient.js",
+  "./services/deviceMode.js",
+  "./services/voiceChat.js",
   "./components/AuthScreen.js",
+  "./components/ProfileModal.js",
   "./components/Sidebar.js",
+  "./components/DailyQuota.js",
   "./components/ChatArea.js",
   "./components/BrandMark.js",
   "./components/Composer.js",
+  "./components/VoiceConversation.js",
   "./components/SettingsModal.js",
+  "./components/ConnectorsModal.js",
+  "./components/StaticProjectWorkspace.js",
   "./utils/dom.js",
   "./utils/markdown.js",
+  "./utils/sourceLinks.js",
+  "./utils/staticProject.js",
+  "./utils/staticProjectZip.js",
   "./app.js",
   "./assets/app-icon.svg",
   "./assets/brand-mark.svg",
@@ -35,7 +46,9 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((key) => key.startsWith("bloudia-shell-") && key !== CACHE_NAME).map((key) => caches.delete(key))))
+      .then((keys) => Promise.all(keys.filter((key) => (
+        key.startsWith("bloudia-shell-") && key !== CACHE_NAME
+      )).map((key) => caches.delete(key))))
       .then(() => self.clients.claim()),
   );
 });
@@ -45,7 +58,7 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
 
   const requestUrl = new URL(request.url);
-  if (requestUrl.origin !== self.location.origin) return;
+  if (requestUrl.origin !== self.location.origin || requestUrl.pathname.startsWith("/api/")) return;
 
   event.respondWith(
     fetch(request)
@@ -57,7 +70,7 @@ self.addEventListener("fetch", (event) => {
         return response;
       })
       .catch(async () => {
-        const cached = await caches.match(request);
+        const cached = await caches.match(request, { ignoreSearch: true });
         if (cached) return cached;
         if (request.mode === "navigate") {
           return (await caches.match("./index.html")) ?? Response.error();
