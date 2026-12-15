@@ -14,6 +14,8 @@ test("professional sites need reusable design tokens and a composed grid or flex
 
   assert.equal(codes.has("missing-design-system"), true);
   assert.equal(codes.has("weak-layout-composition"), true);
+  assert.equal(review.passed, true);
+  assert.equal(review.findings.filter(({ code }) => ["missing-design-system", "weak-layout-composition"].includes(code)).every(({ blocking }) => !blocking), true);
 });
 
 test("a reviewed site passes the design, function, security, accessibility, performance and context tracks", () => {
