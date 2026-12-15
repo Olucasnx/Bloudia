@@ -284,7 +284,7 @@ export class BloudiaApp {
     }
     if (!session?.demo) {
       void this.refreshAssistantStatus();
-      void this.refreshDailyQuota();
+      void this.refreshDailyQuota().catch(() => {});
       void this.refreshPendingAgentActionStatuses(this.activeChatId);
     }
   }
