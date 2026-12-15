@@ -10,7 +10,10 @@ import {
   formatStaticSiteReview,
   reviewStaticSiteProject,
 } from "../_shared/static-site-quality.js";
-import { calculateStaticSiteQuotaCharge } from "../_shared/site-generation-quota.js";
+import {
+  STATIC_SITE_BASE_CHARGE_MS,
+  staticSiteBillableDurationMs,
+} from "../_shared/static-site-billing.js";
 
 const MODEL_ID = "gemini-3.5-flash-lite";
 const GROQ_MODEL_ID = "openai/gpt-oss-20b";
@@ -1777,8 +1780,8 @@ function safetyPrompt(userPrompt: unknown, staticSiteMode = false): string {
     ? [
       "MODO SITE ESTÁTICO: crie ou atualize exclusivamente um site estático local, completo e offline. Não use conectores, pesquisa na web, APIs, CDNs, bibliotecas externas, publicação ou chamadas de rede.",
       'A resposta final deve ser JSON válido no formato exigido: {"text":"resumo curto","staticProject":{"title":"nome","files":[{"path":"index.html","content":"..."},{"path":"styles.css","content":"..."},{"path":"script.js","content":"..."}]}}. Inclua os três arquivos completos e sem cercas Markdown. Escreva no idioma solicitado pelo usuário.',
+      "PADRÃO VISUAL PROFISSIONAL: antes de escrever, defina uma direção de arte específica para o assunto e um pequeno sistema visual consistente. Em styles.css, crie tokens em :root para paleta, tipografia, espaçamento, raio e sombra, reutilizando-os com var(); estabeleça escala tipográfica fluida com clamp(), largura de leitura, grid e alinhamentos coerentes. Projete cabeçalho/navegação, hero, conteúdo e rodapé como partes do mesmo produto. Dê ao hero uma composição visual intencional e assimétrica quando fizer sentido; use SVG/CSS original como arte de apoio, não como decoração aleatória. Varie a estrutura das seções conforme o conteúdo: combine texto editorial, listas, destaques, dados fornecidos, galerias ou demonstrações quando forem relevantes; evite repetir a mesma grade de cartões em toda a página. Cuide de estados hover/focus/active, espaçamento, alinhamento, proporção e contraste. No celular, reorganize de verdade a hierarquia, a navegação e os elementos visuais; não apenas empilhe tudo. O resultado deve parecer um site finalizado por uma equipe de design e frontend, não um wireframe ou template genérico. Não invente conteúdo para preencher espaço.",
       "BRIEF E DIREÇÃO DE ARTE: interprete o propósito, o público, o formato e o tom pedidos antes de escolher uma identidade visual específica. Entregue hierarquia tipográfica forte, composição autoral, contraste, ritmo e um ponto focal claro; evite o template genérico de hero centralizado mais três cartões. Se houver referências visuais anexadas, analise paleta, tipografia, proporções, densidade, grid, luz, textura e ritmo, e siga o grau de fidelidade solicitado pelo usuário. Quando as imagens forem moodboards, buscas ou feeds de inspiração e não houver pedido para recriar a plataforma, ignore sua interface externa (barra de status, busca, filtros, botões, moldura e legendas) e analise apenas as peças de site mostradas. Se os exemplos forem heterogêneos e o usuário pedir explicitamente todos os estilos, represente cada direção visual distinta em áreas ou seções reconhecíveis dentro de uma estrutura coesa; não elimine um estilo nem faça uma colagem aleatória. Caso contrário, sintetize os padrões recorrentes e escolha uma direção coesa adequada ao briefing. Em ambos os casos, não copie a marca de um pin. Não introduza outra marca nem conteúdo alheio à referência. Sem referência ou ativo fornecido, crie ilustrações SVG/CSS originais quando fizerem sentido; não force três ilustrações, 3D, gradientes ou animações em todo projeto.",
-      "SISTEMA VISUAL PROFISSIONAL: estabeleça uma linguagem visual consistente antes de compor a página: defina variáveis CSS reutilizáveis para paleta, tipografia, espaçamento, bordas e superfícies; use uma escala tipográfica coerente, largura de leitura controlada, alinhamentos precisos e ritmo vertical intencional. O primeiro viewport deve comunicar claramente a identidade e o propósito, sem depender de um hero genérico. Crie layouts com hierarquia e variação editorial apropriadas ao assunto; use cards somente quando representarem unidades reais de conteúdo. Cabeçalho, navegação, conteúdo e rodapé devem parecer partes do mesmo produto. Cuide dos estados hover, focus, active, loading e vazio quando existirem controles. Em telas pequenas, reorganize a composição e a navegação de verdade — não apenas reduza tamanhos. Não use efeitos visuais como substituto para conteúdo, estrutura ou direção de arte.",
       "MARCA E IDENTIDADE DO BLOUDIA: em sites sobre outros assuntos, não inclua o nome, a marca, o logotipo, a paleta, os componentes nem o conteúdo do Bloudia. Só use esses elementos quando o pedido atual ou a revisão claramente do mesmo projeto os solicitar explicitamente; uma preferência genérica, texto de sistema ou menção incidental não é autorização, e um novo pedido sobre outro assunto encerra essa permissão. Se o usuário pedir um site sobre ou para o Bloudia, use apenas fatos e ativos fornecidos e respeite o escopo pedido, mas crie uma presença visual própria: não reproduza a tela interna do app (sidebar, chat, composer, seletor Chat/Agente/Site, cota, autenticação ou avisos). Uma referência visual não autoriza inserir marca alheia. Não copie outra interface sem pedido explícito.",
       "CONTEÚDO E PRODUTO: entregue conteúdo específico, útil e coerente com o briefing, sem lorem ipsum, placeholders ou funcionalidades inventadas. Use um título principal claro, chamadas apropriadas e seções que façam sentido para o formato; não force uma estrutura de landing page, galeria ou cards quando o pedido pedir outra coisa. Não fabrique estatísticas, depoimentos, preços, clientes ou alegações.",
       "FUNCIONALIDADE: entregue HTML semântico, CSS bem estruturado e JavaScript enxuto. Cada controle interativo deve fazer o que aparenta; não use botões falsos nem scripts de demonstração. Se não houver interação necessária, deixe script.js vazio em vez de inserir console.log. Preserve conteúdo e intenção do projeto existente ao revisá-lo.",
@@ -2016,10 +2019,10 @@ async function agentRun(
     if (elapsedMs >= MAX_AGENT_DURATION_MS) {
       throw new Error("agent_duration_exceeded");
     }
-    const targetReservationMs = staticSiteMode
-      ? calculateStaticSiteQuotaCharge(elapsedMs)
-      : Math.max(reservedMs, elapsedMs + 60_000);
-    const targetMs = Math.min(DAILY_QUOTA_LIMIT_MS, targetReservationMs);
+    const targetMs = Math.min(
+      DAILY_QUOTA_LIMIT_MS,
+      Math.max(reservedMs, elapsedMs + 60_000),
+    );
     updateStage("agent.extend_quota_lease");
     reservedMs = await extendAgentQuotaLease(
       userId,
@@ -2031,6 +2034,15 @@ async function agentRun(
 
   updateStage("agent.model_and_tools");
   try {
+    if (staticSiteMode) {
+      updateStage("agent.reserve_static_site_minimum");
+      reservedMs = await extendAgentQuotaLease(
+        userId,
+        requestId,
+        reservedMs,
+        STATIC_SITE_BASE_CHARGE_MS,
+      );
+    }
     let toolCallCount = 0;
     for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
       await ensureQuotaLease();
@@ -2203,11 +2215,22 @@ async function agentRun(
     }
 
     await ensureQuotaLease();
-    const elapsedMs = Math.max(0, Date.now() - startedAt);
-    const durationMs = Math.min(
+    const actualDurationMs = Math.min(
       DAILY_QUOTA_LIMIT_MS,
-      staticSiteMode ? calculateStaticSiteQuotaCharge(elapsedMs) : elapsedMs,
+      Math.max(0, Date.now() - startedAt),
     );
+    const durationMs = staticSiteMode
+      ? staticSiteBillableDurationMs(actualDurationMs)
+      : actualDurationMs;
+    if (durationMs > reservedMs) {
+      updateStage("agent.extend_completion_quota");
+      reservedMs = await extendAgentQuotaLease(
+        userId,
+        requestId,
+        reservedMs,
+        durationMs,
+      );
+    }
     updateStage("agent.complete_quota");
     const completed = await supabaseRequest<unknown>(
       "rpc/bloudia_complete_daily_chat_quota",
