@@ -68,10 +68,10 @@ function makeRequestId(request: Request): string {
 
 // JWT-authenticated app traffic or a short-lived HMAC context from the API gateway.
 async function authenticatedUserId(request: Request): Promise<string | null> {
- const token=(request.headers.get("Authorization")??"").match(/^Bearer\\s+(.+)$/i)?.[1]; const segment=token?.split(".")[1];
+ const authorization=request.headers.get("Authorization")??""; const token=authorization.toLowerCase().startsWith("bearer ")?authorization.slice(7).trim():""; const segment=token.split(".")[1];
  if(segment){try{const base64=segment.replace(/-/g,"+").replace(/_/g,"/");const binary=atob(base64.padEnd(Math.ceil(base64.length/4)*4,"="));const bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));const payload=JSON.parse(new TextDecoder().decode(bytes));if(typeof payload?.sub==="string"&&USER_ID_PATTERN.test(payload.sub))return payload.sub;}catch{/* signed API context below */}}
- const userId=request.headers.get("x-bloudia-api-user")??"";const timestamp=request.headers.get("x-bloudia-api-timestamp")??"";const requestId=request.headers.get("x-bloudia-api-request")??"";const supplied=request.headers.get("x-bloudia-api-signature")??"";const secret=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim()??"";
- if(!USER_ID_PATTERN.test(userId)||!/^\\d{13}$/.test(timestamp)||Math.abs(Date.now()-Number(timestamp))>30000||!/^[A-Za-z0-9_-]{1,80}$/.test(requestId)||!/^[0-9a-f]{64}$/i.test(supplied)||!secret)return null;
+ const userId=request.headers.get("x-bloudia-api-user")??"";const timestamp=request.headers.get("x-bloudia-api-timestamp")??"";const requestId=request.headers.get("x-bloudia-api-request")??"";const supplied=request.headers.get("x-bloudia-api-signature")??"";const secret=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim()??"";const timestampNumber=Number(timestamp);
+ if(!USER_ID_PATTERN.test(userId)||!Number.isSafeInteger(timestampNumber)||timestamp.length!==13||Math.abs(Date.now()-timestampNumber)>30000||!/^[A-Za-z0-9_-]{1,80}$/.test(requestId)||!/^[0-9a-f]{64}$/i.test(supplied)||!secret)return null;
  try{const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(secret),{name:"HMAC",hash:"SHA-256"},false,["verify"]);const signature=Uint8Array.from(supplied.match(/.{2}/g)??[],p=>parseInt(p,16));const message=new TextEncoder().encode(userId+"."+timestamp+"."+requestId);return await crypto.subtle.verify("HMAC",key,signature,message)?userId:null;}catch{return null;}
 }
 
