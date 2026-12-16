@@ -68,8 +68,8 @@ jobs:
               '',
               data.failed ? 'O benchmark teve falhas parciais. Use os artefatos para revisar as respostas válidas e os erros.' : 'Todas as chamadas foram concluídas.',
             ];
-            await appendFile(summary, lines.join('\\n') + '\\n');
+            await appendFile(summary, lines.join(String.fromCharCode(10)) + String.fromCharCode(10));
           } catch {
-            await appendFile(summary, '## Bloudia Core benchmark\\n\\nNenhum arquivo de resultados foi gerado. Verifique os logs e os Secrets das APIs.\\n');
+            await appendFile(summary, ['## Bloudia Core benchmark', '', 'Nenhum arquivo de resultados foi gerado. Verifique os logs e os Secrets das APIs.', ''].join(String.fromCharCode(10)));
           }
           NODE
