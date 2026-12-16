@@ -217,6 +217,11 @@ export class BloudiaApp {
       onLoadIntegrations: () => this.loadIntegrations(),
       onConnectIntegration: (provider) => this.connectIntegration(provider),
       onDisconnectIntegration: (provider) => this.disconnectIntegration(provider),
+      onLoadMemory: () => this.loadMemory(),
+      onToggleMemory: (enabled) => this.toggleMemory(enabled),
+      onAddMemory: (memory) => this.addMemory(memory),
+      onDeleteMemory: (memoryId) => this.deleteMemory(memoryId),
+      onClearMemory: () => this.clearMemory(),
     });
     this.connectorsModal = new ConnectorsModal(document.getElementById("connectors-root"), {
       onClose: () => this.onConnectorsModalClose(),
@@ -1456,6 +1461,43 @@ export class BloudiaApp {
 
   async loadIntegrations() {
     return this.integrationRequest({ action: "status" });
+  }
+
+  async memoryRequest(payload) {
+    if (!this.authSession || this.authSession.demo) {
+      throw new Error("Entre na sua conta do Bloudia para gerenciar a memória.");
+    }
+    return this.supabaseClient.manageMemory(payload);
+  }
+
+  async loadMemory() {
+    return this.memoryRequest({ action: "memory_status" });
+  }
+
+  async toggleMemory(enabled) {
+    const result = await this.memoryRequest({ action: enabled ? "memory_enable" : "memory_disable" });
+    this.showToast(enabled
+      ? "Memória ativada. Você escolhe o que salvar."
+      : "Memória desativada e informações salvas apagadas.");
+    return result;
+  }
+
+  async addMemory({ content, category }) {
+    const result = await this.memoryRequest({ action: "memory_add", content, category });
+    this.showToast("Informação salva na memória.");
+    return result;
+  }
+
+  async deleteMemory(memoryId) {
+    const result = await this.memoryRequest({ action: "memory_delete", memoryId });
+    this.showToast("Informação excluída da memória.");
+    return result;
+  }
+
+  async clearMemory() {
+    const result = await this.memoryRequest({ action: "memory_clear" });
+    this.showToast("Memória apagada.");
+    return result;
   }
 
   async connectIntegration(provider) {
