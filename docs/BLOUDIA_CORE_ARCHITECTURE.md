@@ -25,12 +25,12 @@ O Core não é um modelo novo: é a camada proprietária de orquestração, pol�
 
 ## Política de falha e confirmação
 
-- Timeout, indisponibilidade, rate limit ou resposta inválida não autorizam fallback automático.
-- O servidor cria uma proposta curta contendo o provedor/modelo alternativo e um identificador de operação.
-- O cliente pergunta ao usuário se deseja continuar com a alternativa.
-- A aprovação deve referenciar exatamente a alternativa apresentada, ser autenticada, expirar e ser de uso único.
-- Recusa encerra a tentativa sem enviar o conteúdo para outro provedor.
-- A confirmação não pode reaproveitar texto/contexto alterado entre a proposta e a execução; o servidor mantém o snapshot da solicitação com TTL curto.
+- Falha, rate limit ou indisponibilidade não autorizam fallback automático.
+- O servidor retorna uma proposta com o modelo alternativo compatível.
+- O cliente solicita confirmação explícita antes de reenviar a mesma solicitação ao provedor alternativo.
+- A nova chamada é autenticada e o servidor valida novamente se o provedor aprovado está habilitado e suporta a tarefa.
+- Recusa encerra a tentativa sem enviar a solicitação ao provedor alternativo.
+- Implementação atual: confirmação nativa do navegador e repetição da solicitação original. Ainda não há token de aprovação de uso único nem armazenamento temporário da proposta; isso é uma melhoria de segurança/UX futura.
 
 ## Memória persistente
 
@@ -63,14 +63,14 @@ RLS obrigatória: usuário autenticado só pode selecionar, inserir, atualizar o
 
 ## Integração incremental com o repositório atual
 
-O endpoint existente `supabase/functions/bloudia-agent/index.ts` já concentra autenticação, chamadas Gemini/Groq, ferramentas, quota e execução do agente. A migração deve ser incremental:
-1. Introduzir o módulo puro `_shared/bloudia-core.js` e testes unitários.
-2. Extrair catálogo e adaptadores Gemini/Groq sem alterar o contrato HTTP atual.
-3. Substituir o fallback silencioso por uma etapa explícita de confirmação, incluindo persistência temporária e expiração da proposta.
-4. Adicionar migração SQL/RLS e operações da memória persistente.
-5. Conectar chat, Agente e criador de sites ao mesmo contrato do Core.
-6. Testar em preview/staging; só depois planejar deploy.
+O endpoint existente `supabase/functions/bloudia-agent/index.ts` concentra autenticação, chamadas Gemini/Groq, ferramentas, quota e execução do agente. A integração está sendo feita incrementalmente:
+1. Módulo puro `_shared/bloudia-core.js` e testes unitários: concluído.
+2. Catálogo inicial Gemini/Groq e seleção por qualidade no `bloudia-agent`: implementado. Os pesos atuais são provisórios, não benchmarks; precisam ser substituídos por avaliações reproduzíveis.
+3. Fallback explícito: implementado. O servidor propõe o provedor alternativo e o frontend pede confirmação antes de reenviar a solicitação.
+4. Migração SQL/RLS e operações da memória persistente: pendente.
+5. Integração do mesmo contrato com o Chat comum e demais fluxos: pendente.
+6. Testes de integração e validação em preview/staging: pendente.
 
 ## Estado desta entrega
 
-O módulo inicial de políticas de roteamento, proposta de fallback e memória consentida está implementado e acompanhado de testes. Ainda não está ligado ao caminho de produção. Não há migração de banco, mudança de contrato HTTP, deploy ou alteração de secrets nesta etapa.
+O ModelRouter já está conectado ao fluxo do modo Agente/Site usando os adaptadores Gemini e Groq existentes. O fallback exige confirmação do usuário no frontend. Os oito testes unitários do módulo puro passaram em execução isolada. A memória persistente continua apenas como política/utilitário: ainda não foi conectada ao banco nem ao contexto do agente. Não houve deploy, alteração de secrets ou publicação em produção nesta etapa.
