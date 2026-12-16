@@ -93,9 +93,20 @@ Motivos:
 1. Repetir o benchmark em mais execuções e incluir casos de código executável e geração de sites renderizados, com inspeção visual/E2E.
 2. Fazer avaliação cega por pelo menos dois revisores independentes, resolver divergências e só então alimentar `evaluation/results.json`.
 3. Registrar a tabela de preços e modalidade de tokens de cada provedor para calcular custo real.
-4. Corrigir o desenho do fallback: hoje a API aceita `approvedFallbackProvider` informado pelo cliente. A confirmação da interface não é uma autorização de uso único verificável no servidor; implementar um desafio/nonce de curta duração, vinculado ao usuário, pedido e provedor alternativo, antes de considerar o fluxo resistente a adulteração.
+4. **Fallback corrigido nesta branch:** a API deixou de confiar em `approvedFallbackProvider`. Após a falha do provedor principal, o servidor gera um token aleatório de uso único, armazena somente seu SHA-256, vincula-o ao usuário, tarefa e hash da solicitação, e expira em 90 segundos. Uma função SQL `SECURITY DEFINER` consome o token atomicamente; replay, troca de usuário ou alteração do pedido são rejeitados. A migration ainda precisa ser aplicada antes de publicar a Edge Function.
 5. Executar o smoke test de memória persistente com duas contas reais de teste. A suíte de regressão passou, mas isso não substitui a verificação de isolamento entre usuários em ambiente Supabase.
 
 ## Conclusão
 
 Nesta execução, Gemini permanece o candidato preferido por qualidade preliminar; Groq é uma alternativa muito mais rápida. A decisão correta agora é **não alterar o roteamento de produção**. O próximo ganho de engenharia é melhorar a confiabilidade da avaliação, proteger a aprovação de fallback no servidor e executar o teste de isolamento da memória.
+
+
+## Implementação de segurança do fallback — branch de trabalho
+
+- Removida a seleção de provedor por campo controlado pelo navegador.
+- A aprovação agora exige token aleatório emitido pelo servidor e armazenado somente como hash.
+- Token vinculado ao usuário autenticado, à tarefa (Agent/Site) e ao hash dos parâmetros normalizados da solicitação.
+- Expiração de 90 segundos e consumo atômico, de uso único, no PostgreSQL.
+- Testes cobrem tentativa de escolher provedor diretamente, alteração do pedido, uso por outra conta, replay, retry aprovado e falhas seguras do provedor alternativo.
+- Migration: `supabase/migrations/20261216130000_bloudia_one_time_fallback_approval.sql`.
+- **Status de publicação:** código e migration estão apenas nesta branch. Não foram aplicados no Supabase, integrados à `main` nem publicados na Vercel.
