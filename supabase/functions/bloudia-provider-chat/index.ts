@@ -197,16 +197,30 @@ async function fetchProviderHeaders(
   if (request.signal.aborted) abortRequest();
   else request.signal.addEventListener("abort", abortRequest, { once: true });
   try {
-    return await fetch(provider.endpoint, {
+    const send = (includeUsage: boolean) => fetch(provider.endpoint, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
         Accept: "text/event-stream, application/json",
       },
-      body: JSON.stringify(providerRequestBody(provider, messages, temperature, captureUsage)),
+      body: JSON.stringify(providerRequestBody(provider, messages, temperature, includeUsage)),
       signal: controller.signal,
     });
+    const response = await send(captureUsage);
+    if (captureUsage && (response.status === 400 || response.status === 422)) {
+      let diagnostic = "";
+      try { diagnostic = (await response.clone().text()).slice(0, 3000).toLowerCase(); } catch { /* diagnóstico opcional */ }
+      const usageOptionRejected = /stream_options|include_usage/.test(diagnostic)
+        && /unsupported|unknown|unrecognized|invalid|not allowed/.test(diagnostic);
+      if (usageOptionRejected) {
+        try { await response.body?.cancel(); } catch { /* resposta rejeitada */ }
+        // Token accounting is optional: retry without the usage extension rather than
+        // making an otherwise valid chat request fail for this provider.
+        return await send(false);
+      }
+    }
+    return response;
   } finally {
     clearTimeout(timeout);
     request.signal.removeEventListener("abort", abortRequest);
