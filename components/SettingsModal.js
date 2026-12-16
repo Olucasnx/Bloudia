@@ -76,16 +76,16 @@ export class SettingsModal {
     this.previousFocus?.focus?.({ preventScroll: true });
   }
 
-  renderHome() {
+  renderHome(settings) {
     return `
       <div class="settings-home" data-settings-page="home">
-        <div class="settings-list" role="list">
+        <div class="settings-list">
           ${SETTINGS_ITEMS.map((item) => `
-            <button class="settings-list-row" type="button" data-action="settings-category" data-category="${item.id}" role="listitem">
+            <button class="settings-list-row" type="button" data-action="settings-category" data-category="${item.id}">
               <span class="settings-list-icon" aria-hidden="true">${icon(item.icon, 21)}</span>
               <span class="settings-list-label">${item.label}</span>
-              ${item.value ? `<span class="settings-list-value">${item.value}</span>` : ""}
-              <span class="settings-list-arrow" aria-hidden="true">${icon(item.external ? "externalLink" : "chevron", 18)}</span>
+              ${item.id === "appearance" ? `<span class="settings-list-value">${settings.theme === "light" ? "Claro" : "Escuro"}</span>` : ""}
+              <span class="settings-list-arrow" aria-hidden="true">${icon(item.external ? "externalLink" : "chevronRight", 18)}</span>
             </button>
           `).join("")}
         </div>
@@ -218,7 +218,7 @@ export class SettingsModal {
             <button class="icon-button close-button" type="button" data-action="close-settings" aria-label="Fechar configurações">${icon("close", 19)}</button>
           </header>
           <div class="settings-content" id="settings-content" role="region" aria-label="Configurações do Bloudia">
-            ${isHome ? this.renderHome() : this.renderDetail(settings, temperature)}
+            ${isHome ? this.renderHome(settings) : this.renderDetail(settings, temperature)}
           </div>
           <footer class="settings-footer" ${isHome ? "hidden" : ""}>
             <div class="settings-footer-actions">
