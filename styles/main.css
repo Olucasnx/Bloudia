@@ -3977,7 +3977,7 @@ button:not(:disabled):active { transform: scale(.975); transition-duration: 80ms
 
 /* BLOUDIA / slightly roomier composer + voice beside send */
 .composer-toolbar {
-  grid-template-columns: minmax(0,1fr) auto auto auto auto;
+  grid-template-columns: minmax(0,1fr) auto auto auto auto auto;
   grid-template-areas: "primary controls voice mic status submit";
 }
 .composer-voice-mode { grid-area: voice; }
