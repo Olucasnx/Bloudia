@@ -3882,3 +3882,94 @@ button:not(:disabled):active { transform: scale(.975); transition-duration: 80ms
 @media (prefers-reduced-motion: reduce) {
   .welcome-panel::before, .welcome-art { animation: none !important; will-change: auto; }
 }
+
+
+/* BLOUDIA / compact composer: attachment at lower-left, controls on one line */
+@media (max-width: 620px) {
+  .composer-card {
+    padding: 7px 9px 7px;
+    border-radius: 15px;
+  }
+  .composer-textarea {
+    min-height: 24px;
+    max-height: 112px;
+    padding: 3px 5px 2px;
+    font-size: 14px;
+    line-height: 1.42;
+  }
+  .composer-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 3px;
+    padding-top: 0;
+    min-height: 34px;
+  }
+  .composer-toolbar-primary {
+    display: flex;
+    flex: 0 0 auto;
+    order: 0;
+    align-items: center;
+  }
+  .composer-tool-button {
+    width: 32px;
+    min-width: 32px;
+    height: 32px;
+    padding: 0;
+    border-radius: 9px;
+  }
+  .composer-toolbar-controls {
+    display: flex;
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 3px;
+    order: 1;
+  }
+  .composer-mode-picker { flex: 0 0 auto; }
+  .composer-mode-trigger {
+    min-height: 29px;
+    padding-inline: 6px;
+    gap: 4px;
+    font-size: 11px;
+  }
+  .composer-model-status {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 58px;
+    height: 27px;
+    padding-inline: 4px;
+    font-size: 11px;
+  }
+  .composer-model-label { min-width: 0; }
+  .composer-voice-mode,
+  .composer-mic-button {
+    flex: 0 0 30px;
+    width: 30px;
+    min-width: 30px;
+    height: 30px;
+    padding: 0;
+    justify-content: center;
+  }
+  .voice-mode-label,
+  .composer-assistant-status { display: none !important; }
+  .composer-submit {
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+    margin: 0 0 0 auto;
+    order: 3;
+    border-radius: 10px;
+  }
+}
+@media (max-width: 380px) {
+  .composer-toolbar { gap: 2px; }
+  .composer-toolbar-controls { gap: 1px; }
+  .composer-mode-trigger { padding-inline: 4px; }
+  .composer-model-status { max-width: 48px; }
+  .composer-voice-mode,
+  .composer-mic-button { flex-basis: 28px; width: 28px; min-width: 28px; }
+  .composer-submit { flex-basis: 34px; width: 34px; height: 34px; }
+}
