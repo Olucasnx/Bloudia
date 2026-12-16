@@ -94,9 +94,9 @@ export function evaluateModelResults({ cases = [], results = [] } = {}) {
     b.qualityScore - a.qualityScore ||
     b.taskFitScore - a.taskFitScore ||
     a.averageLatencyMs - b.averageLatencyMs ||
-    (a.costPer1kTokens === null || b.costPer1kTokens === null)
+    ((a.costPer1kTokens === null || b.costPer1kTokens === null)
       ? 0
-      : a.costPer1kTokens - b.costPer1kTokens
+      : a.costPer1kTokens - b.costPer1kTokens)
   );
 
   return {
