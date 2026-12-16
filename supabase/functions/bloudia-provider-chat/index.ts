@@ -295,6 +295,10 @@ function filterProviderStream(source: ReadableStream<Uint8Array>, signal: AbortS
     }
     const choices = record.choices;
     const choice = Array.isArray(choices) ? choices[0] as Record<string, unknown> | undefined : undefined;
+    const finishReason = choice?.finish_reason;
+    if (typeof finishReason === "string" && ["stop", "length", "content_filter"].includes(finishReason)) {
+      enqueue(`event: bloudia-finish\\ndata: ${JSON.stringify({ finish_reason: finishReason })}\\n\\n`);
+    }
     const delta = choice?.delta && typeof choice.delta === "object" ? choice.delta as Record<string, unknown> : {};
     const content = delta.content ?? delta.text ?? choice?.text;
     const text = typeof content === "string"
