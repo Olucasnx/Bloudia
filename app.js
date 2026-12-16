@@ -213,6 +213,9 @@ export class BloudiaApp {
       onClearHistory: () => this.clearHistory(),
       onOpenConnectors: () => this.openConnectors(),
       onOpenProfile: () => this.openProfileEditor(),
+      onLoadIntegrations: () => this.loadIntegrations(),
+      onConnectIntegration: (provider) => this.connectIntegration(provider),
+      onDisconnectIntegration: (provider) => this.disconnectIntegration(provider),
     });
     this.connectorsModal = new ConnectorsModal(document.getElementById("connectors-root"), {
       onClose: () => this.onConnectorsModalClose(),
@@ -1434,7 +1437,7 @@ export class BloudiaApp {
   openSettings() {
     this.closeDrawerOnMobile();
     this.drawerOpenBeforeSettings = this.drawerOpen;
-    this.settingsModal.open({ settings: this.settings, hasAccount: Boolean(this.authSession && !this.authSession.demo) });
+    this.settingsModal.open({ settings: this.settings, hasAccount: Boolean(this.authSession && !this.authSession.demo), profile: this.authSession });
   }
 
   onSettingsModalClose(saved) {
