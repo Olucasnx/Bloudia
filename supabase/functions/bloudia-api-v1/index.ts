@@ -160,7 +160,8 @@ Deno.serve(async (request: Request) => {
   if (request.method === "GET" && path.endsWith("/models")) {
     return json({ object: "list", data: [{ id: "bloudia", object: "model", owned_by: "bloudia" }] }, 200, requestId);
   }
-  const directFunctionPath = path.endsWith("/bloudia-api-v1");\n  if (request.method !== "POST" || (!directFunctionPath && path !== "/" && !path.endsWith("/chat/completions"))) {
+  const directFunctionPath = path.endsWith("/bloudia-api-v1");
+  if (request.method !== "POST" || (!directFunctionPath && path !== "/" && !path.endsWith("/chat/completions"))) {
     return fail("not_found", "Endpoint não encontrado.", 404, requestId);
   }
 
