@@ -176,6 +176,61 @@ test("the provider route validates the user and messages before making external 
   assert.equal(calls, 0);
 });
 
+async function makeInternalRequest(body, options = {}) {
+  const secret = options.secret ?? "service-role-hmac-test-secret";
+  const userId = options.userId ?? testUserId;
+  const timestamp = String(options.timestamp ?? Date.now());
+  const requestId = options.requestId ?? "req-internal-hmac-1";
+  const message = new TextEncoder().encode(userId + "." + timestamp + "." + requestId);
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const signatureBytes = new Uint8Array(await crypto.subtle.sign("HMAC", key, message));
+  const signature = [...signatureBytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  return new Request("https://supabase.test/functions/v1/bloudia-provider-chat", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer internal-service-role-token",
+      "Content-Type": "application/json",
+      "x-bloudia-api-user": userId,
+      "x-bloudia-api-timestamp": timestamp,
+      "x-bloudia-api-request": requestId,
+      "x-bloudia-api-signature": options.signature ?? signature,
+    },
+    body: JSON.stringify(body),
+  });
+}
+
+test("internal API context requires a valid short-lived HMAC signature", async () => {
+  const serviceSecret = "service-role-hmac-test-secret";
+  setSecrets({ SUPABASE_SERVICE_ROLE_KEY: serviceSecret });
+  let calls = 0;
+  const invalid = await handler(await makeInternalRequest({ action: "provider-status" }, {
+    secret: serviceSecret,
+    signature: "0".repeat(64),
+  }));
+  assert.equal(invalid.status, 401);
+
+  const expired = await handler(await makeInternalRequest({ action: "provider-status" }, {
+    secret: serviceSecret,
+    timestamp: Date.now() - 60_000,
+    requestId: "req-internal-hmac-expired",
+  }));
+  assert.equal(expired.status, 401);
+
+  const valid = await handler(await makeInternalRequest({ action: "provider-status" }, {
+    secret: serviceSecret,
+    requestId: "req-internal-hmac-valid",
+  }));
+  assert.equal(valid.status, 200);
+  assert.deepEqual(await valid.json(), { configured: false, providers: [], invalidProviders: [] });
+  assert.equal(calls, 0);
+});
+
 test("regular Chat receives only the authenticated user's opt-in persistent memory", async () => {
   setSecrets({
     GEMINI_API_KEY: "gemini-chat-test-key",
