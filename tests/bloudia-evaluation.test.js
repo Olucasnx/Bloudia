@@ -59,3 +59,12 @@ test("reports task-specific quality and fit", () => {
     sampleCount: 1, qualityScore: 80, taskFitScore: 80,
   });
 });
+
+
+test("keeps provider cost unknown when pricing rates were not supplied", () => {
+  const report = evaluateModelResults({
+    cases, results: rows("model", 4, 500).map(({ costUsd, ...row }) => row),
+  });
+  assert.equal(report.models[0].totalCostUsd, null);
+  assert.equal(report.models[0].costPer1kTokens, null);
+});
