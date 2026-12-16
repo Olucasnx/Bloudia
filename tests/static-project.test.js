@@ -80,7 +80,7 @@ test("the isolated preview guards app navigation and form submission before proj
   assert.match(preview, /document\.getElementById\(id\)/);
   assert.match(preview, /destination\?\.scrollIntoView/);
   assert.match(preview, /prefers-reduced-motion: reduce/);
-  assert.match(preview, /behavior: \\"instant\\"/);
+  assert.match(preview, /behavior: "instant"/);
   assert.match(preview, /event\.stopImmediatePropagation\(\)/);
   assert.match(preview, /document\.addEventListener\("submit"/);
   assert.match(preview, /window\.open = \(\) => null/);
