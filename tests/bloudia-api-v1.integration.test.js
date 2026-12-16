@@ -180,16 +180,19 @@ test("non-streaming Chat Completions preserves usage and normalized finish reaso
 
 
 
-test("an already-aborted streaming request closes its response and records cancellation", async () => {
+test("an in-flight streaming request aborts its upstream reader and records cancellation", async () => {
   const controller = new AbortController();
-  controller.abort();
+  const stalledProvider = new Response(new ReadableStream({
+    start() { /* mantém a leitura pendente até o cancelamento */ },
+  }), { headers: { "Content-Type": "text/event-stream; charset=utf-8" } });
   const { response, calls } = await invoke({
     model: "bloudia",
     messages: [{ role: "user", content: "Pode cancelar." }],
     stream: true,
-  }, { signal: controller.signal });
+  }, { signal: controller.signal, provider: stalledProvider });
 
   assert.equal(response.status, 200);
+  controller.abort();
   const body = await response.text();
   assert.match(body, /"role":"assistant"/);
   const usageCall = calls.find((call) => call.url.pathname.endsWith("/bloudia_api_usage"));
