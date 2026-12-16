@@ -16,33 +16,60 @@ permissions:
 jobs:
   benchmark:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: chatgpt/site-quality-and-quota-2026-12-15
+          # Test the exact ref selected in the Actions UI, not a stale hard-coded branch.
+          ref: ${{ github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run blinded Gemini and Groq benchmark
+      - name: Run resilient blinded Gemini and Groq benchmark
+        id: benchmark
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           BENCHMARK_RUNS: ${{ inputs.runs }}
         run: node scripts/run-bloudia-benchmark.js
-      - name: Upload blinded responses for review
+      - name: Upload blinded responses and measurements (including partial results)
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: bloudia-benchmark-blinded
           path: |
             evaluation/output/blinded-responses.json
             evaluation/output/measurements.json
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 14
       - name: Upload provider key separately
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: bloudia-benchmark-provider-key
           path: evaluation/output/provider-key.json
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 14
+      - name: Write benchmark summary
+        if: always()
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFile } from 'node:fs/promises';
+          import { appendFile } from 'node:fs/promises';
+          const summary = process.env.GITHUB_STEP_SUMMARY;
+          try {
+            const data = JSON.parse(await readFile('evaluation/output/measurements.json', 'utf8'));
+            const lines = [
+              '## Bloudia Core benchmark',
+              '',
+              `- Respostas concluídas: **${data.completed}/${data.expected}**`,
+              `- Chamadas com falha após tentativas: **${data.failed}**`,
+              '',
+              data.failed ? 'O benchmark teve falhas parciais. Use os artefatos para revisar as respostas válidas e os erros.' : 'Todas as chamadas foram concluídas.',
+            ];
+            await appendFile(summary, lines.join('\\n') + '\\n');
+          } catch {
+            await appendFile(summary, '## Bloudia Core benchmark\\n\\nNenhum arquivo de resultados foi gerado. Verifique os logs e os Secrets das APIs.\\n');
+          }
+          NODE
