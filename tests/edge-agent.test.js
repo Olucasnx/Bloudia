@@ -2023,3 +2023,71 @@ test("disabling persistent memory removes all active memory records", async () =
   assert.equal((await disabled.json()).enabled, false);
   assert.equal(scenario.memoryRows.size, 0);
 });
+
+
+test("fallback cannot be forced by a client provider field and approval is user- and request-bound", async () => {
+  const scenario = createScenario("github", null, null, false);
+  const baseFetch = scenario.fetchMock;
+  let geminiCalls = 0;
+  let groqCalls = 0;
+  scenario.fetchMock = async (input, init = {}) => {
+    const url = new URL(typeof input === "string" ? input : input.url);
+    if (url.hostname === "generativelanguage.googleapis.com") {
+      geminiCalls += 1;
+      return Response.json({ error: { message: "Gemini unavailable" } }, { status: 503 });
+    }
+    if (url.hostname === "api.groq.com") {
+      groqCalls += 1;
+      return Response.json({ choices: [{ message: { content: "Concluído pelo Groq." } }] });
+    }
+    return baseFetch(input, init);
+  };
+
+  const request = {
+    action: "run",
+    approvedFallbackProvider: "groq",
+    messages: [{ role: "user", content: "Responda à solicitação original." }],
+  };
+  const confirmation = await invoke(scenario, request);
+  assert.equal(confirmation.status, 409);
+  const proposal = await confirmation.json();
+  assert.equal(proposal.error.code, "MODEL_FALLBACK_CONFIRMATION_REQUIRED");
+  assert.equal(geminiCalls, 1);
+  assert.equal(groqCalls, 0);
+  const token = proposal.error.fallbackProposal.approvalToken;
+  assert.match(token, /^[A-Za-z0-9_-]{40,60}$/);
+
+  const changedRequest = await invoke(scenario, {
+    ...request,
+    messages: [{ role: "user", content: "Uma solicitação diferente." }],
+    fallbackApprovalToken: token,
+  });
+  assert.equal(changedRequest.status, 409);
+  assert.equal((await changedRequest.json()).error.code, "MODEL_FALLBACK_APPROVAL_INVALID");
+  assert.equal(groqCalls, 0);
+
+  const otherUser = await invoke(
+    scenario,
+    { ...request, fallbackApprovalToken: token },
+    "a0918201-1bc2-4def-8a34-14f1dc2b58a7",
+  );
+  assert.equal(otherUser.status, 409);
+  assert.equal((await otherUser.json()).error.code, "MODEL_FALLBACK_APPROVAL_INVALID");
+  assert.equal(groqCalls, 0);
+
+  const approved = await invoke(scenario, {
+    ...request,
+    fallbackApprovalToken: token,
+  });
+  assert.equal(approved.status, 200);
+  assert.equal((await approved.json()).text, "Concluído pelo Groq.");
+  assert.equal(groqCalls, 1);
+
+  const replay = await invoke(scenario, {
+    ...request,
+    fallbackApprovalToken: token,
+  });
+  assert.equal(replay.status, 409);
+  assert.equal((await replay.json()).error.code, "MODEL_FALLBACK_APPROVAL_INVALID");
+  assert.equal(groqCalls, 1);
+});
