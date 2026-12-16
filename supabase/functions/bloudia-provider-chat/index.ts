@@ -118,7 +118,7 @@ function clampNumber(value: unknown, minimum: number, maximum: number, fallback:
   return Number.isFinite(parsed) ? Math.min(maximum, Math.max(minimum, parsed)) : fallback;
 }
 
-function validateMessages(input: Record<string, unknown>): { messages: Array<{ role: string; content: string }>; temperature: number } | null {
+function validateMessages(input: Record<string, unknown>): { messages: Array<{ role: string; content: string }>; temperature: number; maxOutputTokens: number | null } | null {
   let messages: ChatMessage[] | null = null;
   if (Array.isArray(input.messages)) {
     if (input.messages.length === 0 || input.messages.length > MAX_MESSAGES) return null;
@@ -150,6 +150,7 @@ function validateMessages(input: Record<string, unknown>): { messages: Array<{ r
       ...messages,
     ],
     temperature: clampNumber(input.temperature, 0, 2, 1),
+    maxOutputTokens: Number.isSafeInteger(input.maxOutputTokens) && (input.maxOutputTokens as number) >= 1 && (input.maxOutputTokens as number) <= 16_384 ? input.maxOutputTokens as number : null,
   };
 }
 
@@ -168,7 +169,7 @@ function configuredCredentials(): { providers: ProviderCredential[]; invalidProv
   return { providers, invalidProviderIds };
 }
 
-function providerRequestBody(provider: ProviderConfig, messages: Array<{ role: string; content: string }>, temperature: number, captureUsage = false) {
+function providerRequestBody(provider: ProviderConfig, messages: Array<{ role: string; content: string }>, temperature: number, captureUsage = false, maxOutputTokens: number | null = null) {
   const body: Record<string, unknown> = { model: provider.model, messages, stream: true };
   if (captureUsage) body.stream_options = { include_usage: true };
   // Gemini 3.5 Flash-Lite deprecates sampling controls; leave the provider's default intact.
@@ -177,8 +178,10 @@ function providerRequestBody(provider: ProviderConfig, messages: Array<{ role: s
   // do not assume Vertex's max_tokens/max_completion_tokens aliases apply here.
   if (provider.id === "nvidia") {
     body.top_p = 0.95;
-    body.max_tokens = 16_384;
+    body.max_tokens = maxOutputTokens ?? 16_384;
     body.chat_template_kwargs = { enable_thinking: true };
+  } else if (provider.id === "groq" && maxOutputTokens !== null) {
+    body.max_completion_tokens = maxOutputTokens;
   }
   return body;
 }
@@ -190,6 +193,7 @@ async function fetchProviderHeaders(
   messages: Array<{ role: string; content: string }>,
   temperature: number,
   captureUsage = false,
+  maxOutputTokens: number | null = null,
 ): Promise<Response> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), PROVIDER_HEADER_TIMEOUT_MS);
@@ -204,7 +208,7 @@ async function fetchProviderHeaders(
         "Content-Type": "application/json",
         Accept: "text/event-stream, application/json",
       },
-      body: JSON.stringify(providerRequestBody(provider, messages, temperature, includeUsage)),
+      body: JSON.stringify(providerRequestBody(provider, messages, temperature, includeUsage, maxOutputTokens)),
       signal: controller.signal,
     });
     const response = await send(captureUsage);
@@ -297,7 +301,7 @@ function filterProviderStream(source: ReadableStream<Uint8Array>, signal: AbortS
     const choice = Array.isArray(choices) ? choices[0] as Record<string, unknown> | undefined : undefined;
     const finishReason = choice?.finish_reason;
     if (typeof finishReason === "string" && ["stop", "length", "content_filter"].includes(finishReason)) {
-      enqueue(`event: bloudia-finish\\ndata: ${JSON.stringify({ finish_reason: finishReason })}\\n\\n`);
+      enqueue(`event: bloudia-finish\ndata: ${JSON.stringify({ finish_reason: finishReason })}\n\n`);
     }
     const delta = choice?.delta && typeof choice.delta === "object" ? choice.delta as Record<string, unknown> : {};
     const content = delta.content ?? delta.text ?? choice?.text;
@@ -438,13 +442,18 @@ async function providerChatResponse(request: Request, requestId: string, input: 
   }
   const attemptedProviders: ProviderId[] = [];
   const captureUsage = input.captureUsage === true;
+  const maxOutputTokens = normalized.maxOutputTokens;
+  const eligibleProviders = maxOutputTokens === null ? providers : providers.filter(({ config }) => config.id !== "gemini");
+  if (maxOutputTokens !== null && eligibleProviders.length === 0) {
+    return errorResponse("OUTPUT_LIMIT_UNAVAILABLE", "O limite de saída solicitado não é compatível com os provedores configurados.", 503, requestId, { providers: [] });
+  }
 
-  for (const { config, apiKey } of providers) {
+  for (const { config, apiKey } of eligibleProviders) {
     if (request.signal.aborted) throw new DOMException("A solicitação foi cancelada.", "AbortError");
     attemptedProviders.push(config.id);
     let upstream: Response;
     try {
-      upstream = await fetchProviderHeaders(request, config, apiKey, normalized.messages, normalized.temperature, captureUsage);
+      upstream = await fetchProviderHeaders(request, config, apiKey, normalized.messages, normalized.temperature, captureUsage, maxOutputTokens);
     } catch (error) {
       if (request.signal.aborted) throw error;
       console.error("[bloudia-provider-chat] Provider request failed", {
