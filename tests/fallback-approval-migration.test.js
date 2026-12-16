@@ -15,7 +15,7 @@ test("fallback approvals are private, short-lived, request-bound, and atomically
   assert.match(migration, /request_hash text not null/);
   assert.match(migration, /expires_at timestamptz not null/);
   assert.match(migration, /consumed_at timestamptz/);
-  assert.match(migration, /security definer/i);
+  assert.match(migration, /security invoker/i);
   assert.match(migration, /set consumed_at = now\(\)/i);
   assert.match(migration, /and consumed_at is null/i);
   assert.match(migration, /and expires_at > now\(\)/i);
