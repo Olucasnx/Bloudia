@@ -181,6 +181,10 @@ async function streamingResponse(
     usageRecorded = true;
     await recordUsage(owner, requestId, status, startedAt, usage);
   };
+  const cancelUpstreamOnAbort = () => {
+    if (!reader) return;
+    try { void reader.cancel().catch(() => {}); } catch { /* fluxo já encerrado */ }
+  };
   const chunk = (delta: Record<string, unknown>, finishReason: string | null = null) => ({
     id: completionId,
     object: "chat.completion.chunk",
@@ -210,9 +214,6 @@ async function streamingResponse(
         let buffer = "";
         let ended = false;
         let failed = false;
-        const cancelUpstreamOnAbort = () => {
-          try { void reader!.cancel().catch(() => {}); } catch { /* fluxo já encerrado */ }
-        };
         if (signal.aborted) cancelUpstreamOnAbort();
         else signal.addEventListener("abort", cancelUpstreamOnAbort, { once: true });
         const dispatch = (frame: string) => {
