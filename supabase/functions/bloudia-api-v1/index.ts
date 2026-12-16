@@ -351,9 +351,12 @@ Deno.serve(async (request: Request) => {
   const unsupportedParameter = Object.keys(input).find((parameter) => !supportedParameters.has(parameter));
   if (unsupportedParameter) return fail("unsupported_parameter", `Parâmetro não suportado: ${unsupportedParameter}.`, 400, requestId);
   if (input.model !== "bloudia") return fail("model_not_found", "Modelo não disponível.", 404, requestId);
-  if (input.max_tokens !== undefined && input.max_completion_tokens !== undefined) return fail("conflicting_parameters", "Use apenas um entre max_tokens e max_completion_tokens.", 400, requestId);
-  const requestedOutputTokens = input.max_completion_tokens ?? input.max_tokens;
-  if (requestedOutputTokens !== undefined && (!Number.isSafeInteger(requestedOutputTokens) || (requestedOutputTokens as number) < 1 || (requestedOutputTokens as number) > 16_384)) {
+  const hasMaxTokens = Object.prototype.hasOwnProperty.call(input, "max_tokens");
+  const hasMaxCompletionTokens = Object.prototype.hasOwnProperty.call(input, "max_completion_tokens");
+  if (hasMaxTokens && hasMaxCompletionTokens) return fail("conflicting_parameters", "Use apenas um entre max_tokens e max_completion_tokens.", 400, requestId);
+  const requestedOutputTokens = hasMaxCompletionTokens ? input.max_completion_tokens : hasMaxTokens ? input.max_tokens : undefined;
+  if ((hasMaxTokens || hasMaxCompletionTokens)
+    && (!Number.isSafeInteger(requestedOutputTokens) || (requestedOutputTokens as number) < 1 || (requestedOutputTokens as number) > 16_384)) {
     return fail("invalid_max_tokens", "max_tokens deve ser um inteiro entre 1 e 16384.", 400, requestId);
   }
   if (!Array.isArray(input.messages) || !input.messages.length || input.messages.length > 80) return fail("invalid_messages", "Lista de mensagens inválida.", 400, requestId);
