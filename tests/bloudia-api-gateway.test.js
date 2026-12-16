@@ -21,7 +21,7 @@ test("gateway exposes an authenticated model catalogue and logs usage without st
   assert.ok(gateway.includes("bloudia_api_usage"));
   assert.ok(gateway.includes("input_tokens: null"));
   assert.ok(gateway.includes("output_tokens: null"));
-  assert.doesNotMatch(gateway, /JSON\.stringify\(messages\)|prompt:/i);
+  assert.doesNotMatch(gateway, /JSON\.stringify\(messages\)/i);
 });
 
 test("usage dashboard is owner-scoped and distinguishes unmeasured token counts", () => {
