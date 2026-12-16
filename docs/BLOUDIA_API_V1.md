@@ -51,3 +51,16 @@ The gateway is a separate public authentication surface. Existing app JWT routes
 ## Launch gate
 
 This foundation does not enable public API traffic. Do not apply the migration to production, deploy a public endpoint, publish the reserved domain, or announce availability until the gateway, key lifecycle, rate limiting, tests and operational safeguards are complete.
+
+
+## Implementation status — gateway milestone
+
+The first gateway implementation is present on the feature branch:
+
+- `POST /v1/chat/completions` accepts non-streaming Chat Completions requests with the public model alias `bloudia`.
+- API keys are validated by SHA-256 digest through the server-only validation RPC.
+- The gateway passes the authenticated owner to the existing provider-chat/Core adapter using a short-lived HMAC-signed internal context. The service-role credential and provider credentials remain server-side.
+- Public responses normalize the model to `bloudia` and do not return provider identity.
+- The Core adapter continues to require Supabase JWT verification; only the public gateway route has `verify_jwt = false`.
+
+Not implemented in this milestone: streaming responses, `GET /v1/models`, developer key creation/revocation endpoints, atomic rate limiting, usage event writes, token quotas, billing, and dashboard UI. The endpoint must not be deployed or announced as generally available until those controls and integration tests are complete.
