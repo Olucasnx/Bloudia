@@ -108,3 +108,19 @@ Formato de cada medição em `evaluation/results.json`:
 Executar: `npm run evaluate:models -- evaluation/results.json`.
 
 O arquivo `evaluation/results.example.json` é apenas ilustrativo, fictício e incompleto; não deve ser usado para calibrar o roteador. A suíte não chama provedores nem altera pesos automaticamente. Após coletar uma amostra real e revisada, os pesos em `configuredAgentModels` podem ser atualizados manualmente com os resultados, mantendo histórico da avaliação e evitando promover um modelo com base em uma única resposta.
+
+
+### Execução real do benchmark (Gemini x Groq)
+
+Foi adicionado `scripts/run-bloudia-benchmark.js`. Ele chama diretamente os mesmos modelos configurados no agente (`gemini-3.5-flash-lite` e `openai/gpt-oss-20b`), envia os mesmos dez prompts para ambos, alterna a ordem dos provedores e repete cada caso de 1 a 5 vezes (padrão: 3). Isso gera até 60 respostas no padrão recomendado.
+
+Configure as variáveis de ambiente `GEMINI_API_KEY` e `GROQ_API_KEY` e execute `BENCHMARK_RUNS=3 node scripts/run-bloudia-benchmark.js`. O script grava:
+- `evaluation/output/blinded-responses.json`: respostas com aliases aleatórios; use para a avaliação humana sem abrir a chave dos provedores.
+- `evaluation/output/measurements.json`: latência e tokens observados, além de erros.
+- `evaluation/output/provider-key.json`: correspondência entre alias e provedor; abra apenas depois de terminar as notas cegas.
+
+Para calcular custos, configure também `GEMINI_INPUT_USD_PER_MILLION`, `GEMINI_OUTPUT_USD_PER_MILLION`, `GROQ_INPUT_USD_PER_MILLION` e `GROQ_OUTPUT_USD_PER_MILLION` com os preços atuais da conta. Sem essas tarifas, o custo fica como desconhecido (não é tratado como zero). O script não grava nem envia chaves ao repositório.
+
+Depois de avaliar cada resposta, adicione `quality` e `taskFit` (1 a 5) a cada linha de `measurements.json`, preservando `modelId`, `caseId` e `runId`; então gere o relatório com `npm run evaluate:models -- evaluation/output/measurements.json`. O conjunto "site" testa planejamento/especificação textual, não a renderização final de HTML/CSS/JS; um benchmark visual de sites deve ser uma etapa separada.
+
+O workflow manual `.github/workflows/bloudia-core-benchmark.yml` pode ser acionado pelo GitHub Actions quando estiver disponível na branch selecionada. Ele exige os GitHub Actions Secrets `GEMINI_API_KEY` e `GROQ_API_KEY`; não roda automaticamente para evitar chamadas pagas inesperadas. Os artefatos de respostas cegas e chave de provedores são publicados separadamente.
