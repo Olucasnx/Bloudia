@@ -61,7 +61,7 @@ async function getUsage(userId: string) {
   const query = new URLSearchParams({
     user_id: "eq." + userId,
     created_at: "gte." + since,
-    select: "api_key_id,request_id,status_code,input_tokens,output_tokens,latency_ms,created_at",
+    select: "api_key_id,request_id,status_code,input_tokens,output_tokens,total_tokens,latency_ms,created_at",
     order: "created_at.desc",
     limit: "1000",
   });
@@ -70,9 +70,10 @@ async function getUsage(userId: string) {
   const events = await response.json();
   if (!Array.isArray(events)) throw new Error("usage_list_invalid");
   const successful = events.filter((event) => event.status_code >= 200 && event.status_code < 400).length;
-  const measured = events.filter((event) => Number.isInteger(event.input_tokens) && Number.isInteger(event.output_tokens));
+  const measured = events.filter((event) => Number.isInteger(event.input_tokens) && Number.isInteger(event.output_tokens) && Number.isInteger(event.total_tokens));
   const inputTokens = measured.reduce((sum, event) => sum + event.input_tokens, 0);
   const outputTokens = measured.reduce((sum, event) => sum + event.output_tokens, 0);
+  const totalTokens = measured.reduce((sum, event) => sum + event.total_tokens, 0);
   const latencyTotal = events.reduce((sum, event) => sum + (Number(event.latency_ms) || 0), 0);
   return {
     period: "last_30_days",
@@ -84,7 +85,7 @@ async function getUsage(userId: string) {
       token_counts_measured_requests: measured.length,
       input_tokens: inputTokens,
       output_tokens: outputTokens,
-      total_tokens: inputTokens + outputTokens,
+      total_tokens: totalTokens,
     },
     data: events,
     truncated: events.length === 1000,

@@ -67,3 +67,10 @@ test("API gateway persists measured tokens and supports optional OpenAI usage ch
   assert.ok(gateway.includes("choices: [], usage"));
   assert.ok(gateway.includes("include_usage === true"));
 });
+
+
+test("usage records preserve provider-reported total tokens independently of input and output", () => {
+  assert.ok(gateway.includes("total_tokens: usage?.total_tokens ?? null"));
+  assert.ok(keys.includes("total_tokens,latency_ms"));
+  assert.ok(keys.includes("sum + event.total_tokens"));
+});

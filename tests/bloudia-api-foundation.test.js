@@ -26,6 +26,7 @@ test("usage records contain metadata fields but no prompt or completion columns"
   assert.match(migration, /create table if not exists public\.bloudia_api_usage/i);
   assert.match(migration, /input_tokens integer/i);
   assert.match(migration, /output_tokens integer/i);
+  assert.match(migration, /total_tokens integer/i);
   assert.doesNotMatch(migration, /prompt text|completion text|raw_api_key/i);
 });
 

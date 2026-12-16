@@ -134,6 +134,7 @@ async function recordUsage(owner: { user_id: string; api_key_id: string }, reque
         status_code: status,
         input_tokens: usage?.prompt_tokens ?? null,
         output_tokens: usage?.completion_tokens ?? null,
+        total_tokens: usage?.total_tokens ?? null,
         latency_ms: Math.max(0, Math.round(performance.now() - startedAt)),
       }),
     });
