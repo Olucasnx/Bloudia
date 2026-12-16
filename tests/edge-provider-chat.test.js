@@ -225,3 +225,27 @@ test("regular Chat receives only the authenticated user's opt-in persistent memo
     providerUsed: "gemini",
   });
 });
+
+
+test("provider retries without optional usage metadata when the provider rejects stream_options", async () => {
+  setSecrets({ GROQ_API_KEY: "groq-usage-fallback-test-key" });
+  let calls = 0;
+  const response = await invoke(async (_url, init) => {
+    calls += 1;
+    const payload = JSON.parse(init.body);
+    if (calls === 1) {
+      assert.deepEqual(payload.stream_options, { include_usage: true });
+      return Response.json({ error: { message: "stream_options include_usage is unsupported" } }, { status: 400 });
+    }
+    assert.equal(Object.hasOwn(payload, "stream_options"), false);
+    return stream("Resposta sem metadados de uso.");
+  }, {
+    action: "provider-chat",
+    captureUsage: true,
+    prompt: "Teste de compatibilidade.",
+  });
+
+  assert.equal(calls, 2);
+  assert.equal(response.status, 200);
+  assert.match(await response.text(), /Resposta sem metadados de uso/);
+});
