@@ -17,4 +17,4 @@ jobs:
         with:
           node-version: 22
       - name: Test routing, evaluation, and benchmark runner
-        run: node --test tests/bloudia-core.test.js tests/bloudia-evaluation.test.js tests/benchmark-script.test.js
+        run: node --test tests/bloudia-core.test.js tests/bloudia-evaluation.test.js tests/benchmark-script.test.js tests/edge-agent.test.js
