@@ -40,10 +40,10 @@ export function evaluateModelResults({ cases = [], results = [] } = {}) {
     if (!Number.isFinite(result.latencyMs) || result.latencyMs < 0) {
       throw new Error(`Invalid latencyMs for ${caseId}.`);
     }
-    const inputTokens = result.inputTokens ?? 0;
-    const outputTokens = result.outputTokens ?? 0;
+    const inputTokens = result.inputTokens ?? null;
+    const outputTokens = result.outputTokens ?? null;
     const costUsd = result.costUsd ?? null;
-    if (![inputTokens, outputTokens].every((n) => Number.isFinite(n) && n >= 0) ||
+    if ([inputTokens, outputTokens].some((n) => n !== null && (!Number.isFinite(n) || n < 0)) ||
       (costUsd !== null && (!Number.isFinite(costUsd) || costUsd < 0))) {
       throw new Error(`Invalid token or cost metrics for ${caseId}.`);
     }
@@ -62,7 +62,10 @@ export function evaluateModelResults({ cases = [], results = [] } = {}) {
       throw new Error(`Model ${modelId} is missing cases: ${missing.join(", ")}`);
     }
     const avg = (field) => rows.reduce((sum, row) => sum + row[field], 0) / rows.length;
-    const totalTokens = rows.reduce((sum, row) => sum + row.inputTokens + row.outputTokens, 0);
+    const tokenMetricsComplete = rows.every((row) => row.inputTokens !== null && row.outputTokens !== null);
+    const totalTokens = tokenMetricsComplete
+      ? rows.reduce((sum, row) => sum + row.inputTokens + row.outputTokens, 0)
+      : null;
     const costRows = rows.filter((row) => row.costUsd !== null);
     const totalCostUsd = costRows.length === rows.length
       ? rows.reduce((sum, row) => sum + row.costUsd, 0)
@@ -75,7 +78,7 @@ export function evaluateModelResults({ cases = [], results = [] } = {}) {
       averageLatencyMs: Number(avg("latencyMs").toFixed(1)),
       totalTokens,
       totalCostUsd: totalCostUsd === null ? null : Number(totalCostUsd.toFixed(6)),
-      costPer1kTokens: totalTokens > 0 && totalCostUsd !== null
+      costPer1kTokens: totalTokens !== null && totalTokens > 0 && totalCostUsd !== null
         ? Number((totalCostUsd / totalTokens * 1000).toFixed(6))
         : null,
       byTask: Object.fromEntries([...new Set(rows.map((row) => row.task))].map((task) => {
