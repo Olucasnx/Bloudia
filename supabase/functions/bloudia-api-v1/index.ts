@@ -347,6 +347,9 @@ Deno.serve(async (request: Request) => {
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("invalid_json");
     input = parsed;
   } catch { return fail("invalid_json", "JSON inválido.", 400, requestId); }
+  const supportedParameters = new Set(["model", "messages", "temperature", "max_tokens", "max_completion_tokens", "stream", "stream_options"]);
+  const unsupportedParameter = Object.keys(input).find((parameter) => !supportedParameters.has(parameter));
+  if (unsupportedParameter) return fail("unsupported_parameter", `Parâmetro não suportado: ${unsupportedParameter}.`, 400, requestId);
   if (input.model !== "bloudia") return fail("model_not_found", "Modelo não disponível.", 404, requestId);
   if (input.max_tokens !== undefined && input.max_completion_tokens !== undefined) return fail("conflicting_parameters", "Use apenas um entre max_tokens e max_completion_tokens.", 400, requestId);
   const requestedOutputTokens = input.max_completion_tokens ?? input.max_tokens;
