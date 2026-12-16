@@ -98,6 +98,60 @@ button { background: none; border: 0; cursor: pointer; }
   transition: padding-left var(--motion);
 }
 
+/* ------------------------------------------------------- icon motion -- */
+
+button svg,
+a svg {
+  transform-origin: 50% 50%;
+  transition: transform 220ms cubic-bezier(.2,.75,.25,1), opacity 180ms ease;
+}
+
+button:active svg,
+a:active svg {
+  animation: icon-tap 360ms cubic-bezier(.2,.75,.25,1);
+}
+
+@keyframes icon-tap {
+  0% { transform: scale(1) rotate(0); }
+  42% { transform: scale(.78) rotate(-8deg); }
+  76% { transform: scale(1.12) rotate(4deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+
+.generation-spark {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  color: var(--accent-text);
+  animation: spark-breathe 1.8s ease-in-out infinite;
+}
+
+.generation-spark svg {
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--accent) 35%, transparent));
+}
+
+@keyframes spark-breathe {
+  0%, 100% { transform: scale(.92) rotate(-7deg); opacity: .72; }
+  50% { transform: scale(1.12) rotate(7deg); opacity: 1; }
+}
+
+.composer-submit.is-stop svg {
+  animation: stop-ready 1.4s ease-in-out infinite;
+}
+
+@keyframes stop-ready {
+  0%, 100% { transform: scale(.94); opacity: .8; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button:active svg, a:active svg, .generation-spark,
+  .composer-submit.is-stop svg { animation: none !important; }
+  button svg, a svg { transition: none; }
+}
+
 /* ------------------------------------------------------------- buttons -- */
 
 .button {
