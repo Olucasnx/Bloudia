@@ -21,7 +21,7 @@ Use `Authorization: Bearer bld_live_...`. Keys are generated with cryptographic 
 
 ## Chat request support
 
-The current request subset supports `model`, `messages`, and `temperature`. The only public model alias is `bloudia`. `stream: true` is supported with OpenAI-style SSE chunks; `max_tokens` returns an explicit unsupported-parameter error rather than being silently ignored. Responses normalize the model to `bloudia`; provider identity is not returned. The gateway preserves normalized provider completion reasons (`stop`, `length`, or `content_filter`) in both streamed and non-streamed responses.
+The current request subset supports `model`, `messages`, `temperature`, `max_tokens` or `max_completion_tokens`, and `stream`. The only public model alias is `bloudia`. The two output-limit aliases are mutually exclusive and accept integers from 1 to 16384. When a strict output limit is requested, routing is restricted to NVIDIA or Groq; Gemini is skipped because this configured Gemini endpoint does not document a compatible output-cap field. If no compatible provider is configured or available, the request fails rather than silently ignoring the limit. `stream: true` is supported with OpenAI-style SSE chunks. Responses normalize the model to `bloudia`; provider identity is not returned. The gateway preserves normalized provider completion reasons (`stop`, `length`, or `content_filter`) in both streamed and non-streamed responses.
 
 ## Usage, token accounting and limits
 
