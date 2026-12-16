@@ -1,0 +1,204 @@
+openapi: 3.1.0
+info:
+  title: Bloudia API
+  version: 1.0.0
+  description: >-
+    OpenAI-compatible subset for Bloudia. Provider routing is internal and the
+    only public model identifier is bloudia. This specification describes the
+    feature branch contract; it is not a statement that the API is live.
+servers:
+  - url: https://{project_ref}.supabase.co/functions/v1/bloudia-api-v1
+    variables:
+      project_ref:
+        default: YOUR_SUPABASE_PROJECT_REF
+security:
+  - ApiKey: []
+paths:
+  /models:
+    get:
+      operationId: listModels
+      summary: List public Bloudia models
+      responses:
+        '200':
+          description: Available public models
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [object, data]
+                properties:
+                  object:
+                    const: list
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, object, owned_by]
+                      properties:
+                        id:
+                          const: bloudia
+                        object:
+                          const: model
+                        owned_by:
+                          const: bloudia
+        '401':
+          $ref: '#/components/responses/ApiError'
+  /chat/completions:
+    post:
+      operationId: createChatCompletion
+      summary: Create a chat completion
+      description: >-
+        Supports model, messages, temperature, stream and stream_options.include_usage.
+        max_tokens is currently rejected with unsupported_parameter. The endpoint
+        enforces a per-key request rate limit (currently 30 requests per minute).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatCompletionRequest'
+            examples:
+              basic:
+                value:
+                  model: bloudia
+                  messages:
+                    - role: user
+                      content: Olá, Bloudia!
+                  temperature: 0.7
+              streaming:
+                value:
+                  model: bloudia
+                  messages:
+                    - role: user
+                      content: Explique APIs em poucas linhas.
+                  stream: true
+                  stream_options:
+                    include_usage: true
+      responses:
+        '200':
+          description: Completion result. With stream=true, the body is Server-Sent Events.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatCompletion'
+            text/event-stream:
+              schema:
+                type: string
+                description: OpenAI-style chat.completion.chunk events, followed by data: [DONE].
+        '400':
+          $ref: '#/components/responses/ApiError'
+        '401':
+          $ref: '#/components/responses/ApiError'
+        '404':
+          $ref: '#/components/responses/ApiError'
+        '429':
+          $ref: '#/components/responses/ApiError'
+        '502':
+          $ref: '#/components/responses/ApiError'
+        '503':
+          $ref: '#/components/responses/ApiError'
+components:
+  securitySchemes:
+    ApiKey:
+      type: http
+      scheme: bearer
+      bearerFormat: bld_live_...
+      description: Create a developer key in Bloudia Settings → API. The secret is shown once.
+  schemas:
+    ChatMessage:
+      type: object
+      additionalProperties: false
+      required: [role, content]
+      properties:
+        role:
+          type: string
+          enum: [system, user, assistant]
+        content:
+          type: string
+    ChatCompletionRequest:
+      type: object
+      additionalProperties: false
+      required: [model, messages]
+      properties:
+        model:
+          const: bloudia
+        messages:
+          type: array
+          minItems: 1
+          maxItems: 80
+          items:
+            $ref: '#/components/schemas/ChatMessage'
+        temperature:
+          type: number
+          minimum: 0
+          maximum: 2
+        stream:
+          type: boolean
+          default: false
+        stream_options:
+          type: object
+          properties:
+            include_usage:
+              type: boolean
+    TokenUsage:
+      type: object
+      required: [prompt_tokens, completion_tokens, total_tokens]
+      properties:
+        prompt_tokens:
+          type: integer
+          minimum: 0
+        completion_tokens:
+          type: integer
+          minimum: 0
+        total_tokens:
+          type: integer
+          minimum: 0
+    ChatCompletion:
+      type: object
+      required: [id, object, created, model, choices, usage]
+      properties:
+        id:
+          type: string
+        object:
+          const: chat.completion
+        created:
+          type: integer
+        model:
+          const: bloudia
+        choices:
+          type: array
+          items:
+            type: object
+            required: [index, message, finish_reason]
+            properties:
+              index:
+                type: integer
+              message:
+                type: object
+                required: [role, content]
+                properties:
+                  role:
+                    const: assistant
+                  content:
+                    type: string
+              finish_reason:
+                type: string
+                enum: [stop, length, content_filter]
+        usage:
+          oneOf:
+            - $ref: '#/components/schemas/TokenUsage'
+            - type: 'null'
+    ApiError:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            message:
+              type: string
+            type:
+              type: string
+            code:
+              type: string
+            request_id:
+              type: string
