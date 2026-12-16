@@ -92,6 +92,6 @@ test("memory context is user-scoped, consented, active and bounded", () => {
   ];
   assert.deepEqual(buildMemoryContext(records, "user-1", 7), [
     { category: "preference", content: "One" },
-    { category: "project", content: "Secon" },
+    { category: "project", content: "Seco" },
   ]);
 });
