@@ -1885,7 +1885,7 @@ function configuredAgentModels(
     ...Array.from({ length: 10 }, (_, index) => `GROQ_API_KEY_${index + 1}`),
   ];
   const groqConfigured = groqKeyNames.some((name) =>
-    Boolean((Deno.env.get(name) ?? "").replace(/\\s+/g, ""))
+    Boolean((Deno.env.get(name) ?? "").replace(/\s+/g, ""))
   );
   const task = staticSiteMode ? "site" : "agent";
 
