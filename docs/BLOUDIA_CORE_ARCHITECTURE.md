@@ -74,3 +74,37 @@ O endpoint existente `supabase/functions/bloudia-agent/index.ts` concentra auten
 ## Estado desta entrega
 
 O ModelRouter já está conectado ao fluxo do modo Agente/Site usando os adaptadores Gemini e Groq existentes. O fallback exige confirmação do usuário no frontend. Os oito testes unitários do módulo puro passaram em execução isolada. A memória persistente continua apenas como política/utilitário: ainda não foi conectada ao banco nem ao contexto do agente. Não houve deploy, alteração de secrets ou publicação em produção nesta etapa.
+
+
+## Benchmark reproduzível de modelos
+
+O conjunto inicial está em `evaluation/bloudia-core-cases.json`, com casos em português para os modos Agente e Site. Cada provedor deve receber exatamente os mesmos casos, configurações equivalentes e condições de execução. Recomenda-se executar cada caso pelo menos três vezes, alternar a ordem dos provedores e ocultar a identidade do provedor dos avaliadores.
+
+Formato de cada medição em `evaluation/results.json`:
+
+```json
+{
+  "results": [
+    {
+      "modelId": "gemini",
+      "caseId": "agent-01",
+      "quality": 4,
+      "taskFit": 5,
+      "latencyMs": 850,
+      "inputTokens": 120,
+      "outputTokens": 220,
+      "costUsd": 0.0004
+    }
+  ]
+}
+```
+
+- `quality` e `taskFit`: notas humanas de 1 a 5, avaliadas às cegas usando os critérios de cada caso.
+- `latencyMs`, tokens e custo: métricas observadas, nunca estimadas pelo avaliador.
+- Cada modelo precisa ter resultado para todos os casos; duplicatas, notas fora da escala e medições incompletas são rejeitadas.
+- O relatório calcula qualidade e adequação por tarefa, latência média, tokens totais e custo por mil tokens.
+- A ordenação respeita qualidade primeiro; adequação, latência e custo só desempatarão notas de qualidade iguais.
+
+Executar: `npm run evaluate:models -- evaluation/results.json`.
+
+O arquivo `evaluation/results.example.json` é apenas ilustrativo, fictício e incompleto; não deve ser usado para calibrar o roteador. A suíte não chama provedores nem altera pesos automaticamente. Após coletar uma amostra real e revisada, os pesos em `configuredAgentModels` podem ser atualizados manualmente com os resultados, mantendo histórico da avaliação e evitando promover um modelo com base em uma única resposta.
