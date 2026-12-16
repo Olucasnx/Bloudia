@@ -45,11 +45,11 @@ export class SettingsModal {
     this.root.addEventListener("keydown", (event) => this.handleKeydown(event));
   }
 
-  open({ settings, hasAccount = false }) {
+  open({ settings, hasAccount = false, profile = null }) {
     this.previousFocus = document.activeElement;
     this.draftSettings = clone(settings);
     this.hasAccount = Boolean(hasAccount);
-    this.profile = arguments[0]?.profile ?? null;
+    this.profile = profile;
     this.connections = normalizeIntegrationConnections();
     this.integrationsLoading = false;
     this.integrationsError = "";
