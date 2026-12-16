@@ -19,8 +19,8 @@ test("gateway validates hashed keys and exposes only the Bloudia model alias", (
 test("gateway exposes an authenticated model catalogue and logs usage without storing prompts", () => {
   assert.ok(gateway.includes('path.endsWith("/models")'));
   assert.ok(gateway.includes("bloudia_api_usage"));
-  assert.ok(gateway.includes("input_tokens: null"));
-  assert.ok(gateway.includes("output_tokens: null"));
+  assert.ok(gateway.includes("input_tokens: usage?.prompt_tokens ?? null"));
+  assert.ok(gateway.includes("output_tokens: usage?.completion_tokens ?? null"));
   assert.doesNotMatch(gateway, /JSON\.stringify\(messages\)/i);
 });
 

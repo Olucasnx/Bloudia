@@ -462,7 +462,10 @@ async function providerChatResponse(request: Request, requestId: string, input: 
       console.error("[bloudia-provider-chat] Provider returned an empty response", { requestId, provider: config.id });
       continue;
     }
-    const response = jsonResponse({ reply, providerUsed: config.id }, 200, requestId);
+    const usage = captureUsage && payload && typeof payload === "object" && !Array.isArray(payload)
+      ? normalizeProviderUsage((payload as Record<string, unknown>).usage)
+      : null;
+    const response = jsonResponse({ reply, providerUsed: config.id, ...(captureUsage ? { usage } : {}) }, 200, requestId);
     response.headers.set("X-Bloudia-Handler", "bloudia-provider-chat");
     response.headers.set("X-Bloudia-Provider", config.id);
     return response;
