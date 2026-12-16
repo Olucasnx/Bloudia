@@ -41,9 +41,12 @@ test("rejects incomplete model coverage", () => {
   );
 });
 
-test("rejects duplicate case results and invalid ratings", () => {
-  const duplicate = [...rows("model", 4, 500), rows("model", 4, 500)[0]];
+test("supports repeated runs but rejects duplicate run IDs and invalid ratings", () => {
+  const duplicate = [...rows("model", 4, 500), { ...rows("model", 4, 500)[0] }];
   assert.throws(() => evaluateModelResults({ cases, results: duplicate }), /Duplicate result/);
+  const repeated = [...rows("model", 4, 500), ...rows("model", 5, 600).map((row) => ({ ...row, runId: "2" }))];
+  const report = evaluateModelResults({ cases, results: repeated });
+  assert.equal(report.models[0].sampleCount, 4);
   assert.throws(
     () => evaluateModelResults({ cases, results: rows("model", 6, 500) }),
     /quality/,
