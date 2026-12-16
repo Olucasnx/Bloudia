@@ -50,3 +50,20 @@ test("streaming responses are translated to OpenAI-style Bloudia chunks without 
   assert.ok(gateway.includes('send("data: [DONE]'));
   assert.doesNotMatch(gateway, /streaming_not_ready|gemini|groq|nvidia/i);
 });
+
+
+test("Core captures authoritative provider token usage through a private SSE event", () => {
+  assert.ok(provider.includes("stream_options = { include_usage: true }"));
+  assert.ok(provider.includes("event: bloudia-usage"));
+  assert.ok(provider.includes("normalizeProviderUsage(record.usage)"));
+  assert.ok(provider.includes("input.captureUsage === true"));
+});
+
+test("API gateway persists measured tokens and supports optional OpenAI usage chunks", () => {
+  assert.ok(gateway.includes("normalizeApiUsage(payload.usage)"));
+  assert.ok(gateway.includes("input_tokens: usage?.prompt_tokens ?? null"));
+  assert.ok(gateway.includes("output_tokens: usage?.completion_tokens ?? null"));
+  assert.ok(gateway.includes("usage: result.usage"));
+  assert.ok(gateway.includes("choices: [], usage"));
+  assert.ok(gateway.includes("include_usage === true"));
+});

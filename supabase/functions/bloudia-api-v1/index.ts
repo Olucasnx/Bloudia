@@ -8,6 +8,16 @@ const CORS = {
 const MAX_BODY = 256000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{12}$/i;
 const API_ENDPOINT = "/v1/chat/completions";
+type ApiTokenUsage = { prompt_tokens: number; completion_tokens: number; total_tokens: number };
+function normalizeApiUsage(value: unknown): ApiTokenUsage | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const usage = value as Record<string, unknown>;
+  const prompt = usage.prompt_tokens, completion = usage.completion_tokens, total = usage.total_tokens;
+  if (!Number.isSafeInteger(prompt) || !Number.isSafeInteger(completion) || (prompt as number) < 0 || (completion as number) < 0) return null;
+  const totalTokens = Number.isSafeInteger(total) && (total as number) >= 0 ? total as number : (prompt as number) + (completion as number);
+  if (!Number.isSafeInteger(totalTokens)) return null;
+  return { prompt_tokens: prompt as number, completion_tokens: completion as number, total_tokens: totalTokens };
+}
 
 function json(payload: unknown, status = 200, id = crypto.randomUUID()) {
   return new Response(JSON.stringify(payload), {
@@ -75,47 +85,43 @@ async function validateKey(key: string) {
     || typeof owner.api_key_id !== "string" || !UUID.test(owner.api_key_id)) return null;
   return owner as { user_id: string; api_key_id: string; rate_limit_per_minute: number };
 }
-async function consumeStream(response: Response) {
+async function consumeStream(response: Response): Promise<{ content: string; usage: ApiTokenUsage | null }> {
   if (!response.ok || !response.body) throw new Error("core_unavailable");
   if ((response.headers.get("content-type") ?? "").includes("application/json")) {
     const payload = await response.json();
-    if (typeof payload?.reply === "string" && payload.reply.trim()) return payload.reply;
+    if (typeof payload?.reply === "string" && payload.reply.trim()) return { content: payload.reply, usage: normalizeApiUsage(payload.usage) };
     throw new Error("empty_core_response");
   }
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
-  let buffer = "";
-  let output = "";
+  let buffer = "", output = "";
+  let usage: ApiTokenUsage | null = null;
+  const dispatch = (frame: string) => {
+    const lines = frame.split(/\r?\n/);
+    const eventName = lines.find((line) => line.startsWith("event:"))?.slice(6).trim() ?? "";
+    const data = lines.filter((line) => line.startsWith("data:")).map((line) => line.slice(5).replace(/^ /, "")).join("\n");
+    if (!data || data.trim() === "[DONE]") return;
+    try {
+      const payload = JSON.parse(data);
+      if (eventName === "bloudia-usage") { usage = normalizeApiUsage(payload?.usage); return; }
+      const content = payload?.choices?.[0]?.delta?.content;
+      if (typeof content === "string") output += content;
+    } catch { /* ignora frames auxiliares do Core */ }
+  };
   while (true) {
     const item = await reader.read();
     if (item.done) break;
     buffer += decoder.decode(item.value, { stream: true });
     const frames = buffer.split(/\r?\n\r?\n/);
     buffer = frames.pop() ?? "";
-    for (const frame of frames) {
-      const data = frame.split(/\r?\n/).filter((line) => line.startsWith("data:")).map((line) => line.slice(5).trim()).join("\n");
-      if (!data || data === "[DONE]") continue;
-      try {
-        const payload = JSON.parse(data);
-        const content = payload?.choices?.[0]?.delta?.content;
-        if (typeof content === "string") output += content;
-      } catch { /* ignora frames auxiliares do provedor */ }
-    }
+    for (const frame of frames) dispatch(frame);
   }
-  if (buffer.trim()) {
-    const data = buffer.split(/\r?\n/).filter((line) => line.startsWith("data:")).map((line) => line.slice(5).trim()).join("\n");
-    if (data && data !== "[DONE]") {
-      try {
-        const payload = JSON.parse(data);
-        const finalContent = payload?.choices?.[0]?.delta?.content;
-        if (typeof finalContent === "string") output += finalContent;
-      } catch { /* ignora frame final incompleto */ }
-    }
-  }
+  buffer += decoder.decode();
+  if (buffer.trim()) dispatch(buffer);
   if (!output) throw new Error("empty_core_response");
-  return output;
+  return { content: output, usage };
 }
-async function recordUsage(owner: { user_id: string; api_key_id: string }, requestId: string, status: number, startedAt: number) {
+async function recordUsage(owner: { user_id: string; api_key_id: string }, requestId: string, status: number, startedAt: number, usage: ApiTokenUsage | null = null) {
   try {
     const response = await serviceRest("bloudia_api_usage", {
       method: "POST",
@@ -126,8 +132,8 @@ async function recordUsage(owner: { user_id: string; api_key_id: string }, reque
         request_id: requestId,
         endpoint: API_ENDPOINT,
         status_code: status,
-        input_tokens: null,
-        output_tokens: null,
+        input_tokens: usage?.prompt_tokens ?? null,
+        output_tokens: usage?.completion_tokens ?? null,
         latency_ms: Math.max(0, Math.round(performance.now() - startedAt)),
       }),
     });
@@ -145,12 +151,15 @@ async function streamingResponse(
   completionId: string,
   created: number,
   signal: AbortSignal,
+  includeUsage: boolean,
 ): Promise<Response> {
   const contentType = upstream.headers.get("content-type") ?? "";
   let fallbackText: string | null = null;
+  let usage: ApiTokenUsage | null = null;
   if (contentType.includes("application/json")) {
     const payload = await upstream.json();
     fallbackText = typeof payload?.reply === "string" ? payload.reply : null;
+    usage = normalizeApiUsage(payload?.usage);
     if (fallbackText === null) throw new Error("invalid_stream_fallback");
   } else if (!upstream.body) {
     throw new Error("stream_body_missing");
@@ -163,7 +172,7 @@ async function streamingResponse(
   const recordOnce = async (status: number) => {
     if (usageRecorded) return;
     usageRecorded = true;
-    await recordUsage(owner, requestId, status, startedAt);
+    await recordUsage(owner, requestId, status, startedAt, usage);
   };
   const chunk = (delta: Record<string, unknown>, finishReason: string | null = null) => ({
     id: completionId,
@@ -178,6 +187,7 @@ async function streamingResponse(
       const sendChunk = (value: unknown) => send(`data: ${JSON.stringify(value)}\n\n`);
       const finish = () => {
         sendChunk(chunk({}, "stop"));
+        if (includeUsage && usage) sendChunk({ id: completionId, object: "chat.completion.chunk", created, model: "bloudia", choices: [], usage });
         send("data: [DONE]\n\n");
       };
       try {
@@ -205,6 +215,10 @@ async function streamingResponse(
             if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return false;
             payload = parsed as Record<string, unknown>;
           } catch { return false; }
+          if (eventName === "bloudia-usage") {
+            usage = normalizeApiUsage(payload.usage);
+            return false;
+          }
           if (eventName === "error" || payload.error || payload.type === "error") {
             failed = true;
             send(`event: error\ndata: ${JSON.stringify({ error: { message: "O serviço de IA não conseguiu concluir a resposta.", code: "upstream_error" } })}\n\n`);
@@ -333,6 +347,14 @@ Deno.serve(async (request: Request) => {
   if (input.temperature !== undefined && (typeof input.temperature !== "number" || !Number.isFinite(input.temperature) || input.temperature < 0 || input.temperature > 2)) {
     return fail("invalid_temperature", "temperature deve ficar entre 0 e 2.", 400, requestId);
   }
+  if (input.stream_options !== undefined && (!input.stream_options || typeof input.stream_options !== "object"
+    || Array.isArray(input.stream_options)
+    || (input.stream_options.include_usage !== undefined && typeof input.stream_options.include_usage !== "boolean")
+    || (input.stream_options.include_obfuscation !== undefined && typeof input.stream_options.include_obfuscation !== "boolean"))) {
+    return fail("invalid_stream_options", "stream_options deve conter opções booleanas válidas.", 400, requestId);
+  }
+  const streamOptions = input.stream_options as Record<string, unknown> | undefined;
+  const includeUsage = streamOptions?.include_usage === true;
 
   let rateRows: unknown;
   try {
@@ -367,6 +389,7 @@ Deno.serve(async (request: Request) => {
       },
       body: JSON.stringify({
         action: "provider-chat",
+        captureUsage: true,
         messages: messages.filter((message) => message.role !== "system"),
         systemPrompt: messages.filter((message) => message.role === "system").map((message) => message.content).join("\n\n").slice(0, 10000),
         temperature: input.temperature,
@@ -385,25 +408,26 @@ Deno.serve(async (request: Request) => {
   if (input.stream === true) {
     try {
       const completionId = "chatcmpl-" + crypto.randomUUID().replace(/-/g, "");
-      return await streamingResponse(upstream, owner, requestId, startedAt, completionId, Math.floor(Date.now() / 1000), request.signal);
+      return await streamingResponse(upstream, owner, requestId, startedAt, completionId, Math.floor(Date.now() / 1000), request.signal, includeUsage);
     } catch {
       await recordUsage(owner, requestId, 502, startedAt);
       return fail("core_unavailable", "Não foi possível iniciar a transmissão.", 502, requestId);
     }
   }
 
-  let content: string;
-  try { content = await consumeStream(upstream); }
+  let result: { content: string; usage: ApiTokenUsage | null };
+  try { result = await consumeStream(upstream); }
   catch {
     await recordUsage(owner, requestId, 502, startedAt);
     return fail("core_unavailable", "Não foi possível concluir a solicitação.", 502, requestId);
   }
-  await recordUsage(owner, requestId, 200, startedAt);
+  await recordUsage(owner, requestId, 200, startedAt, result.usage);
   return json({
     id: "chatcmpl-" + crypto.randomUUID().replace(/-/g, ""),
     object: "chat.completion",
     created: Math.floor(Date.now() / 1000),
     model: "bloudia",
-    choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }],
+    choices: [{ index: 0, message: { role: "assistant", content: result.content }, finish_reason: "stop" }],
+    usage: result.usage,
   }, 200, requestId);
 });

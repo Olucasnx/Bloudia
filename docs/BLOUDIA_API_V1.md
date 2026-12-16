@@ -25,7 +25,7 @@ The current request subset supports `model`, `messages`, and `temperature`. The 
 
 Each authenticated chat request that reaches rate-limit or Core execution is recorded with API key, owner, request ID, HTTP status, timestamp and latency. Prompts, completions, raw API keys and provider credentials are never stored in usage records.
 
-Token fields are nullable. A null value means that the provider adapter did not supply authoritative token accounting; the system does not fabricate estimates or present unknown values as zero. The dashboard usage summary reports measured token totals separately from the number of requests with measured counts.
+The provider adapter requests authoritative usage metadata with `stream_options.include_usage`, validates provider-reported prompt/completion/total token counts, and forwards them through a private Core-only SSE event. The public gateway persists measured prompt and completion counts; non-streaming responses include the OpenAI-style `usage` object when available, and streaming responses include the final empty-choices usage chunk only when the caller sets `stream_options.include_usage: true`. Token fields remain nullable: missing final usage (for example, after cancellation or unsupported provider metadata) is not fabricated or presented as zero. The dashboard usage summary reports measured token totals separately from the number of requests with measured counts.
 
 Per-key request rate limiting is atomic and enforced server-side before Core execution. The current default is 30 requests per minute. This is an initial technical ceiling, not a published service-level promise. Token quotas, billing and plan entitlements remain disabled until authoritative token accounting and product limits are implemented.
 
@@ -43,4 +43,4 @@ The Settings → API panel now provides one-time key creation, key listing and r
 
 This feature branch does not enable public API traffic.
 
-Streaming responses, authoritative token accounting, token quotas, billing, plan entitlements, SDK packages, operational monitoring and a configured public API domain are not complete. Do not deploy or announce general availability until these controls, integration tests and operational safeguards are complete.
+Streaming responses and provider-reported token capture are implemented on this feature branch, but live validation against each configured provider, token quotas, billing, plan entitlements, SDK packages, operational monitoring and a configured public API domain are not complete. Do not deploy or announce general availability until these controls, integration tests and operational safeguards are complete.
