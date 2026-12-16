@@ -2066,6 +2066,43 @@ test("persistent memory requires opt-in, stores only user-submitted facts, and c
   assert.equal((await (await invoke(scenario, { action: "memory_status" })).json()).memories.length, 0);
 });
 
+test("Agent context includes only the authenticated user's explicitly saved memory", async () => {
+  const scenario = createScenario("github", null, null, false);
+  scenario.memorySettings.set(userId, { user_id: userId, enabled: true });
+  scenario.memoryRows.set("2a702c5b-7ca1-426b-9d35-ef528a23c485", {
+    id: "2a702c5b-7ca1-426b-9d35-ef528a23c485",
+    user_id: userId,
+    category: "preference",
+    content: "Prefere respostas curtas e exemplos práticos",
+    consented_at: new Date().toISOString(),
+    status: "active",
+  });
+  scenario.memoryRows.set("3a702c5b-7ca1-426b-9d35-ef528a23c486", {
+    id: "3a702c5b-7ca1-426b-9d35-ef528a23c486",
+    user_id: "b0918201-1bc2-4def-8a34-14f1dc2b58a7",
+    category: "project",
+    content: "Informação privada de outra conta",
+    consented_at: new Date().toISOString(),
+    status: "active",
+  });
+  const baseFetch = scenario.fetchMock;
+  let systemPrompt = "";
+  scenario.fetchMock = async (input, init = {}) => {
+    const url = new URL(typeof input === "string" ? input : input.url);
+    if (url.hostname === "generativelanguage.googleapis.com") {
+      systemPrompt = JSON.parse(init.body).systemInstruction.parts[0].text;
+    }
+    return baseFetch(input, init);
+  };
+  const result = await invoke(scenario, {
+    action: "run",
+    messages: [{ role: "user", content: "Me ajude a organizar uma tarefa." }],
+  });
+  assert.equal(result.status, 200);
+  assert.match(systemPrompt, /Prefere respostas curtas e exemplos práticos/);
+  assert.doesNotMatch(systemPrompt, /Informação privada de outra conta/);
+});
+
 test("disabling persistent memory removes all active memory records", async () => {
   const scenario = createScenario("github");
   await invoke(scenario, { action: "memory_enable" });
