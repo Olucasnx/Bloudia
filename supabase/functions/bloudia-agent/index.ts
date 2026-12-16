@@ -2338,7 +2338,7 @@ async function agentRun(
         }
 
         // Never switch providers silently. The client must ask the user and
-        // resubmit the same request with the explicitly approved provider.
+        // resubmit the exact request with a server-issued, one-time approval token.
         if (!approvedFallbackProvider) {
           const proposal = proposeFallback({
             task: fallbackTask,
