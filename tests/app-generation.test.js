@@ -630,3 +630,26 @@ test("stopping an API request aborts the request and does not start another prov
     assert.deepEqual(result.app.toasts, []);
   });
 });
+
+
+test("Agent fallback retries send a server-issued one-time token instead of a provider override", async () => {
+  const { app } = makeApp({ invokeFunction: async () => Response.json({}) });
+  let request;
+  app.supabaseClient.invokeAgentFunction = async (payload) => {
+    request = payload;
+    return Response.json({
+      text: "Resposta pelo provedor alternativo.",
+      pendingActions: [],
+      sources: [],
+    });
+  };
+
+  await app.requestAgent(
+    [{ role: "user", content: "Continue a tarefa original." }],
+    new AbortController().signal,
+    { fallbackApprovalToken: "A".repeat(43) },
+  );
+
+  assert.equal(request.fallbackApprovalToken, "A".repeat(43));
+  assert.equal(Object.hasOwn(request, "approvedFallbackProvider"), false);
+});
