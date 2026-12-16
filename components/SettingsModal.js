@@ -74,18 +74,29 @@ export class SettingsModal {
   }
 
   renderHome(settings) {
+    const descriptions = {
+      general: "Como o Bloudia responde e trabalha",
+      integrations: "Serviços e contas conectadas",
+      appearance: "Tema e adaptação da interface",
+      notifications: "Avisos e atualizações",
+      profile: "Seus dados e informações da conta",
+    };
     return `
       <div class="settings-home" data-settings-page="home">
-        <div class="settings-list">
+        <p class="settings-home-intro">Personalize sua experiência no Bloudia.</p>
+        <nav class="settings-list" aria-label="Categorias de configuração">
           ${SETTINGS_ITEMS.map((item) => `
             <button class="settings-list-row" type="button" data-action="settings-category" data-category="${item.id}">
-              <span class="settings-list-icon" aria-hidden="true">${icon(item.icon, 21)}</span>
-              <span class="settings-list-label">${item.label}</span>
+              <span class="settings-list-icon" aria-hidden="true">${icon(item.icon, 20)}</span>
+              <span class="settings-list-text">
+                <span class="settings-list-label">${item.label}</span>
+                <span class="settings-list-description">${descriptions[item.id]}</span>
+              </span>
               ${item.id === "appearance" ? `<span class="settings-list-value">${settings.theme === "light" ? "Claro" : "Escuro"}</span>` : ""}
-              <span class="settings-list-arrow" aria-hidden="true">${icon(item.external ? "externalLink" : "chevronRight", 18)}</span>
+              <span class="settings-list-arrow" aria-hidden="true">${icon("chevronRight", 17)}</span>
             </button>
           `).join("")}
-        </div>
+        </nav>
       </div>
     `;
   }
