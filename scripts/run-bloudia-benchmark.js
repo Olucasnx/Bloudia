@@ -11,7 +11,7 @@ if (!Number.isInteger(requestedRuns) || requestedRuns < 1 || requestedRuns > 5) 
 }
 const RUNS = requestedRuns;
 const MAX_ATTEMPTS = 5;
-const MIN_REQUEST_GAP_MS = 1800;
+const MIN_REQUEST_GAP_MS = { gemini: 3000, groq: 16000 };
 const CASES_PATH = new URL("../evaluation/bloudia-core-cases.json", import.meta.url);
 const OUT_DIR = new URL("../evaluation/output/", import.meta.url);
 const systemPrompt = "Você é um assistente técnico do Bloudia. Responda em português brasileiro, cumpra exatamente o pedido, priorize precisão, clareza e utilidade. Não invente fatos. Para pedidos de especificação de produto ou interface, dê uma resposta estruturada, concreta e implementável.";
@@ -50,8 +50,14 @@ function providerError(provider, response, payload) {
   error.retryAfterMs = retryAfterMs(response, payload);
   return error;
 }
-async function withRetries(label, operation) {
+const lastRequestAt = { gemini: 0, groq: 0 };
+async function withRetries(label, provider, operation) {
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    const elapsed = Date.now() - lastRequestAt[provider];
+    if (lastRequestAt[provider] && elapsed < MIN_REQUEST_GAP_MS[provider]) {
+      await sleep(MIN_REQUEST_GAP_MS[provider] - elapsed);
+    }
+    lastRequestAt[provider] = Date.now();
     try {
       return await operation();
     } catch (error) {
@@ -146,17 +152,13 @@ const responses = [];
 const measurements = [];
 const errors = [];
 const totalExpected = cases.length * RUNS * 2;
-let lastRequestAt = 0;
 
 for (const item of cases) {
   for (let run = 1; run <= RUNS; run++) {
     const providers = run % 2 === 1 ? aliasOrder : [...aliasOrder].reverse();
     for (const entry of providers) {
       try {
-        const elapsed = Date.now() - lastRequestAt;
-        if (lastRequestAt && elapsed < MIN_REQUEST_GAP_MS) await sleep(MIN_REQUEST_GAP_MS - elapsed);
-        const result = await withRetries(`${item.id} run ${run} ${entry.alias}`, () => ask[entry.provider](item.prompt, keys[entry.provider]));
-        lastRequestAt = Date.now();
+        const result = await withRetries(`${item.id} run ${run} ${entry.alias}`, entry.provider, () => ask[entry.provider](item.prompt, keys[entry.provider]));
         const cost = result.inputTokens == null || result.outputTokens == null
           ? null : costUsd(entry.provider, result.inputTokens, result.outputTokens);
         responses.push({
@@ -170,7 +172,6 @@ for (const item of cases) {
         });
         console.log(`Completed ${item.id} run ${run} ${entry.alias} (${result.latencyMs}ms)`);
       } catch (error) {
-        lastRequestAt = Date.now();
         errors.push({ caseId: item.id, runId: String(run), modelAlias: entry.alias, error: error.message });
         console.error(`Failed ${item.id} run ${run} ${entry.alias} after retries: ${error.message}`);
       }
