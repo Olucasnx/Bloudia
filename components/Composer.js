@@ -57,7 +57,7 @@ export class Composer {
               <div class="composer-toolbar-controls">
                 <div class="composer-mode-picker">
                   <button class="composer-mode-trigger" type="button" id="composer-mode-trigger" data-action="toggle-mode-menu" aria-haspopup="true" aria-expanded="false" aria-controls="composer-mode-menu">
-                    <span id="composer-mode-current">Chat</span>${icon("chevronUp", 14)}
+                    <span id="composer-mode-current">Chat</span>${icon("arrowUpDown", 14)}
                   </button>
                   <div class="composer-mode-menu" id="composer-mode-menu" role="menu" aria-label="Escolher modo" hidden>
                     <button type="button" role="menuitemradio" aria-checked="true" data-action="set-conversation-mode" data-mode="chat" id="composer-chat-mode"><span>Chat</span><small>Conversa normal</small></button>
@@ -68,11 +68,11 @@ export class Composer {
                 <span class="composer-model-status" id="composer-model-status" aria-label="Chat normal: alternância automática entre NVIDIA NIM, Groq e Gemini" title="O chat alterna automaticamente entre NVIDIA NIM, Groq e Gemini">
                   <span class="composer-model-label" id="composer-model-label">Auto</span>
                 </span>
-                <button class="composer-mic-button" type="button" data-action="voice-input" id="composer-voice-input" aria-label="Falar mensagem" aria-pressed="false" title="Falar mensagem" disabled>${icon("mic", 18)}</button>
               </div>
               <button class="composer-voice-mode" type="button" data-action="toggle-voice-mode" id="composer-voice-mode" aria-label="Ativar respostas faladas" aria-pressed="false" title="Ativar respostas faladas">
                 ${icon("volumeOff", 17)}<span class="voice-mode-label">Voz</span>
               </button>
+              <button class="composer-mic-button" type="button" data-action="voice-input" id="composer-voice-input" aria-label="Falar mensagem" aria-pressed="false" title="Falar mensagem" disabled>${icon("mic", 18)}</button>
               <span class="composer-assistant-status" id="composer-assistant-status">Preparando</span>
               <button class="composer-submit" type="submit" id="composer-submit" aria-label="Enviar mensagem" title="Enviar mensagem">${icon("arrowUp", 20)}</button>
             </div>
