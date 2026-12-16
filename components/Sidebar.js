@@ -109,7 +109,6 @@ export class Sidebar {
                 <span class="sidebar-account-email" id="sidebar-account-email"></span>
               </span>
             </div>
-            <button class="sidebar-profile-edit" type="button" data-action="edit-profile" aria-label="Editar perfil" title="Editar perfil">${icon("edit", 15)}</button>
             <button class="sidebar-signout" type="button" data-action="sign-out" aria-label="Sair da conta">Sair</button>
           </div>
         </footer>
