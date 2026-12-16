@@ -132,6 +132,16 @@ components:
           type: number
           minimum: 0
           maximum: 2
+        max_tokens:
+          type: integer
+          minimum: 1
+          maximum: 16384
+          description: Maximum generated tokens. Mutually exclusive with max_completion_tokens.
+        max_completion_tokens:
+          type: integer
+          minimum: 1
+          maximum: 16384
+          description: Modern alias for max_tokens; mutually exclusive with max_tokens.
         stream:
           type: boolean
           default: false
