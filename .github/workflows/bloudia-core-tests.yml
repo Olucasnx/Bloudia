@@ -16,9 +16,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run full regression suite (diagnostic)
+      - name: Run full regression suite
         run: npm test
-        continue-on-error: true
       - name: Test routing, evaluation, and benchmark runner
         run: node --test tests/bloudia-core.test.js tests/bloudia-evaluation.test.js tests/benchmark-script.test.js tests/persistent-memory-migration.test.js
       - name: Test persistent memory Edge Function flows
