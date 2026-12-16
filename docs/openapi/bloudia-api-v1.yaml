@@ -149,6 +149,8 @@ components:
           default: false
         stream_options:
           type: object
+          additionalProperties: false
+          description: Only accepted when stream is true.
           properties:
             include_usage:
               type: boolean
