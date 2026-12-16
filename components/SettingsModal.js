@@ -10,26 +10,13 @@ function formatTemperature(value) {
 
 const SETTINGS_ITEMS = [
   { id: "general", label: "Geral", icon: "settings" },
+  { id: "integrations", label: "Conectores", icon: "link" },
+  { id: "appearance", label: "Aparência", icon: "palette" },
   { id: "notifications", label: "Notificações", icon: "bell" },
-  { id: "account", label: "Conta", icon: "user" },
-  { id: "usage", label: "Uso", icon: "gauge" },
-  { id: "rewards", label: "Recompensas", icon: "gift" },
-  { id: "integrations", label: "Integrações", icon: "grid" },
-  { id: "wallet", label: "Carteira", icon: "creditCard" },
-  { id: "providers", label: "Provedores de modelos", icon: "key", external: true },
-  { id: "developer", label: "API para desenvolvedores", icon: "code", external: true },
-  { id: "projects", label: "Configurações de projetos", icon: "folder", external: true },
-  { id: "skills", label: "Habilidades", icon: "spark", external: true },
-  { id: "appearance", label: "Aparência", icon: "palette", value: "Automático" },
-  { id: "history", label: "Histórico de conversas", icon: "clock" },
-  { id: "shortcuts", label: "Atalhos do teclado", icon: "keyboard", external: true },
-  { id: "archived", label: "Conversas arquivadas", icon: "archive" },
+  { id: "profile", label: "Perfil", icon: "user" },
 ];
 
-const COMING_SOON = new Set([
-  "notifications", "usage", "rewards", "wallet", "providers",
-  "developer", "projects", "skills", "shortcuts", "archived",
-]);
+const COMING_SOON = new Set(["notifications"]);
 
 export class SettingsModal {
   constructor(root, {
@@ -121,40 +108,33 @@ export class SettingsModal {
           </section>
         </div>`;
     }
-    if (this.activeCategory === "account") {
-      return `
-        <div class="settings-detail-page" data-settings-page="account">
-          <section class="settings-section">
-            <div class="settings-section-intro">
-              <h3 class="settings-section-title">Sua conta</h3>
-              <p class="settings-section-copy">Gerencie suas informações pessoais e serviços conectados.</p>
-            </div>
-            <div class="settings-hub-grid">
-              <button class="settings-hub-card" type="button" data-action="open-profile" ${this.hasAccount ? "" : "disabled"}>
-                <span class="settings-hub-icon">${icon("user", 19)}</span>
-                <span class="settings-hub-copy"><strong>Perfil</strong><small>${this.hasAccount ? "Nome, e-mail e foto" : "Entre para editar seu perfil"}</small></span>
-                <span class="settings-hub-arrow">${icon("chevron", 16)}</span>
-              </button>
-              <button class="settings-hub-card" type="button" data-action="open-connectors">
-                <span class="settings-hub-icon">${icon("link", 19)}</span>
-                <span class="settings-hub-copy"><strong>Conectores</strong><small>Gmail e GitHub</small></span>
-                <span class="settings-hub-arrow">${icon("chevron", 16)}</span>
-              </button>
-            </div>
-          </section>
-        </div>`;
-    }
     if (this.activeCategory === "integrations") {
       return `
         <div class="settings-detail-page" data-settings-page="integrations">
           <section class="settings-section">
             <div class="settings-section-intro">
-              <h3 class="settings-section-title">Integrações</h3>
-              <p class="settings-section-copy">Conecte serviços para ampliar o que o Bloudia pode fazer.</p>
+              <h3 class="settings-section-title">Conectores</h3>
+              <p class="settings-section-copy">Gerencie as conexões do Gmail e GitHub usadas pelo Bloudia.</p>
             </div>
             <button class="settings-hub-card" type="button" data-action="open-connectors">
               <span class="settings-hub-icon">${icon("link", 19)}</span>
-              <span class="settings-hub-copy"><strong>Conectores</strong><small>Gerenciar Gmail e GitHub</small></span>
+              <span class="settings-hub-copy"><strong>Conectores</strong><small>Gmail e GitHub</small></span>
+              <span class="settings-hub-arrow">${icon("chevron", 16)}</span>
+            </button>
+          </section>
+        </div>`;
+    }
+    if (this.activeCategory === "profile") {
+      return `
+        <div class="settings-detail-page" data-settings-page="profile">
+          <section class="settings-section">
+            <div class="settings-section-intro">
+              <h3 class="settings-section-title">Seu perfil</h3>
+              <p class="settings-section-copy">Atualize seu nome, e-mail e foto de perfil.</p>
+            </div>
+            <button class="settings-hub-card" type="button" data-action="open-profile" ${this.hasAccount ? "" : "disabled"}>
+              <span class="settings-hub-icon">${icon("user", 19)}</span>
+              <span class="settings-hub-copy"><strong>Editar perfil</strong><small>${this.hasAccount ? "Nome, e-mail e foto" : "Entre na sua conta para editar o perfil"}</small></span>
               <span class="settings-hub-arrow">${icon("chevron", 16)}</span>
             </button>
           </section>
