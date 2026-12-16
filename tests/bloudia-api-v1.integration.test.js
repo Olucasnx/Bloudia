@@ -110,6 +110,17 @@ test("gateway enforces a denied per-key rate-limit decision", async () => {
   assert.equal(calls.some((call) => call.url.pathname.endsWith("/functions/v1/bloudia-provider-chat")), false);
 });
 
+test("gateway rejects unsupported OpenAI parameters instead of silently ignoring them", async () => {
+  const { response, calls } = await invoke({
+    model: "bloudia",
+    messages: [{ role: "user", content: "Olá" }],
+    tools: [{ type: "function", function: { name: "demo", parameters: { type: "object" } } }],
+  });
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).error.code, "unsupported_parameter");
+  assert.equal(calls.some((call) => call.url.pathname.endsWith("/rpc/bloudia_consume_api_rate_limit")), false);
+});
+
 test("gateway rejects non-boolean stream values", async () => {
   const { response, calls } = await invoke({
     model: "bloudia",
