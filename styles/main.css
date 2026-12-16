@@ -1592,6 +1592,24 @@ button { background: none; border: 0; cursor: pointer; }
   padding: 4px 16px calc(var(--safe-bottom) + 8px);
 }
 
+.settings-account-section { padding-top: 14px; }
+.settings-hub-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 13px; }
+.settings-hub-card {
+  display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 68px;
+  padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-md, 12px);
+  background: var(--surface-2); color: var(--text); text-align: left; cursor: pointer;
+  transition: border-color .16s ease, background .16s ease;
+}
+.settings-hub-card:hover:not(:disabled) { border-color: var(--accent-line); background: var(--accent-soft); }
+.settings-hub-card:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.settings-hub-card:disabled { opacity: .55; cursor: not-allowed; }
+.settings-hub-icon { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 10px; color: var(--accent-text); background: var(--accent-soft); }
+.settings-hub-copy { display: grid; gap: 3px; min-width: 0; }
+.settings-hub-copy strong { font-size: 12.5px; font-weight: 600; }
+.settings-hub-copy small { color: var(--muted); font-size: 11px; line-height: 1.35; }
+.settings-hub-arrow { margin-left: auto; color: var(--muted); flex: none; }
+@media (max-width: 420px) { .settings-hub-grid { grid-template-columns: 1fr; } }
+
 .connectors-overlay {
   position: fixed;
   inset: 0;
