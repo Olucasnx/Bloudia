@@ -65,6 +65,8 @@ test("API gateway persists measured tokens and supports optional OpenAI usage ch
   assert.ok(gateway.includes("output_tokens: usage?.completion_tokens ?? null"));
   assert.ok(gateway.includes("usage: result.usage"));
   assert.ok(gateway.includes("choices: [], usage"));
+  assert.ok(gateway.includes("eventName === \"bloudia-finish\""));
+  assert.ok(gateway.includes("finish_reason: result.finishReason"));
   assert.ok(gateway.includes("include_usage === true"));
 });
 
