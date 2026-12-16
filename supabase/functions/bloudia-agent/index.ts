@@ -15,11 +15,11 @@ import {
   staticSiteBillableDurationMs,
 } from "../_shared/static-site-billing.js";
 import {
-  buildMemoryContext,
   createMemoryRecord,
   proposeFallback,
   selectModel,
 } from "../_shared/bloudia-core.js";
+import { loadPersistentMemoryContext } from "../_shared/bloudia-memory.ts";
 
 const MODEL_ID = "gemini-3.5-flash-lite";
 const GROQ_MODEL_ID = "openai/gpt-oss-20b";
@@ -1926,25 +1926,6 @@ function configuredAgentModels(
 const MEMORY_SETTINGS_TABLE = "bloudia_user_memory_settings";
 const MEMORY_TABLE = "bloudia_user_memories";
 
-async function loadPersistentMemoryContext(userId: string): Promise<Array<{ category: string; content: string }>> {
-  try {
-    const settings = await supabaseRequest<Array<{ enabled: boolean }>>(
-      `${MEMORY_SETTINGS_TABLE}?select=enabled&user_id=eq.${encodeURIComponent(userId)}&limit=1`,
-    );
-    if (!Array.isArray(settings) || settings[0]?.enabled !== true) return [];
-    const rows = await supabaseRequest<Array<Record<string, unknown>>>(
-      `${MEMORY_TABLE}?select=user_id,category,content,consented_at,status&user_id=eq.${encodeURIComponent(userId)}&status=eq.active&order=created_at.desc&limit=50`,
-    );
-    const records = (Array.isArray(rows) ? rows : []).map((row) => ({
-      ...row,
-      consented: typeof row.consented_at === "string" && row.consented_at.length > 0,
-    }));
-    return buildMemoryContext(records, userId, 6000);
-  } catch {
-    // Memory is optional: a storage outage must not block a normal generation.
-    return [];
-  }
-}
 
 async function handleMemoryAction(userId: string, input: Record<string, unknown>): Promise<Response> {
   const action = input.action;
