@@ -66,20 +66,13 @@ function makeRequestId(request: Request): string {
   try { return crypto.randomUUID(); } catch { return `req-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`; }
 }
 
-// The Supabase gateway verifies the JWT signature before this handler runs (verify_jwt=true).
-function authenticatedUserId(request: Request): string | null {
-  const token = (request.headers.get("Authorization") ?? "").match(/^Bearer\s+(.+)$/i)?.[1];
-  const payloadSegment = token?.split(".")[1];
-  if (!payloadSegment) return null;
-  try {
-    const base64 = payloadSegment.replace(/-/g, "+").replace(/_/g, "/");
-    const binary = atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, "="));
-    const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
-    const payload = JSON.parse(new TextDecoder().decode(bytes));
-    return typeof payload?.sub === "string" && USER_ID_PATTERN.test(payload.sub) ? payload.sub : null;
-  } catch {
-    return null;
-  }
+// JWT-authenticated app traffic or a short-lived HMAC context from the API gateway.
+async function authenticatedUserId(request: Request): Promise<string | null> {
+ const token=(request.headers.get("Authorization")??"").match(/^Bearer\\s+(.+)$/i)?.[1]; const segment=token?.split(".")[1];
+ if(segment){try{const base64=segment.replace(/-/g,"+").replace(/_/g,"/");const binary=atob(base64.padEnd(Math.ceil(base64.length/4)*4,"="));const bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));const payload=JSON.parse(new TextDecoder().decode(bytes));if(typeof payload?.sub==="string"&&USER_ID_PATTERN.test(payload.sub))return payload.sub;}catch{/* signed API context below */}}
+ const userId=request.headers.get("x-bloudia-api-user")??"";const timestamp=request.headers.get("x-bloudia-api-timestamp")??"";const requestId=request.headers.get("x-bloudia-api-request")??"";const supplied=request.headers.get("x-bloudia-api-signature")??"";const secret=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim()??"";
+ if(!USER_ID_PATTERN.test(userId)||!/^\\d{13}$/.test(timestamp)||Math.abs(Date.now()-Number(timestamp))>30000||!/^[A-Za-z0-9_-]{1,80}$/.test(requestId)||!/^[0-9a-f]{64}$/i.test(supplied)||!secret)return null;
+ try{const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(secret),{name:"HMAC",hash:"SHA-256"},false,["verify"]);const signature=Uint8Array.from(supplied.match(/.{2}/g)??[],p=>parseInt(p,16));const message=new TextEncoder().encode(userId+"."+timestamp+"."+requestId);return await crypto.subtle.verify("HMAC",key,signature,message)?userId:null;}catch{return null;}
 }
 
 async function readLimitedBody(request: Request): Promise<string | null> {
@@ -403,7 +396,7 @@ async function providerChatResponse(request: Request, requestId: string, input: 
 
   const normalized = validateMessages(input);
   if (!normalized) return errorResponse("INVALID_MESSAGES", "Envie mensagens válidas e uma instrução com até 10.000 caracteres.", 400, requestId);
-  const userId = authenticatedUserId(request);
+  const userId = await authenticatedUserId(request);
   const persistentMemory = userId ? await loadPersistentMemoryContext(userId) : [];
   if (persistentMemory.length) {
     normalized.messages[0].content +=
@@ -474,7 +467,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
   if (!request.headers.get("Authorization")?.startsWith("Bearer ")) {
     return errorResponse("AUTH_REQUIRED", "Entre no Bloudia para conversar.", 401, requestId);
   }
-  if (!authenticatedUserId(request)) return errorResponse("AUTH_REQUIRED", "Entre no Bloudia para conversar.", 401, requestId);
+  if (!await authenticatedUserId(request)) return errorResponse("AUTH_REQUIRED", "Entre no Bloudia para conversar.", 401, requestId);
 
   const contentLength = Number(request.headers.get("content-length") ?? 0);
   if (contentLength > MAX_REQUEST_BYTES) return errorResponse("REQUEST_TOO_LARGE", "A mensagem é muito grande.", 413, requestId);

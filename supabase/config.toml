@@ -12,3 +12,9 @@ verify_jwt = true
 
 [functions.bloudia-oauth-callback]
 verify_jwt = false
+
+[functions.bloudia-api-v1]
+verify_jwt = false
+
+[functions.bloudia-provider-chat]
+verify_jwt = true
