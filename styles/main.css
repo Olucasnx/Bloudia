@@ -2321,7 +2321,7 @@ a:active svg {
 }
 
 /* ------------------------------------------------------- identidade Bloudia -- */
-/* Carvão, branco e lima elétrica: linguagem editorial inspirada no novo conceito visual. */
+/* Mantém as superfícies cinza atuais e aplica azul apenas aos elementos de marca e ação. */
 
 :root {
   color-scheme: light;
@@ -2349,18 +2349,18 @@ a:active svg {
   --text-soft: #2e2e2e;
   --muted: #6b6b6b;
   --subtle: #8f8f8f;
-  --accent: #bce900;
-  --accent-hover: #d2ff24;
-  --accent-ink: #10120a;
-  --accent-soft: rgb(188 233 0 / 11%);
-  --accent-line: rgb(188 233 0 / 36%);
-  --accent-text: #a8d500;
-  --accent-fill: #c5f000;
-  --accent-fill-hover: #d5ff27;
-  --action-bg: #c5f000;
-  --action-ink: #11130a;
-  --action-hover: #d5ff27;
-  --brand-ink: #c5f000;
+  --accent: #2f6bff;
+  --accent-hover: #1f57e6;
+  --accent-ink: #ffffff;
+  --accent-soft: rgb(47 107 255 / 9%);
+  --accent-line: rgb(47 107 255 / 30%);
+  --accent-text: #2f6bff;
+  --accent-fill: #2f6bff;
+  --accent-fill-hover: #1f57e6;
+  --action-bg: #2f6bff;
+  --action-ink: #ffffff;
+  --action-hover: #1f57e6;
+  --brand-ink: #2f6bff;
   --live: #31a24c;
   --success: #31a24c;
   --shadow-xs: 0 0 0 0 transparent;
@@ -2401,18 +2401,18 @@ a:active svg {
   --text-soft: #c9c9c9;
   --muted: #9a9a9a;
   --subtle: #767676;
-  --accent: #c5f000;
-  --accent-hover: #dcff43;
-  --accent-ink: #11130a;
-  --accent-soft: rgb(197 240 0 / 12%);
-  --accent-line: rgb(197 240 0 / 38%);
-  --accent-text: #d0f52a;
-  --accent-fill: #c5f000;
-  --accent-fill-hover: #dcff43;
-  --action-bg: #c5f000;
-  --action-ink: #11130a;
-  --action-hover: #dcff43;
-  --brand-ink: #c5f000;
+  --accent: #8ab0ff;
+  --accent-hover: #a9c4ff;
+  --accent-ink: #08101f;
+  --accent-soft: rgb(111 155 255 / 13%);
+  --accent-line: rgb(111 155 255 / 36%);
+  --accent-text: #a9c4ff;
+  --accent-fill: #4a80ff;
+  --accent-fill-hover: #6493ff;
+  --action-bg: #4a80ff;
+  --action-ink: #ffffff;
+  --action-hover: #6493ff;
+  --brand-ink: #8ab0ff;
   --live: #7ac96e;
   --success: #7ac96e;
   --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent-line);
@@ -3495,202 +3495,79 @@ body { background: var(--bg); }
 }
 
 
-/* ---------------------------------------------------- nova direção visual: CREATIVE / LIME -- */
-/* Contraste editorial, superfícies carvão e lima como acento funcional. */
+/* -------------------------------------------------- Bloudia visual refinement v2 -- */
+/* Preserve the established blue identity; increase saturation and craft the welcome layout. */
 :root[data-theme="dark"] {
-  --bg: #151515;
-  --bg-deep: #121212;
-  --surface-1: #1b1b1b;
-  --surface-2: #222222;
-  --surface-3: #2b2b2b;
-  --surface-hover: #242424;
-  --surface-sunken: #101010;
-  --card-fill: #1b1b1b;
-  --card-fill-strong: #1c1c1c;
-  --chip-fill: #252525;
-  --line: rgb(255 255 255 / 9%);
-  --line-strong: rgb(255 255 255 / 17%);
-  --line-soft: rgb(255 255 255 / 5%);
-  --text: #f4f4f0;
-  --text-soft: #d5d5cf;
-  --muted: #a0a09a;
-  --subtle: #777770;
-  --accent: #c5f000;
-  --accent-hover: #dcff43;
-  --accent-ink: #11130a;
-  --accent-soft: rgb(197 240 0 / 11%);
-  --accent-line: rgb(197 240 0 / 35%);
-  --accent-text: #d0f52a;
-  --accent-fill: #c5f000;
-  --accent-fill-hover: #dcff43;
-  --action-bg: #c5f000;
-  --action-ink: #11130a;
-  --action-hover: #dcff43;
-  --brand-ink: #c5f000;
+  --accent: #4388ff; --accent-hover: #69a0ff; --accent-ink: #081321;
+  --accent-soft: rgb(67 136 255 / 13%); --accent-line: rgb(67 136 255 / 42%);
+  --accent-text: #79aaff; --accent-fill: #4388ff; --accent-fill-hover: #69a0ff;
+  --action-bg: #4388ff; --action-ink: #081321; --action-hover: #69a0ff; --brand-ink: #79aaff;
 }
-
-/* Primary actions: bold, flat, high-contrast. */
-.button-primary,
-.sidebar-primary .button,
-.composer-submit:not(:disabled) {
-  background: var(--accent-fill);
-  color: #11130a;
-  border-color: transparent;
-  box-shadow: none;
-  font-weight: 650;
-}
-.button-primary:hover,
-.sidebar-primary .button:hover,
-.composer-submit:hover:not(:disabled) {
-  background: var(--accent-fill-hover);
-  box-shadow: 0 0 0 4px var(--accent-soft);
-}
-.composer-submit:disabled { background: var(--surface-3); color: var(--subtle); }
-.composer-submit.is-stop { background: var(--surface-3); color: var(--text); }
-
-/* The welcome screen becomes a deliberate editorial landing surface. */
-.chat-area.is-welcome {
-  background:
-    radial-gradient(ellipse 52% 38% at 50% 28%, rgb(197 240 0 / 5%), transparent 76%),
-    var(--bg);
-}
-.welcome-panel { max-width: 620px; padding: 22px 0 26px; }
-.welcome-mark { margin-bottom: 24px; }
-.app-mark {
-  --mark-size: clamp(82px, 15vh, 112px);
-  color: var(--brand-ink);
-  filter: drop-shadow(0 8px 28px rgb(197 240 0 / 12%));
-}
-.welcome-panel::before {
-  content: "BLOUDIA  /  CREATIVE WORKSPACE";
-  display: inline-flex;
-  align-items: center;
-  min-height: 25px;
-  margin-bottom: 15px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  color: var(--accent-text);
-  font-size: 9px;
-  font-weight: 750;
-  letter-spacing: .16em;
-}
-.welcome-title {
-  font-size: clamp(2rem, 7vw, 3.35rem);
-  font-weight: 750;
-  letter-spacing: -.065em;
-  line-height: .98;
-}
-.welcome-copy {
-  margin-top: 12px;
-  color: var(--muted);
-  font-size: 15px;
-}
-.suggestion-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  width: min(100%, 500px);
-  max-width: 500px;
-  gap: 9px;
-  margin-top: 34px;
-}
-.suggestion-card {
-  position: relative;
-  justify-content: flex-start;
-  min-height: 64px;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: 13px;
-  background: linear-gradient(145deg, var(--surface-1), var(--surface-sunken));
-  color: var(--text-soft);
-  font-size: 12.5px;
-  font-weight: 550;
-  text-align: left;
-  box-shadow: none;
-}
-.suggestion-card::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  flex: none;
-  border-radius: 2px;
-  background: var(--accent);
-  opacity: .78;
-  transform: rotate(45deg);
-}
-.suggestion-card:hover {
-  transform: translateY(-2px);
-  border-color: var(--accent-line);
-  background: var(--surface-2);
-  color: var(--text);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 16%);
-}
-.suggestion-card:active { transform: scale(.985); }
-.suggestion-arrow { display: none; }
-
-/* Top navigation and composer get the same quiet, crafted finish. */
-.topbar { border-bottom: 1px solid var(--line-soft); }
-.topbar-plan {
-  height: 28px;
-  padding-inline: 10px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface-1);
-  color: var(--text-soft);
-  font-size: 11px;
-  font-weight: 550;
-}
-.icon-button:hover { background: var(--surface-2); color: var(--accent-text); }
-.composer-card {
-  border: 1px solid var(--line-strong);
-  border-radius: 20px;
-  background: linear-gradient(155deg, #202020, #191919);
-  box-shadow: 0 14px 42px rgb(0 0 0 / 22%);
-}
-.composer-card:focus-within {
-  border-color: var(--accent-line);
-  box-shadow: 0 14px 42px rgb(0 0 0 / 22%), 0 0 0 3px var(--accent-soft);
-}
-.composer-mode-switch { background: #111; border: 1px solid var(--line); }
-.composer-mode-option.is-active,
-.composer-mode-option[aria-pressed="true"] {
-  background: var(--surface-3);
-  color: var(--text);
-}
-.generation-spark { color: var(--accent-text); }
-.daily-quota-meter-fill { background: var(--accent); }
-.settings-list-row:hover .settings-list-arrow { color: var(--accent-text); }
-
 :root[data-theme="light"] {
-  --accent: #9abd00;
-  --accent-hover: #789900;
-  --accent-ink: #10120a;
-  --accent-soft: rgb(154 189 0 / 10%);
-  --accent-line: rgb(154 189 0 / 30%);
-  --accent-text: #789900;
-  --accent-fill: #c5ed18;
-  --accent-fill-hover: #d5f43e;
-  --action-bg: #c5ed18;
-  --action-ink: #11130a;
-  --action-hover: #d5f43e;
-  --brand-ink: #9abd00;
+  --accent: #286ee8; --accent-hover: #1e5ecb; --accent-ink: #fff;
+  --accent-soft: rgb(40 110 232 / 10%); --accent-line: rgb(40 110 232 / 32%);
+  --accent-text: #286ee8; --accent-fill: #286ee8; --accent-fill-hover: #1e5ecb;
+  --action-bg: #286ee8; --action-ink: #fff; --action-hover: #1e5ecb; --brand-ink: #286ee8;
 }
-:root[data-theme="light"] .app-mark { color: var(--brand-ink); }
-:root[data-theme="light"] .composer-card {
-  background: linear-gradient(155deg, #fff, #f5f5f2);
-  box-shadow: 0 12px 34px rgb(0 0 0 / 7%);
+.welcome-title,.welcome-copy,.suggestion-card,.topbar-plan,.composer-card {
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
-:root[data-theme="light"] .composer-card:focus-within { box-shadow: 0 12px 34px rgb(0 0 0 / 7%), 0 0 0 3px var(--accent-soft); }
-:root[data-theme="light"] .suggestion-card { background: linear-gradient(145deg, #fff, #f5f5f2); }
-
-@media (max-width: 560px) {
-  .welcome-panel { padding: 12px 0 20px; }
-  .welcome-mark { margin-bottom: 20px; }
-  .welcome-title { font-size: clamp(2rem, 9vw, 2.7rem); }
-  .suggestion-grid { gap: 8px; margin-top: 28px; }
-  .suggestion-card { min-height: 58px; padding: 10px 11px; font-size: 11.5px; }
-  .composer-card { border-radius: 19px; }
+.welcome-title { font-size: clamp(34px, 6vw, 54px); font-weight: 650; letter-spacing: -.058em; line-height: 1.02; }
+.welcome-copy { margin-top: 13px; font-size: clamp(14px, 2vw, 16px); letter-spacing: -.018em; color: var(--muted); }
+.welcome-panel { position: relative; isolation: isolate; max-width: 650px; padding: 28px 0 34px; }
+.welcome-panel::before {
+  content: ""; position: absolute; z-index: -1; width: clamp(132px, 25vw, 190px); aspect-ratio: 1;
+  top: 4px; left: calc(50% + 28px); border-radius: 38% 62% 58% 42% / 44% 38% 62% 56%;
+  background: radial-gradient(ellipse at 28% 22%, rgb(255 255 255 / 92%) 0 2%, transparent 19%),
+    radial-gradient(ellipse at 34% 28%, #a9cbff 0, #568fff 24%, #2865d5 55%, #173c86 76%, #101c35 100%);
+  box-shadow: inset -16px -20px 30px rgb(0 0 0 / 36%), inset 8px 8px 18px rgb(255 255 255 / 25%),
+    0 24px 48px rgb(0 0 0 / 34%), 0 8px 30px rgb(67 136 255 / 18%);
+  transform: translateX(-50%) rotate(-18deg) rotateX(13deg); opacity: .84;
+  animation: bloudia-orbit 10s ease-in-out infinite; pointer-events: none;
 }
-@media (prefers-reduced-motion: reduce) {
-  .suggestion-card:hover { transform: none; }
+.welcome-panel::after {
+  content: ""; position: absolute; z-index: -1; width: clamp(54px, 9vw, 76px); aspect-ratio: 1;
+  top: 34px; left: calc(50% + 92px); border-radius: 28%; border: 1px solid rgb(255 255 255 / 22%);
+  background: linear-gradient(145deg, rgb(255 255 255 / 20%), rgb(67 136 255 / 7%) 48%, rgb(0 0 0 / 20%));
+  box-shadow: inset 2px 2px 8px rgb(255 255 255 / 18%), 0 15px 30px rgb(0 0 0 / 22%);
+  transform: rotate(24deg) rotateY(24deg); backdrop-filter: blur(3px); pointer-events: none;
+}
+@keyframes bloudia-orbit {
+  0%,100% { transform: translateX(-50%) rotate(-18deg) rotateX(13deg) translateY(0); }
+  50% { transform: translateX(-50%) rotate(-10deg) rotateX(19deg) translateY(-9px); }
+}
+.welcome-mark { position: relative; z-index: 1; margin-bottom: 24px; }
+.app-mark { color: var(--brand-ink); filter: drop-shadow(0 7px 16px rgb(67 136 255 / 23%)); }
+.suggestion-grid { width: min(100%, 540px); max-width: 540px; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin-top: 34px; }
+.suggestion-card {
+  min-height: 58px; padding: 11px 14px; justify-content: space-between; border: 1px solid var(--line-strong);
+  border-radius: 12px; background: linear-gradient(145deg,var(--card-fill-strong),var(--surface-sunken));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 4%), 0 5px 14px rgb(0 0 0 / 10%);
+  font-size: 12.5px; font-weight: 550; letter-spacing: -.012em;
+  transition: transform 180ms ease,border-color 180ms ease,background 180ms ease,box-shadow 180ms ease;
+}
+.suggestion-card:hover { transform: translateY(-2px); border-color: var(--accent-line); background: linear-gradient(145deg,var(--surface-2),var(--card-fill-strong)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 6%),0 9px 22px rgb(0 0 0 / 18%); }
+.suggestion-arrow { color: var(--accent-text); opacity: .75; transition: transform 180ms ease,opacity 180ms ease; }
+.suggestion-card:hover .suggestion-arrow { opacity: 1; transform: translate(2px,-2px); }
+.composer-card { border-radius: 17px; background: linear-gradient(150deg,var(--card-fill-strong),var(--surface-1)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 5%),0 12px 32px rgb(0 0 0 / 18%); }
+.composer-submit:not(:disabled) { background: var(--accent-fill); color: #fff; box-shadow: 0 4px 14px rgb(67 136 255 / 24%); }
+.composer-submit:hover:not(:disabled) { background: var(--accent-fill-hover); box-shadow: 0 5px 18px rgb(67 136 255 / 34%); }
+.topbar-plan { font-size: 12px; font-weight: 550; }
+:root[data-theme="light"] .welcome-panel::before {
+  background: radial-gradient(ellipse at 28% 22%, #fff 0 2%, transparent 19%),radial-gradient(ellipse at 34% 28%,#b5d0ff 0,#6298f4 24%,#2865d5 55%,#173c86 100%);
+  box-shadow: inset -16px -20px 30px rgb(0 0 0 / 24%),inset 8px 8px 18px rgb(255 255 255 / 35%),0 20px 40px rgb(0 0 0 / 16%);
+}
+:root[data-theme="light"] .suggestion-card { background: linear-gradient(145deg,#fff,#f2f5fa); box-shadow: inset 0 1px 0 #fff,0 5px 14px rgb(20 40 70 / 7%); }
+@media (max-width:560px) {
+  .welcome-panel { padding: 22px 0 24px; }
+  .welcome-panel::before { top: -2px; left: calc(50% + 22px); width: 128px; }
+  .welcome-panel::after { top: 22px; left: calc(50% + 74px); width: 48px; }
+  .welcome-mark { margin-bottom: 18px; }
+  .welcome-title { font-size: clamp(34px,9vw,43px); }
+  .suggestion-grid { margin-top: 28px; gap: 8px; }
+  .suggestion-card { min-height: 54px; padding: 9px 10px; font-size: 11px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .welcome-panel::before { animation: none; }
+  .suggestion-card,.suggestion-arrow { transition: none; }
 }
