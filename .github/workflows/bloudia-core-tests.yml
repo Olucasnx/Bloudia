@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  core:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -16,5 +16,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run unit and syntax tests
-        run: npm test
+      - name: Test routing, evaluation, and benchmark runner
+        run: node --test tests/bloudia-core.test.js tests/bloudia-evaluation.test.js tests/benchmark-script.test.js
