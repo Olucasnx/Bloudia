@@ -4111,3 +4111,38 @@ button:not(:disabled):active { transform: scale(.975); transition-duration: 80ms
 .daily-quota-caption { font-size: 10px; }
 .daily-quota-details { font-size: 10.5px; }
 .daily-quota-detail { margin-top: 8px; padding-top: 8px; font-size: 10px; }
+
+
+/* Minimal daily quota: remaining time and a single progress line. */
+.sidebar-quota {
+  border-top: 0;
+  padding: 5px 2px 3px;
+}
+.daily-quota {
+  padding: 0 7px;
+  border: 0;
+  background: transparent;
+}
+.daily-quota-summary {
+  margin: 0 0 8px;
+  gap: 0;
+}
+.daily-quota-value {
+  color: var(--text);
+  font-size: 21px;
+  font-weight: 550;
+  line-height: 1;
+  letter-spacing: -.035em;
+  font-variant-numeric: tabular-nums;
+}
+.daily-quota-meter {
+  height: 3px;
+  margin: 0;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--surface-3);
+}
+.daily-quota-meter-fill {
+  border-radius: inherit;
+  background: var(--brand-ink);
+}
