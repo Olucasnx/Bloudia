@@ -4146,3 +4146,81 @@ button:not(:disabled):active { transform: scale(.975); transition-duration: 80ms
   border-radius: inherit;
   background: var(--brand-ink);
 }
+
+
+/* Settings: restrained navigation and clearer information hierarchy. */
+.settings-home { padding: 4px 0 18px; }
+.settings-home-intro {
+  margin: 4px 0 17px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.settings-list { gap: 3px; }
+.settings-list-row {
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  text-align: left;
+  transition: background 160ms ease, transform 160ms ease;
+}
+.settings-list-row:hover { background: var(--surface-1); }
+.settings-list-row:active { transform: scale(.992); }
+.settings-list-icon {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  display: grid;
+  place-items: center;
+  color: var(--text-soft);
+  border: 0;
+  border-radius: 10px;
+  background: var(--surface-1);
+}
+.settings-list-icon svg { width: 19px; height: 19px; stroke-width: 1.65; }
+.settings-list-text {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.settings-list-label { font-size: 13px; font-weight: 550; letter-spacing: -.012em; }
+.settings-list-description { color: var(--muted); font-size: 10.5px; line-height: 1.35; }
+.settings-list-value { color: var(--muted); font-size: 10.5px; }
+.settings-list-arrow { color: var(--subtle); }
+.settings-list-arrow svg { width: 16px; height: 16px; }
+.settings-detail-page { padding-inline: 24px; }
+.settings-detail-page .settings-section {
+  padding-block: 20px;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 42%, transparent);
+}
+.settings-detail-page .settings-section:last-child { border-bottom: 0; }
+.settings-section-intro { margin-bottom: 15px; }
+.settings-section-title { font-size: 13px; font-weight: 600; }
+.settings-section-copy { font-size: 11.5px; line-height: 1.55; }
+.settings-coming-soon {
+  min-height: 180px;
+  justify-content: center;
+  gap: 7px;
+}
+.settings-coming-icon,
+.settings-coming-label { display: none; }
+.settings-coming-soon .settings-section-title { font-size: 14px; }
+.settings-coming-soon .settings-section-copy { max-width: 34ch; }
+.settings-footer { border-top: 1px solid var(--line); }
+@media (max-width: 620px) {
+  .settings-home { padding-top: 2px; }
+  .settings-home-intro { margin-bottom: 13px; }
+  .settings-list-row { min-height: 61px; padding-inline: 9px; gap: 11px; }
+  .settings-list-icon { width: 32px; height: 32px; flex-basis: 32px; }
+  .settings-list-label { font-size: 13px; }
+  .settings-list-description { font-size: 10px; }
+  .settings-detail-page { padding-inline: 8px; }
+  .settings-detail-page .settings-section { padding-block: 17px; }
+}
