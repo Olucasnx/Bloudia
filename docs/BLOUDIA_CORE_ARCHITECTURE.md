@@ -45,7 +45,7 @@ Implementação inicial adicionada à branch (migration ainda não aplicada ao p
 - A memória é consultada no modo Agente/Site apenas quando o usuário ativou o recurso; o contexto é limitado a 6.000 caracteres e filtrado pelo ID do usuário autenticado.
 - O módulo rejeita conteúdos com padrões comuns de credenciais (senhas, API keys, tokens). Isso é uma barreira básica, não um detector universal de dados sensíveis; a interface orienta o usuário a não salvar informações confidenciais.
 - As tabelas têm RLS ativada e não concedem acesso a `anon` ou `authenticated`; somente `service_role` no servidor tem privilégios. O Edge Function deriva o usuário da sessão verificada pelo gateway e sempre filtra as consultas pelo mesmo `user_id`.
-- A integração do contexto no Chat comum ainda está pendente; por enquanto, o uso do contexto persistente foi conectado ao fluxo Agente/Site.
+- A recuperação de contexto foi extraída para `_shared/bloudia-memory.ts` e conectada ao Chat comum e ao fluxo Agente/Site. As operações de gestão (ativar, listar, salvar, excluir) continuam centralizadas no endpoint autenticado do Agente.
 
 A migration é `supabase/migrations/20261216100000_bloudia_persistent_memory.sql`. Ela está apenas no branch/PR; não foi aplicada ao banco remoto. Antes de qualquer uso real, aplicar a migration, validar RLS/grants e executar testes de isolamento no ambiente de desenvolvimento/staging.
 
@@ -66,12 +66,12 @@ O endpoint existente `supabase/functions/bloudia-agent/index.ts` concentra auten
 2. Catálogo inicial Gemini/Groq e seleção por qualidade no `bloudia-agent`: implementado. Os pesos atuais são provisórios, não benchmarks; precisam ser substituídos por avaliações reproduzíveis.
 3. Fallback explícito: implementado. O servidor propõe o provedor alternativo e o frontend pede confirmação antes de reenviar a solicitação.
 4. Migration SQL/RLS e operações de memória com consentimento explícito: implementadas na branch; migration ainda não aplicada ao banco.
-5. Integração do contexto de memória no Agente/Site: implementada; integração no Chat comum continua pendente.
+5. Integração do contexto de memória no Chat comum e no Agente/Site: implementada na branch.
 6. Testes automatizados de fluxo e isolamento da memória: adicionados; validação real de banco e staging continua pendente.
 
 ## Estado desta entrega
 
-O ModelRouter está conectado ao fluxo Agente/Site usando os adaptadores Gemini e Groq existentes. O fallback exige confirmação do usuário no frontend. A memória persistente possui migration, API autenticada e controles na interface na branch, mas ainda não foi aplicada ao banco remoto; o contexto só está conectado ao Agente/Site, não ao Chat comum. Não houve deploy, alteração de secrets ou publicação em produção nesta etapa.
+O ModelRouter está conectado ao fluxo Agente/Site usando os adaptadores Gemini e Groq existentes. O fallback exige confirmação do usuário no frontend. A memória persistente possui migration, API autenticada e controles na interface na branch; o contexto está conectado ao Chat comum e ao Agente/Site, mas a migration ainda não foi aplicada ao banco remoto. Não houve deploy, alteração de secrets ou publicação em produção nesta etapa.
 
 
 ## Benchmark reproduzível de modelos
