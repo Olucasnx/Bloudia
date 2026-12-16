@@ -141,6 +141,7 @@ function validateMessages(input: Record<string, unknown>): { messages: Array<{ r
 
   const systemPrompt = input.systemPrompt === undefined ? "" : input.systemPrompt;
   if (typeof systemPrompt !== "string" || systemPrompt.length > MAX_SYSTEM_PROMPT_CHARS) return null;
+  if (input.maxOutputTokens !== undefined && (!Number.isSafeInteger(input.maxOutputTokens) || (input.maxOutputTokens as number) < 1 || (input.maxOutputTokens as number) > 16_384)) return null;
   const extraInstructions = systemPrompt.trim()
     ? `\n\nPreferências adicionais da pessoa usuária:\n${systemPrompt.trim()}`
     : "";
