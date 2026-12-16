@@ -3,6 +3,21 @@ import test from "node:test";
 import { formatStaticSiteReview, reviewStaticSiteProject } from "../supabase/functions/_shared/static-site-quality.js";
 import { makeReviewedStaticSiteProject } from "./fixtures/staticSiteFixtures.js";
 
+test("professional sites need reusable design tokens and a composed grid or flex layout", () => {
+  const project = makeReviewedStaticSiteProject();
+  const css = project.files.find(({ path }) => path === "styles.css");
+  css.content = css.content.replace(/:root\s*\{[^}]*\}/i, "");
+  css.content = css.content.replace(/display\s*:\s*(?:grid|flex)/gi, "display: block");
+
+  const review = reviewStaticSiteProject(project);
+  const codes = new Set(review.findings.map(({ code }) => code));
+
+  assert.equal(codes.has("missing-design-system"), true);
+  assert.equal(codes.has("weak-layout-composition"), true);
+  assert.equal(review.passed, true);
+  assert.equal(review.findings.filter(({ code }) => ["missing-design-system", "weak-layout-composition"].includes(code)).every(({ blocking }) => !blocking), true);
+});
+
 test("a reviewed site passes the design, function, security, accessibility, performance and context tracks", () => {
   const review = reviewStaticSiteProject(makeReviewedStaticSiteProject());
 

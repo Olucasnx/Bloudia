@@ -1,4 +1,5 @@
 import { AuthScreen } from "./components/AuthScreen.js";
+import { LandingPage } from "./components/LandingPage.js";
 import { Sidebar } from "./components/Sidebar.js";
 import { ChatArea } from "./components/ChatArea.js";
 import { Composer } from "./components/Composer.js";
@@ -211,6 +212,16 @@ export class BloudiaApp {
       onPreviewTheme: (theme) => this.applyTheme(theme),
       onPreviewDeviceMode: (mode) => this.applyDeviceMode(mode),
       onClearHistory: () => this.clearHistory(),
+      onOpenConnectors: () => this.openConnectors(),
+      onOpenProfile: () => this.openProfileEditor(),
+      onLoadIntegrations: () => this.loadIntegrations(),
+      onConnectIntegration: (provider) => this.connectIntegration(provider),
+      onDisconnectIntegration: (provider) => this.disconnectIntegration(provider),
+      onLoadMemory: () => this.loadMemory(),
+      onToggleMemory: (enabled) => this.toggleMemory(enabled),
+      onAddMemory: (memory) => this.addMemory(memory),
+      onDeleteMemory: (memoryId) => this.deleteMemory(memoryId),
+      onClearMemory: () => this.clearMemory(),
     });
     this.connectorsModal = new ConnectorsModal(document.getElementById("connectors-root"), {
       onClose: () => this.onConnectorsModalClose(),
@@ -223,6 +234,9 @@ export class BloudiaApp {
       onSave: (profile) => this.saveProfile(profile),
     });
 
+    this.landingPage = new LandingPage(document.getElementById("landing-root"), {
+      onStart: (mode) => this.authScreen.show(mode),
+    });
     this.authScreen = new AuthScreen(document.getElementById("auth-root"), {
       onAuthenticate: (request) => this.authenticate(request),
       onAuthenticated: (session) => this.onAuthenticated(session),
@@ -235,7 +249,7 @@ export class BloudiaApp {
     this.renderAll();
     this.persist();
     this.registerServiceWorker();
-    this.authScreen.show();
+    this.landingPage.show();
     this.initializeAuthentication();
   }
 
@@ -260,6 +274,7 @@ export class BloudiaApp {
 
   onAuthenticated(session) {
     this.authSession = session;
+    this.landingPage?.hide();
     this.assistantStatus = { configured: false, checked: false, dailyQuota: null };
     this.setDailyQuota(null);
     this.sidebar.setAccount(session);
@@ -387,7 +402,7 @@ export class BloudiaApp {
     this.setDailyQuota(null);
     this.sidebar.setAccount(null);
     this.renderAll();
-    this.authScreen.show();
+    this.landingPage.show();
   }
 
   async signOut() {
@@ -401,7 +416,7 @@ export class BloudiaApp {
     this.setDailyQuota(null);
     this.sidebar.setAccount(null);
     this.renderAll();
-    this.authScreen.show("signin");
+    this.landingPage.show();
   }
 
   hasConfiguredAssistant() {
@@ -1014,10 +1029,41 @@ export class BloudiaApp {
       if (mode === "agent" || mode === "site") {
         const staticSiteMode = mode === "site";
         const currentProject = staticSiteMode ? this.getCurrentStaticProject(chat.id) : null;
-        const agentResult = await this.requestAgent(history, controller.signal, { staticSiteMode, currentProject });
+        let agentResult;
+        try {
+          agentResult = await this.requestAgent(history, controller.signal, {
+            staticSiteMode,
+            currentProject,
+          });
+        } catch (error) {
+          const proposal = error?.code === "MODEL_FALLBACK_CONFIRMATION_REQUIRED"
+            ? error.fallbackProposal
+            : null;
+          const alternative = proposal?.alternative;
+          if (
+            proposal?.status !== "confirmation_required" ||
+            !["gemini", "groq"].includes(alternative?.provider)
+          ) throw error;
+
+          const providerLabel = alternative.provider === "groq" ? "Groq" : "Gemini";
+          const accepted = typeof window !== "undefined" &&
+            typeof window.confirm === "function" &&
+            window.confirm(
+              `O modelo principal não conseguiu concluir esta tarefa. Deseja tentar novamente usando ${providerLabel} (${alternative.displayName})? A solicitação será enviada a esse provedor somente se você confirmar.`,
+            );
+          if (!accepted) {
+            throw new Error("A troca de modelo foi cancelada. Sua solicitação não foi enviada a outro provedor.");
+          }
+
+          agentResult = await this.requestAgent(history, controller.signal, {
+            staticSiteMode,
+            currentProject,
+            approvedFallbackProvider: alternative.provider,
+          });
+        }
         result = agentResult.text;
         if (agentResult.modelId === DEFAULT_GROQ_MODEL_ID) {
-          this.showToast("Gemini indisponível; continuei pela Groq.");
+          this.showToast("Tarefa executada pelo modelo Groq.");
         }
         if (agentResult.pendingActions.length) assistantMessage.pendingActions = agentResult.pendingActions;
         else delete assistantMessage.pendingActions;
@@ -1134,7 +1180,11 @@ export class BloudiaApp {
     });
   }
 
-  async requestAgent(history, signal, { staticSiteMode = false, currentProject = null } = {}) {
+  async requestAgent(history, signal, {
+    staticSiteMode = false,
+    currentProject = null,
+    approvedFallbackProvider = null,
+  } = {}) {
     if (!this.authSession || this.authSession.demo) throw new Error("O agente exige uma conta conectada ao Bloudia.");
     const normalizedProjectContext = staticSiteMode ? normalizeStaticProjectProposal(currentProject) : null;
     const projectContext = normalizedProjectContext
@@ -1158,6 +1208,7 @@ export class BloudiaApp {
         mode: "static-site",
         ...(projectContext ? { projectContext } : {}),
       } : {}),
+      ...(approvedFallbackProvider ? { approvedFallbackProvider } : {}),
     };
     const requestBytes = new TextEncoder().encode(JSON.stringify(requestPayload)).length;
     if (requestBytes > MAX_AGENT_REQUEST_BYTES) {
@@ -1186,7 +1237,8 @@ export class BloudiaApp {
         AGENT_STORAGE_UNAVAILABLE: "O serviço do agente está indisponível. Tente novamente.",
         MODEL_RATE_LIMITED: "O provedor de IA atingiu um limite de uso. Aguarde um pouco e tente novamente.",
         AGENT_TIMEOUT: "A tarefa demorou mais do que o esperado. Tente um pedido menor.",
-        AGENT_PROVIDERS_UNAVAILABLE: "A chamada ao Gemini falhou e o provedor alternativo também não concluiu a tarefa. Tente novamente em instantes; se persistir, confira a configuração das APIs.",
+        AGENT_PROVIDERS_UNAVAILABLE: "Os provedores de IA não conseguiram concluir a tarefa. Tente novamente em instantes.",
+        MODEL_FALLBACK_UNAVAILABLE: "O modelo alternativo aprovado não está disponível para esta tarefa.",
         AGENT_RESPONSE_TRUNCATED: "A resposta foi cortada pelo limite de saída do modelo. Divida o pedido em partes menores e tente novamente.",
         AGENT_UNAVAILABLE: "O serviço de IA não conseguiu concluir a tarefa. Tente novamente em instantes.",
         STATIC_PROJECT_INVALID: "Não consegui estruturar os arquivos do site nesta resposta. Tente novamente com um pedido menor.",
@@ -1211,6 +1263,13 @@ export class BloudiaApp {
       }
       const error = new Error(message);
       error.code = code || "AGENT_REQUEST_FAILED";
+      if (
+        code === "MODEL_FALLBACK_CONFIRMATION_REQUIRED" &&
+        payload?.error?.fallbackProposal &&
+        typeof payload.error.fallbackProposal === "object"
+      ) {
+        error.fallbackProposal = payload.error.fallbackProposal;
+      }
       throw error;
     }
     if (typeof payload?.text !== "string") throw new Error("O agente retornou uma resposta inválida. Tente novamente.");
@@ -1404,6 +1463,43 @@ export class BloudiaApp {
     return this.integrationRequest({ action: "status" });
   }
 
+  async memoryRequest(payload) {
+    if (!this.authSession || this.authSession.demo) {
+      throw new Error("Entre na sua conta do Bloudia para gerenciar a memória.");
+    }
+    return this.supabaseClient.manageMemory(payload);
+  }
+
+  async loadMemory() {
+    return this.memoryRequest({ action: "memory_status" });
+  }
+
+  async toggleMemory(enabled) {
+    const result = await this.memoryRequest({ action: enabled ? "memory_enable" : "memory_disable" });
+    this.showToast(enabled
+      ? "Memória ativada. Você escolhe o que salvar."
+      : "Memória desativada e informações salvas apagadas.");
+    return result;
+  }
+
+  async addMemory({ content, category }) {
+    const result = await this.memoryRequest({ action: "memory_add", content, category });
+    this.showToast("Informação salva na memória.");
+    return result;
+  }
+
+  async deleteMemory(memoryId) {
+    const result = await this.memoryRequest({ action: "memory_delete", memoryId });
+    this.showToast("Informação excluída da memória.");
+    return result;
+  }
+
+  async clearMemory() {
+    const result = await this.memoryRequest({ action: "memory_clear" });
+    this.showToast("Memória apagada.");
+    return result;
+  }
+
   async connectIntegration(provider) {
     if (provider !== "gmail" && provider !== "github") throw new Error("App inválido.");
     const result = await this.integrationRequest({
@@ -1432,7 +1528,7 @@ export class BloudiaApp {
   openSettings() {
     this.closeDrawerOnMobile();
     this.drawerOpenBeforeSettings = this.drawerOpen;
-    this.settingsModal.open({ settings: this.settings });
+    this.settingsModal.open({ settings: this.settings, hasAccount: Boolean(this.authSession && !this.authSession.demo), profile: this.authSession });
   }
 
   onSettingsModalClose(saved) {

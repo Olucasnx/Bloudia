@@ -142,10 +142,10 @@ function renderAssistantMessage(message, chatId, searchSuggestionsHtml = "") {
   const isStreaming = message.status === "streaming";
   const body = message.content
     ? renderMarkdown(message.content)
-    : (isStreaming ? `<div class="typing-indicator" role="status">Pensando<span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>` : "");
+    : (isStreaming ? `<div class="typing-indicator" role="status"><span class="generation-indicator" aria-hidden="true">${icon("spark", 17)}</span><span>Pensando</span><span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>` : "");
   const error = message.error ? `<div class="message-error">${escapeHtml(message.error)}</div>` : "";
   const streamingIndicator = isStreaming && message.content
-    ? `<div class="typing-indicator" role="status">Gerando resposta<span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>`
+    ? `<div class="typing-indicator" role="status"><span class="generation-indicator" aria-hidden="true">${icon("spark", 17)}</span><span>Gerando resposta</span><span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>`
     : "";
   const actions = isStreaming
     ? `<button class="message-action" type="button" data-action="stop-generation" data-chat-id="${escapeHtml(chatId)}">${icon("stop", 15)}<span>Parar geração</span></button>`
@@ -161,7 +161,7 @@ function renderAssistantMessage(message, chatId, searchSuggestionsHtml = "") {
   return `
     <article class="message message-assistant" data-message-id="${escapeHtml(message.id)}">
       <div class="message-head">
-        <span class="message-avatar">${icon(message.siteMode ? "file" : message.agentMode ? "spark" : "chat", 13)}</span><span>${message.siteMode ? "Bloudia · criador de sites" : message.agentMode ? "Bloudia · agente" : "Bloudia"}</span>${providerBadge}${formatStatus(message)}
+        <span class="message-avatar">${icon(message.siteMode ? "file" : message.agentMode ? "bot" : "chat", 13)}</span><span>${message.siteMode ? "Bloudia · criador de sites" : message.agentMode ? "Bloudia · agente" : "Bloudia"}</span>${providerBadge}${formatStatus(message)}
       </div>
       <div class="assistant-message-body">${body}${streamingIndicator}${error}</div>
       ${(Array.isArray(message.pendingActions) ? message.pendingActions : []).map((action) => renderPendingAgentAction(action, chatId, message.id)).join("")}
@@ -189,9 +189,37 @@ function renderWelcome(assistantConfigured, statusReady, canAttemptChat, demoMod
 
   return `
     <section class="welcome-panel" aria-label="Boas-vindas">
-      <div class="welcome-mark">${brandMarkMarkup({ decorative: true })}</div>
+      <div class="welcome-art" aria-hidden="true">
+        <svg viewBox="0 0 240 170" role="presentation">
+          <defs>
+            <linearGradient id="bloudia-ribbon" x1="25" y1="15" x2="205" y2="150" gradientUnits="userSpaceOnUse">
+              <stop offset="0" stop-color="#c9ddff"/>
+              <stop offset=".22" stop-color="#75aaff"/>
+              <stop offset=".56" stop-color="#347cff"/>
+              <stop offset=".82" stop-color="#1749a8"/>
+              <stop offset="1" stop-color="#0b2454"/>
+            </linearGradient>
+            <linearGradient id="bloudia-highlight" x1="35" y1="20" x2="150" y2="100" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#fff" stop-opacity=".9"/>
+              <stop offset=".45" stop-color="#d7e7ff" stop-opacity=".35"/>
+              <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+            </linearGradient>
+            <filter id="bloudia-depth" x="-30%" y="-40%" width="160%" height="190%">
+              <feGaussianBlur in="SourceAlpha" stdDeviation="7" result="blur"/>
+              <feOffset dy="10" result="offset"/>
+              <feComponentTransfer><feFuncA type="linear" slope=".32"/></feComponentTransfer>
+              <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+          </defs>
+          <path d="M43 102C20 75 34 38 68 31c29-6 50 15 47 40-3 22-25 31-18 49 8 22 44 25 63 9 19-16 14-43-6-51-17-7-36 4-36 20" fill="none" stroke="#071a3c" stroke-opacity=".6" stroke-width="31" stroke-linecap="round" stroke-linejoin="round" transform="translate(5 7)" filter="url(#bloudia-depth)"/>
+          <path d="M43 102C20 75 34 38 68 31c29-6 50 15 47 40-3 22-25 31-18 49 8 22 44 25 63 9 19-16 14-43-6-51-17-7-36 4-36 20" fill="none" stroke="url(#bloudia-ribbon)" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M43 102C20 75 34 38 68 31c29-6 50 15 47 40" fill="none" stroke="url(#bloudia-highlight)" stroke-width="5" stroke-linecap="round"/>
+          <path d="M145 83c18-11 37-4 39 13" fill="none" stroke="#b9d3ff" stroke-opacity=".55" stroke-width="4" stroke-linecap="round"/>
+        </svg>
+      </div>
+      
       <h1 class="welcome-title">${greeting}</h1>
-      <p class="welcome-copy">Como posso ajudar você hoje?</p>
+      <p class="welcome-copy">O que vamos criar hoje?</p>
       ${notice}
       <div class="suggestion-grid">
         ${SUGGESTIONS.map((suggestion) => `
@@ -292,7 +320,7 @@ export class ChatArea {
     if (!body) return;
     const scroll = this.chatRoot.querySelector(".message-scroll");
     const wasNearBottom = !scroll || scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 150;
-    const typing = `<div class="typing-indicator" role="status">Gerando resposta<span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>`;
+    const typing = `<div class="typing-indicator" role="status"><span class="generation-indicator" aria-hidden="true">${icon("spark", 17)}</span><span>Gerando resposta</span><span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>`;
     body.innerHTML = content ? `${renderMarkdown(content)}${typing}` : `<div class="typing-indicator" role="status">Pensando<span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>`;
     const existingSources = article.querySelector(".message-sources");
     const nextSources = normalizeSources(sources);

@@ -1,0 +1,25 @@
+{
+  "results": [
+    {
+      "modelId": "gemini",
+      "caseId": "agent-01",
+      "quality": 4,
+      "taskFit": 5,
+      "latencyMs": 850,
+      "inputTokens": 120,
+      "outputTokens": 220,
+      "costUsd": 0.0004
+    },
+    {
+      "modelId": "groq",
+      "caseId": "agent-01",
+      "quality": 4,
+      "taskFit": 4,
+      "latencyMs": 420,
+      "inputTokens": 120,
+      "outputTokens": 210,
+      "costUsd": 0.0002
+    }
+  ],
+  "warning": "Exemplo incompleto e fictício apenas para demonstrar o formato. O avaliador exige todos os casos para cada modelo; substitua por medições reais."
+}

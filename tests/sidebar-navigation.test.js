@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { Sidebar } from "../components/Sidebar.js";
 
@@ -12,32 +13,22 @@ function createSidebarRoot() {
   return {
     innerHTML: "",
     addEventListener() {},
-    querySelector(selector) {
-      return elements.get(selector) ?? null;
-    },
+    querySelector(selector) { return elements.get(selector) ?? null; },
   };
 }
 
-test("the hamburger menu has a dedicated Conectores destination for Gmail and GitHub", () => {
+test("connectors are available as a dedicated category inside settings", async () => {
   const previousDocument = globalThis.document;
   globalThis.document = { getElementById: () => ({ classList: { toggle() {} } }) };
-  const calls = [];
   try {
     const root = createSidebarRoot();
-    const sidebar = new Sidebar(root, {
-      onCloseDrawer: () => calls.push("close-drawer"),
-      onOpenConnectors: () => calls.push("open-connectors"),
-    });
-
-    assert.match(root.innerHTML, /data-action="open-connectors"/);
-    assert.match(root.innerHTML, /aria-label="Abrir conectores do Gmail e GitHub"/);
-    assert.match(root.innerHTML, /<span class="sidebar-settings-label">Conectores<\/span>/);
-    assert.match(root.innerHTML, /Gmail · GitHub/);
-
-    sidebar.handleClick({
-      target: { closest: () => ({ dataset: { action: "open-connectors" } }) },
-    });
-    assert.deepEqual(calls, ["close-drawer", "open-connectors"]);
+    new Sidebar(root, {});
+    assert.match(root.innerHTML, /data-action="open-settings"/);
+    const settingsSource = await readFile(new URL("../components/SettingsModal.js", import.meta.url), "utf8");
+    assert.match(settingsSource, /\{ id: "integrations", label: "Conectores"/);
+    assert.match(settingsSource, /data-category="\$\{item\.id\}"/);
+    assert.match(settingsSource, /integrationRow\("gmail", "Gmail"/);
+    assert.match(settingsSource, /integrationRow\("github", "GitHub"/);
   } finally {
     if (previousDocument === undefined) delete globalThis.document;
     else globalThis.document = previousDocument;

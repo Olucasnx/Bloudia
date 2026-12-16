@@ -1,0 +1,48 @@
+name: Bloudia Core model benchmark
+
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: Repetitions per case and provider (1-5; recommended 3)
+        required: true
+        default: "3"
+        type: choice
+        options: ["1", "2", "3", "4", "5"]
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: chatgpt/site-quality-and-quota-2026-12-15
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run blinded Gemini and Groq benchmark
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          BENCHMARK_RUNS: ${{ inputs.runs }}
+        run: node scripts/run-bloudia-benchmark.js
+      - name: Upload blinded responses for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: bloudia-benchmark-blinded
+          path: |
+            evaluation/output/blinded-responses.json
+            evaluation/output/measurements.json
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload provider key separately
+        uses: actions/upload-artifact@v4
+        with:
+          name: bloudia-benchmark-provider-key
+          path: evaluation/output/provider-key.json
+          if-no-files-found: error
+          retention-days: 14

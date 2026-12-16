@@ -94,14 +94,6 @@ export class Sidebar {
           <div class="daily-quota" id="sidebar-quota-content" aria-live="polite" aria-atomic="true"></div>
         </section>
         <footer class="sidebar-footer">
-          <button class="sidebar-settings sidebar-connectors" type="button" data-action="open-connectors" aria-label="Abrir conectores do Gmail e GitHub" title="Conectar contas do Gmail ou GitHub">
-            ${icon("link", 18)}
-            <span class="sidebar-connector-copy">
-              <span class="sidebar-settings-label">Conectores</span>
-              <span class="sidebar-connector-providers">Gmail · GitHub</span>
-            </span>
-            ${icon("chevron", 16)}
-          </button>
           <button class="sidebar-settings" type="button" data-action="open-settings">
             ${icon("settings", 18)}<span class="sidebar-settings-label">Configurações</span>${icon("chevron", 16)}
           </button>
@@ -117,7 +109,6 @@ export class Sidebar {
                 <span class="sidebar-account-email" id="sidebar-account-email"></span>
               </span>
             </div>
-            <button class="sidebar-profile-edit" type="button" data-action="edit-profile" aria-label="Editar perfil" title="Editar perfil">${icon("edit", 15)}</button>
             <button class="sidebar-signout" type="button" data-action="sign-out" aria-label="Sair da conta">Sair</button>
           </div>
         </footer>
