@@ -4025,3 +4025,89 @@ button:not(:disabled):active { transform: scale(.975); transition-duration: 80ms
   .composer-mic-button { flex-basis: 30px; width: 30px; min-width: 30px; }
   .composer-submit { flex-basis: 36px; width: 36px; height: 36px; }
 }
+
+
+/* Sidebar refinement: quieter navigation, compact history and inline quota */
+.sidebar-primary .button {
+  min-height: 42px;
+  border-color: transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+}
+.sidebar-primary .button:hover { border-color: transparent; background: var(--surface-1); }
+.sidebar-search {
+  height: 40px;
+  border-color: transparent;
+  border-radius: 10px;
+  background: var(--surface-1);
+}
+.sidebar-search:focus-within { border-color: var(--line-strong); background: var(--surface-1); }
+.conversation-list { padding-top: 2px; }
+.conversation-group-title {
+  margin: 15px 0 6px;
+  padding-inline: 10px;
+  font-size: 10px;
+  letter-spacing: .055em;
+}
+.conversation-item {
+  min-height: 35px;
+  border-radius: 8px;
+  background: transparent;
+}
+.conversation-item:hover { background: var(--surface-1); }
+.conversation-item.is-active {
+  position: relative;
+  background: color-mix(in srgb, var(--accent-soft) 68%, transparent);
+}
+.conversation-item.is-active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 9px;
+  bottom: 9px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--brand-ink);
+}
+.conversation-open { padding: 8px 9px 8px 12px; font-size: 12.5px; }
+.conversation-item.is-active .conversation-title { font-weight: 550; }
+.conversation-actions { padding-right: 2px; }
+.sidebar-footer { gap: 8px; padding-top: 8px; }
+.sidebar-account { padding: 7px 5px; background: transparent; border-radius: 10px; }
+.sidebar-account:hover { background: var(--surface-1); }
+.sidebar-settings { min-height: 40px; border-radius: 9px; }
+.sidebar-quota {
+  flex: none;
+  padding: 10px 2px 8px;
+  border-top: 1px solid var(--line);
+}
+.daily-quota {
+  max-width: none;
+  margin: 0;
+  padding: 2px 7px 4px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.daily-quota-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 7px;
+  color: var(--subtle);
+  font-size: 10.5px;
+}
+.daily-quota-title { color: var(--muted); font-weight: 500; }
+.daily-quota-reset { font-size: 10px; }
+.daily-quota-summary { gap: 6px; margin-bottom: 8px; }
+.daily-quota-value { font-size: 23px; font-weight: 550; letter-spacing: -.035em; }
+.daily-quota-total { font-size: 11px; }
+.daily-quota-meter { height: 4px; background: var(--surface-3); }
+.daily-quota-meter-fill { background: var(--brand-ink); }
+.daily-quota-usage { margin-top: 7px; font-size: 10px; }
+.daily-quota-actions { margin-top: 8px; }
+.daily-quota-caption { font-size: 10px; }
+.daily-quota-details { font-size: 10.5px; }
+.daily-quota-detail { margin-top: 8px; padding-top: 8px; font-size: 10px; }
