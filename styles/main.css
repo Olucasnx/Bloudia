@@ -4486,3 +4486,25 @@ button:not(:disabled):active { transform: scale(.975); transition-duration: 80ms
  .landing-how h2 { font-size: 22px; }
  .landing-footer { padding: 14px 0; }
 }
+
+
+/* User-controlled persistent memory */
+.settings-memory-toggle-row { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:15px 0; border-top:1px solid var(--line-soft); border-bottom:1px solid var(--line-soft); }
+.settings-memory-toggle-row > div { display:grid; gap:4px; min-width:0; }
+.settings-memory-toggle-row strong, .settings-memory-list-heading strong { color:var(--text); font-size:13px; font-weight:600; }
+.settings-memory-toggle-row span { color:var(--muted); font-size:11px; line-height:1.5; }
+.settings-memory-form { display:grid; gap:9px; padding:17px 0; border-bottom:1px solid var(--line-soft); }
+.settings-memory-form label { color:var(--muted); font-size:11px; font-weight:600; }
+.settings-select { width:100%; min-height:38px; padding:0 11px; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--surface-1); color:var(--text); font:inherit; font-size:12px; }
+.settings-memory-form .textarea-large { min-height:86px; }
+.settings-memory-form .button { justify-self:start; }
+.settings-memory-list { display:grid; gap:10px; padding-top:16px; }
+.settings-memory-list-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.settings-memory-row { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; padding:12px 0; border-bottom:1px solid var(--line-soft); }
+.settings-memory-info { min-width:0; display:grid; gap:5px; }
+.settings-memory-category { color:var(--accent-text); font-size:10px; font-weight:600; }
+.settings-memory-info p { margin:0; color:var(--text); font-size:12px; line-height:1.55; overflow-wrap:anywhere; }
+@media (max-width: 600px) {
+  .settings-memory-toggle-row { align-items:flex-start; }
+  .settings-memory-row { gap:8px; }
+}
