@@ -3841,3 +3841,44 @@ button:not(:disabled):active { transform: scale(.975); transition-duration: 80ms
   .settings-nav-item { transition: none !important; }
   button:not(:disabled):active { transform: none; }
 }
+
+
+/* BLOUDIA / centered brand artwork + lightweight motion */
+.welcome-panel::before {
+  left: 50%;
+  animation: bloudia-orbit 12s cubic-bezier(.45,0,.55,1) infinite;
+  will-change: transform;
+  transform: translate3d(-50%,0,0) rotate(-18deg);
+}
+.welcome-panel::after {
+  left: calc(50% + 68px);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+@keyframes bloudia-orbit {
+  0%, 100% { transform: translate3d(-50%,0,0) rotate(-18deg); }
+  50% { transform: translate3d(-50%,-5px,0) rotate(-13deg); }
+}
+.welcome-art {
+  margin-inline: auto;
+  filter: none;
+  transform: translate3d(0,0,0);
+  will-change: transform;
+  animation: bloudia-sculpture-float 10s cubic-bezier(.45,0,.55,1) infinite;
+}
+.welcome-art svg {
+  filter: drop-shadow(0 12px 18px rgb(13 48 105 / 16%));
+}
+@keyframes bloudia-sculpture-float {
+  0%, 100% { transform: translate3d(0,0,0) rotate(-.5deg); }
+  50% { transform: translate3d(0,-4px,0) rotate(.5deg); }
+}
+:root[data-theme="light"] .welcome-art { filter: none; }
+@media (max-width: 560px) {
+  .welcome-panel::before { left: 50%; }
+  .welcome-panel::after { left: calc(50% + 68px); }
+  .welcome-art { margin-inline: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .welcome-panel::before, .welcome-art { animation: none !important; will-change: auto; }
+}
