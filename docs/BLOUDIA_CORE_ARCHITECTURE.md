@@ -78,7 +78,7 @@ O ModelRouter já está conectado ao fluxo do modo Agente/Site usando os adaptad
 
 ## Benchmark reproduzível de modelos
 
-O conjunto inicial está em `evaluation/bloudia-core-cases.json`, com casos em português para os modos Agente e Site. Cada provedor deve receber exatamente os mesmos casos, configurações equivalentes e condições de execução. Recomenda-se executar cada caso pelo menos três vezes, alternar a ordem dos provedores e ocultar a identidade do provedor dos avaliadores.
+O conjunto inicial está em `evaluation/bloudia-core-cases.json`, com casos em português para os modos Agente e Site. Cada provedor deve receber exatamente os mesmos casos, configurações equivalentes e condições de execução. Execute cada caso pelo menos três vezes por provedor, usando `runId` diferente em cada repetição; alterne a ordem dos provedores e oculte a identidade do provedor dos avaliadores. A suíte agrega repetições e rejeita duplicatas do mesmo caso/modelo/execução.
 
 Formato de cada medição em `evaluation/results.json`:
 
@@ -99,7 +99,7 @@ Formato de cada medição em `evaluation/results.json`:
 }
 ```
 
-- `quality` e `taskFit`: notas humanas de 1 a 5, avaliadas às cegas usando os critérios de cada caso.
+- `quality` e `taskFit`: notas humanas de 1 a 5, avaliadas às cegas usando os critérios de cada caso e a rubrica global incluída no JSON.
 - `latencyMs`, tokens e custo: métricas observadas, nunca estimadas pelo avaliador.
 - Cada modelo precisa ter resultado para todos os casos; duplicatas, notas fora da escala e medições incompletas são rejeitadas.
 - O relatório calcula qualidade e adequação por tarefa, latência média, tokens totais e custo por mil tokens.
