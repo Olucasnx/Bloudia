@@ -42,8 +42,9 @@ export function evaluateModelResults({ cases = [], results = [] } = {}) {
     }
     const inputTokens = result.inputTokens ?? 0;
     const outputTokens = result.outputTokens ?? 0;
-    const costUsd = result.costUsd ?? 0;
-    if (![inputTokens, outputTokens, costUsd].every((n) => Number.isFinite(n) && n >= 0)) {
+    const costUsd = result.costUsd ?? null;
+    if (![inputTokens, outputTokens].every((n) => Number.isFinite(n) && n >= 0) ||
+      (costUsd !== null && (!Number.isFinite(costUsd) || costUsd < 0))) {
       throw new Error(`Invalid token or cost metrics for ${caseId}.`);
     }
 
@@ -62,7 +63,10 @@ export function evaluateModelResults({ cases = [], results = [] } = {}) {
     }
     const avg = (field) => rows.reduce((sum, row) => sum + row[field], 0) / rows.length;
     const totalTokens = rows.reduce((sum, row) => sum + row.inputTokens + row.outputTokens, 0);
-    const totalCostUsd = rows.reduce((sum, row) => sum + row.costUsd, 0);
+    const costRows = rows.filter((row) => row.costUsd !== null);
+    const totalCostUsd = costRows.length === rows.length
+      ? rows.reduce((sum, row) => sum + row.costUsd, 0)
+      : null;
     return {
       modelId,
       sampleCount: rows.length,
@@ -70,8 +74,8 @@ export function evaluateModelResults({ cases = [], results = [] } = {}) {
       taskFitScore: Number((avg("taskFit") * 20).toFixed(2)),
       averageLatencyMs: Number(avg("latencyMs").toFixed(1)),
       totalTokens,
-      totalCostUsd: Number(totalCostUsd.toFixed(6)),
-      costPer1kTokens: totalTokens > 0
+      totalCostUsd: totalCostUsd === null ? null : Number(totalCostUsd.toFixed(6)),
+      costPer1kTokens: totalTokens > 0 && totalCostUsd !== null
         ? Number((totalCostUsd / totalTokens * 1000).toFixed(6))
         : null,
       byTask: Object.fromEntries([...new Set(rows.map((row) => row.task))].map((task) => {
@@ -90,8 +94,9 @@ export function evaluateModelResults({ cases = [], results = [] } = {}) {
     b.qualityScore - a.qualityScore ||
     b.taskFitScore - a.taskFitScore ||
     a.averageLatencyMs - b.averageLatencyMs ||
-    (a.costPer1kTokens ?? Number.MAX_SAFE_INTEGER) -
-      (b.costPer1kTokens ?? Number.MAX_SAFE_INTEGER)
+    (a.costPer1kTokens === null || b.costPer1kTokens === null)
+      ? 0
+      : a.costPer1kTokens - b.costPer1kTokens
   );
 
   return {
