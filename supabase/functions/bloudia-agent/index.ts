@@ -1999,11 +1999,7 @@ async function handleMemoryAction(userId: string, input: Record<string, unknown>
     );
     await supabaseRequest(
       `${MEMORY_TABLE}?${userFilter}&status=eq.active`,
-      {
-        method: "PATCH",
-        headers: { Prefer: "return=minimal" },
-        body: JSON.stringify({ status: "deleted", updated_at: now }),
-      },
+      { method: "DELETE", headers: { Prefer: "return=minimal" } },
     );
     return response({ enabled: false, memories: [] });
   }
@@ -2050,11 +2046,7 @@ async function handleMemoryAction(userId: string, input: Record<string, unknown>
     if (!id) return fail("INVALID_MEMORY_ID", "A informação selecionada não é válida.", 400);
     await supabaseRequest(
       `${MEMORY_TABLE}?id=eq.${encodeURIComponent(id)}&${userFilter}&status=eq.active`,
-      {
-        method: "PATCH",
-        headers: { Prefer: "return=minimal" },
-        body: JSON.stringify({ status: "deleted", updated_at: new Date().toISOString() }),
-      },
+      { method: "DELETE", headers: { Prefer: "return=minimal" } },
     );
     return response({ deleted: true });
   }
@@ -2062,11 +2054,7 @@ async function handleMemoryAction(userId: string, input: Record<string, unknown>
   if (action === "memory_clear") {
     await supabaseRequest(
       `${MEMORY_TABLE}?${userFilter}&status=eq.active`,
-      {
-        method: "PATCH",
-        headers: { Prefer: "return=minimal" },
-        body: JSON.stringify({ status: "deleted", updated_at: new Date().toISOString() }),
-      },
+      { method: "DELETE", headers: { Prefer: "return=minimal" } },
     );
     return response({ cleared: true });
   }
