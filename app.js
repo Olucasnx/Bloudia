@@ -1,4 +1,5 @@
 import { AuthScreen } from "./components/AuthScreen.js";
+import { LandingPage } from "./components/LandingPage.js";
 import { Sidebar } from "./components/Sidebar.js";
 import { ChatArea } from "./components/ChatArea.js";
 import { Composer } from "./components/Composer.js";
@@ -228,6 +229,9 @@ export class BloudiaApp {
       onSave: (profile) => this.saveProfile(profile),
     });
 
+    this.landingPage = new LandingPage(document.getElementById("landing-root"), {
+      onStart: (mode) => this.authScreen.show(mode),
+    });
     this.authScreen = new AuthScreen(document.getElementById("auth-root"), {
       onAuthenticate: (request) => this.authenticate(request),
       onAuthenticated: (session) => this.onAuthenticated(session),
@@ -240,7 +244,7 @@ export class BloudiaApp {
     this.renderAll();
     this.persist();
     this.registerServiceWorker();
-    this.authScreen.show();
+    this.landingPage.show();
     this.initializeAuthentication();
   }
 
@@ -265,6 +269,7 @@ export class BloudiaApp {
 
   onAuthenticated(session) {
     this.authSession = session;
+    this.landingPage?.hide();
     this.assistantStatus = { configured: false, checked: false, dailyQuota: null };
     this.setDailyQuota(null);
     this.sidebar.setAccount(session);
@@ -392,7 +397,7 @@ export class BloudiaApp {
     this.setDailyQuota(null);
     this.sidebar.setAccount(null);
     this.renderAll();
-    this.authScreen.show();
+    this.landingPage.show();
   }
 
   async signOut() {
@@ -406,7 +411,7 @@ export class BloudiaApp {
     this.setDailyQuota(null);
     this.sidebar.setAccount(null);
     this.renderAll();
-    this.authScreen.show("signin");
+    this.landingPage.show();
   }
 
   hasConfiguredAssistant() {
