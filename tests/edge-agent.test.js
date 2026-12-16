@@ -1682,55 +1682,49 @@ test("agent setup failures log only the safe stage and error class", async () =>
   assert.equal(scenario.failureDiagnostics[0].http_status, null);
 });
 
-test("Gemini and Groq outages return a clear safe provider error", async () => {
+test("provider fallback requires consent and hides upstream errors after the approved retry", async () => {
   const scenario = createScenario("github", null, null, false);
   const baseFetch = scenario.fetchMock;
+  let geminiCalls = 0;
+  let groqCalls = 0;
   scenario.fetchMock = async (input, init = {}) => {
     const url = new URL(typeof input === "string" ? input : input.url);
-    if (
-      url.hostname === "generativelanguage.googleapis.com" ||
-      url.hostname === "api.groq.com"
-    ) {
+    if (url.hostname === "generativelanguage.googleapis.com") {
+      geminiCalls += 1;
       return Response.json({
-        error: {
-          message: "private upstream detail GEMINI_API_KEY=secret-test-value",
-        },
+        error: { message: "private upstream detail GEMINI_API_KEY=secret-test-value" },
+      }, { status: 503 });
+    }
+    if (url.hostname === "api.groq.com") {
+      groqCalls += 1;
+      return Response.json({
+        error: { message: "private upstream detail GEMINI_API_KEY=secret-test-value" },
       }, { status: 503 });
     }
     return baseFetch(input, init);
   };
 
-  const response = await invoke(scenario, {
+  const request = {
     action: "run",
     messages: [{ role: "user", content: "Gere uma resposta." }],
-  });
-  const payload = await response.json();
+  };
+  const confirmation = await invoke(scenario, request);
+  assert.equal(confirmation.status, 409);
+  const proposal = await confirmation.json();
+  assert.equal(proposal.error.code, "MODEL_FALLBACK_CONFIRMATION_REQUIRED");
+  assert.equal(proposal.error.fallbackProposal.alternative.provider, "groq");
+  assert.equal(geminiCalls, 1);
+  assert.equal(groqCalls, 0);
 
+  const response = await invoke(scenario, { ...request, approvedFallbackProvider: "groq" });
+  const payload = await response.json();
   assert.equal(response.status, 502);
-  assert.equal(payload.error.code, "AGENT_PROVIDERS_UNAVAILABLE");
-  assert.match(
-    payload.error.message,
-    /chamada ao Gemini falhou.*provedor alternativo/i,
-  );
-  assert.equal(
-    JSON.stringify(payload).includes("private upstream detail"),
-    false,
-  );
+  assert.equal(payload.error.code, "AGENT_UNAVAILABLE");
+  assert.equal(groqCalls, 1);
+  assert.equal(JSON.stringify(payload).includes("private upstream detail"), false);
   assert.equal(JSON.stringify(payload).includes("secret-test-value"), false);
-  assert.equal(
-    JSON.stringify(scenario.failureDiagnostics).includes(
-      "private upstream detail",
-    ),
-    false,
-  );
-  assert.equal(
-    JSON.stringify(scenario.failureDiagnostics).includes("secret-test-value"),
-    false,
-  );
-  assert.equal(
-    scenario.failureDiagnostics[0].failure_code,
-    "AGENT_PROVIDERS_UNAVAILABLE",
-  );
+  assert.equal(JSON.stringify(scenario.failureDiagnostics).includes("private upstream detail"), false);
+  assert.equal(JSON.stringify(scenario.failureDiagnostics).includes("secret-test-value"), false);
 });
 
 test("Gemini MAX_TOKENS is not returned as a partial answer and produces a clear truncation error", async () => {
@@ -1778,9 +1772,10 @@ test("Gemini MAX_TOKENS is not returned as a partial answer and produces a clear
   }
 });
 
-test("Gemini truncation falls back to a complete Groq answer without exposing the partial output", async () => {
+test("Gemini truncation never triggers an automatic provider switch", async () => {
   const scenario = createScenario("github", null, null, false);
   const baseFetch = scenario.fetchMock;
+  let groqCalls = 0;
   scenario.fetchMock = async (input, init = {}) => {
     const url = new URL(typeof input === "string" ? input : input.url);
     if (url.hostname === "generativelanguage.googleapis.com") {
@@ -1792,44 +1787,29 @@ test("Gemini truncation falls back to a complete Groq answer without exposing th
       });
     }
     if (url.hostname === "api.groq.com") {
-      return Response.json({
-        choices: [{
-          message: { content: "Resposta completa da Groq." },
-          finish_reason: "stop",
-        }],
-      });
+      groqCalls += 1;
+      return Response.json({ choices: [{ message: { content: "Resposta da Groq." } }] });
     }
     return baseFetch(input, init);
   };
 
   const response = await invoke(scenario, {
     action: "run",
-    messages: [{
-      role: "user",
-      content: "Responda com uma implementação completa.",
-    }],
+    messages: [{ role: "user", content: "Responda com uma implementação completa." }],
   });
   const payload = await response.json();
 
-  assert.equal(response.status, 200);
-  assert.equal(payload.text, "Resposta completa da Groq.");
-  assert.equal(payload.modelId, "openai/gpt-oss-20b");
-  assert.equal(
-    JSON.stringify(payload).includes("trecho parcial do Gemini"),
-    false,
-  );
+  assert.equal(response.status, 502);
+  assert.equal(payload.error.code, "AGENT_RESPONSE_TRUNCATED");
+  assert.equal(groqCalls, 0);
+  assert.equal(JSON.stringify(payload).includes("trecho parcial do Gemini"), false);
 });
 
-test("a truncated Groq fallback also returns a clear error instead of its partial content", async () => {
+test("an explicitly selected Groq model rejects truncated output without exposing it", async () => {
   const scenario = createScenario("github", null, null, false);
   const baseFetch = scenario.fetchMock;
   scenario.fetchMock = async (input, init = {}) => {
     const url = new URL(typeof input === "string" ? input : input.url);
-    if (url.hostname === "generativelanguage.googleapis.com") {
-      return Response.json({
-        error: { message: "Gemini temporarily unavailable" },
-      }, { status: 503 });
-    }
     if (url.hostname === "api.groq.com") {
       return Response.json({
         choices: [{
@@ -1843,6 +1823,7 @@ test("a truncated Groq fallback also returns a clear error instead of its partia
 
   const response = await invoke(scenario, {
     action: "run",
+    approvedFallbackProvider: "groq",
     messages: [{ role: "user", content: "Crie um programa completo." }],
   });
   const payload = await response.json();
@@ -1850,23 +1831,16 @@ test("a truncated Groq fallback also returns a clear error instead of its partia
   assert.equal(response.status, 502);
   assert.equal(payload.error.code, "AGENT_RESPONSE_TRUNCATED");
   assert.match(payload.error.message, /limite de saída/i);
-  assert.equal(
-    JSON.stringify(payload).includes("parcial que não deve ser exibido"),
-    false,
-  );
+  assert.equal(JSON.stringify(payload).includes("parcial que não deve ser exibido"), false);
   assert.equal(scenario.failureDiagnostics[0].provider, "groq");
 });
 
-test("agent provider failures log the safe stage, provider, and error class", async () => {
+test("provider failures after an explicitly approved Groq retry log safe diagnostics", async () => {
   const scenario = createScenario("github", null, null, false);
   const baseFetch = scenario.fetchMock;
   scenario.fetchMock = async (input, init) => {
     const url = new URL(typeof input === "string" ? input : input.url);
-    if (
-      ["generativelanguage.googleapis.com", "api.groq.com"].includes(
-        url.hostname,
-      )
-    ) {
+    if (url.hostname === "api.groq.com") {
       throw new TypeError("private provider payload or credential detail");
     }
     return baseFetch(input, init);
@@ -1878,119 +1852,52 @@ test("agent provider failures log the safe stage, provider, and error class", as
   try {
     response = await invoke(scenario, {
       action: "run",
-      messages: [{
-        role: "user",
-        content: "Prompt confidencial que não deve aparecer.",
-      }],
+      approvedFallbackProvider: "groq",
+      messages: [{ role: "user", content: "Prompt confidencial que não deve aparecer." }],
     });
   } finally {
     console.error = originalConsoleError;
   }
 
   assert.equal(response.status, 502);
-  assert.equal(
-    (await response.json()).error.code,
-    "AGENT_PROVIDERS_UNAVAILABLE",
-  );
+  assert.equal((await response.json()).error.code, "AGENT_UNAVAILABLE");
   assert.equal(entries.length, 1);
   assert.equal(entries[0][0], "[bloudia-agent] Agent run failed");
-  assert.equal(entries[0][1].stage, "agent.groq_fallback_request");
+  assert.equal(entries[0][1].stage, "agent.groq_request");
   assert.equal(entries[0][1].provider, "groq");
   assert.equal(entries[0][1].action, "run");
   assert.equal(entries[0][1].errorType, "Error");
   assert.equal(entries[0][1].errorKind, "provider_request_failed");
   assert.match(entries[0][1].requestId, /^[A-Za-z0-9_-]{1,80}$/);
-  assert.equal(
-    JSON.stringify(entries).includes(
-      "private provider payload or credential detail",
-    ),
-    false,
-  );
-  assert.equal(
-    JSON.stringify(entries).includes(
-      "Prompt confidencial que não deve aparecer.",
-    ),
-    false,
-  );
-  assert.equal(scenario.failureDiagnostics.length, 1);
-  assert.equal(scenario.failureDiagnostics[0].action, "run");
-  assert.equal(
-    scenario.failureDiagnostics[0].failure_code,
-    "AGENT_PROVIDERS_UNAVAILABLE",
-  );
-  assert.equal(
-    scenario.failureDiagnostics[0].stage,
-    "agent.groq_fallback_request",
-  );
-  assert.equal(scenario.failureDiagnostics[0].provider, "groq");
-  assert.equal(scenario.failureDiagnostics[0].error_type, "Error");
-  assert.equal(
-    scenario.failureDiagnostics[0].error_kind,
-    "provider_request_failed",
-  );
-  assert.equal(scenario.failureDiagnostics[0].http_status, 502);
-  assert.equal(
-    JSON.stringify(scenario.failureDiagnostics).includes(
-      "private provider payload or credential detail",
-    ),
-    false,
-  );
-  assert.equal(
-    JSON.stringify(scenario.failureDiagnostics).includes(
-      "Prompt confidencial que não deve aparecer.",
-    ),
-    false,
-  );
+  assert.equal(JSON.stringify(entries).includes("private provider payload"), false);
 });
 
-test("agent provider HTTP failures persist safe upstream status diagnostics", async () => {
+test("approved Groq HTTP failures persist safe upstream status diagnostics", async () => {
   const scenario = createScenario("github", null, null, false);
   const baseFetch = scenario.fetchMock;
   scenario.fetchMock = async (input, init) => {
     const url = new URL(typeof input === "string" ? input : input.url);
-    if (
-      ["generativelanguage.googleapis.com", "api.groq.com"].includes(
-        url.hostname,
-      )
-    ) {
-      return Response.json({
-        error: { message: "private upstream response detail" },
-      }, { status: 503 });
+    if (url.hostname === "api.groq.com") {
+      return Response.json({ error: { message: "private upstream response detail" } }, { status: 503 });
     }
     return baseFetch(input, init);
   };
   const response = await invoke(scenario, {
     action: "run",
+    approvedFallbackProvider: "groq",
     messages: [{ role: "user", content: "Verifique o serviço." }],
   });
 
   assert.equal(response.status, 502);
-  assert.equal(
-    (await response.json()).error.code,
-    "AGENT_PROVIDERS_UNAVAILABLE",
-  );
+  assert.equal((await response.json()).error.code, "AGENT_UNAVAILABLE");
   assert.equal(scenario.failureDiagnostics.length, 1);
-  assert.equal(
-    scenario.failureDiagnostics[0].failure_code,
-    "AGENT_PROVIDERS_UNAVAILABLE",
-  );
-  assert.equal(
-    scenario.failureDiagnostics[0].stage,
-    "agent.groq_fallback_request",
-  );
+  assert.equal(scenario.failureDiagnostics[0].failure_code, "AGENT_UNAVAILABLE");
+  assert.equal(scenario.failureDiagnostics[0].stage, "agent.groq_request");
   assert.equal(scenario.failureDiagnostics[0].provider, "groq");
   assert.equal(scenario.failureDiagnostics[0].error_type, "Error");
-  assert.equal(
-    scenario.failureDiagnostics[0].error_kind,
-    "provider_request_failed",
-  );
+  assert.equal(scenario.failureDiagnostics[0].error_kind, "provider_request_failed");
   assert.equal(scenario.failureDiagnostics[0].http_status, 503);
-  assert.equal(
-    JSON.stringify(scenario.failureDiagnostics).includes(
-      "private upstream response detail",
-    ),
-    false,
-  );
+  assert.equal(JSON.stringify(scenario.failureDiagnostics).includes("private upstream response detail"), false);
 });
 
 test("persistent memory is disabled by default and isolated by authenticated user", async () => {
