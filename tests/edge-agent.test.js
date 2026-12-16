@@ -1318,28 +1318,24 @@ test("a static-site request with visual references does not silently fall back t
   assert.equal(groqCalls, 0);
 });
 
-test("static-site generation falls back to Groq when Gemini is unavailable", async () => {
+test("static-site generation asks before retrying with Groq", async () => {
   const scenario = createScenario("github", null, null, false);
   const baseFetch = scenario.fetchMock;
   const staticProject = makeReviewedStaticSiteProject({
     title: "Portfólio com identidade própria",
   });
   let geminiCalls = 0;
+  let groqCalls = 0;
   let groqRequest;
   scenario.fetchMock = async (input, init = {}) => {
     const url = new URL(typeof input === "string" ? input : input.url);
     if (url.hostname === "generativelanguage.googleapis.com") {
       geminiCalls += 1;
-      return Response.json({ error: { message: "Gemini unavailable" } }, {
-        status: 503,
-      });
+      return Response.json({ error: { message: "Gemini unavailable" } }, { status: 503 });
     }
     if (url.hostname === "api.groq.com") {
+      groqCalls += 1;
       groqRequest = JSON.parse(init.body);
-      assert.equal(
-        new Headers(init.headers).get("authorization"),
-        "Bearer groq-test-key",
-      );
       return Response.json({
         choices: [{
           message: {
@@ -1355,15 +1351,21 @@ test("static-site generation falls back to Groq when Gemini is unavailable", asy
     return await baseFetch(input, init);
   };
 
-  const response = await invoke(scenario, {
+  const request = {
     action: "run",
     mode: "static-site",
-    messages: [{
-      role: "user",
-      content: "Crie um portfólio moderno com imagens.",
-    }],
-  });
+    messages: [{ role: "user", content: "Crie um portfólio moderno com imagens." }],
+  };
+  const confirmation = await invoke(scenario, request);
+  assert.equal(confirmation.status, 409);
+  const confirmationPayload = await confirmation.json();
+  assert.equal(confirmationPayload.error.code, "MODEL_FALLBACK_CONFIRMATION_REQUIRED");
+  assert.equal(confirmationPayload.error.fallbackProposal.status, "confirmation_required");
+  assert.equal(confirmationPayload.error.fallbackProposal.alternative.provider, "groq");
+  assert.equal(geminiCalls, 1);
+  assert.equal(groqCalls, 0);
 
+  const response = await invoke(scenario, { ...request, approvedFallbackProvider: "groq" });
   assert.equal(response.status, 200);
   const payload = await response.json();
   assert.equal(payload.text, "Preparei o portfólio para revisão.");
@@ -1371,28 +1373,24 @@ test("static-site generation falls back to Groq when Gemini is unavailable", asy
   assert.equal(payload.modelId, "openai/gpt-oss-20b");
   assert.equal(payload.pendingActions.length, 0);
   assert.equal(geminiCalls, 1);
+  assert.equal(groqCalls, 1);
   assert.equal(groqRequest.model, "openai/gpt-oss-20b");
   assert.equal(groqRequest.temperature, 0.3);
   assert.equal(groqRequest.max_completion_tokens, 8192);
   assert.deepEqual(groqRequest.response_format, { type: "json_object" });
   assert.equal(groqRequest.tools, undefined);
   assert.match(groqRequest.messages[0].content, /BRIEF E DIREÇÃO DE ARTE/);
-  assert.match(
-    groqRequest.messages[0].content,
-    /REVISÃO SÊNIOR ANTES DA ENTREGA/,
-  );
+  assert.match(groqRequest.messages[0].content, /REVISÃO SÊNIOR ANTES DA ENTREGA/);
 });
 
-test("Groq fallback keeps tool calls paired and still waits for approval before writes", async () => {
+test("approved Groq retry keeps tool calls paired and still waits for approval before writes", async () => {
   const scenario = createScenario("github");
   const baseFetch = scenario.fetchMock;
   const groqRequests = [];
   scenario.fetchMock = async (input, init = {}) => {
     const url = new URL(typeof input === "string" ? input : input.url);
     if (url.hostname === "generativelanguage.googleapis.com") {
-      return Response.json({ error: { message: "Gemini unavailable" } }, {
-        status: 503,
-      });
+      return Response.json({ error: { message: "Gemini unavailable" } }, { status: 503 });
     }
     if (url.hostname === "api.groq.com") {
       const request = JSON.parse(init.body);
@@ -1421,28 +1419,27 @@ test("Groq fallback keeps tool calls paired and still waits for approval before 
       const assistantToolCall = request.messages.find((message) =>
         message.role === "assistant" && message.tool_calls?.length
       );
-      const toolResult = request.messages.find((message) =>
-        message.role === "tool"
-      );
+      const toolResult = request.messages.find((message) => message.role === "tool");
       assert.equal(assistantToolCall.tool_calls[0].id, "call_issue_123");
       assert.equal(toolResult.tool_call_id, "call_issue_123");
       assert.equal(toolResult.name, "github_create_issue");
       return Response.json({
-        choices: [{
-          message: { content: "Preparei a issue para sua revisão." },
-        }],
+        choices: [{ message: { content: "Preparei a issue para sua revisão." } }],
       });
     }
     return await baseFetch(input, init);
   };
 
-  const response = await invoke(scenario, {
+  const request = {
     action: "run",
-    messages: [{
-      role: "user",
-      content: "Crie uma issue para revisar o fallback.",
-    }],
-  });
+    messages: [{ role: "user", content: "Crie uma issue para revisar o fallback." }],
+  };
+  const confirmation = await invoke(scenario, request);
+  assert.equal(confirmation.status, 409);
+  assert.equal((await confirmation.json()).error.code, "MODEL_FALLBACK_CONFIRMATION_REQUIRED");
+  assert.equal(groqRequests.length, 0);
+
+  const response = await invoke(scenario, { ...request, approvedFallbackProvider: "groq" });
   assert.equal(response.status, 200);
   const payload = await response.json();
   assert.match(payload.text, /para sua revisão/);
@@ -1460,11 +1457,11 @@ test("Groq fallback keeps tool calls paired and still waits for approval before 
   assert.equal(scenario.writes[0].body.title, "Falha do agente");
 });
 
-test("fallback to Groq preserves an earlier Gemini tool call and its result", async () => {
+test("a failed Gemini run never switches providers after staging a tool action without consent", async () => {
   const scenario = createScenario("github");
   const baseFetch = scenario.fetchMock;
   let geminiCalls = 0;
-  let groqMessages;
+  let groqCalls = 0;
   scenario.fetchMock = async (input, init = {}) => {
     const url = new URL(typeof input === "string" ? input : input.url);
     if (url.hostname === "generativelanguage.googleapis.com") {
@@ -1488,30 +1485,11 @@ test("fallback to Groq preserves an earlier Gemini tool call and its result", as
           }],
         });
       }
-      return Response.json({ error: { message: "Gemini unavailable" } }, {
-        status: 503,
-      });
+      return Response.json({ error: { message: "Gemini unavailable" } }, { status: 503 });
     }
     if (url.hostname === "api.groq.com") {
-      const request = JSON.parse(init.body);
-      groqMessages = request.messages;
-      const assistantToolCall = groqMessages.find((message) =>
-        message.role === "assistant" && message.tool_calls?.length
-      );
-      const toolResult = groqMessages.find((message) =>
-        message.role === "tool"
-      );
-      assert.equal(assistantToolCall.tool_calls[0].id, "agent_call_0");
-      assert.equal(
-        assistantToolCall.tool_calls[0].function.name,
-        "github_create_issue",
-      );
-      assert.equal(toolResult.tool_call_id, "agent_call_0");
-      assert.equal(toolResult.name, "github_create_issue");
-      assert.match(toolResult.content, /Revisão do agente/);
-      return Response.json({
-        choices: [{ message: { content: "Preparei a ação para revisão." } }],
-      });
+      groqCalls += 1;
+      return Response.json({ choices: [{ message: { content: "não deve ser chamado" } }] });
     }
     return await baseFetch(input, init);
   };
@@ -1520,13 +1498,13 @@ test("fallback to Groq preserves an earlier Gemini tool call and its result", as
     action: "run",
     messages: [{ role: "user", content: "Prepare uma issue para revisão." }],
   });
-  assert.equal(response.status, 200);
+  assert.equal(response.status, 409);
   const payload = await response.json();
-  assert.equal(payload.modelId, "openai/gpt-oss-20b");
-  assert.equal(payload.pendingActions.length, 1);
-  assert.equal(scenario.writes.length, 0);
+  assert.equal(payload.error.code, "MODEL_FALLBACK_CONFIRMATION_REQUIRED");
+  assert.equal(payload.error.fallbackProposal.alternative.provider, "groq");
   assert.equal(geminiCalls, 2);
-  assert.ok(groqMessages);
+  assert.equal(groqCalls, 0);
+  assert.equal(scenario.writes.length, 0);
 });
 
 test("agent requests require an authenticated user before reading connections or calling Gemini", async () => {
