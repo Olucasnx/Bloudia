@@ -93,7 +93,7 @@ Motivos:
 1. Repetir o benchmark em mais execuções e incluir casos de código executável e geração de sites renderizados, com inspeção visual/E2E.
 2. Fazer avaliação cega por pelo menos dois revisores independentes, resolver divergências e só então alimentar `evaluation/results.json`.
 3. Registrar a tabela de preços e modalidade de tokens de cada provedor para calcular custo real.
-4. Corrigir o desenho do fallback: hoje a API aceita `approvedFallbackProvider` informado pelo cliente. A confirmação da interface não é uma autorização de uso de uso único verificável no servidor; implementar um desafio/nonce de curta duração, vinculado ao usuário, pedido e provedor alternativo, antes de considerar o fluxo resistente a adulteração.
+4. Corrigir o desenho do fallback: hoje a API aceita `approvedFallbackProvider` informado pelo cliente. A confirmação da interface não é uma autorização de uso único verificável no servidor; implementar um desafio/nonce de curta duração, vinculado ao usuário, pedido e provedor alternativo, antes de considerar o fluxo resistente a adulteração.
 5. Executar o smoke test de memória persistente com duas contas reais de teste. A suíte de regressão passou, mas isso não substitui a verificação de isolamento entre usuários em ambiente Supabase.
 
 ## Conclusão
