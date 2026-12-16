@@ -13,14 +13,14 @@ function json(payload: unknown, status = 200) {
   });
 }
 function userIdFromVerifiedJwt(request: Request): string | null {
-  const auth = request.headers.get("Authorization") ?? "";
-  const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+  const authorization = request.headers.get("Authorization") ?? "";
+  const token = authorization.toLowerCase().startsWith("bearer ") ? authorization.slice(7).trim() : "";
   const segment = token.split(".")[1];
   if (!segment) return null;
   try {
     const base64 = segment.replace(/-/g, "+").replace(/_/g, "/");
     const binary = atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, "="));
-    const payload = JSON.parse(new TextDecoder().decode(Uint8Array.from(binary, (c) => c.charCodeAt(0))));
+    const payload = JSON.parse(new TextDecoder().decode(Uint8Array.from(binary, (character) => character.charCodeAt(0))));
     return typeof payload?.sub === "string" && UUID.test(payload.sub) ? payload.sub : null;
   } catch { return null; }
 }
@@ -51,8 +51,44 @@ async function sha256(value: string) {
 async function readJson(request: Request) {
   const text = await request.text();
   if (text.length > 2048) return null;
-  try { const value = JSON.parse(text); return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null; }
-  catch { return null; }
+  try {
+    const value = JSON.parse(text);
+    return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
+  } catch { return null; }
+}
+async function getUsage(userId: string) {
+  const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+  const query = new URLSearchParams({
+    user_id: "eq." + userId,
+    created_at: "gte." + since,
+    select: "api_key_id,request_id,status_code,input_tokens,output_tokens,latency_ms,created_at",
+    order: "created_at.desc",
+    limit: "1000",
+  });
+  const response = await rest("bloudia_api_usage?" + query.toString());
+  if (!response.ok) throw new Error("usage_list_failed");
+  const events = await response.json();
+  if (!Array.isArray(events)) throw new Error("usage_list_invalid");
+  const successful = events.filter((event) => event.status_code >= 200 && event.status_code < 400).length;
+  const measured = events.filter((event) => Number.isInteger(event.input_tokens) && Number.isInteger(event.output_tokens));
+  const inputTokens = measured.reduce((sum, event) => sum + event.input_tokens, 0);
+  const outputTokens = measured.reduce((sum, event) => sum + event.output_tokens, 0);
+  const latencyTotal = events.reduce((sum, event) => sum + (Number(event.latency_ms) || 0), 0);
+  return {
+    period: "last_30_days",
+    summary: {
+      requests: events.length,
+      successful_requests: successful,
+      failed_requests: events.length - successful,
+      average_latency_ms: events.length ? Math.round(latencyTotal / events.length) : 0,
+      token_counts_measured_requests: measured.length,
+      input_tokens: inputTokens,
+      output_tokens: outputTokens,
+      total_tokens: inputTokens + outputTokens,
+    },
+    data: events,
+    truncated: events.length === 1000,
+  };
 }
 
 Deno.serve(async (request: Request) => {
@@ -63,6 +99,8 @@ Deno.serve(async (request: Request) => {
 
   try {
     if (request.method === "GET") {
+      const url = new URL(request.url);
+      if (url.searchParams.get("view") === "usage") return json(await getUsage(userId));
       const query = new URLSearchParams({
         user_id: "eq." + userId,
         select: "id,label,key_prefix,status,rate_limit_per_minute,created_at,last_used_at,expires_at,revoked_at",
@@ -103,6 +141,6 @@ Deno.serve(async (request: Request) => {
     if (!Array.isArray(rows) || rows.length !== 1) return json({ error: { code: "key_not_found", message: "Chave não encontrada ou já revogada." } }, 404);
     return json({ revoked: true, id });
   } catch {
-    return json({ error: { code: "key_management_unavailable", message: "Não foi possível gerenciar as chaves agora." } }, 503);
+    return json({ error: { code: "key_management_unavailable", message: "Não foi possível gerenciar a API agora." } }, 503);
   }
 });

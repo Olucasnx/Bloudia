@@ -1,9 +1,245 @@
-const CORS={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, content-type, x-client-request-id","Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Max-Age":"86400","Access-Control-Expose-Headers":"x-request-id"};
-const MAX_BODY=256000, UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-function json(payload:unknown,status=200,id=crypto.randomUUID()){return new Response(JSON.stringify(payload),{status,headers:{...CORS,"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","x-request-id":id}});}
-function fail(code:string,message:string,status:number,id:string){return json({error:{message,type:status===401?"authentication_error":"invalid_request_error",code,request_id:id}},status,id);}
-async function readBody(r:Request):Promise<string|null>{const rd=r.body?.getReader();if(!rd)return "";const chunks:Uint8Array[]=[];let n=0;try{while(true){const x=await rd.read();if(x.done)break;if(!x.value)continue;n+=x.value.byteLength;if(n>MAX_BODY){await rd.cancel();return null;}chunks.push(x.value);}}finally{rd.releaseLock();}const out=new Uint8Array(n);let o=0;for(const c of chunks){out.set(c,o);o+=c.length;}return new TextDecoder().decode(out);}
-async function digest(s:string){const d=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return [...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,"0")).join("");}
-async function sign(uid:string,ts:string,id:string,secret:string){const k=await crypto.subtle.importKey("raw",new TextEncoder().encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);const d=await crypto.subtle.sign("HMAC",k,new TextEncoder().encode(uid+"."+ts+"."+id));return [...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,"0")).join("");}
-async function consumeStream(r:Response){if(!r.ok||!r.body)throw Error("core");const type=r.headers.get("content-type")??"";if(type.includes("application/json")){const payload=await r.json();if(typeof payload?.reply==="string"&&payload.reply.trim())return payload.reply;throw Error("empty");}const rd=r.body.getReader(),dec=new TextDecoder();let buf="",out="";while(true){const x=await rd.read();if(x.done)break;buf+=dec.decode(x.value,{stream:true});const frames=buf.split("\n\n");buf=frames.pop()??"";for(const f of frames){const data=f.split("\n").filter(x=>x.startsWith("data:")).map(x=>x.slice(5).trim()).join("\n");if(!data||data==="[DONE]")continue;try{const p=JSON.parse(data),c=p?.choices?.[0]?.delta?.content;if(typeof c==="string")out+=c;}catch{}}}if(!out)throw Error("empty");return out;}
-Deno.serve(async(r:Request)=>{if(r.method==="OPTIONS")return new Response(null,{status:204,headers:CORS});const rawId=r.headers.get("x-client-request-id")??"",id=/^[A-Za-z0-9_-]{1,80}$/.test(rawId)?rawId:crypto.randomUUID();if(r.method!=="POST")return fail("method_not_allowed","Use POST.",405,id);const auth=(r.headers.get("authorization")??"");const key=auth.toLowerCase().startsWith("bearer bld_live_")?auth.slice(7).trim():"";if(!/^bld_live_[A-Za-z0-9_-]{32,}$/.test(key))return fail("invalid_api_key","Chave de API inválida ou ausente.",401,id);const service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim()??"",base=(Deno.env.get("SUPABASE_URL")??"").replace(/\\/+$/,"");if(!service||!base)return fail("service_unavailable","API indisponível.",503,id);const raw=await readBody(r).catch(()=>null);if(raw===null)return fail("request_too_large","Solicitação muito grande.",413,id);let input:Record<string,unknown>;try{const p=JSON.parse(raw);if(!p||typeof p!=="object"||Array.isArray(p))throw Error();input=p;}catch{return fail("invalid_json","JSON inválido.",400,id);}if(input.model!=="bloudia")return fail("model_not_found","Modelo não disponível.",404,id);if(input.stream===true)return fail("streaming_not_ready","Streaming será habilitado em uma próxima etapa.",400,id);if(input.max_tokens!==undefined)return fail("unsupported_parameter","max_tokens ainda não está disponível nesta versão da API.",400,id);if(!Array.isArray(input.messages)||!input.messages.length||input.messages.length>80)return fail("invalid_messages","Lista de mensagens inválida.",400,id);const messages:Array<{role:string;content:string}>=[];let chars=0;for(const v of input.messages){if(!v||typeof v!=="object"||Array.isArray(v))return fail("invalid_messages","Mensagem inválida.",400,id);const m=v as Record<string,unknown>;if(!["system","user","assistant"].includes(String(m.role))||typeof m.content!=="string"||m.content.length>100000)return fail("invalid_messages","Mensagem inválida.",400,id);chars+=m.content.length;if(chars>MAX_BODY)return fail("request_too_large","Contexto muito grande.",413,id);messages.push({role:String(m.role),content:m.content});}if(!messages.some(m=>m.role==="user"))return fail("invalid_messages","Inclua uma mensagem de usuário.",400,id);if(input.temperature!==undefined&&(typeof input.temperature!=="number"||!Number.isFinite(input.temperature)||input.temperature<0||input.temperature>2))return fail("invalid_temperature","temperature deve ficar entre 0 e 2.",400,id);let rows;try{const v=await fetch(base+"/rest/v1/rpc/bloudia_validate_api_key",{method:"POST",headers:{apikey:service,Authorization:"Bearer "+service,"Content-Type":"application/json"},body:JSON.stringify({p_key_hash:await digest(key)})});if(!v.ok)throw Error();rows=await v.json();}catch{return fail("authentication_unavailable","Falha ao validar chave.",503,id);}const owner=Array.isArray(rows)&&rows.length===1?rows[0]:null;if(!owner||typeof owner.user_id!=="string"||!UUID.test(owner.user_id))return fail("invalid_api_key","Chave inválida, expirada ou revogada.",401,id);let limitRows;try{const limited=await fetch(base+"/rest/v1/rpc/bloudia_consume_api_rate_limit",{method:"POST",headers:{apikey:service,Authorization:"Bearer "+service,"Content-Type":"application/json"},body:JSON.stringify({p_api_key_id:owner.api_key_id,p_limit:owner.rate_limit_per_minute})});if(!limited.ok)throw Error();limitRows=await limited.json();}catch{return fail("rate_limit_service_unavailable","Não foi possível validar o limite de uso.",503,id);}const limit=Array.isArray(limitRows)&&limitRows.length===1?limitRows[0]:null;if(!limit||limit.allowed!==true)return fail("rate_limit_exceeded","Limite de solicitações por minuto atingido. Aguarde e tente novamente.",429,id);const ts=String(Date.now()),signature=await sign(owner.user_id,ts,id,service);let upstream:Response;try{upstream=await fetch(base+"/functions/v1/bloudia-provider-chat",{method:"POST",headers:{Authorization:"Bearer "+service,apikey:service,"Content-Type":"application/json","x-bloudia-api-user":owner.user_id,"x-bloudia-api-timestamp":ts,"x-bloudia-api-request":id,"x-bloudia-api-signature":signature},body:JSON.stringify({action:"provider-chat",messages:messages.filter(m=>m.role!=="system"),systemPrompt:messages.filter(m=>m.role==="system").map(m=>m.content).join("\\n\\n").slice(0,10000),temperature:input.temperature}),signal:r.signal});}catch{return fail("core_unavailable","Serviço de IA indisponível.",502,id);}let content:string;try{content=await consumeStream(upstream);}catch{return fail("core_unavailable","Não foi possível concluir a solicitação.",502,id);}return json({id:"chatcmpl-"+crypto.randomUUID().replace(/-/g,""),object:"chat.completion",created:Math.floor(Date.now()/1000),model:"bloudia",choices:[{index:0,message:{role:"assistant",content},finish_reason:"stop"}]},200,id);});
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, content-type, x-client-request-id",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Max-Age": "86400",
+  "Access-Control-Expose-Headers": "x-request-id",
+};
+const MAX_BODY = 256000;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{12}$/i;
+const API_ENDPOINT = "/v1/chat/completions";
+
+function json(payload: unknown, status = 200, id = crypto.randomUUID()) {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: { ...CORS, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "x-request-id": id },
+  });
+}
+function fail(code: string, message: string, status: number, id: string) {
+  return json({ error: { message, type: status === 401 ? "authentication_error" : "invalid_request_error", code, request_id: id } }, status, id);
+}
+async function readBody(request: Request): Promise<string | null> {
+  const reader = request.body?.getReader();
+  if (!reader) return "";
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const item = await reader.read();
+      if (item.done) break;
+      if (!item.value) continue;
+      total += item.value.byteLength;
+      if (total > MAX_BODY) { await reader.cancel(); return null; }
+      chunks.push(item.value);
+    }
+  } finally { reader.releaseLock(); }
+  const output = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { output.set(chunk, offset); offset += chunk.length; }
+  return new TextDecoder().decode(output);
+}
+async function digest(value: string) {
+  const result = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return [...new Uint8Array(result)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+async function sign(userId: string, timestamp: string, requestId: string, secret: string) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const result = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(userId + "." + timestamp + "." + requestId));
+  return [...new Uint8Array(result)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+function serviceConfig() {
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim() ?? "";
+  const baseUrl = (Deno.env.get("SUPABASE_URL") ?? "").replace(/\/+$/, "");
+  if (!serviceKey || !baseUrl) throw new Error("service_configuration_missing");
+  return { serviceKey, baseUrl };
+}
+async function serviceRest(path: string, init: RequestInit = {}) {
+  const { serviceKey, baseUrl } = serviceConfig();
+  const headers = new Headers(init.headers);
+  headers.set("apikey", serviceKey);
+  headers.set("Authorization", "Bearer " + serviceKey);
+  headers.set("Content-Type", "application/json");
+  headers.set("Accept", "application/json");
+  headers.set("Accept-Encoding", "identity");
+  return await fetch(baseUrl + "/rest/v1/" + path, { ...init, headers });
+}
+async function validateKey(key: string) {
+  const response = await serviceRest("rpc/bloudia_validate_api_key", {
+    method: "POST",
+    body: JSON.stringify({ p_key_hash: await digest(key) }),
+  });
+  if (!response.ok) throw new Error("key_validation_failed");
+  const rows = await response.json();
+  const owner = Array.isArray(rows) && rows.length === 1 ? rows[0] : null;
+  if (!owner || typeof owner.user_id !== "string" || !UUID.test(owner.user_id)
+    || typeof owner.api_key_id !== "string" || !UUID.test(owner.api_key_id)) return null;
+  return owner as { user_id: string; api_key_id: string; rate_limit_per_minute: number };
+}
+async function consumeStream(response: Response) {
+  if (!response.ok || !response.body) throw new Error("core_unavailable");
+  if ((response.headers.get("content-type") ?? "").includes("application/json")) {
+    const payload = await response.json();
+    if (typeof payload?.reply === "string" && payload.reply.trim()) return payload.reply;
+    throw new Error("empty_core_response");
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let output = "";
+  while (true) {
+    const item = await reader.read();
+    if (item.done) break;
+    buffer += decoder.decode(item.value, { stream: true });
+    const frames = buffer.split(/\r?\n\r?\n/);
+    buffer = frames.pop() ?? "";
+    for (const frame of frames) {
+      const data = frame.split(/\r?\n/).filter((line) => line.startsWith("data:")).map((line) => line.slice(5).trim()).join("\n");
+      if (!data || data === "[DONE]") continue;
+      try {
+        const payload = JSON.parse(data);
+        const content = payload?.choices?.[0]?.delta?.content;
+        if (typeof content === "string") output += content;
+      } catch { /* ignora frames auxiliares do provedor */ }
+    }
+  }
+  if (!output) throw new Error("empty_core_response");
+  return output;
+}
+async function recordUsage(owner: { user_id: string; api_key_id: string }, requestId: string, status: number, startedAt: number) {
+  try {
+    const response = await serviceRest("bloudia_api_usage", {
+      method: "POST",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({
+        api_key_id: owner.api_key_id,
+        user_id: owner.user_id,
+        request_id: requestId,
+        endpoint: API_ENDPOINT,
+        status_code: status,
+        input_tokens: null,
+        output_tokens: null,
+        latency_ms: Math.max(0, Math.round(performance.now() - startedAt)),
+      }),
+    });
+    if (!response.ok) console.error("[bloudia-api-v1] Usage event could not be stored", { requestId, status: response.status });
+  } catch {
+    console.error("[bloudia-api-v1] Usage event storage unavailable", { requestId });
+  }
+}
+function requestKey(request: Request) {
+  const authorization = request.headers.get("authorization") ?? "";
+  const key = authorization.toLowerCase().startsWith("bearer bld_live_") ? authorization.slice(7).trim() : "";
+  return /^bld_live_[A-Za-z0-9_-]{32,}$/.test(key) ? key : "";
+}
+
+Deno.serve(async (request: Request) => {
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
+  const suppliedId = request.headers.get("x-client-request-id") ?? "";
+  const requestId = /^[A-Za-z0-9_-]{1,80}$/.test(suppliedId) ? suppliedId : crypto.randomUUID();
+  const startedAt = performance.now();
+  if (!["GET", "POST"].includes(request.method)) return fail("method_not_allowed", "Use GET ou POST.", 405, requestId);
+
+  const key = requestKey(request);
+  if (!key) return fail("invalid_api_key", "Chave de API inválida ou ausente.", 401, requestId);
+  let owner: { user_id: string; api_key_id: string; rate_limit_per_minute: number } | null;
+  try { owner = await validateKey(key); }
+  catch { return fail("authentication_unavailable", "Falha ao validar a chave de API.", 503, requestId); }
+  if (!owner) return fail("invalid_api_key", "Chave inválida, expirada ou revogada.", 401, requestId);
+
+  const path = new URL(request.url).pathname;
+  if (request.method === "GET" && path.endsWith("/models")) {
+    return json({ object: "list", data: [{ id: "bloudia", object: "model", owned_by: "bloudia" }] }, 200, requestId);
+  }
+  if (request.method !== "POST" || (path !== "/" && !path.endsWith("/chat/completions"))) {
+    return fail("not_found", "Endpoint não encontrado.", 404, requestId);
+  }
+
+  const raw = await readBody(request).catch(() => null);
+  if (raw === null) return fail("request_too_large", "Solicitação muito grande.", 413, requestId);
+  let input: Record<string, unknown>;
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("invalid_json");
+    input = parsed;
+  } catch { return fail("invalid_json", "JSON inválido.", 400, requestId); }
+  if (input.model !== "bloudia") return fail("model_not_found", "Modelo não disponível.", 404, requestId);
+  if (input.stream === true) return fail("streaming_not_ready", "Streaming ainda não está disponível nesta versão da API.", 400, requestId);
+  if (input.max_tokens !== undefined) return fail("unsupported_parameter", "max_tokens ainda não está disponível nesta versão da API.", 400, requestId);
+  if (!Array.isArray(input.messages) || !input.messages.length || input.messages.length > 80) return fail("invalid_messages", "Lista de mensagens inválida.", 400, requestId);
+
+  const messages: Array<{ role: string; content: string }> = [];
+  let chars = 0;
+  for (const item of input.messages) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return fail("invalid_messages", "Mensagem inválida.", 400, requestId);
+    const message = item as Record<string, unknown>;
+    if (!["system", "user", "assistant"].includes(String(message.role)) || typeof message.content !== "string" || message.content.length > 100000) {
+      return fail("invalid_messages", "Mensagem inválida.", 400, requestId);
+    }
+    chars += message.content.length;
+    if (chars > MAX_BODY) return fail("request_too_large", "Contexto muito grande.", 413, requestId);
+    messages.push({ role: String(message.role), content: message.content });
+  }
+  if (!messages.some((message) => message.role === "user")) return fail("invalid_messages", "Inclua uma mensagem de usuário.", 400, requestId);
+  if (input.temperature !== undefined && (typeof input.temperature !== "number" || !Number.isFinite(input.temperature) || input.temperature < 0 || input.temperature > 2)) {
+    return fail("invalid_temperature", "temperature deve ficar entre 0 e 2.", 400, requestId);
+  }
+
+  let rateRows: unknown;
+  try {
+    const response = await serviceRest("rpc/bloudia_consume_api_rate_limit", {
+      method: "POST",
+      body: JSON.stringify({ p_api_key_id: owner.api_key_id, p_limit: owner.rate_limit_per_minute }),
+    });
+    if (!response.ok) throw new Error("rate_limit_failed");
+    rateRows = await response.json();
+  } catch { return fail("rate_limit_service_unavailable", "Não foi possível validar o limite de uso.", 503, requestId); }
+  const rate = Array.isArray(rateRows) && rateRows.length === 1 ? rateRows[0] : null;
+  if (!rate || rate.allowed !== true) {
+    await recordUsage(owner, requestId, 429, startedAt);
+    return fail("rate_limit_exceeded", "Limite de solicitações por minuto atingido. Aguarde e tente novamente.", 429, requestId);
+  }
+
+  const { serviceKey, baseUrl } = serviceConfig();
+  const timestamp = String(Date.now());
+  const signature = await sign(owner.user_id, timestamp, requestId, serviceKey);
+  let upstream: Response;
+  try {
+    upstream = await fetch(baseUrl + "/functions/v1/bloudia-provider-chat", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + serviceKey,
+        apikey: serviceKey,
+        "Content-Type": "application/json",
+        "x-bloudia-api-user": owner.user_id,
+        "x-bloudia-api-timestamp": timestamp,
+        "x-bloudia-api-request": requestId,
+        "x-bloudia-api-signature": signature,
+      },
+      body: JSON.stringify({
+        action: "provider-chat",
+        messages: messages.filter((message) => message.role !== "system"),
+        systemPrompt: messages.filter((message) => message.role === "system").map((message) => message.content).join("\n\n").slice(0, 10000),
+        temperature: input.temperature,
+      }),
+      signal: request.signal,
+    });
+  } catch {
+    await recordUsage(owner, requestId, 502, startedAt);
+    return fail("core_unavailable", "Serviço de IA indisponível.", 502, requestId);
+  }
+
+  let content: string;
+  try { content = await consumeStream(upstream); }
+  catch {
+    await recordUsage(owner, requestId, 502, startedAt);
+    return fail("core_unavailable", "Não foi possível concluir a solicitação.", 502, requestId);
+  }
+  await recordUsage(owner, requestId, 200, startedAt);
+  return json({
+    id: "chatcmpl-" + crypto.randomUUID().replace(/-/g, ""),
+    object: "chat.completion",
+    created: Math.floor(Date.now() / 1000),
+    model: "bloudia",
+    choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }],
+  }, 200, requestId);
+});
