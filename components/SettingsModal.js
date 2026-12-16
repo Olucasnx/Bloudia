@@ -15,6 +15,8 @@ export class SettingsModal {
     onPreviewTheme,
     onPreviewDeviceMode,
     onClearHistory,
+    onOpenConnectors,
+    onOpenProfile,
   }) {
     this.root = root;
     this.handlers = {
@@ -23,6 +25,8 @@ export class SettingsModal {
       onPreviewTheme,
       onPreviewDeviceMode,
       onClearHistory,
+      onOpenConnectors,
+      onOpenProfile,
     };
     this.root.className = "settings-root";
     this.previousFocus = null;
@@ -31,9 +35,10 @@ export class SettingsModal {
     this.root.addEventListener("keydown", (event) => this.handleKeydown(event));
   }
 
-  open({ settings }) {
+  open({ settings, hasAccount = false }) {
     this.previousFocus = document.activeElement;
     this.draftSettings = clone(settings);
+    this.hasAccount = Boolean(hasAccount);
     this.originalTheme = settings.theme;
     this.originalDeviceMode = settings.deviceMode === "mobile" ? "mobile" : "auto";
     this.render();
@@ -66,6 +71,25 @@ export class SettingsModal {
             <button class="icon-button close-button" type="button" data-action="close-settings" aria-label="Fechar configurações">${icon("close", 19)}</button>
           </header>
           <div class="settings-content" id="settings-content" role="region" aria-label="Preferências do Bloudia">
+            <section class="settings-section settings-account-section" aria-labelledby="account-settings-title">
+              <div class="settings-section-intro">
+                <h3 class="settings-section-title" id="account-settings-title">Conta e integrações</h3>
+                <p class="settings-section-copy">Gerencie seu perfil e conecte os serviços usados pelo Bloudia.</p>
+              </div>
+              <div class="settings-hub-grid">
+                <button class="settings-hub-card" type="button" data-action="open-connectors">
+                  <span class="settings-hub-icon">${icon("link", 19)}</span>
+                  <span class="settings-hub-copy"><strong>Conectores</strong><small>Gmail e GitHub</small></span>
+                  <span class="settings-hub-arrow">${icon("chevron", 16)}</span>
+                </button>
+                <button class="settings-hub-card" type="button" data-action="open-profile" ${this.hasAccount ? "" : "disabled"}>
+                  <span class="settings-hub-icon">${icon("user", 19)}</span>
+                  <span class="settings-hub-copy"><strong>Perfil</strong><small>${this.hasAccount ? "Nome, e-mail e foto" : "Entre para editar seu perfil"}</small></span>
+                  <span class="settings-hub-arrow">${icon("chevron", 16)}</span>
+                </button>
+              </div>
+            </section>
+
             <section class="settings-section" aria-labelledby="personality-title">
               <div class="settings-section-intro">
                 <h3 class="settings-section-title" id="personality-title">Personalidade</h3>
@@ -146,6 +170,12 @@ export class SettingsModal {
     }
     if (action === "save-settings") {
       this.saveAll();
+      return;
+    }
+    if (action === "open-connectors" || action === "open-profile") {
+      this.close();
+      if (action === "open-connectors") this.handlers.onOpenConnectors?.();
+      else if (this.hasAccount) this.handlers.onOpenProfile?.();
       return;
     }
     if (action === "clear-history") {
