@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { SettingsModal } from "../components/SettingsModal.js";
 import { loadChats, loadSettings, loadStaticProjects, saveChats, saveSettings, saveStaticProjects } from "../services/storage.js";
 
 function withLocalStorage(initialEntries, callback) {
@@ -137,4 +138,23 @@ test("clearing chat storage leaves an empty local history", () => {
     assert.equal(saveChats([]), true);
     assert.deepEqual(loadChats(), []);
   });
+});
+
+
+test("settings modal receives every persistent-memory handler from the app", () => {
+  const root = { className: "", addEventListener() {} };
+  const handlers = {
+    onLoadMemory: async () => ({ enabled: false, memories: [] }),
+    onToggleMemory: async () => {},
+    onAddMemory: async () => {},
+    onDeleteMemory: async () => {},
+    onClearMemory: async () => {},
+  };
+  const modal = new SettingsModal(root, handlers);
+
+  assert.equal(modal.handlers.onLoadMemory, handlers.onLoadMemory);
+  assert.equal(modal.handlers.onToggleMemory, handlers.onToggleMemory);
+  assert.equal(modal.handlers.onAddMemory, handlers.onAddMemory);
+  assert.equal(modal.handlers.onDeleteMemory, handlers.onDeleteMemory);
+  assert.equal(modal.handlers.onClearMemory, handlers.onClearMemory);
 });
