@@ -55,9 +55,6 @@ export class Composer {
                 <button class="composer-tool-button" type="button" data-action="attach-file" aria-label="Anexar texto ou referência visual" title="Anexar arquivo ou imagem de referência">${icon("plus", 20)}<span class="attach-label">Anexar</span></button>
               </div>
               <div class="composer-toolbar-controls">
-                <span class="composer-model-status" id="composer-model-status" aria-label="Chat normal: alternância automática entre NVIDIA NIM, Groq e Gemini" title="O chat alterna automaticamente entre NVIDIA NIM, Groq e Gemini">
-                  <span class="composer-model-label" id="composer-model-label">Auto</span>
-                </span>
                 <div class="composer-mode-picker">
                   <button class="composer-mode-trigger" type="button" id="composer-mode-trigger" data-action="toggle-mode-menu" aria-haspopup="true" aria-expanded="false" aria-controls="composer-mode-menu">
                     <span id="composer-mode-current">Chat</span>${icon("chevronUp", 14)}
@@ -68,6 +65,9 @@ export class Composer {
                     <button type="button" role="menuitemradio" aria-checked="false" data-action="set-conversation-mode" data-mode="site" id="composer-site-mode"><span>Site</span><small>Criar e revisar sites</small></button>
                   </div>
                 </div>
+                <span class="composer-model-status" id="composer-model-status" aria-label="Chat normal: alternância automática entre NVIDIA NIM, Groq e Gemini" title="O chat alterna automaticamente entre NVIDIA NIM, Groq e Gemini">
+                  <span class="composer-model-label" id="composer-model-label">Auto</span>
+                </span>
                 <button class="composer-voice-mode" type="button" data-action="toggle-voice-mode" id="composer-voice-mode" aria-label="Ativar respostas faladas" aria-pressed="false" title="Ativar respostas faladas">
                   ${icon("volumeOff", 17)}<span class="voice-mode-label">Voz</span>
                 </button>
