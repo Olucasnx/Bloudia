@@ -2321,7 +2321,7 @@ a:active svg {
 }
 
 /* ------------------------------------------------------- identidade Bloudia -- */
-/* Mantém as superfícies cinza atuais e aplica azul apenas aos elementos de marca e ação. */
+/* Carvão, branco e lima elétrica: linguagem editorial inspirada no novo conceito visual. */
 
 :root {
   color-scheme: light;
@@ -2349,18 +2349,18 @@ a:active svg {
   --text-soft: #2e2e2e;
   --muted: #6b6b6b;
   --subtle: #8f8f8f;
-  --accent: #2f6bff;
-  --accent-hover: #1f57e6;
-  --accent-ink: #ffffff;
-  --accent-soft: rgb(47 107 255 / 9%);
-  --accent-line: rgb(47 107 255 / 30%);
-  --accent-text: #2f6bff;
-  --accent-fill: #2f6bff;
-  --accent-fill-hover: #1f57e6;
-  --action-bg: #2f6bff;
-  --action-ink: #ffffff;
-  --action-hover: #1f57e6;
-  --brand-ink: #2f6bff;
+  --accent: #bce900;
+  --accent-hover: #d2ff24;
+  --accent-ink: #10120a;
+  --accent-soft: rgb(188 233 0 / 11%);
+  --accent-line: rgb(188 233 0 / 36%);
+  --accent-text: #a8d500;
+  --accent-fill: #c5f000;
+  --accent-fill-hover: #d5ff27;
+  --action-bg: #c5f000;
+  --action-ink: #11130a;
+  --action-hover: #d5ff27;
+  --brand-ink: #c5f000;
   --live: #31a24c;
   --success: #31a24c;
   --shadow-xs: 0 0 0 0 transparent;
@@ -2401,18 +2401,18 @@ a:active svg {
   --text-soft: #c9c9c9;
   --muted: #9a9a9a;
   --subtle: #767676;
-  --accent: #8ab0ff;
-  --accent-hover: #a9c4ff;
-  --accent-ink: #08101f;
-  --accent-soft: rgb(111 155 255 / 13%);
-  --accent-line: rgb(111 155 255 / 36%);
-  --accent-text: #a9c4ff;
-  --accent-fill: #4a80ff;
-  --accent-fill-hover: #6493ff;
-  --action-bg: #4a80ff;
-  --action-ink: #ffffff;
-  --action-hover: #6493ff;
-  --brand-ink: #8ab0ff;
+  --accent: #c5f000;
+  --accent-hover: #dcff43;
+  --accent-ink: #11130a;
+  --accent-soft: rgb(197 240 0 / 12%);
+  --accent-line: rgb(197 240 0 / 38%);
+  --accent-text: #d0f52a;
+  --accent-fill: #c5f000;
+  --accent-fill-hover: #dcff43;
+  --action-bg: #c5f000;
+  --action-ink: #11130a;
+  --action-hover: #dcff43;
+  --brand-ink: #c5f000;
   --live: #7ac96e;
   --success: #7ac96e;
   --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent-line);
@@ -3492,4 +3492,205 @@ body { background: var(--bg); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+}
+
+
+/* ---------------------------------------------------- nova direção visual: CREATIVE / LIME -- */
+/* Contraste editorial, superfícies carvão e lima como acento funcional. */
+:root[data-theme="dark"] {
+  --bg: #151515;
+  --bg-deep: #121212;
+  --surface-1: #1b1b1b;
+  --surface-2: #222222;
+  --surface-3: #2b2b2b;
+  --surface-hover: #242424;
+  --surface-sunken: #101010;
+  --card-fill: #1b1b1b;
+  --card-fill-strong: #1c1c1c;
+  --chip-fill: #252525;
+  --line: rgb(255 255 255 / 9%);
+  --line-strong: rgb(255 255 255 / 17%);
+  --line-soft: rgb(255 255 255 / 5%);
+  --text: #f4f4f0;
+  --text-soft: #d5d5cf;
+  --muted: #a0a09a;
+  --subtle: #777770;
+  --accent: #c5f000;
+  --accent-hover: #dcff43;
+  --accent-ink: #11130a;
+  --accent-soft: rgb(197 240 0 / 11%);
+  --accent-line: rgb(197 240 0 / 35%);
+  --accent-text: #d0f52a;
+  --accent-fill: #c5f000;
+  --accent-fill-hover: #dcff43;
+  --action-bg: #c5f000;
+  --action-ink: #11130a;
+  --action-hover: #dcff43;
+  --brand-ink: #c5f000;
+}
+
+/* Primary actions: bold, flat, high-contrast. */
+.button-primary,
+.sidebar-primary .button,
+.composer-submit:not(:disabled) {
+  background: var(--accent-fill);
+  color: #11130a;
+  border-color: transparent;
+  box-shadow: none;
+  font-weight: 650;
+}
+.button-primary:hover,
+.sidebar-primary .button:hover,
+.composer-submit:hover:not(:disabled) {
+  background: var(--accent-fill-hover);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+.composer-submit:disabled { background: var(--surface-3); color: var(--subtle); }
+.composer-submit.is-stop { background: var(--surface-3); color: var(--text); }
+
+/* The welcome screen becomes a deliberate editorial landing surface. */
+.chat-area.is-welcome {
+  background:
+    radial-gradient(ellipse 52% 38% at 50% 28%, rgb(197 240 0 / 5%), transparent 76%),
+    var(--bg);
+}
+.welcome-panel { max-width: 620px; padding: 22px 0 26px; }
+.welcome-mark { margin-bottom: 24px; }
+.app-mark {
+  --mark-size: clamp(82px, 15vh, 112px);
+  color: var(--brand-ink);
+  filter: drop-shadow(0 8px 28px rgb(197 240 0 / 12%));
+}
+.welcome-panel::before {
+  content: "BLOUDIA  /  CREATIVE WORKSPACE";
+  display: inline-flex;
+  align-items: center;
+  min-height: 25px;
+  margin-bottom: 15px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--accent-text);
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: .16em;
+}
+.welcome-title {
+  font-size: clamp(2rem, 7vw, 3.35rem);
+  font-weight: 750;
+  letter-spacing: -.065em;
+  line-height: .98;
+}
+.welcome-copy {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 15px;
+}
+.suggestion-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(100%, 500px);
+  max-width: 500px;
+  gap: 9px;
+  margin-top: 34px;
+}
+.suggestion-card {
+  position: relative;
+  justify-content: flex-start;
+  min-height: 64px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: linear-gradient(145deg, var(--surface-1), var(--surface-sunken));
+  color: var(--text-soft);
+  font-size: 12.5px;
+  font-weight: 550;
+  text-align: left;
+  box-shadow: none;
+}
+.suggestion-card::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 2px;
+  background: var(--accent);
+  opacity: .78;
+  transform: rotate(45deg);
+}
+.suggestion-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent-line);
+  background: var(--surface-2);
+  color: var(--text);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 16%);
+}
+.suggestion-card:active { transform: scale(.985); }
+.suggestion-arrow { display: none; }
+
+/* Top navigation and composer get the same quiet, crafted finish. */
+.topbar { border-bottom: 1px solid var(--line-soft); }
+.topbar-plan {
+  height: 28px;
+  padding-inline: 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-1);
+  color: var(--text-soft);
+  font-size: 11px;
+  font-weight: 550;
+}
+.icon-button:hover { background: var(--surface-2); color: var(--accent-text); }
+.composer-card {
+  border: 1px solid var(--line-strong);
+  border-radius: 20px;
+  background: linear-gradient(155deg, #202020, #191919);
+  box-shadow: 0 14px 42px rgb(0 0 0 / 22%);
+}
+.composer-card:focus-within {
+  border-color: var(--accent-line);
+  box-shadow: 0 14px 42px rgb(0 0 0 / 22%), 0 0 0 3px var(--accent-soft);
+}
+.composer-mode-switch { background: #111; border: 1px solid var(--line); }
+.composer-mode-option.is-active,
+.composer-mode-option[aria-pressed="true"] {
+  background: var(--surface-3);
+  color: var(--text);
+}
+.generation-spark { color: var(--accent-text); }
+.daily-quota-meter-fill { background: var(--accent); }
+.settings-list-row:hover .settings-list-arrow { color: var(--accent-text); }
+
+:root[data-theme="light"] {
+  --accent: #9abd00;
+  --accent-hover: #789900;
+  --accent-ink: #10120a;
+  --accent-soft: rgb(154 189 0 / 10%);
+  --accent-line: rgb(154 189 0 / 30%);
+  --accent-text: #789900;
+  --accent-fill: #c5ed18;
+  --accent-fill-hover: #d5f43e;
+  --action-bg: #c5ed18;
+  --action-ink: #11130a;
+  --action-hover: #d5f43e;
+  --brand-ink: #9abd00;
+}
+:root[data-theme="light"] .app-mark { color: var(--brand-ink); }
+:root[data-theme="light"] .composer-card {
+  background: linear-gradient(155deg, #fff, #f5f5f2);
+  box-shadow: 0 12px 34px rgb(0 0 0 / 7%);
+}
+:root[data-theme="light"] .composer-card:focus-within { box-shadow: 0 12px 34px rgb(0 0 0 / 7%), 0 0 0 3px var(--accent-soft); }
+:root[data-theme="light"] .suggestion-card { background: linear-gradient(145deg, #fff, #f5f5f2); }
+
+@media (max-width: 560px) {
+  .welcome-panel { padding: 12px 0 20px; }
+  .welcome-mark { margin-bottom: 20px; }
+  .welcome-title { font-size: clamp(2rem, 9vw, 2.7rem); }
+  .suggestion-grid { gap: 8px; margin-top: 28px; }
+  .suggestion-card { min-height: 58px; padding: 10px 11px; font-size: 11.5px; }
+  .composer-card { border-radius: 19px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .suggestion-card:hover { transform: none; }
 }
