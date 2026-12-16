@@ -122,3 +122,35 @@ test("models catalogue exposes only the stable public Bloudia alias", async () =
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("non-streaming Chat Completions preserves usage and normalized finish reason", async () => {
+  const { response, calls } = await invoke({
+    model: "bloudia",
+    messages: [{ role: "user", content: "Resuma." }],
+  });
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.equal(payload.model, "bloudia");
+  assert.equal(payload.choices[0].finish_reason, "length");
+  assert.deepEqual(payload.usage, {
+    prompt_tokens: 11,
+    completion_tokens: 7,
+    total_tokens: 22,
+  });
+  const usageCall = calls.find((call) => call.url.pathname.endsWith("/bloudia_api_usage"));
+  assert.ok(usageCall);
+  assert.equal(JSON.parse(usageCall.init.body).total_tokens, 22);
+});
+
+test("max_completion_tokens is normalized and forwarded to the internal Core adapter", async () => {
+  const { response, calls } = await invoke({
+    model: "bloudia",
+    messages: [{ role: "user", content: "Responda em uma frase." }],
+    max_completion_tokens: 256,
+  });
+  assert.equal(response.status, 200);
+  const providerCall = calls.find((call) => call.url.pathname.endsWith("/functions/v1/bloudia-provider-chat"));
+  assert.ok(providerCall);
+  assert.equal(JSON.parse(providerCall.init.body).maxOutputTokens, 256);
+});
