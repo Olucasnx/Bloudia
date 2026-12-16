@@ -142,10 +142,10 @@ function renderAssistantMessage(message, chatId, searchSuggestionsHtml = "") {
   const isStreaming = message.status === "streaming";
   const body = message.content
     ? renderMarkdown(message.content)
-    : (isStreaming ? `<div class="typing-indicator" role="status">Pensando<span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>` : "");
+    : (isStreaming ? `<div class="typing-indicator" role="status"><span class="generation-spark" aria-hidden="true">${icon("spark", 17)}</span><span>Pensando</span><span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>` : "");
   const error = message.error ? `<div class="message-error">${escapeHtml(message.error)}</div>` : "";
   const streamingIndicator = isStreaming && message.content
-    ? `<div class="typing-indicator" role="status">Gerando resposta<span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>`
+    ? `<div class="typing-indicator" role="status"><span class="generation-spark" aria-hidden="true">${icon("spark", 17)}</span><span>Gerando resposta</span><span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>`
     : "";
   const actions = isStreaming
     ? `<button class="message-action" type="button" data-action="stop-generation" data-chat-id="${escapeHtml(chatId)}">${icon("stop", 15)}<span>Parar geração</span></button>`
@@ -292,7 +292,7 @@ export class ChatArea {
     if (!body) return;
     const scroll = this.chatRoot.querySelector(".message-scroll");
     const wasNearBottom = !scroll || scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 150;
-    const typing = `<div class="typing-indicator" role="status">Gerando resposta<span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>`;
+    const typing = `<div class="typing-indicator" role="status"><span class="generation-spark" aria-hidden="true">${icon("spark", 17)}</span><span>Gerando resposta</span><span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>`;
     body.innerHTML = content ? `${renderMarkdown(content)}${typing}` : `<div class="typing-indicator" role="status">Pensando<span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>`;
     const existingSources = article.querySelector(".message-sources");
     const nextSources = normalizeSources(sources);
