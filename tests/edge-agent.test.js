@@ -1832,6 +1832,9 @@ test("an explicitly selected Groq model rejects truncated output without exposin
   const baseFetch = scenario.fetchMock;
   scenario.fetchMock = async (input, init = {}) => {
     const url = new URL(typeof input === "string" ? input : input.url);
+    if (url.hostname === "generativelanguage.googleapis.com") {
+      return Response.json({ error: { message: "Gemini unavailable" } }, { status: 503 });
+    }
     if (url.hostname === "api.groq.com") {
       return Response.json({
         choices: [{
@@ -1843,11 +1846,12 @@ test("an explicitly selected Groq model rejects truncated output without exposin
     return baseFetch(input, init);
   };
 
-  const response = await invoke(scenario, {
-    action: "run",
-    approvedFallbackProvider: "groq",
-    messages: [{ role: "user", content: "Crie um programa completo." }],
-  });
+  const request = { action: "run", messages: [{ role: "user", content: "Crie um programa completo." }] };
+  const confirmation = await invoke(scenario, request);
+  assert.equal(confirmation.status, 409);
+  const proposal = await confirmation.json();
+  assert.equal(proposal.error.code, "MODEL_FALLBACK_CONFIRMATION_REQUIRED");
+  const response = await invoke(scenario, { ...request, fallbackApprovalToken: proposal.error.fallbackProposal.approvalToken });
   const payload = await response.json();
 
   assert.equal(response.status, 502);
@@ -1862,6 +1866,9 @@ test("provider failures after an explicitly approved Groq retry log safe diagnos
   const baseFetch = scenario.fetchMock;
   scenario.fetchMock = async (input, init) => {
     const url = new URL(typeof input === "string" ? input : input.url);
+    if (url.hostname === "generativelanguage.googleapis.com") {
+      return Response.json({ error: { message: "Gemini unavailable" } }, { status: 503 });
+    }
     if (url.hostname === "api.groq.com") {
       throw new TypeError("private provider payload or credential detail");
     }
@@ -1872,11 +1879,12 @@ test("provider failures after an explicitly approved Groq retry log safe diagnos
   console.error = (...args) => entries.push(args);
   let response;
   try {
-    response = await invoke(scenario, {
-      action: "run",
-      approvedFallbackProvider: "groq",
-      messages: [{ role: "user", content: "Prompt confidencial que não deve aparecer." }],
-    });
+    const request = { action: "run", messages: [{ role: "user", content: "Prompt confidencial que não deve aparecer." }] };
+    const confirmation = await invoke(scenario, request);
+    assert.equal(confirmation.status, 409);
+    const proposal = await confirmation.json();
+    assert.equal(proposal.error.code, "MODEL_FALLBACK_CONFIRMATION_REQUIRED");
+    response = await invoke(scenario, { ...request, fallbackApprovalToken: proposal.error.fallbackProposal.approvalToken });
   } finally {
     console.error = originalConsoleError;
   }
@@ -1899,16 +1907,20 @@ test("approved Groq HTTP failures persist safe upstream status diagnostics", asy
   const baseFetch = scenario.fetchMock;
   scenario.fetchMock = async (input, init) => {
     const url = new URL(typeof input === "string" ? input : input.url);
+    if (url.hostname === "generativelanguage.googleapis.com") {
+      return Response.json({ error: { message: "Gemini unavailable" } }, { status: 503 });
+    }
     if (url.hostname === "api.groq.com") {
       return Response.json({ error: { message: "private upstream response detail" } }, { status: 503 });
     }
     return baseFetch(input, init);
   };
-  const response = await invoke(scenario, {
-    action: "run",
-    approvedFallbackProvider: "groq",
-    messages: [{ role: "user", content: "Verifique o serviço." }],
-  });
+  const request = { action: "run", messages: [{ role: "user", content: "Verifique o serviço." }] };
+  const confirmation = await invoke(scenario, request);
+  assert.equal(confirmation.status, 409);
+  const proposal = await confirmation.json();
+  assert.equal(proposal.error.code, "MODEL_FALLBACK_CONFIRMATION_REQUIRED");
+  const response = await invoke(scenario, { ...request, fallbackApprovalToken: proposal.error.fallbackProposal.approvalToken });
 
   assert.equal(response.status, 502);
   assert.equal((await response.json()).error.code, "AGENT_UNAVAILABLE");
