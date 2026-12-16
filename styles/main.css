@@ -3571,3 +3571,182 @@ body { background: var(--bg); }
   .welcome-panel::before { animation: none; }
   .suggestion-card,.suggestion-arrow { transition: none; }
 }
+
+
+/* -------------------------------------------------- BLOUDIA / EDITORIAL SYSTEM -- */
+/* A softer art direction: fewer outlines, stronger type, material-led depth. */
+:root[data-theme="dark"] {
+  --accent: #4388ff;
+  --accent-hover: #6da2ff;
+  --accent-ink: #071326;
+  --accent-soft: rgb(67 136 255 / 12%);
+  --accent-line: rgb(67 136 255 / 30%);
+  --accent-text: #80adff;
+  --accent-fill: #397dF5;
+  --accent-fill-hover: #5c96ff;
+  --action-bg: #397df5;
+  --action-ink: #fff;
+  --action-hover: #5c96ff;
+  --brand-ink: #6da2ff;
+}
+:root[data-theme="light"] {
+  --accent: #286fe8;
+  --accent-hover: #1e5ecb;
+  --accent-ink: #fff;
+  --accent-soft: rgb(40 111 232 / 9%);
+  --accent-line: rgb(40 111 232 / 24%);
+  --accent-text: #286fe8;
+  --accent-fill: #286fe8;
+  --accent-fill-hover: #1e5ecb;
+  --action-bg: #286fe8;
+  --action-ink: #fff;
+  --action-hover: #1e5ecb;
+  --brand-ink: #286fe8;
+}
+.welcome-panel {
+  width: min(100%, 560px);
+  max-width: 560px;
+  padding: 20px 0 28px;
+}
+.welcome-art {
+  width: clamp(164px, 32vw, 218px);
+  height: clamp(116px, 23vw, 158px);
+  margin: 0 auto 17px;
+  overflow: visible;
+  filter: drop-shadow(0 15px 22px rgb(13 48 105 / 22%));
+  animation: bloudia-sculpture-float 8s ease-in-out infinite;
+}
+.welcome-art svg { display: block; width: 100%; height: 100%; overflow: visible; }
+@keyframes bloudia-sculpture-float {
+  0%,100% { transform: translateY(0) rotate(-1deg); }
+  50% { transform: translateY(-7px) rotate(1.2deg); }
+}
+.welcome-eyebrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin: 0 0 13px;
+  color: var(--accent-text);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .19em;
+  line-height: 1.2;
+}
+.welcome-eyebrow span { color: var(--subtle); font-weight: 400; }
+.welcome-title {
+  font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+  font-size: clamp(42px, 9vw, 62px);
+  font-weight: 650;
+  line-height: .98;
+  letter-spacing: -.035em;
+}
+.welcome-copy {
+  max-width: 34ch;
+  margin-top: 12px;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  letter-spacing: .005em;
+  color: var(--muted);
+}
+.suggestion-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  width: min(100%, 540px);
+  max-width: 540px;
+  gap: 5px 18px;
+  margin-top: 34px;
+}
+.suggestion-card {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 58px;
+  padding: 12px 5px 12px 2px;
+  border: 0;
+  border-bottom: 1px solid var(--line-soft);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-soft);
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 12px;
+  font-weight: 550;
+  letter-spacing: -.012em;
+  transition: color 180ms ease, padding 180ms ease, background 180ms ease;
+}
+.suggestion-card::before {
+  content: "0" counter(bloudia-suggestion);
+  display: block;
+  color: var(--accent-text);
+  font-size: 9px;
+  font-weight: 650;
+  letter-spacing: .08em;
+  opacity: .85;
+}
+.suggestion-grid { counter-reset: bloudia-suggestion; }
+.suggestion-card { counter-increment: bloudia-suggestion; }
+.suggestion-card:hover {
+  transform: none;
+  padding-left: 7px;
+  border-color: var(--accent-line);
+  background: linear-gradient(90deg, var(--accent-soft), transparent 82%);
+  box-shadow: none;
+  color: var(--text);
+}
+.suggestion-arrow {
+  display: inline-flex;
+  color: var(--accent-text);
+  opacity: .7;
+  transition: transform 180ms ease, opacity 180ms ease;
+}
+.suggestion-card:hover .suggestion-arrow { transform: translate(3px,-2px); opacity: 1; }
+.composer-card {
+  border: 0;
+  border-radius: 20px;
+  background: var(--surface-1);
+  box-shadow: 0 12px 34px rgb(0 0 0 / 16%);
+}
+.composer-card:focus-within {
+  border: 0;
+  background: var(--surface-1);
+  box-shadow: 0 12px 34px rgb(0 0 0 / 16%), 0 0 0 1px var(--accent-line);
+}
+.composer-submit:not(:disabled) {
+  background: var(--accent-fill);
+  color: #fff;
+  box-shadow: none;
+}
+.composer-submit:hover:not(:disabled) { background: var(--accent-fill-hover); box-shadow: none; }
+.topbar { border-bottom-color: var(--line-soft); }
+.topbar-plan {
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  padding-inline: 0;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: .01em;
+}
+.icon-button { border-radius: 9px; }
+.icon-button:hover { background: var(--surface-2); color: var(--accent-text); }
+:root[data-theme="light"] .welcome-art { filter: drop-shadow(0 15px 22px rgb(28 68 132 / 15%)); }
+:root[data-theme="light"] .suggestion-card { background: transparent; box-shadow: none; }
+:root[data-theme="light"] .composer-card { background: #fff; box-shadow: 0 10px 30px rgb(24 43 70 / 8%); }
+:root[data-theme="light"] .composer-card:focus-within { background: #fff; box-shadow: 0 10px 30px rgb(24 43 70 / 8%), 0 0 0 1px var(--accent-line); }
+@media (max-width: 560px) {
+  .welcome-panel { padding: 16px 0 22px; }
+  .welcome-art { width: 172px; height: 122px; margin-bottom: 13px; }
+  .welcome-eyebrow { margin-bottom: 10px; font-size: 8px; }
+  .welcome-title { font-size: clamp(43px, 11vw, 54px); }
+  .welcome-copy { margin-top: 9px; font-size: 13px; }
+  .suggestion-grid { gap: 2px 12px; margin-top: 27px; }
+  .suggestion-card { min-height: 54px; padding: 10px 3px 10px 1px; font-size: 11px; }
+  .suggestion-card::before { font-size: 8px; }
+  .composer-card { border-radius: 19px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .welcome-art { animation: none; }
+}
