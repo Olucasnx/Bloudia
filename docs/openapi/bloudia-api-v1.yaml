@@ -48,8 +48,10 @@ paths:
       operationId: createChatCompletion
       summary: Create a chat completion
       description: >-
-        Supports model, messages, temperature, stream and stream_options.include_usage.
-        max_tokens is currently rejected with unsupported_parameter. The endpoint
+        Supports model, messages, temperature, max_tokens or max_completion_tokens,
+        stream and stream_options.include_usage. Output-limit aliases are mutually
+        exclusive and constrained to 1..16384. With an output cap, only providers
+        with a documented compatible cap parameter are eligible. The endpoint
         enforces a per-key request rate limit (currently 30 requests per minute).
       requestBody:
         required: true
