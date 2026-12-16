@@ -118,21 +118,20 @@ a:active svg {
   100% { transform: scale(1) rotate(0); }
 }
 
-.generation-spark {
+.generation-indicator {
   display: inline-grid;
   place-items: center;
   width: 22px;
   height: 22px;
   flex: none;
   color: var(--accent-text);
-  animation: spark-breathe 1.8s ease-in-out infinite;
+  animation: indicator-breathe 1.8s ease-in-out infinite;
 }
 
-.generation-spark svg {
-  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--accent) 35%, transparent));
+.generation-indicator svg {
 }
 
-@keyframes spark-breathe {
+@keyframes indicator-breathe {
   0%, 100% { transform: scale(.92) rotate(-7deg); opacity: .72; }
   50% { transform: scale(1.12) rotate(7deg); opacity: 1; }
 }
@@ -147,7 +146,7 @@ a:active svg {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  button:active svg, a:active svg, .generation-spark,
+  button:active svg, a:active svg, .generation-indicator,
   .composer-submit.is-stop svg { animation: none !important; }
   button svg, a svg { transition: none; }
 }
