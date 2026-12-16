@@ -136,6 +136,14 @@ function createScenario(
           }
           return new Response(null, { status: 204 });
         }
+        if (method === "DELETE") {
+          for (const [id, row] of memoryRows.entries()) {
+            if (row.user_id === requestedUser && row.status === "active" && (!requestedId || row.id === requestedId)) {
+              memoryRows.delete(id);
+            }
+          }
+          return new Response(null, { status: 204 });
+        }
       }
       if (path.startsWith("bloudia_user_integrations")) {
         const requestedProvider = url.searchParams.get("provider")?.replace(
@@ -2069,5 +2077,5 @@ test("disabling persistent memory removes all active memory records", async () =
   const disabled = await invoke(scenario, { action: "memory_disable" });
   assert.equal(disabled.status, 200);
   assert.equal((await disabled.json()).enabled, false);
-  assert.equal([...scenario.memoryRows.values()].every((row) => row.status === "deleted"), true);
+  assert.equal(scenario.memoryRows.size, 0);
 });
