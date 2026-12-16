@@ -30,7 +30,8 @@ export function evaluateModelResults({ cases = [], results = [] } = {}) {
     const modelId = result?.modelId;
     if (!caseById.has(caseId)) throw new Error(`Unknown evaluation case: ${caseId}`);
     if (typeof modelId !== "string" || !modelId.trim()) throw new Error("Each result needs a modelId.");
-    const key = `${modelId}::${caseId}`;
+    const runId = String(result.runId ?? "1");
+    const key = `${modelId}::${caseId}::${runId}`;
     if (seen.has(key)) throw new Error(`Duplicate result: ${key}`);
     seen.add(key);
 
@@ -48,7 +49,7 @@ export function evaluateModelResults({ cases = [], results = [] } = {}) {
 
     if (!grouped.has(modelId)) grouped.set(modelId, []);
     grouped.get(modelId).push({
-      caseId, task: caseById.get(caseId).task, quality, taskFit,
+      caseId, runId, task: caseById.get(caseId).task, quality, taskFit,
       latencyMs: result.latencyMs, inputTokens, outputTokens, costUsd,
     });
   }
