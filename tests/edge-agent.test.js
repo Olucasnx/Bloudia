@@ -63,6 +63,7 @@ function createScenario(
   connected = true,
 ) {
   const pendingActions = new Map();
+  const fallbackApprovals = new Map();
   const memorySettings = new Map();
   const memoryRows = new Map();
   const writes = [];
@@ -100,6 +101,21 @@ function createScenario(
 
     if (url.hostname === "supabase.test") {
       const path = url.pathname.replace(/^\/rest\/v1\//, "");
+      if (path.startsWith("bloudia_model_fallback_approvals") && method === "POST") {
+        const row = JSON.parse(init.body);
+        fallbackApprovals.set(row.token_hash, row);
+        return new Response(null, { status: 201 });
+      }
+      if (path === "rpc/bloudia_consume_model_fallback_approval") {
+        const body = JSON.parse(init.body);
+        const row = fallbackApprovals.get(body.p_token_hash);
+        const valid = row && row.user_id === body.p_user_id &&
+          row.request_hash === body.p_request_hash && row.task === body.p_task &&
+          !row.consumed_at && Date.parse(row.expires_at) > Date.now();
+        if (!valid) return Response.json(null);
+        row.consumed_at = new Date().toISOString();
+        return Response.json(row.provider);
+      }
       if (path.startsWith("bloudia_user_memory_settings")) {
         const requestedUser = url.searchParams.get("user_id")?.replace(/^eq\./, "") ?? userId;
         if (method === "GET") {
@@ -347,6 +363,7 @@ function createScenario(
   return {
     fetchMock,
     pendingActions,
+    fallbackApprovals,
     writes,
     appTokenRequests,
     failureDiagnostics,
@@ -1365,7 +1382,7 @@ test("static-site generation asks before retrying with Groq", async () => {
   assert.equal(geminiCalls, 1);
   assert.equal(groqCalls, 0);
 
-  const response = await invoke(scenario, { ...request, approvedFallbackProvider: "groq" });
+  const response = await invoke(scenario, { ...request, fallbackApprovalToken: confirmationPayload.error.fallbackProposal.approvalToken });
   assert.equal(response.status, 200);
   const payload = await response.json();
   assert.equal(payload.text, "Preparei o portfólio para revisão.");
@@ -1439,7 +1456,8 @@ test("approved Groq retry keeps tool calls paired and still waits for approval b
   assert.equal((await confirmation.json()).error.code, "MODEL_FALLBACK_CONFIRMATION_REQUIRED");
   assert.equal(groqRequests.length, 0);
 
-  const response = await invoke(scenario, { ...request, approvedFallbackProvider: "groq" });
+  const confirmationPayload = await confirmation.json();
+  const response = await invoke(scenario, { ...request, fallbackApprovalToken: confirmationPayload.error.fallbackProposal.approvalToken });
   assert.equal(response.status, 200);
   const payload = await response.json();
   assert.match(payload.text, /para sua revisão/);
@@ -1716,7 +1734,7 @@ test("provider fallback requires consent and hides upstream errors after the app
   assert.equal(geminiCalls, 1);
   assert.equal(groqCalls, 0);
 
-  const response = await invoke(scenario, { ...request, approvedFallbackProvider: "groq" });
+  const response = await invoke(scenario, { ...request, fallbackApprovalToken: proposal.error.fallbackProposal.approvalToken });
   const payload = await response.json();
   assert.equal(response.status, 502);
   assert.equal(payload.error.code, "AGENT_UNAVAILABLE");
