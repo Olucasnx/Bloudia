@@ -10,18 +10,87 @@ The public API never exposes internal provider identities. Clients select the st
 
 An OpenAPI 3.1 contract is maintained at [`docs/openapi/bloudia-api-v1.yaml`](./openapi/bloudia-api-v1.yaml) for editor import, client generation and contract review.
 
-- `GET /v1/models`: returns the public Bloudia model catalogue. Requires a Bloudia API key.
-- `POST /v1/chat/completions`: accepts the supported Chat Completions subset, including Server-Sent Events when `stream: true` is set.
+- `GET /models`: returns the public Bloudia model catalogue. Requires a Bloudia API key.
+- `POST /chat/completions`: accepts the supported Chat Completions subset, including Server-Sent Events when `stream: true` is set.
 - Authenticated Bloudia dashboard endpoint `bloudia-api-keys?view=usage`: returns the user's latest usage events and a 30-day summary.
 - Authenticated Bloudia dashboard endpoint `bloudia-api-keys`: creates, lists and revokes developer keys.
+
+The API base URL follows the Supabase Edge Function URL pattern:
+
+```text
+https://YOUR_SUPABASE_PROJECT_REF.supabase.co/functions/v1/bloudia-api-v1
+```
+
+Append `/chat/completions` or `/models` to that base URL. The public API domain can be introduced later without changing the request contract.
 
 ## Authentication and key lifecycle
 
 Use `Authorization: Bearer bld_live_...`. Keys are generated with cryptographic randomness. Only the SHA-256 digest, short display prefix, owner, label, limits and lifecycle timestamps are stored. The raw key is returned once and cannot be recovered. Key-management endpoints require a verified Bloudia session JWT and are owner-scoped.
 
+Keep the API key on a trusted server. Do not embed it in browser JavaScript, mobile app bundles, public repositories or client-side environment variables.
+
+## Quick start
+
+The examples below describe the intended client contract. They become usable only after this feature branch is deployed and the required database migrations and Edge Functions are enabled.
+
+### cURL
+
+```bash
+curl "$BLOUDIA_BASE_URL/chat/completions" \
+  -H "Authorization: Bearer $BLOUDIA_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "bloudia",
+    "messages": [
+      {"role": "user", "content": "Olá! Explique o que é uma API."}
+    ]
+  }'
+```
+
+### JavaScript — OpenAI SDK
+
+```js
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  apiKey: process.env.BLOUDIA_API_KEY,
+  baseURL: process.env.BLOUDIA_BASE_URL,
+});
+
+const completion = await client.chat.completions.create({
+  model: "bloudia",
+  messages: [{ role: "user", content: "Olá, Bloudia!" }],
+});
+
+console.log(completion.choices[0]?.message?.content);
+```
+
+### Python — OpenAI SDK
+
+```python
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    api_key=os.environ["BLOUDIA_API_KEY"],
+    base_url=os.environ["BLOUDIA_BASE_URL"],
+)
+
+completion = client.chat.completions.create(
+    model="bloudia",
+    messages=[{"role": "user", "content": "Olá, Bloudia!"}],
+)
+
+print(completion.choices[0].message.content)
+```
+
+For these SDK examples, set `BLOUDIA_BASE_URL` to the API base URL above. Use the SDK only from a trusted backend; never ship the secret key to an end-user device.
+
 ## Chat request support
 
 The current request subset supports `model`, `messages`, `temperature`, `max_tokens` or `max_completion_tokens`, and `stream`. The only public model alias is `bloudia`. The two output-limit aliases are mutually exclusive and accept integers from 1 to 16384. When a strict output limit is requested, routing is restricted to NVIDIA or Groq; Gemini is skipped because this configured Gemini endpoint does not document a compatible output-cap field. If no compatible provider is configured or available, the request fails rather than silently ignoring the limit. `stream: true` is supported with OpenAI-style SSE chunks. Responses normalize the model to `bloudia`; provider identity is not returned. The gateway preserves normalized provider completion reasons (`stop`, `length`, or `content_filter`) in both streamed and non-streamed responses.
+
+The supported message roles are `system`, `user` and `assistant`, with text content. Tool calls, image/audio inputs, JSON mode, logprobs, multiple candidates, and other advanced OpenAI parameters are not part of this v1 subset and should not be assumed to work.
 
 ## Usage, token accounting and limits
 
