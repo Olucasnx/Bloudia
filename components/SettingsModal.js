@@ -21,6 +21,7 @@ const SETTINGS_ITEMS = [
   { id: "projects", label: "Configurações de projetos", icon: "folder", external: true },
   { id: "skills", label: "Habilidades", icon: "spark", external: true },
   { id: "appearance", label: "Aparência", icon: "palette", value: "Automático" },
+  { id: "history", label: "Histórico de conversas", icon: "clock" },
   { id: "shortcuts", label: "Atalhos do teclado", icon: "keyboard", external: true },
   { id: "archived", label: "Conversas arquivadas", icon: "archive" },
 ];
