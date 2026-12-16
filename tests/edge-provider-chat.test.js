@@ -254,8 +254,8 @@ test("provider retries without optional usage metadata when the provider rejects
 test("provider completion finish reasons are forwarded only as private normalized metadata", async () => {
   setSecrets({ GROQ_API_KEY: "groq-finish-reason-test-key" });
   const response = await invoke(async () => new Response([
-    `data: ${JSON.stringify({ choices: [{ delta: { content: "Resposta." }, finish_reason: "length" }] })}\\n\\n`,
-    "data: [DONE]\\n\\n",
+    `data: ${JSON.stringify({ choices: [{ delta: { content: "Resposta." }, finish_reason: "length" }] })}\n\n`,
+    "data: [DONE]\n\n",
   ].join(""), { headers: { "Content-Type": "text/event-stream; charset=utf-8" } }), {
     action: "provider-chat",
     prompt: "Teste finish_reason.",
