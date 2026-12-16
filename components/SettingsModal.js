@@ -296,7 +296,7 @@ export class SettingsModal {
               <div class="settings-api-create-row"><input id="api-key-label" class="settings-api-input" type="text" maxlength="64" placeholder="Ex.: Meu aplicativo" ${!this.hasAccount || this.apiBusy ? "disabled" : ""} /><button class="button button-primary button-small" type="button" data-action="api-create" ${!this.hasAccount || this.apiBusy ? "disabled" : ""}>Criar chave</button></div>
             </div>
             <div class="settings-api-key-list">
-              <div class="settings-api-list-heading"><strong>Suas chaves</strong><span>${this.apiKeys.length} de 100</span></div>
+              <div class="settings-api-list-heading"><strong>Suas chaves</strong><span>${this.apiKeys.length} cadastradas</span></div>
               ${this.apiLoading ? '<p class="settings-section-copy">Carregando chaves…</p>' : keys || '<p class="settings-section-copy">Nenhuma chave criada.</p>'}
             </div>
           </section>
