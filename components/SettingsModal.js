@@ -15,11 +15,11 @@ const SETTINGS_ITEMS = [
   { id: "usage", label: "Uso", icon: "gauge" },
   { id: "rewards", label: "Recompensas", icon: "gift" },
   { id: "integrations", label: "Integrações", icon: "grid" },
-  { id: "wallet", label: "Carteira", icon: "credit-card" },
+  { id: "wallet", label: "Carteira", icon: "creditCard" },
   { id: "providers", label: "Provedores de modelos", icon: "key", external: true },
   { id: "developer", label: "API para desenvolvedores", icon: "code", external: true },
   { id: "projects", label: "Configurações de projetos", icon: "folder", external: true },
-  { id: "skills", label: "Habilidades", icon: "sparkles", external: true },
+  { id: "skills", label: "Habilidades", icon: "spark", external: true },
   { id: "appearance", label: "Aparência", icon: "palette", value: "Automático" },
   { id: "shortcuts", label: "Atalhos do teclado", icon: "keyboard", external: true },
   { id: "archived", label: "Conversas arquivadas", icon: "archive" },
@@ -84,7 +84,7 @@ export class SettingsModal {
               <span class="settings-list-icon" aria-hidden="true">${icon(item.icon, 21)}</span>
               <span class="settings-list-label">${item.label}</span>
               ${item.value ? `<span class="settings-list-value">${item.value}</span>` : ""}
-              <span class="settings-list-arrow" aria-hidden="true">${icon(item.external ? "external-link" : "chevron", 18)}</span>
+              <span class="settings-list-arrow" aria-hidden="true">${icon(item.external ? "externalLink" : "chevron", 18)}</span>
             </button>
           `).join("")}
         </div>
@@ -211,7 +211,7 @@ export class SettingsModal {
         <section class="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title">
           <header class="settings-header">
             <div class="settings-title-wrap">
-              ${isHome ? "" : `<button class="settings-back-button" type="button" data-action="settings-home" aria-label="Voltar às configurações">${icon("arrow-left", 20)}</button>`}
+              ${isHome ? "" : `<button class="settings-back-button" type="button" data-action="settings-home" aria-label="Voltar às configurações">${icon("arrowLeft", 20)}</button>`}
               <h2 class="settings-heading" id="settings-title">${isHome ? "Configurações" : escapeHtml(activeItem?.label ?? "Configurações")}</h2>
             </div>
             <button class="icon-button close-button" type="button" data-action="close-settings" aria-label="Fechar configurações">${icon("close", 19)}</button>
