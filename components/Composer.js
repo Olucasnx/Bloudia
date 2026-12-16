@@ -122,6 +122,19 @@ export class Composer {
     });
     this.fileInput.addEventListener("change", () => this.handleFiles(this.fileInput.files));
     this.root.addEventListener("click", (event) => this.handleClick(event));
+    document.addEventListener("click", (event) => {
+      if (!this.root.contains(event.target) && this.modeMenu && !this.modeMenu.hidden) {
+        this.modeMenu.hidden = true;
+        this.modeTrigger?.setAttribute("aria-expanded", "false");
+      }
+    });
+    this.root.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && this.modeMenu && !this.modeMenu.hidden) {
+        this.modeMenu.hidden = true;
+        this.modeTrigger?.setAttribute("aria-expanded", "false");
+        this.modeTrigger?.focus({ preventScroll: true });
+      }
+    });
     this.updateModelLabel();
     this.updateSubmitButton();
     this.updateAgentModeButton();
