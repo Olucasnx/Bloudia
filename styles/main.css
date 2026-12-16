@@ -3280,3 +3280,39 @@ body { background: var(--bg); }
   .settings-detail-page { padding-inline: calc(var(--safe-left) + 20px) calc(var(--safe-right) + 20px); }
   .settings-footer { padding-bottom: calc(var(--safe-bottom) + 12px); }
 }
+
+
+/* Settings: direct, compact account and connector pages */
+.settings-integration-list { display: grid; margin-top: 20px; border-top: 1px solid var(--line); }
+.settings-integration-row {
+  display: flex; align-items: center; gap: 13px; min-width: 0;
+  padding: 17px 0; border-bottom: 1px solid var(--line);
+}
+.settings-integration-symbol {
+  display: grid; place-items: center; width: 42px; height: 42px; flex: none;
+  border-radius: 12px; color: var(--text-soft); background: var(--surface-2);
+}
+.settings-integration-info { display: grid; gap: 5px; flex: 1; min-width: 0; }
+.settings-integration-info strong { font-size: 14px; font-weight: 600; }
+.settings-integration-status { color: var(--muted); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+.settings-integration-status.is-connected { color: var(--success, #58b98a); }
+.settings-integration-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 5px; }
+.settings-integration-actions .button { min-height: 34px; padding-inline: 12px; }
+.settings-integration-note { margin-top: 18px; color: var(--subtle); font-size: 11.5px; line-height: 1.55; }
+.settings-profile-summary { display: flex; align-items: center; gap: 14px; padding: 5px 0 20px; border-bottom: 1px solid var(--line); }
+.settings-profile-avatar { display: grid; place-items: center; width: 58px; height: 58px; flex: none; overflow: hidden; border-radius: 50%; background: var(--surface-2); color: var(--text-soft); font-size: 17px; font-weight: 600; }
+.settings-profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.settings-profile-identity { display: grid; gap: 5px; min-width: 0; }
+.settings-profile-identity strong { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.settings-profile-identity span { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+.settings-profile-fields { display: grid; gap: 0; }
+.settings-profile-field { display: grid; gap: 5px; padding: 15px 0; border-bottom: 1px solid var(--line); }
+.settings-profile-field span { color: var(--muted); font-size: 11.5px; }
+.settings-profile-field strong { font-size: 13px; font-weight: 500; overflow-wrap: anywhere; }
+.settings-profile-edit { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; margin-top: 18px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--radius-md); color: var(--text); font-size: 12.5px; font-weight: 600; }
+.settings-profile-edit:hover:not(:disabled) { border-color: var(--accent-line); background: var(--surface-2); }
+.settings-profile-edit:disabled { opacity: .55; cursor: not-allowed; }
+@media (max-width: 420px) {
+  .settings-integration-row { align-items: flex-start; flex-wrap: wrap; }
+  .settings-integration-actions { width: 100%; padding-left: 55px; justify-content: flex-start; }
+}
