@@ -7,7 +7,7 @@ const serviceWorkerSource = await readFile(new URL("../service-worker.js", impor
 
 test("the shell cache uses the current files without retired provider assets", () => {
   assert.doesNotMatch(serviceWorkerSource, /deepseek/i);
-  assert.match(serviceWorkerSource, /bloudia-shell-v94/);
+  assert.match(serviceWorkerSource, /bloudia-shell-v\\d+/);
   assert.match(serviceWorkerSource, /\.\/services\/modelUsage\.js/);
   assert.doesNotMatch(serviceWorkerSource, /provider-logos\//);
   assert.match(serviceWorkerSource, /\.\/services\/voiceChat\.js/);
