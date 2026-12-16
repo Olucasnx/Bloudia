@@ -65,3 +65,8 @@ The first gateway implementation is present on the feature branch:
 - The Core adapter continues to require Supabase JWT verification; only the public gateway route has `verify_jwt = false`.
 
 Not implemented in this milestone: streaming responses, `GET /v1/models`, developer key creation/revocation endpoints, usage event writes, token quotas, billing, and dashboard UI. Atomic per-minute request limiting is now implemented through a server-only RPC and is enforced before Core execution. The endpoint must not be deployed or announced as generally available until those controls and integration tests are complete.
+
+
+## Developer key management
+
+The authenticated Edge Function `bloudia-api-keys` provides owner-scoped `GET` (list metadata), `POST` (create a key and reveal its secret once), and `DELETE?id=<uuid>` (revoke). Raw keys are generated with cryptographic randomness and never stored; only SHA-256 digests and a short display prefix are persisted. The route requires a verified Bloudia session JWT. A dashboard UI is still pending.
