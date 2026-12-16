@@ -63,6 +63,8 @@ function createScenario(
   connected = true,
 ) {
   const pendingActions = new Map();
+  const memorySettings = new Map();
+  const memoryRows = new Map();
   const writes = [];
   const failureDiagnostics = [];
   const appTokenRequests = [];
@@ -98,6 +100,43 @@ function createScenario(
 
     if (url.hostname === "supabase.test") {
       const path = url.pathname.replace(/^\/rest\/v1\//, "");
+      if (path.startsWith("bloudia_user_memory_settings")) {
+        const requestedUser = url.searchParams.get("user_id")?.replace(/^eq\./, "") ?? userId;
+        if (method === "GET") {
+          const row = memorySettings.get(requestedUser);
+          return Response.json(row ? [row] : []);
+        }
+        if (method === "POST") {
+          const row = JSON.parse(init.body);
+          memorySettings.set(row.user_id, { ...(memorySettings.get(row.user_id) ?? {}), ...row });
+          return new Response(null, { status: 204 });
+        }
+      }
+      if (path.startsWith("bloudia_user_memories")) {
+        const requestedUser = url.searchParams.get("user_id")?.replace(/^eq\./, "") ?? userId;
+        const requestedId = url.searchParams.get("id")?.replace(/^eq\./, "");
+        if (method === "GET") {
+          return Response.json([...memoryRows.values()].filter((row) =>
+            row.user_id === requestedUser &&
+            row.status === "active" &&
+            (!requestedId || row.id === requestedId)
+          ));
+        }
+        if (method === "POST") {
+          const row = { id: crypto.randomUUID(), status: "active", created_at: new Date().toISOString(), ...JSON.parse(init.body) };
+          memoryRows.set(row.id, row);
+          return Response.json([row]);
+        }
+        if (method === "PATCH") {
+          const update = JSON.parse(init.body);
+          for (const row of memoryRows.values()) {
+            if (row.user_id === requestedUser && row.status === "active" && (!requestedId || row.id === requestedId)) {
+              Object.assign(row, update);
+            }
+          }
+          return new Response(null, { status: 204 });
+        }
+      }
       if (path.startsWith("bloudia_user_integrations")) {
         const requestedProvider = url.searchParams.get("provider")?.replace(
           /^eq\./,
@@ -303,6 +342,8 @@ function createScenario(
     writes,
     appTokenRequests,
     failureDiagnostics,
+    memorySettings,
+    memoryRows,
     getGeminiCalls: () => geminiCalls,
   };
 }
@@ -1964,4 +2005,69 @@ test("agent provider HTTP failures persist safe upstream status diagnostics", as
     ),
     false,
   );
+});
+
+test("persistent memory is disabled by default and isolated by authenticated user", async () => {
+  const scenario = createScenario("github");
+  const status = await invoke(scenario, { action: "memory_status" });
+  assert.equal(status.status, 200);
+  assert.deepEqual(await status.json(), { enabled: false, memories: [] });
+
+  const otherUser = "b0918201-1bc2-4def-8a34-14f1dc2b58a7";
+  const otherStatus = await invoke(scenario, { action: "memory_status" }, otherUser);
+  assert.deepEqual(await otherStatus.json(), { enabled: false, memories: [] });
+});
+
+test("persistent memory requires opt-in, stores only user-submitted facts, and can be deleted", async () => {
+  const scenario = createScenario("github");
+  const blocked = await invoke(scenario, {
+    action: "memory_add",
+    category: "preference",
+    content: "Prefere respostas objetivas",
+  });
+  assert.equal(blocked.status, 403);
+
+  const enabled = await invoke(scenario, { action: "memory_enable" });
+  assert.equal(enabled.status, 200);
+  const added = await invoke(scenario, {
+    action: "memory_add",
+    category: "preference",
+    content: "  Prefere respostas   objetivas  ",
+  });
+  assert.equal(added.status, 200);
+  const addedPayload = await added.json();
+  assert.equal(addedPayload.memory.content, "Prefere respostas objetivas");
+
+  const status = await invoke(scenario, { action: "memory_status" });
+  const statusPayload = await status.json();
+  assert.equal(statusPayload.enabled, true);
+  assert.equal(statusPayload.memories.length, 1);
+
+  const rejectedSecret = await invoke(scenario, {
+    action: "memory_add",
+    category: "workflow",
+    content: "API key: abcdefghijklmnop",
+  });
+  assert.equal(rejectedSecret.status, 400);
+
+  const deleted = await invoke(scenario, {
+    action: "memory_delete",
+    memoryId: addedPayload.memory.id,
+  });
+  assert.equal(deleted.status, 200);
+  assert.equal((await (await invoke(scenario, { action: "memory_status" })).json()).memories.length, 0);
+});
+
+test("disabling persistent memory removes all active memory records", async () => {
+  const scenario = createScenario("github");
+  await invoke(scenario, { action: "memory_enable" });
+  await invoke(scenario, {
+    action: "memory_add",
+    category: "project",
+    content: "Está construindo o Bloudia",
+  });
+  const disabled = await invoke(scenario, { action: "memory_disable" });
+  assert.equal(disabled.status, 200);
+  assert.equal((await disabled.json()).enabled, false);
+  assert.equal([...scenario.memoryRows.values()].every((row) => row.status === "deleted"), true);
 });
