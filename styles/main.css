@@ -4284,3 +4284,67 @@ button:not(:disabled):active { transform: scale(.975); transition-duration: 80ms
   .settings-header { padding-inline: 14px; }
   .settings-detail-page { padding-inline: 14px; }
 }
+
+
+/* Settings behave as a full-page section on mobile, not a floating dialog.
+   Keep the page full-bleed while constraining the reading column. */
+@media (max-width: 760px) {
+  .settings-root .settings-overlay {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: stretch;
+    justify-content: stretch;
+    padding: 0;
+    background: var(--app-bg);
+    backdrop-filter: none;
+  }
+  .settings-root .settings-dialog {
+    width: 100%;
+    height: 100%;
+    min-height: 100dvh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    animation: none;
+    display: flex;
+    flex-direction: column;
+  }
+  .settings-root .settings-header,
+  .settings-root .settings-content,
+  .settings-root .settings-footer {
+    width: 100%;
+    max-width: 720px;
+    margin-inline: auto;
+  }
+  .settings-root .settings-header {
+    flex: none;
+    min-height: 64px;
+    padding: calc(var(--safe-top) + 13px) 22px 13px;
+  }
+  .settings-root .settings-content {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+    padding: 0 22px 18px;
+  }
+  .settings-root .settings-footer {
+    flex: none;
+    padding: 12px 22px calc(var(--safe-bottom) + 12px);
+  }
+  .settings-root .settings-home,
+  .settings-root .settings-detail-page {
+    width: 100%;
+    max-width: 660px;
+    margin-inline: auto;
+  }
+}
+@media (max-width: 380px) {
+  .settings-root .settings-header { padding-inline: 17px; }
+  .settings-root .settings-content { padding-inline: 17px; }
+  .settings-root .settings-footer { padding-inline: 17px; }
+}
