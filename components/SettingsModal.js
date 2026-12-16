@@ -15,6 +15,7 @@ const SETTINGS_ITEMS = [
   { id: "appearance", label: "Aparência", icon: "palette" },
   { id: "notifications", label: "Notificações", icon: "bell" },
   { id: "profile", label: "Perfil", icon: "user" },
+  { id: "memory", label: "Memória", icon: "brain" },
 ];
 
 const COMING_SOON = new Set(["notifications"]);
@@ -37,6 +38,7 @@ export class SettingsModal {
       onSave, onClose, onPreviewTheme, onPreviewDeviceMode,
       onClearHistory, onOpenConnectors, onOpenProfile,
       onLoadIntegrations, onConnectIntegration, onDisconnectIntegration,
+      onLoadMemory, onToggleMemory, onAddMemory, onDeleteMemory, onClearMemory,
     };
     this.root.className = "settings-root";
     this.previousFocus = null;
@@ -53,6 +55,11 @@ export class SettingsModal {
     this.connections = normalizeIntegrationConnections();
     this.integrationsLoading = false;
     this.integrationsError = "";
+    this.memoryEnabled = false;
+    this.memories = [];
+    this.memoryLoading = false;
+    this.memoryBusy = false;
+    this.memoryError = "";
     this.activeCategory = "home";
     this.originalTheme = settings.theme;
     this.originalDeviceMode = settings.deviceMode === "mobile" ? "mobile" : "auto";
@@ -80,6 +87,7 @@ export class SettingsModal {
       appearance: "Tema e adaptação da interface",
       notifications: "Avisos e atualizações",
       profile: "Seus dados e informações da conta",
+      memory: "Informações que o Bloudia pode lembrar",
     };
     return `
       <div class="settings-home" data-settings-page="home">
@@ -162,6 +170,58 @@ export class SettingsModal {
             ${this.integrationsError ? `<p class="integration-error" role="alert">${escapeHtml(this.integrationsError)}</p>` : ""}
             ${!this.hasAccount ? '<p class="connectors-login-notice">Entre na sua conta do Bloudia para gerenciar conectores.</p>' : ""}
             <p class="settings-integration-note">O Bloudia só acessa suas contas com sua autorização. Ações externas exigem sua confirmação.</p>
+          </section>
+        </div>`;
+    }
+    if (this.activeCategory === "memory") {
+      const memoryRows = this.memories.map((memory) => {
+        const categories = {
+          preference: "Preferência",
+          project: "Projeto",
+          learning_goal: "Objetivo de aprendizado",
+          workflow: "Fluxo de trabalho",
+        };
+        return `
+          <article class="settings-memory-row">
+            <div class="settings-memory-info">
+              <span class="settings-memory-category">${escapeHtml(categories[memory.category] ?? "Informação")}</span>
+              <p>${escapeHtml(memory.content)}</p>
+            </div>
+            <button class="integration-disconnect" type="button" data-action="memory-delete" data-memory-id="${escapeHtml(memory.id)}" ${this.memoryBusy ? "disabled" : ""}>Excluir</button>
+          </article>`;
+      }).join("");
+      return `
+        <div class="settings-detail-page" data-settings-page="memory">
+          <section class="settings-section">
+            <div class="settings-section-intro">
+              <h3 class="settings-section-title">Memória persistente</h3>
+              <p class="settings-section-copy">Quando ativada, o Bloudia pode usar informações que você escolher salvar para contextualizar conversas futuras. Nada é salvo automaticamente nesta versão.</p>
+            </div>
+            <div class="settings-memory-toggle-row">
+              <div><strong>${this.memoryEnabled ? "Memória ativada" : "Memória desativada"}</strong><span>Você pode desligar e apagar os registros quando quiser.</span></div>
+              <button class="button button-small${this.memoryEnabled ? "" : " button-primary"}" type="button" data-action="memory-toggle" ${this.memoryBusy || this.memoryLoading || !this.hasAccount ? "disabled" : ""}>${this.memoryEnabled ? "Desativar" : "Ativar"}</button>
+            </div>
+            ${!this.hasAccount ? '<p class="connectors-login-notice">Entre na sua conta para configurar a memória.</p>' : ""}
+            ${this.memoryEnabled ? `
+              <div class="settings-memory-form">
+                <label for="memory-category">Tipo de informação</label>
+                <select id="memory-category" class="settings-select">
+                  <option value="preference">Preferência</option>
+                  <option value="project">Projeto</option>
+                  <option value="learning_goal">Objetivo de aprendizado</option>
+                  <option value="workflow">Fluxo de trabalho</option>
+                </select>
+                <label for="memory-content">O que você quer que o Bloudia lembre?</label>
+                <textarea id="memory-content" class="textarea-large" maxlength="1200" rows="3" placeholder="Escreva apenas informações que deseja guardar. Não inclua senhas, chaves ou dados confidenciais."></textarea>
+                <button class="button button-primary button-small" type="button" data-action="memory-add" ${this.memoryBusy ? "disabled" : ""}>Salvar informação</button>
+              </div>
+              <div class="settings-memory-list">
+                <div class="settings-memory-list-heading"><strong>Informações salvas</strong>${this.memories.length ? `<button class="integration-disconnect" type="button" data-action="memory-clear" ${this.memoryBusy ? "disabled" : ""}>Apagar tudo</button>` : ""}</div>
+                ${this.memoryLoading ? '<p class="settings-section-copy">Carregando…</p>' : memoryRows || '<p class="settings-section-copy">Nenhuma informação salva.</p>'}
+              </div>
+            ` : ""}
+            ${this.memoryError ? `<p class="integration-error" role="alert">${escapeHtml(this.memoryError)}</p>` : ""}
+            <p class="settings-integration-note">A memória é privada da sua conta. Você decide o que salvar e pode excluir cada item ou todos eles.</p>
           </section>
         </div>`;
     }
@@ -276,6 +336,7 @@ export class SettingsModal {
       this.activeCategory = category;
       this.render();
       if (category === "integrations") void this.loadSettingsIntegrations();
+      if (category === "memory") void this.loadSettingsMemory();
       return;
     }
     if (action === "settings-home") {
@@ -289,6 +350,24 @@ export class SettingsModal {
     }
     if (action === "save-settings") {
       this.saveAll();
+      return;
+    }
+    if (action === "memory-toggle") {
+      void this.toggleSettingsMemory();
+      return;
+    }
+    if (action === "memory-add") {
+      void this.addSettingsMemory();
+      return;
+    }
+    if (action === "memory-delete") {
+      void this.deleteSettingsMemory(target.dataset.memoryId);
+      return;
+    }
+    if (action === "memory-clear") {
+      if (window.confirm("Apagar todas as informações salvas na memória? Esta ação não pode ser desfeita.")) {
+        void this.clearSettingsMemory();
+      }
       return;
     }
     if (action === "settings-connect" || action === "settings-disconnect") {
@@ -317,6 +396,97 @@ export class SettingsModal {
       this.draftSettings.deviceMode = target.dataset.mode === "mobile" ? "mobile" : "auto";
       this.handlers.onPreviewDeviceMode?.(this.draftSettings.deviceMode);
       this.render();
+    }
+  }
+
+  async loadSettingsMemory() {
+    if (!this.hasAccount || typeof this.handlers.onLoadMemory !== "function") return;
+    this.memoryLoading = true;
+    this.memoryError = "";
+    this.render();
+    try {
+      const result = await this.handlers.onLoadMemory();
+      this.memoryEnabled = result?.enabled === true;
+      this.memories = Array.isArray(result?.memories) ? result.memories : [];
+    } catch (error) {
+      this.memoryError = error instanceof Error ? error.message : "Não foi possível carregar a memória.";
+    } finally {
+      this.memoryLoading = false;
+      if (this.activeCategory === "memory") this.render();
+    }
+  }
+
+  async toggleSettingsMemory() {
+    if (!this.hasAccount || this.memoryBusy) return;
+    this.memoryBusy = true;
+    this.memoryError = "";
+    this.render();
+    try {
+      const result = await this.handlers.onToggleMemory?.(!this.memoryEnabled);
+      this.memoryEnabled = result?.enabled === true;
+      this.memories = Array.isArray(result?.memories) ? result.memories : [];
+    } catch (error) {
+      this.memoryError = error instanceof Error ? error.message : "Não foi possível atualizar a memória.";
+    } finally {
+      this.memoryBusy = false;
+      if (this.activeCategory === "memory") this.render();
+    }
+  }
+
+  async addSettingsMemory() {
+    if (!this.memoryEnabled || this.memoryBusy) return;
+    const content = this.root.querySelector("#memory-content")?.value ?? "";
+    const category = this.root.querySelector("#memory-category")?.value ?? "preference";
+    if (!content.trim()) {
+      this.memoryError = "Escreva a informação que deseja salvar.";
+      this.render();
+      return;
+    }
+    this.memoryBusy = true;
+    this.memoryError = "";
+    this.render();
+    try {
+      await this.handlers.onAddMemory?.({ content, category });
+      const result = await this.handlers.onLoadMemory?.();
+      this.memories = Array.isArray(result?.memories) ? result.memories : [];
+      this.memoryEnabled = result?.enabled === true;
+    } catch (error) {
+      this.memoryError = error instanceof Error ? error.message : "Não foi possível salvar a informação.";
+    } finally {
+      this.memoryBusy = false;
+      if (this.activeCategory === "memory") this.render();
+    }
+  }
+
+  async deleteSettingsMemory(memoryId) {
+    if (!this.memoryEnabled || this.memoryBusy || !memoryId) return;
+    this.memoryBusy = true;
+    this.memoryError = "";
+    this.render();
+    try {
+      await this.handlers.onDeleteMemory?.(memoryId);
+      this.memories = this.memories.filter((memory) => memory.id !== memoryId);
+    } catch (error) {
+      this.memoryError = error instanceof Error ? error.message : "Não foi possível excluir a informação.";
+    } finally {
+      this.memoryBusy = false;
+      if (this.activeCategory === "memory") this.render();
+    }
+  }
+
+  async clearSettingsMemory() {
+    if (!this.memoryEnabled || this.memoryBusy) return;
+    this.memoryBusy = true;
+    this.memoryError = "";
+    this.render();
+    try {
+      await this.handlers.onClearMemory?.();
+      this.memories = [];
+    } catch (error) {
+      this.memoryError = error instanceof Error ? error.message : "Não foi possível apagar a memória.";
+    } finally {
+      this.memoryBusy = false;
+      if (this.activeCategory === "memory") this.render();
     }
   }
 
