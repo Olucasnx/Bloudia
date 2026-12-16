@@ -102,6 +102,16 @@ async function consumeStream(response: Response) {
       } catch { /* ignora frames auxiliares do provedor */ }
     }
   }
+  if (buffer.trim()) {
+    const data = buffer.split(/\r?\n/).filter((line) => line.startsWith("data:")).map((line) => line.slice(5).trim()).join("\n");
+    if (data && data !== "[DONE]") {
+      try {
+        const payload = JSON.parse(data);
+        const finalContent = payload?.choices?.[0]?.delta?.content;
+        if (typeof finalContent === "string") output += finalContent;
+      } catch { /* ignora frame final incompleto */ }
+    }
+  }
   if (!output) throw new Error("empty_core_response");
   return output;
 }
@@ -150,7 +160,7 @@ Deno.serve(async (request: Request) => {
   if (request.method === "GET" && path.endsWith("/models")) {
     return json({ object: "list", data: [{ id: "bloudia", object: "model", owned_by: "bloudia" }] }, 200, requestId);
   }
-  if (request.method !== "POST" || (path !== "/" && !path.endsWith("/chat/completions"))) {
+  const directFunctionPath = path.endsWith("/bloudia-api-v1");\n  if (request.method !== "POST" || (!directFunctionPath && path !== "/" && !path.endsWith("/chat/completions"))) {
     return fail("not_found", "Endpoint não encontrado.", 404, requestId);
   }
 
