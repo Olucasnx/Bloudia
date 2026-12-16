@@ -266,3 +266,32 @@ test("provider completion finish reasons are forwarded only as private normalize
   assert.match(body, /"finish_reason":"length"/);
   assert.doesNotMatch(body, /groq|llama/i);
 });
+
+
+test("requested output token limits map to supported provider parameters", async () => {
+  setSecrets({ NVIDIA_API_KEY: "nvidia-output-limit-test-key" });
+  let requestPayload;
+  const response = await invoke(async (_url, init) => {
+    requestPayload = JSON.parse(init.body);
+    return stream("Resposta limitada.");
+  }, {
+    action: "provider-chat",
+    prompt: "Responda em uma frase.",
+    maxOutputTokens: 512,
+  });
+  assert.equal(response.status, 200);
+  assert.equal(requestPayload.max_tokens, 512);
+});
+
+test("Gemini is skipped when a strict output token limit is requested", async () => {
+  setSecrets({ GEMINI_API_KEY: "gemini-output-limit-test-key" });
+  let calls = 0;
+  const response = await invoke(async () => { calls += 1; return Response.json({}); }, {
+    action: "provider-chat",
+    prompt: "Responda.",
+    maxOutputTokens: 256,
+  });
+  assert.equal(response.status, 503);
+  assert.equal(calls, 0);
+  assert.equal((await response.json()).error.code, "OUTPUT_LIMIT_UNAVAILABLE");
+});
