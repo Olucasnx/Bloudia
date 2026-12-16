@@ -14,6 +14,10 @@ import {
   STATIC_SITE_BASE_CHARGE_MS,
   staticSiteBillableDurationMs,
 } from "../_shared/static-site-billing.js";
+import {
+  proposeFallback,
+  selectModel,
+} from "../_shared/bloudia-core.js";
 
 const MODEL_ID = "gemini-3.5-flash-lite";
 const GROQ_MODEL_ID = "openai/gpt-oss-20b";
@@ -1871,6 +1875,52 @@ function userExplicitlyRequestsSingleScreen(messages: AgentMessage[]): boolean {
     .test(latestUserText);
 }
 
+function configuredAgentModels(
+  staticSiteMode: boolean,
+  hasStaticSiteImageReferences: boolean,
+): Record<string, unknown>[] {
+  const geminiConfigured = Boolean(Deno.env.get("GEMINI_API_KEY")?.trim());
+  const groqKeyNames = [
+    "GROQ_API_KEY",
+    ...Array.from({ length: 10 }, (_, index) => `GROQ_API_KEY_${index + 1}`),
+  ];
+  const groqConfigured = groqKeyNames.some((name) =>
+    Boolean((Deno.env.get(name) ?? "").replace(/\\s+/g, ""))
+  );
+  const task = staticSiteMode ? "site" : "agent";
+
+  // Provisional internal quality weights, not public benchmark claims.
+  // Replace them with scores from Bloudia's repeatable evaluation suite.
+  return [
+    {
+      id: MODEL_ID,
+      provider: "gemini",
+      displayName: "Gemini",
+      tasks: ["agent", "site", "multimodal"],
+      qualityScore: 92,
+      taskFitScore: staticSiteMode ? 10 : 8,
+      latencyMs: 900,
+      costPer1kTokens: 1,
+      enabled: geminiConfigured,
+      available: geminiConfigured,
+    },
+    {
+      id: GROQ_MODEL_ID,
+      provider: "groq",
+      displayName: "Groq",
+      tasks: ["agent", "site"],
+      qualityScore: 86,
+      taskFitScore: staticSiteMode ? 7 : 8,
+      latencyMs: 500,
+      costPer1kTokens: 0.5,
+      enabled: groqConfigured && !hasStaticSiteImageReferences,
+      available: groqConfigured && !hasStaticSiteImageReferences,
+    },
+  ].filter((model) =>
+    (model.tasks as string[]).includes(task)
+  );
+}
+
 async function agentRun(
   userId: string,
   input: Record<string, unknown>,
@@ -1929,6 +1979,29 @@ async function agentRun(
   const hasStaticSiteImageReferences = messages.some((message) =>
     Boolean(message.images?.length)
   );
+  const modelCatalog = configuredAgentModels(
+    staticSiteMode,
+    hasStaticSiteImageReferences,
+  );
+  const approvedFallbackProvider = input.approvedFallbackProvider === "gemini" ||
+      input.approvedFallbackProvider === "groq"
+    ? input.approvedFallbackProvider
+    : null;
+  const selectedModel = approvedFallbackProvider
+    ? modelCatalog.find((model) => model.provider === approvedFallbackProvider)
+    : selectModel({
+      task: staticSiteMode ? "site" : "agent",
+      models: modelCatalog,
+    });
+  if (!selectedModel) {
+    return fail(
+      approvedFallbackProvider ? "MODEL_FALLBACK_UNAVAILABLE" : "AGENT_NOT_CONFIGURED",
+      approvedFallbackProvider
+        ? "O modelo alternativo aprovado não está disponível para esta tarefa."
+        : "Nenhum modelo compatível está configurado para esta tarefa.",
+      503,
+    );
+  }
   const allowBloudiaBrand = staticSiteMode &&
     userExplicitlyRequestsBloudiaBrand(messages);
   const allowSingleScreen = staticSiteMode &&
@@ -1978,8 +2051,9 @@ async function agentRun(
   let finalText = "";
   let staticProject: StaticSiteProject | null = null;
   let staticReviewAttempts = 0;
-  let activeModelId = MODEL_ID;
-  let activeModelProvider: "gemini" | "groq" = "gemini";
+  let activeModelId = String(selectedModel.id);
+  let activeModelProvider: "gemini" | "groq" =
+    selectedModel.provider === "groq" ? "groq" : "gemini";
   let failureProvider: "gemini" | "groq" | null = null;
   let lastProvider: "gemini" | "groq" | null = null;
   updateStage("agent.prepare_quota_reservation");
@@ -1994,7 +2068,7 @@ async function agentRun(
       method: "POST",
       body: JSON.stringify({
         p_user_id: userId,
-        p_model_id: MODEL_ID,
+        p_model_id: activeModelId,
         p_request_id: requestId,
       }),
     },
@@ -2047,101 +2121,63 @@ async function agentRun(
     for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
       await ensureQuotaLease();
       let result: Record<string, unknown>;
-      if (activeModelProvider === "gemini") {
-        try {
-          updateStage("agent.gemini_request");
-          failureProvider = "gemini";
-          lastProvider = "gemini";
-          result = await callGemini(
+      try {
+        updateStage(activeModelProvider === "gemini"
+          ? "agent.gemini_request"
+          : "agent.groq_request");
+        failureProvider = activeModelProvider;
+        lastProvider = activeModelProvider;
+        result = activeModelProvider === "gemini"
+          ? await callGemini(
+            contents,
+            systemPrompt,
+            tools,
+            signal,
+            staticSiteMode,
+          )
+          : await callGroq(
             contents,
             systemPrompt,
             tools,
             signal,
             staticSiteMode,
           );
-          failureProvider = null;
-        } catch (error) {
-          if (
-            signal.aborted ||
-            (error instanceof Error && error.message === "agent_cancelled")
-          ) throw error;
-          const geminiTruncated = error instanceof Error &&
-            error.message === "agent_model_response_truncated";
-          if (staticSiteMode && hasStaticSiteImageReferences) {
-            if (geminiTruncated) throw error;
-            throw new Error("agent_static_site_reference_model_unavailable");
-          }
-          activeModelProvider = "groq";
-          activeModelId = GROQ_MODEL_ID;
-          console.warn("[bloudia-agent] Gemini request failed; trying Groq");
-          try {
-            updateStage("agent.groq_fallback_request");
-            failureProvider = "groq";
-            lastProvider = "groq";
-            result = await callGroq(
-              contents,
-              systemPrompt,
-              tools,
-              signal,
-              staticSiteMode,
+        failureProvider = null;
+      } catch (error) {
+        if (
+          signal.aborted ||
+          (error instanceof Error && error.message === "agent_cancelled")
+        ) throw error;
+
+        const truncated = error instanceof Error &&
+          error.message === "agent_model_response_truncated";
+        if (truncated) throw error;
+        if (staticSiteMode && hasStaticSiteImageReferences) {
+          throw new Error("agent_static_site_reference_model_unavailable");
+        }
+
+        // Never switch providers silently. The client must ask the user and
+        // resubmit the same request with the explicitly approved provider.
+        if (!approvedFallbackProvider) {
+          const proposal = proposeFallback({
+            task: staticSiteMode ? "site" : "agent",
+            primaryModelId: activeModelId,
+            models: modelCatalog,
+            failedProvider: activeModelProvider,
+            failureCode: error instanceof Error &&
+                error.message === "agent_model_rate_limited"
+              ? "rate_limited"
+              : "provider_unavailable",
+          });
+          if (proposal.status === "confirmation_required") {
+            const confirmationError = new Error(
+              "agent_model_fallback_confirmation_required",
             );
-            failureProvider = null;
-          } catch (fallbackError) {
-            if (
-              signal.aborted ||
-              (fallbackError instanceof Error &&
-                fallbackError.message === "agent_cancelled")
-            ) throw fallbackError;
-            const fallbackMessage = fallbackError instanceof Error
-              ? fallbackError.message
-              : "";
-            if (fallbackMessage === "agent_model_response_truncated") {
-              throw fallbackError;
-            }
-            if (geminiTruncated) {
-              updateStage("agent.gemini_request");
-              failureProvider = "gemini";
-              throw error;
-            }
-            if (
-              error instanceof Error &&
-              error.message === "agent_model_rate_limited" &&
-              fallbackMessage !== "agent_groq_rate_limited"
-            ) {
-              updateStage("agent.gemini_request");
-              failureProvider = "gemini";
-              throw error;
-            }
-            if (
-              error instanceof Error &&
-              error.message === "agent_model_not_configured" &&
-              fallbackMessage === "agent_groq_not_configured"
-            ) throw fallbackError;
-            if (fallbackMessage === "agent_groq_rate_limited") {
-              throw fallbackError;
-            }
-            const unavailable = new Error("agent_providers_unavailable");
-            const fallbackStatus =
-              fallbackError instanceof Error && "status" in fallbackError &&
-                typeof fallbackError.status === "number"
-                ? fallbackError.status
-                : 502;
-            Object.assign(unavailable, { status: fallbackStatus });
-            throw unavailable;
+            Object.assign(confirmationError, { fallbackProposal: proposal });
+            throw confirmationError;
           }
         }
-      } else {
-        updateStage("agent.groq_request");
-        failureProvider = "groq";
-        lastProvider = "groq";
-        result = await callGroq(
-          contents,
-          systemPrompt,
-          tools,
-          signal,
-          staticSiteMode,
-        );
-        failureProvider = null;
+        throw error;
       }
       await ensureQuotaLease();
       updateStage("agent.parse_model_response");
@@ -2266,13 +2302,29 @@ async function agentRun(
           method: "POST",
           body: JSON.stringify({
             p_user_id: userId,
-            p_model_id: MODEL_ID,
+            p_model_id: activeModelId,
             p_request_id: requestId,
           }),
         });
       } catch { /* release is best effort */ }
     }
     const message = error instanceof Error ? error.message : "agent_run_failed";
+    const fallbackProposal = error instanceof Error &&
+        "fallbackProposal" in error
+      ? safeRecord(error.fallbackProposal)
+      : null;
+    if (
+      message === "agent_model_fallback_confirmation_required" &&
+      fallbackProposal?.status === "confirmation_required"
+    ) {
+      return response({
+        error: {
+          code: "MODEL_FALLBACK_CONFIRMATION_REQUIRED",
+          message: "O modelo principal não conseguiu concluir a solicitação.",
+          fallbackProposal,
+        },
+      }, 409);
+    }
     const status = message === "agent_cancelled"
       ? 499
       : message === "agent_model_not_configured" ||
