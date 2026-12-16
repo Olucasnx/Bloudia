@@ -362,14 +362,19 @@ Deno.serve(async (request: Request) => {
   if (input.temperature !== undefined && (typeof input.temperature !== "number" || !Number.isFinite(input.temperature) || input.temperature < 0 || input.temperature > 2)) {
     return fail("invalid_temperature", "temperature deve ficar entre 0 e 2.", 400, requestId);
   }
+  if (input.stream !== undefined && typeof input.stream !== "boolean") {
+    return fail("invalid_stream", "stream deve ser booleano.", 400, requestId);
+  }
   const rawStreamOptions = input.stream_options;
-  if (rawStreamOptions !== undefined && (!rawStreamOptions || typeof rawStreamOptions !== "object"
-    || Array.isArray(rawStreamOptions)
-    || ((rawStreamOptions as Record<string, unknown>).include_usage !== undefined
-      && typeof (rawStreamOptions as Record<string, unknown>).include_usage !== "boolean")
-    || ((rawStreamOptions as Record<string, unknown>).include_obfuscation !== undefined
-      && typeof (rawStreamOptions as Record<string, unknown>).include_obfuscation !== "boolean"))) {
-    return fail("invalid_stream_options", "stream_options deve conter opções booleanas válidas.", 400, requestId);
+  if (rawStreamOptions !== undefined) {
+    if (input.stream !== true || !rawStreamOptions || typeof rawStreamOptions !== "object" || Array.isArray(rawStreamOptions)) {
+      return fail("invalid_stream_options", "stream_options só pode ser usado com stream: true.", 400, requestId);
+    }
+    const options = rawStreamOptions as Record<string, unknown>;
+    if (Object.keys(options).some((key) => key !== "include_usage")
+      || (options.include_usage !== undefined && typeof options.include_usage !== "boolean")) {
+      return fail("invalid_stream_options", "A única opção de streaming suportada é include_usage (booleano).", 400, requestId);
+    }
   }
   const streamOptions = rawStreamOptions as Record<string, unknown> | undefined;
   const includeUsage = streamOptions?.include_usage === true;
