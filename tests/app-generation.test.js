@@ -113,7 +113,7 @@ test("agent-mode generation calls the dedicated agent route and preserves pendin
       preview: { repository: "acme/roadmap", title: "Ajustar guia", body: "Adicionar detalhes." },
       status: "pending",
     }]);
-    assert.deepEqual(app.toasts, [{ message: "Gemini indisponível; continuei pela Groq.", type: undefined }]);
+    assert.deepEqual(app.toasts, [{ message: "Tarefa executada pelo modelo Groq.", type: undefined }]);
   });
 });
 
@@ -171,7 +171,7 @@ test("Agent provider outages and truncated responses show clear safe guidance", 
     {
       code: "AGENT_PROVIDERS_UNAVAILABLE",
       status: 502,
-      expected: /chamada ao Gemini falhou.*provedor alternativo/i,
+      expected: /provedores de IA não conseguiram concluir a tarefa/i,
     },
     {
       code: "AGENT_RESPONSE_TRUNCATED",
