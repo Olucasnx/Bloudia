@@ -16,6 +16,7 @@ const SETTINGS_ITEMS = [
   { id: "notifications", label: "Notificações", icon: "bell" },
   { id: "profile", label: "Perfil", icon: "user" },
   { id: "memory", label: "Memória", icon: "brain" },
+  { id: "api", label: "API", icon: "code" },
 ];
 
 const COMING_SOON = new Set(["notifications"]);
@@ -37,6 +38,10 @@ export class SettingsModal {
     onAddMemory,
     onDeleteMemory,
     onClearMemory,
+    onLoadApiKeys,
+    onLoadApiUsage,
+    onCreateApiKey,
+    onRevokeApiKey,
   }) {
     this.root = root;
     this.handlers = {
@@ -44,6 +49,7 @@ export class SettingsModal {
       onClearHistory, onOpenConnectors, onOpenProfile,
       onLoadIntegrations, onConnectIntegration, onDisconnectIntegration,
       onLoadMemory, onToggleMemory, onAddMemory, onDeleteMemory, onClearMemory,
+      onLoadApiKeys, onLoadApiUsage, onCreateApiKey, onRevokeApiKey,
     };
     this.root.className = "settings-root";
     this.previousFocus = null;
@@ -65,6 +71,13 @@ export class SettingsModal {
     this.memoryLoading = false;
     this.memoryBusy = false;
     this.memoryError = "";
+    this.apiKeys = [];
+    this.apiUsage = null;
+    this.apiLoading = false;
+    this.apiBusy = false;
+    this.apiError = "";
+    this.createdApiKey = "";
+    this.apiCopyMessage = "";
     this.activeCategory = "home";
     this.originalTheme = settings.theme;
     this.originalDeviceMode = settings.deviceMode === "mobile" ? "mobile" : "auto";
@@ -78,6 +91,8 @@ export class SettingsModal {
   close({ restoreTheme = true, saved = false } = {}) {
     const overlay = this.root.querySelector(".settings-overlay");
     if (overlay) overlay.hidden = true;
+    this.createdApiKey = "";
+    this.apiCopyMessage = "";
     document.body.classList.remove("modal-open");
     if (restoreTheme && !saved) this.handlers.onPreviewTheme?.(this.originalTheme ?? "dark");
     if (!saved) this.handlers.onPreviewDeviceMode?.(this.originalDeviceMode ?? "auto");
@@ -93,6 +108,7 @@ export class SettingsModal {
       notifications: "Avisos e atualizações",
       profile: "Seus dados e informações da conta",
       memory: "Informações que o Bloudia pode lembrar",
+      api: "Chaves, uso e integração para desenvolvedores",
     };
     return `
       <div class="settings-home" data-settings-page="home">
@@ -230,6 +246,79 @@ export class SettingsModal {
           </section>
         </div>`;
     }
+    if (this.activeCategory === "api") {
+      const summary = this.apiUsage?.summary ?? {};
+      const keys = this.apiKeys.map((key) => {
+        const active = key.status === "active";
+        const lastUsed = key.last_used_at ? new Date(key.last_used_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "Nunca utilizada";
+        return `
+          <article class="settings-api-key-row">
+            <div class="settings-api-key-main">
+              <strong>${escapeHtml(key.label)}</strong>
+              <code>${escapeHtml(key.key_prefix)}••••••••</code>
+              <span>${active ? "Ativa" : "Revogada"} · Último uso: ${escapeHtml(lastUsed)}</span>
+            </div>
+            ${active ? `<button class="integration-disconnect" type="button" data-action="api-revoke" data-key-id="${escapeHtml(key.id)}" ${this.apiBusy ? "disabled" : ""}>Revogar</button>` : ""}
+          </article>`;
+      }).join("");
+      const events = (this.apiUsage?.data ?? []).slice(0, 8).map((event) => {
+        const date = new Date(event.created_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+        const status = Number(event.status_code);
+        return `
+          <div class="settings-api-event">
+            <span class="settings-api-event-status ${status >= 200 && status < 400 ? "is-success" : "is-error"}">${status}</span>
+            <span class="settings-api-event-date">${escapeHtml(date)}</span>
+            <span class="settings-api-event-latency">${Math.max(0, Number(event.latency_ms) || 0)} ms</span>
+          </div>`;
+      }).join("");
+      return `
+        <div class="settings-detail-page" data-settings-page="api">
+          <section class="settings-section">
+            <div class="settings-section-intro">
+              <h3 class="settings-section-title">API do Bloudia</h3>
+              <p class="settings-section-copy">Use o Bloudia Core em seus próprios projetos com uma interface compatível com o formato da API da OpenAI. O modelo público é sempre identificado como <strong>bloudia</strong>; os provedores internos ficam ocultos.</p>
+            </div>
+            <div class="settings-api-notice"><strong>Prévia para desenvolvedores</strong><span>A API ainda está em preparação. Chaves e uso só funcionarão quando os serviços desta versão forem publicados.</span></div>
+            ${!this.hasAccount ? '<p class="connectors-login-notice">Entre na sua conta para gerenciar chaves da API.</p>' : ""}
+          </section>
+          <section class="settings-section">
+            <div class="settings-section-intro"><h3 class="settings-section-title">Chaves de API</h3><p class="settings-section-copy">Crie uma chave por projeto. O segredo completo aparece uma única vez e não pode ser recuperado depois.</p></div>
+            ${this.createdApiKey ? `
+              <div class="settings-api-secret" role="status">
+                <strong>Copie sua chave agora</strong>
+                <p>Por segurança, ela não será exibida novamente após fechar esta tela.</p>
+                <div class="settings-api-secret-field"><input id="created-api-key" type="text" readonly value="${escapeHtml(this.createdApiKey)}" aria-label="Nova chave de API" /><button class="button button-small" type="button" data-action="api-copy-key">Copiar</button></div>
+                <span class="settings-api-copy-message">${escapeHtml(this.apiCopyMessage)}</span>
+              </div>
+            ` : ""}
+            <div class="settings-api-create">
+              <label for="api-key-label">Nome da chave</label>
+              <div class="settings-api-create-row"><input id="api-key-label" class="settings-api-input" type="text" maxlength="64" placeholder="Ex.: Meu aplicativo" ${!this.hasAccount || this.apiBusy ? "disabled" : ""} /><button class="button button-primary button-small" type="button" data-action="api-create" ${!this.hasAccount || this.apiBusy ? "disabled" : ""}>Criar chave</button></div>
+            </div>
+            <div class="settings-api-key-list">
+              <div class="settings-api-list-heading"><strong>Suas chaves</strong><span>${this.apiKeys.length} de 100</span></div>
+              ${this.apiLoading ? '<p class="settings-section-copy">Carregando chaves…</p>' : keys || '<p class="settings-section-copy">Nenhuma chave criada.</p>'}
+            </div>
+          </section>
+          <section class="settings-section">
+            <div class="settings-section-intro"><h3 class="settings-section-title">Uso da API</h3><p class="settings-section-copy">Resumo dos últimos 30 dias. Solicitações e latência são contabilizadas; tokens só aparecem quando o provedor fornecer uma contagem confiável.</p></div>
+            <div class="settings-api-metrics">
+              <div><span>Solicitações</span><strong>${Number(summary.requests) || 0}</strong></div>
+              <div><span>Concluídas</span><strong>${Number(summary.successful_requests) || 0}</strong></div>
+              <div><span>Latência média</span><strong>${Number(summary.average_latency_ms) || 0} ms</strong></div>
+            </div>
+            <div class="settings-api-token-note">${Number(summary.token_counts_measured_requests) > 0 ? `${Number(summary.total_tokens) || 0} tokens medidos em ${Number(summary.token_counts_measured_requests)} solicitações.` : "Contagem de tokens ainda indisponível — nenhum valor estimado será apresentado como real."}</div>
+            <div class="settings-api-events">
+              <strong>Atividade recente</strong>
+              ${this.apiLoading ? '<p class="settings-section-copy">Carregando atividade…</p>' : events || '<p class="settings-section-copy">Nenhuma solicitação registrada.</p>'}
+            </div>
+          </section>
+          ${this.apiError ? `<p class="integration-error" role="alert">${escapeHtml(this.apiError)}</p>` : ""}
+          <section class="settings-section">
+            <div class="settings-section-intro"><h3 class="settings-section-title">Contrato atual</h3><p class="settings-section-copy">Modelo: <code>bloudia</code> · Endpoint: <code>/v1/chat/completions</code> · Limite inicial: 30 solicitações por minuto por chave. Streaming e limite de tokens ainda não estão disponíveis.</p></div>
+          </section>
+        </div>`;
+    }
     if (this.activeCategory === "profile") {
       const user = this.profile?.user ?? {};
       const metadata = user.user_metadata ?? {};
@@ -342,6 +431,7 @@ export class SettingsModal {
       this.render();
       if (category === "integrations") void this.loadSettingsIntegrations();
       if (category === "memory") void this.loadSettingsMemory();
+      if (category === "api") void this.loadSettingsApi();
       return;
     }
     if (action === "settings-home") {
@@ -355,6 +445,18 @@ export class SettingsModal {
     }
     if (action === "save-settings") {
       this.saveAll();
+      return;
+    }
+    if (action === "api-create") {
+      void this.createSettingsApiKey();
+      return;
+    }
+    if (action === "api-revoke") {
+      void this.revokeSettingsApiKey(target.dataset.keyId);
+      return;
+    }
+    if (action === "api-copy-key") {
+      void this.copySettingsApiKey();
       return;
     }
     if (action === "memory-toggle") {
@@ -402,6 +504,89 @@ export class SettingsModal {
       this.handlers.onPreviewDeviceMode?.(this.draftSettings.deviceMode);
       this.render();
     }
+  }
+
+  async loadSettingsApi() {
+    if (!this.hasAccount) return;
+    this.apiLoading = true;
+    this.apiError = "";
+    this.render();
+    try {
+      const [keys, usage] = await Promise.all([
+        this.handlers.onLoadApiKeys?.(),
+        this.handlers.onLoadApiUsage?.(),
+      ]);
+      this.apiKeys = Array.isArray(keys?.data) ? keys.data : [];
+      this.apiUsage = usage ?? null;
+    } catch (error) {
+      this.apiError = error instanceof Error ? error.message : "Não foi possível carregar os dados da API.";
+    } finally {
+      this.apiLoading = false;
+      if (this.activeCategory === "api") this.render();
+    }
+  }
+
+  async createSettingsApiKey() {
+    if (!this.hasAccount || this.apiBusy) return;
+    const label = this.root.querySelector("#api-key-label")?.value?.trim() ?? "";
+    if (!label || label.length > 64) {
+      this.apiError = "Informe um nome de 1 a 64 caracteres para a chave.";
+      this.render();
+      return;
+    }
+    this.apiBusy = true;
+    this.apiError = "";
+    this.render();
+    try {
+      const result = await this.handlers.onCreateApiKey?.(label);
+      if (typeof result?.key !== "string" || !result.key.startsWith("bld_live_")) throw new Error("A chave foi criada, mas não pôde ser exibida. Revogue-a antes de criar outra.");
+      this.createdApiKey = result.key;
+      this.apiCopyMessage = "Copie e guarde em local seguro.";
+      const [keys, usage] = await Promise.all([
+        this.handlers.onLoadApiKeys?.(),
+        this.handlers.onLoadApiUsage?.(),
+      ]);
+      this.apiKeys = Array.isArray(keys?.data) ? keys.data : this.apiKeys;
+      this.apiUsage = usage ?? this.apiUsage;
+    } catch (error) {
+      this.apiError = error instanceof Error ? error.message : "Não foi possível criar a chave.";
+    } finally {
+      this.apiBusy = false;
+      if (this.activeCategory === "api") this.render();
+    }
+  }
+
+  async revokeSettingsApiKey(keyId) {
+    if (!this.hasAccount || this.apiBusy || !keyId) return;
+    const key = this.apiKeys.find((item) => item.id === keyId);
+    if (!key || key.status !== "active") return;
+    if (!window.confirm(`Revogar a chave "${key.label}"? Os aplicativos que usam essa chave perderão o acesso.`)) return;
+    this.apiBusy = true;
+    this.apiError = "";
+    this.render();
+    try {
+      await this.handlers.onRevokeApiKey?.(keyId);
+      this.apiKeys = this.apiKeys.map((item) => item.id === keyId ? { ...item, status: "revoked" } : item);
+    } catch (error) {
+      this.apiError = error instanceof Error ? error.message : "Não foi possível revogar a chave.";
+    } finally {
+      this.apiBusy = false;
+      if (this.activeCategory === "api") this.render();
+    }
+  }
+
+  async copySettingsApiKey() {
+    if (!this.createdApiKey) return;
+    try {
+      await navigator.clipboard.writeText(this.createdApiKey);
+      this.apiCopyMessage = "Chave copiada.";
+    } catch {
+      const input = this.root.querySelector("#created-api-key");
+      input?.focus();
+      input?.select();
+      this.apiCopyMessage = "Selecione o campo e copie a chave manualmente.";
+    }
+    if (this.activeCategory === "api") this.render();
   }
 
   async loadSettingsMemory() {

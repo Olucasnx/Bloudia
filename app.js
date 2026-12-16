@@ -222,6 +222,10 @@ export class BloudiaApp {
       onAddMemory: (memory) => this.addMemory(memory),
       onDeleteMemory: (memoryId) => this.deleteMemory(memoryId),
       onClearMemory: () => this.clearMemory(),
+      onLoadApiKeys: () => this.loadApiKeys(),
+      onLoadApiUsage: () => this.loadApiUsage(),
+      onCreateApiKey: (label) => this.createApiKey(label),
+      onRevokeApiKey: (keyId) => this.revokeApiKey(keyId),
     });
     this.connectorsModal = new ConnectorsModal(document.getElementById("connectors-root"), {
       onClose: () => this.onConnectorsModalClose(),
@@ -1523,6 +1527,30 @@ export class BloudiaApp {
     await this.integrationRequest({ action: "disconnect", provider });
     const result = await this.loadIntegrations();
     this.showToast(`${provider === "gmail" ? "Gmail" : "GitHub"} desconectado do Bloudia.`);
+    return result;
+  }
+
+  async loadApiKeys() {
+    if (!this.authSession || this.authSession.demo) throw new Error("Entre na sua conta do Bloudia para gerenciar chaves.");
+    return this.supabaseClient.manageApiKeys({ method: "GET" });
+  }
+
+  async loadApiUsage() {
+    if (!this.authSession || this.authSession.demo) throw new Error("Entre na sua conta do Bloudia para consultar o uso.");
+    return this.supabaseClient.manageApiKeys({ method: "GET", view: "usage" });
+  }
+
+  async createApiKey(label) {
+    if (!this.authSession || this.authSession.demo) throw new Error("Entre na sua conta do Bloudia para criar uma chave.");
+    const result = await this.supabaseClient.manageApiKeys({ method: "POST", label });
+    this.showToast("Chave de API criada. Copie o segredo agora.");
+    return result;
+  }
+
+  async revokeApiKey(keyId) {
+    if (!this.authSession || this.authSession.demo) throw new Error("Entre na sua conta do Bloudia para revogar uma chave.");
+    const result = await this.supabaseClient.manageApiKeys({ method: "DELETE", id: keyId });
+    this.showToast("Chave de API revogada.");
     return result;
   }
 

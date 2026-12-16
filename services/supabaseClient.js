@@ -493,6 +493,42 @@ export class SupabaseClient {
     return result ?? {};
   }
 
+  async manageApiKeys({ method = "GET", id = "", view = "", label = "" } = {}) {
+    const accessToken = await this.getAccessToken();
+    const url = new URL(`${SUPABASE_URL}/functions/v1/bloudia-api-keys`);
+    if (id) url.searchParams.set("id", id);
+    if (view) url.searchParams.set("view", view);
+    const headers = {
+      apikey: SUPABASE_PUBLISHABLE_KEY,
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    };
+    let response;
+    try {
+      response = await fetch(url.toString(), {
+        method,
+        headers,
+        ...(method === "POST" ? { body: JSON.stringify({ label }) } : {}),
+      });
+    } catch {
+      throw new Error("Não foi possível conectar ao serviço da API. Tente novamente.");
+    }
+    let payload = null;
+    try { payload = await response.json(); } catch { /* erro tratado abaixo */ }
+    if (!response.ok) {
+      const code = typeof payload?.error?.code === "string" ? payload.error.code : "";
+      const message = code === "unauthorized"
+        ? "Entre novamente na sua conta do Bloudia."
+        : code === "invalid_label"
+          ? "O nome da chave deve ter entre 1 e 64 caracteres."
+          : "Não foi possível gerenciar a API agora. Tente novamente.";
+      const error = new Error(message);
+      error.code = code || "API_KEY_REQUEST_FAILED";
+      throw error;
+    }
+    return payload ?? {};
+  }
+
   async invokeFunction(payload, signal) {
     const accessToken = await this.getAccessToken();
     const requestId = makeClientRequestId();
