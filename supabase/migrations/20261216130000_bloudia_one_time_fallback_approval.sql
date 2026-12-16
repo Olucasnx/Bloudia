@@ -32,7 +32,7 @@ create or replace function public.bloudia_consume_model_fallback_approval(
 )
 returns text
 language plpgsql
-security definer
+security invoker
 set search_path = public
 as $$
 declare
