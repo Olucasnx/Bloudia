@@ -17,4 +17,6 @@ jobs:
         with:
           node-version: 22
       - name: Test routing, evaluation, and benchmark runner
-        run: node --test tests/bloudia-core.test.js tests/bloudia-evaluation.test.js tests/benchmark-script.test.js tests/edge-agent.test.js
+        run: node --test tests/bloudia-core.test.js tests/bloudia-evaluation.test.js tests/benchmark-script.test.js
+      - name: Test persistent memory Edge Function flows
+        run: node --test --test-name-pattern="persistent memory|Agent context includes only" tests/edge-agent.test.js
