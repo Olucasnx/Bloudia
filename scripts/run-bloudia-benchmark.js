@@ -5,7 +5,11 @@ import { performance } from "node:perf_hooks";
 
 const GEMINI_MODEL = process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite";
 const GROQ_MODEL = process.env.GROQ_MODEL ?? "openai/gpt-oss-20b";
-const RUNS = Math.max(1, Math.min(5, Number(process.env.BENCHMARK_RUNS ?? 3)));
+const requestedRuns = Number(process.env.BENCHMARK_RUNS ?? 3);
+if (!Number.isInteger(requestedRuns) || requestedRuns < 1 || requestedRuns > 5) {
+  throw new Error("BENCHMARK_RUNS must be an integer from 1 to 5.");
+}
+const RUNS = requestedRuns;
 const CASES_PATH = new URL("../evaluation/bloudia-core-cases.json", import.meta.url);
 const OUT_DIR = new URL("../evaluation/output/", import.meta.url);
 const systemPrompt = "Você é um assistente técnico do Bloudia. Responda em português brasileiro, cumpra exatamente o pedido, priorize precisão, clareza e utilidade. Não invente fatos. Para pedidos de especificação de produto ou interface, dê uma resposta estruturada, concreta e implementável.";
@@ -17,8 +21,8 @@ function required(name) {
 }
 function costUsd(provider, inputTokens, outputTokens) {
   const prefix = provider === "gemini" ? "GEMINI" : "GROQ";
-  const inputRate = Number(process.env[`${prefix}_INPUT_USD_PER_MILLION]);
-  const outputRate = Number(process.env[`${prefix}_OUTPUT_USD_PER_MILLION]);
+  const inputRate = Number(process.env[`${prefix}_INPUT_USD_PER_MILLION`]);
+  const outputRate = Number(process.env[`${prefix}_OUTPUT_USD_PER_MILLION`]);
   if (!Number.isFinite(inputRate) || !Number.isFinite(outputRate) || inputRate < 0 || outputRate < 0) return null;
   return inputTokens / 1e6 * inputRate + outputTokens / 1e6 * outputRate;
 }
@@ -85,8 +89,8 @@ for (const item of cases) {
     for (const entry of providers) {
       try {
         const result = await ask[entry.provider](item.prompt, keys[entry.provider]);
-        const inputTokens = result.inputTokens ?? 0;
-        const outputTokens = result.outputTokens ?? 0;
+        const inputTokens = result.inputTokens;
+        const outputTokens = result.outputTokens;
         const cost = result.inputTokens == null || result.outputTokens == null
           ? null : costUsd(entry.provider, inputTokens, outputTokens);
         responses.push({
