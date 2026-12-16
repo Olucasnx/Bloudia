@@ -10,6 +10,8 @@ if (!Number.isInteger(requestedRuns) || requestedRuns < 1 || requestedRuns > 5) 
   throw new Error("BENCHMARK_RUNS must be an integer from 1 to 5.");
 }
 const RUNS = requestedRuns;
+const MAX_ATTEMPTS = 5;
+const MIN_REQUEST_GAP_MS = 1800;
 const CASES_PATH = new URL("../evaluation/bloudia-core-cases.json", import.meta.url);
 const OUT_DIR = new URL("../evaluation/output/", import.meta.url);
 const systemPrompt = "Você é um assistente técnico do Bloudia. Responda em português brasileiro, cumpra exatamente o pedido, priorize precisão, clareza e utilidade. Não invente fatos. Para pedidos de especificação de produto ou interface, dê uma resposta estruturada, concreta e implementável.";
@@ -18,6 +20,53 @@ function required(name) {
   const value = process.env[name]?.trim();
   if (!value) throw new Error(`Missing required environment variable: ${name}`);
   return value;
+}
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+function retryAfterMs(response, payload) {
+  const header = response.headers.get("retry-after");
+  if (header) {
+    const seconds = Number(header);
+    if (Number.isFinite(seconds)) return Math.max(0, seconds * 1000);
+    const date = Date.parse(header);
+    if (Number.isFinite(date)) return Math.max(0, date - Date.now());
+  }
+  const googleDelay = payload?.error?.details?.find?.((item) => item.retryDelay)?.retryDelay;
+  if (typeof googleDelay === "string") {
+    const match = googleDelay.match(/^(\\d+(?:\\.\\d+)?)s$/);
+    if (match) return Number(match[1]) * 1000;
+  }
+  const groqReset = response.headers.get("x-ratelimit-reset-tokens");
+  if (groqReset) {
+    const match = groqReset.match(/^(\\d+(?:\\.\\d+)?)(ms|s|m)$/);
+    if (match) return Number(match[1]) * ({ ms: 1, s: 1000, m: 60000 }[match[2]]);
+  }
+  return null;
+}
+function providerError(provider, response, payload) {
+  const error = new Error(`${provider} HTTP ${response.status}: ${JSON.stringify(payload).slice(0, 500)}`);
+  error.retryable = [408, 429, 500, 502, 503, 504].includes(response.status);
+  error.retryAfterMs = retryAfterMs(response, payload);
+  return error;
+}
+async function withRetries(label, operation) {
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    try {
+      return await operation();
+    } catch (error) {
+      const retryable = error?.retryable === true
+        || error?.name === "TimeoutError"
+        || error?.name === "AbortError"
+        || error instanceof TypeError;
+      if (!retryable || attempt === MAX_ATTEMPTS) throw error;
+      const backoff = Math.min(45000, 2500 * (2 ** (attempt - 1)));
+      const waitMs = Math.min(60000, Math.max(error.retryAfterMs ?? 0, backoff) + randomInt(150, 900));
+      console.warn(`Retry ${attempt}/${MAX_ATTEMPTS - 1} for ${label} after ${Math.ceil(waitMs / 1000)}s: ${error.message}`);
+      await sleep(waitMs);
+    }
+  }
+  throw new Error(`Retry loop exhausted for ${label}`);
 }
 function costUsd(provider, inputTokens, outputTokens) {
   const prefix = provider === "gemini" ? "GEMINI" : "GROQ";
@@ -39,12 +88,18 @@ async function askGemini(prompt, key) {
     signal: AbortSignal.timeout(90000),
   });
   const payload = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(`Gemini HTTP ${response.status}: ${JSON.stringify(payload).slice(0, 500)}`);
+  if (!response.ok) throw providerError("Gemini", response, payload);
   const text = payload?.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("").trim();
-  if (!text) throw new Error("Gemini returned an empty response.");
-  const inputTokens = payload?.usageMetadata?.promptTokenCount ?? null;
-  const outputTokens = payload?.usageMetadata?.candidatesTokenCount ?? null;
-  return { text, latencyMs: Math.round(performance.now() - started), inputTokens, outputTokens };
+  if (!text) {
+    const error = new Error("Gemini returned an empty response.");
+    error.retryable = true;
+    throw error;
+  }
+  return {
+    text, latencyMs: Math.round(performance.now() - started),
+    inputTokens: payload?.usageMetadata?.promptTokenCount ?? null,
+    outputTokens: payload?.usageMetadata?.candidatesTokenCount ?? null,
+  };
 }
 async function askGroq(prompt, key) {
   const started = performance.now();
@@ -62,17 +117,26 @@ async function askGroq(prompt, key) {
     signal: AbortSignal.timeout(90000),
   });
   const payload = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(`Groq HTTP ${response.status}: ${JSON.stringify(payload).slice(0, 500)}`);
+  if (!response.ok) throw providerError("Groq", response, payload);
   const text = payload?.choices?.[0]?.message?.content?.trim();
-  if (!text) throw new Error("Groq returned an empty response.");
-  const inputTokens = payload?.usage?.prompt_tokens ?? null;
-  const outputTokens = payload?.usage?.completion_tokens ?? null;
-  return { text, latencyMs: Math.round(performance.now() - started), inputTokens, outputTokens };
+  if (!text) {
+    const error = new Error("Groq returned an empty response.");
+    error.retryable = true;
+    throw error;
+  }
+  return {
+    text, latencyMs: Math.round(performance.now() - started),
+    inputTokens: payload?.usage?.prompt_tokens ?? null,
+    outputTokens: payload?.usage?.completion_tokens ?? null,
+  };
 }
 
 const geminiKey = required("GEMINI_API_KEY");
 const groqKey = required("GROQ_API_KEY");
 const { cases } = JSON.parse(await readFile(CASES_PATH, "utf8"));
+if (!Array.isArray(cases) || cases.length === 0) throw new Error("Benchmark cases are missing or invalid.");
+await mkdir(OUT_DIR, { recursive: true });
+
 const aliasOrder = randomInt(0, 2) === 0
   ? [{ alias: "Modelo A", provider: "gemini" }, { alias: "Modelo B", provider: "groq" }]
   : [{ alias: "Modelo A", provider: "groq" }, { alias: "Modelo B", provider: "gemini" }];
@@ -81,41 +145,48 @@ const ask = { gemini: askGemini, groq: askGroq };
 const responses = [];
 const measurements = [];
 const errors = [];
+const totalExpected = cases.length * RUNS * 2;
+let lastRequestAt = 0;
 
 for (const item of cases) {
   for (let run = 1; run <= RUNS; run++) {
-    // Alternate provider order to reduce order-related bias.
     const providers = run % 2 === 1 ? aliasOrder : [...aliasOrder].reverse();
     for (const entry of providers) {
       try {
-        const result = await ask[entry.provider](item.prompt, keys[entry.provider]);
-        const inputTokens = result.inputTokens;
-        const outputTokens = result.outputTokens;
+        const elapsed = Date.now() - lastRequestAt;
+        if (lastRequestAt && elapsed < MIN_REQUEST_GAP_MS) await sleep(MIN_REQUEST_GAP_MS - elapsed);
+        const result = await withRetries(`${item.id} run ${run} ${entry.alias}`, () => ask[entry.provider](item.prompt, keys[entry.provider]));
+        lastRequestAt = Date.now();
         const cost = result.inputTokens == null || result.outputTokens == null
-          ? null : costUsd(entry.provider, inputTokens, outputTokens);
+          ? null : costUsd(entry.provider, result.inputTokens, result.outputTokens);
         responses.push({
           caseId: item.id, task: item.task, runId: String(run),
           modelAlias: entry.alias, prompt: item.prompt, response: result.text,
         });
         measurements.push({
           modelId: entry.alias, caseId: item.id, runId: String(run),
-          latencyMs: result.latencyMs, inputTokens, outputTokens,
+          latencyMs: result.latencyMs, inputTokens: result.inputTokens, outputTokens: result.outputTokens,
           ...(cost == null ? {} : { costUsd: cost }),
         });
         console.log(`Completed ${item.id} run ${run} ${entry.alias} (${result.latencyMs}ms)`);
       } catch (error) {
+        lastRequestAt = Date.now();
         errors.push({ caseId: item.id, runId: String(run), modelAlias: entry.alias, error: error.message });
-        console.error(`Failed ${item.id} run ${run} ${entry.alias}: ${error.message}`);
+        console.error(`Failed ${item.id} run ${run} ${entry.alias} after retries: ${error.message}`);
       }
     }
   }
 }
-await mkdir(OUT_DIR, { recursive: true });
+
+// Always persist partial results so Actions can upload them even if providers are degraded.
 await writeFile(new URL("blinded-responses.json", OUT_DIR), JSON.stringify({
   note: "Avalie sem abrir provider-key.json. As respostas usam aliases aleatórios por execução.",
-  runsPerCase: RUNS, responses,
+  runsPerCase: RUNS, expectedResponses: totalExpected, completedResponses: responses.length, responses,
 }, null, 2) + "\n");
-await writeFile(new URL("measurements.json", OUT_DIR), JSON.stringify({ results: measurements, errors }, null, 2) + "\n");
+await writeFile(new URL("measurements.json", OUT_DIR), JSON.stringify({
+  expected: totalExpected, completed: responses.length, failed: errors.length,
+  results: measurements, errors,
+}, null, 2) + "\n");
 await writeFile(new URL("provider-key.json", OUT_DIR), JSON.stringify({
   warning: "Abra somente depois de concluir e salvar as notas cegas.",
   models: Object.fromEntries(aliasOrder.map((entry) => [entry.alias, {
@@ -123,5 +194,6 @@ await writeFile(new URL("provider-key.json", OUT_DIR), JSON.stringify({
     model: entry.provider === "gemini" ? GEMINI_MODEL : GROQ_MODEL,
   }])),
 }, null, 2) + "\n");
-console.log(`Finished: ${responses.length} responses, ${errors.length} errors. Review blinded-responses.json before opening provider-key.json.`);
-if (errors.length || responses.length !== cases.length * RUNS * 2) process.exitCode = 1;
+
+console.log(`Finished: ${responses.length}/${totalExpected} responses, ${errors.length} failures. Partial artifacts were saved.`);
+if (responses.length === 0) process.exitCode = 1;
