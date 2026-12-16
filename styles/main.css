@@ -3316,3 +3316,126 @@ body { background: var(--bg); }
   .settings-integration-row { align-items: flex-start; flex-wrap: wrap; }
   .settings-integration-actions { width: 100%; padding-left: 55px; justify-content: flex-start; }
 }
+
+
+/* ------------------------------------------------------ visual refinement --
+   Preserve Bloudia's neutral surfaces and blue accent; soften the interaction
+   language and align spacing across chat, navigation and settings. */
+:where(button, a, input, textarea, select) { -webkit-tap-highlight-color: transparent; }
+:where(button, a) { touch-action: manipulation; }
+:where(button, a, input, textarea, select) { transition-timing-function: var(--ease); }
+
+.button {
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 9%);
+  transition: background var(--motion), color var(--motion), border-color var(--motion), transform var(--motion), box-shadow var(--motion);
+}
+.button-primary {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 20%), 0 3px 10px rgb(47 107 255 / 16%);
+}
+.button-primary:hover { box-shadow: inset 0 1px 0 rgb(255 255 255 / 22%), 0 5px 14px rgb(47 107 255 / 20%); }
+.icon-button { border-radius: 10px; transition: background var(--motion), color var(--motion), transform var(--motion); }
+.icon-button:active, .settings-list-row:active, .conversation-open:active { transform: scale(.985); }
+
+.sidebar {
+  box-shadow: 12px 0 36px rgb(0 0 0 / 10%);
+  transition: transform 260ms var(--ease-out), box-shadow 260ms var(--ease-out);
+}
+.sidebar-primary .button { border-radius: 11px; }
+.conversation-item { border-radius: 9px; transition: background var(--motion), color var(--motion); }
+.conversation-open { min-height: 40px; }
+.conversation-action { border-radius: 8px; }
+.sidebar-settings { min-height: 40px; border-radius: 9px; transition: background var(--motion), color var(--motion); }
+.sidebar-account { border: 1px solid transparent; transition: background var(--motion), border-color var(--motion); }
+.sidebar-account:hover { background: var(--surface-1); border-color: var(--line-soft); }
+
+.topbar { padding-inline: max(var(--safe-left), 12px) max(var(--safe-right), 12px); }
+.topbar-menu, .topbar-new-chat, .topbar-projects, .topbar-settings { border-radius: 11px; }
+.message-column { gap: 28px; padding-top: 20px; }
+.message { gap: 10px; }
+.user-bubble {
+  border-radius: 16px 16px 5px 16px;
+  padding: 10px 15px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 7%);
+}
+.assistant-message-body { line-height: 1.72; }
+.assistant-message-body p { margin-bottom: 14px; }
+.assistant-message-body h1, .assistant-message-body h2, .assistant-message-body h3 { margin-top: 25px; }
+.assistant-message-body pre { border-radius: 12px; }
+.suggestion-card {
+  min-height: 40px;
+  border-radius: 11px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+  transition: transform var(--motion), background var(--motion), border-color var(--motion), box-shadow var(--motion), color var(--motion);
+}
+.suggestion-card:hover { transform: translateY(-2px); box-shadow: 0 5px 16px rgb(0 0 0 / 9%); }
+
+.composer-shell { padding-bottom: calc(var(--safe-bottom) + 13px); }
+.composer-card {
+  padding: 11px 12px 9px;
+  border-radius: 17px;
+  box-shadow: 0 5px 22px rgb(0 0 0 / 8%);
+  transition: border-color var(--motion), box-shadow var(--motion), background var(--motion);
+}
+.composer-card:focus-within {
+  box-shadow: 0 6px 24px rgb(0 0 0 / 10%), 0 0 0 3px var(--accent-soft);
+}
+.composer-textarea { line-height: 1.58; }
+.composer-toolbar { padding-top: 5px; }
+.composer-toolbar button { border-radius: 9px; transition: background var(--motion), color var(--motion), transform var(--motion); }
+
+.settings-dialog {
+  border-radius: 18px 18px 0 0;
+  box-shadow: 0 -8px 36px rgb(0 0 0 / 13%);
+}
+.settings-header { padding-block: 18px 16px; }
+.settings-heading { letter-spacing: -.03em; }
+.settings-home { padding-top: 8px; }
+.settings-list { gap: 1px; }
+.settings-list-row {
+  min-height: 64px;
+  padding: 10px 7px;
+  border-bottom-color: var(--line-soft);
+  border-radius: 10px;
+  transition: background var(--motion), color var(--motion), transform var(--motion);
+}
+.settings-list-row:hover { background: var(--surface-2); }
+.settings-list-icon { color: var(--text-soft); }
+.settings-list-label { font-size: 14.5px; font-weight: 500; letter-spacing: -.015em; }
+.settings-list-arrow { color: var(--subtle); transition: transform var(--motion), color var(--motion); }
+.settings-list-row:hover .settings-list-arrow { color: var(--accent-text); transform: translateX(2px); }
+.settings-detail-page { padding-inline: 22px; }
+.settings-detail-page .settings-section { padding-block: 22px; }
+.settings-section-title { font-size: 14px; letter-spacing: -.015em; }
+.settings-section-copy { max-width: 52ch; line-height: 1.65; }
+.settings-integration-list { margin-top: 22px; }
+.settings-integration-row { padding: 19px 2px; }
+.settings-integration-symbol { border-radius: 13px; }
+.settings-integration-info strong { font-size: 14.5px; }
+.settings-profile-summary { padding-block: 8px 22px; }
+.settings-profile-avatar { border: 1px solid var(--line); }
+.settings-profile-field { padding-block: 17px; }
+.settings-profile-edit { border-radius: 10px; transition: background var(--motion), border-color var(--motion), transform var(--motion); }
+.settings-footer { background: var(--surface-1); }
+.settings-footer .button { min-height: 40px; border-radius: 10px; }
+
+:where(.settings-content, .message-scroll, .conversation-list) {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+:where(.settings-content, .message-scroll, .conversation-list)::-webkit-scrollbar { width: 7px; }
+:where(.settings-content, .message-scroll, .conversation-list)::-webkit-scrollbar-thumb { background: var(--line-strong); border: 2px solid transparent; border-radius: 99px; background-clip: padding-box; }
+
+@media (max-width: 760px) {
+  .settings-header { min-height: calc(78px + var(--safe-top)); }
+  .settings-home { padding: 8px calc(var(--safe-right) + 22px) calc(var(--safe-bottom) + 22px) calc(var(--safe-left) + 22px); }
+  .settings-list-row { min-height: 66px; gap: 16px; }
+  .settings-detail-page { padding-inline: calc(var(--safe-right) + 22px) calc(var(--safe-left) + 22px); }
+  .settings-detail-page .settings-section { padding-block: 24px; }
+  .settings-integration-row { padding-block: 20px; }
+  .composer-shell { padding-inline: calc(var(--safe-left) + 14px) calc(var(--safe-right) + 14px); }
+  .message-column { gap: 25px; padding-inline: 17px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+}
