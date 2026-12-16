@@ -1867,7 +1867,7 @@ test("provider failures after an explicitly approved Groq retry log safe diagnos
   assert.equal(entries[0][1].provider, "groq");
   assert.equal(entries[0][1].action, "run");
   assert.equal(entries[0][1].errorType, "TypeError");
-  assert.equal(entries[0][1].errorKind, "provider_request_failed");
+  assert.equal(entries[0][1].errorKind, "type_error");
   assert.match(entries[0][1].requestId, /^[A-Za-z0-9_-]{1,80}$/);
   assert.equal(JSON.stringify(entries).includes("private provider payload"), false);
 });
