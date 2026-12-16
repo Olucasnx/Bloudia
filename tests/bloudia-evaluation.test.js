@@ -68,3 +68,12 @@ test("keeps provider cost unknown when pricing rates were not supplied", () => {
   assert.equal(report.models[0].totalCostUsd, null);
   assert.equal(report.models[0].costPer1kTokens, null);
 });
+
+test("keeps token totals unknown when provider omits usage metadata", () => {
+  const report = evaluateModelResults({
+    cases,
+    results: rows("model", 4, 500).map(({ inputTokens, outputTokens, ...row }) => row),
+  });
+  assert.equal(report.models[0].totalTokens, null);
+  assert.equal(report.models[0].costPer1kTokens, null);
+});
