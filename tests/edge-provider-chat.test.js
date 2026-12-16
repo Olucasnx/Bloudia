@@ -175,3 +175,53 @@ test("the provider route validates the user and messages before making external 
   assert.equal(invalidMessages.status, 400);
   assert.equal(calls, 0);
 });
+
+test("regular Chat receives only the authenticated user's opt-in persistent memory", async () => {
+  setSecrets({
+    GEMINI_API_KEY: "gemini-chat-test-key",
+    SUPABASE_URL: "https://supabase.test",
+    SUPABASE_SERVICE_ROLE_KEY: "service-role-test-key",
+  });
+  const response = await invoke(async (url, init) => {
+    const parsed = new URL(String(url));
+    if (parsed.hostname === "supabase.test") {
+      assert.equal(new Headers(init.headers).get("accept-encoding"), "identity");
+      if (parsed.pathname.endsWith("/bloudia_user_memory_settings")) {
+        assert.equal(parsed.searchParams.get("user_id"), `eq.${testUserId}`);
+        return Response.json([{ enabled: true }]);
+      }
+      if (parsed.pathname.endsWith("/bloudia_user_memories")) {
+        assert.equal(parsed.searchParams.get("user_id"), `eq.${testUserId}`);
+        return Response.json([
+          {
+            user_id: testUserId,
+            category: "preference",
+            content: "Prefere explicações com exemplos",
+            consented_at: new Date().toISOString(),
+            status: "active",
+          },
+          {
+            user_id: "b0918201-1bc2-4def-8a34-14f1dc2b58a7",
+            category: "project",
+            content: "Memória de outra conta",
+            consented_at: new Date().toISOString(),
+            status: "active",
+          },
+        ]);
+      }
+      assert.fail(`Unexpected memory endpoint: ${parsed.pathname}`);
+    }
+    const payload = JSON.parse(init.body);
+    assert.match(payload.messages[0].content, /Prefere explicações com exemplos/);
+    assert.doesNotMatch(payload.messages[0].content, /Memória de outra conta/);
+    return Response.json({ choices: [{ message: { content: "Resposta com contexto." } }] });
+  }, {
+    action: "provider-chat",
+    messages: [{ role: "user", content: "Me explique este assunto." }],
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    reply: "Resposta com contexto.",
+    providerUsed: "gemini",
+  });
+});
