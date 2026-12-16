@@ -60,7 +60,7 @@ test("an authenticated account sees a retryable usage state when the quota canno
   const retryButton = { dataset: { action: "refresh-quota" } };
   sidebar.handleClick({ target: { closest: () => retryButton } });
   await new Promise((resolve) => setImmediate(resolve));
-  assert.match(sidebar.quotaContentRoot.innerHTML, /4,00 h/);
+  assert.match(sidebar.quotaContentRoot.innerHTML, /4h/);
   assert.match(sidebar.quotaContentRoot.innerHTML, /role="meter"/);
 });
 
@@ -133,7 +133,7 @@ test("an exhausted quota renders an empty meter without a misleading fill", () =
   });
 
   assert.match(markup, /class="daily-quota-meter is-empty"/);
-  assert.match(markup, /aria-valuenow="0\.0000" aria-valuetext="0,00 h disponíveis de 5,00 h"/);
+  assert.match(markup, /aria-valuenow="0\.0000" aria-valuetext="0min disponíveis"/);
   assert.match(markup, /style="--quota-level: 0\.0%"/);
 });
 
@@ -145,6 +145,6 @@ test("the remaining meter is full when the full daily balance is available", () 
     remainingMs: 18_000_000,
   });
 
-  assert.match(markup, /aria-valuenow="5\.0000" aria-valuetext="5,00 h disponíveis de 5,00 h"/);
+  assert.match(markup, /aria-valuenow="5\.0000" aria-valuetext="5h disponíveis"/);
   assert.match(markup, /style="--quota-level: 100\.0%"/);
 });
