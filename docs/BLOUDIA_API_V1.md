@@ -19,7 +19,7 @@ Use `Authorization: Bearer bld_live_...`. Keys are generated with cryptographic 
 
 ## Chat request support
 
-The current request subset supports `model`, `messages`, and `temperature`. The only public model alias is `bloudia`. `stream: true` is supported with OpenAI-style SSE chunks; `max_tokens` returns an explicit unsupported-parameter error rather than being silently ignored. Responses normalize the model to `bloudia`; provider identity is not returned.
+The current request subset supports `model`, `messages`, and `temperature`. The only public model alias is `bloudia`. `stream: true` is supported with OpenAI-style SSE chunks; `max_tokens` returns an explicit unsupported-parameter error rather than being silently ignored. Responses normalize the model to `bloudia`; provider identity is not returned. The gateway preserves normalized provider completion reasons (`stop`, `length`, or `content_filter`) in both streamed and non-streamed responses.
 
 ## Usage, token accounting and limits
 
