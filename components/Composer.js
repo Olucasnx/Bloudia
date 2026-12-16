@@ -68,11 +68,11 @@ export class Composer {
                 <span class="composer-model-status" id="composer-model-status" aria-label="Chat normal: alternância automática entre NVIDIA NIM, Groq e Gemini" title="O chat alterna automaticamente entre NVIDIA NIM, Groq e Gemini">
                   <span class="composer-model-label" id="composer-model-label">Auto</span>
                 </span>
-                <button class="composer-voice-mode" type="button" data-action="toggle-voice-mode" id="composer-voice-mode" aria-label="Ativar respostas faladas" aria-pressed="false" title="Ativar respostas faladas">
-                  ${icon("volumeOff", 17)}<span class="voice-mode-label">Voz</span>
-                </button>
                 <button class="composer-mic-button" type="button" data-action="voice-input" id="composer-voice-input" aria-label="Falar mensagem" aria-pressed="false" title="Falar mensagem" disabled>${icon("mic", 18)}</button>
               </div>
+              <button class="composer-voice-mode" type="button" data-action="toggle-voice-mode" id="composer-voice-mode" aria-label="Ativar respostas faladas" aria-pressed="false" title="Ativar respostas faladas">
+                ${icon("volumeOff", 17)}<span class="voice-mode-label">Voz</span>
+              </button>
               <span class="composer-assistant-status" id="composer-assistant-status">Preparando</span>
               <button class="composer-submit" type="submit" id="composer-submit" aria-label="Enviar mensagem" title="Enviar mensagem">${icon("arrowUp", 20)}</button>
             </div>
