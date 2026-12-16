@@ -210,6 +210,11 @@ async function streamingResponse(
         let buffer = "";
         let ended = false;
         let failed = false;
+        const cancelUpstreamOnAbort = () => {
+          try { void reader!.cancel().catch(() => {}); } catch { /* fluxo já encerrado */ }
+        };
+        if (signal.aborted) cancelUpstreamOnAbort();
+        else signal.addEventListener("abort", cancelUpstreamOnAbort, { once: true });
         const dispatch = (frame: string) => {
           const lines = frame.split(/\r?\n/);
           const eventName = lines.find((line) => line.startsWith("event:"))?.slice(6).trim() ?? "";
@@ -262,6 +267,7 @@ async function streamingResponse(
             if (dispatch(frame)) { ended = true; break; }
           }
         }
+        signal.removeEventListener("abort", cancelUpstreamOnAbort);
         if (signal.aborted) {
           await recordOnce(499);
           try { controller.close(); } catch { /* cliente já encerrou o fluxo */ }
@@ -276,6 +282,7 @@ async function streamingResponse(
         }
         controller.close();
       } catch {
+        signal.removeEventListener("abort", cancelUpstreamOnAbort);
         await recordOnce(signal.aborted ? 499 : 502);
         try {
           send(`event: error\ndata: ${JSON.stringify({ error: { message: "A transmissão foi interrompida.", code: "stream_interrupted" } })}\n\n`);
