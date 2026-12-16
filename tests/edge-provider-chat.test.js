@@ -249,3 +249,20 @@ test("provider retries without optional usage metadata when the provider rejects
   assert.equal(response.status, 200);
   assert.match(await response.text(), /Resposta sem metadados de uso/);
 });
+
+
+test("provider completion finish reasons are forwarded only as private normalized metadata", async () => {
+  setSecrets({ GROQ_API_KEY: "groq-finish-reason-test-key" });
+  const response = await invoke(async () => new Response([
+    `data: ${JSON.stringify({ choices: [{ delta: { content: "Resposta." }, finish_reason: "length" }] })}\\n\\n`,
+    "data: [DONE]\\n\\n",
+  ].join(""), { headers: { "Content-Type": "text/event-stream; charset=utf-8" } }), {
+    action: "provider-chat",
+    prompt: "Teste finish_reason.",
+  });
+  assert.equal(response.status, 200);
+  const body = await response.text();
+  assert.match(body, /event: bloudia-finish/);
+  assert.match(body, /"finish_reason":"length"/);
+  assert.doesNotMatch(body, /groq|llama/i);
+});
