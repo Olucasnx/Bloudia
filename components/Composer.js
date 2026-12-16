@@ -53,16 +53,21 @@ export class Composer {
               <input class="file-input-hidden" id="context-file-input" type="file" accept=".txt,.md,.markdown,.csv,.json,.log,.xml,.yaml,.yml,.ini,.js,.ts,.css,.html,.py,.java,.sql,.jpg,.jpeg,.png,.webp,text/*,application/json,image/jpeg,image/png,image/webp" multiple />
               <div class="composer-toolbar-primary">
                 <button class="composer-tool-button" type="button" data-action="attach-file" aria-label="Anexar texto ou referência visual" title="Anexar arquivo ou imagem de referência">${icon("plus", 20)}<span class="attach-label">Anexar</span></button>
-                <div class="composer-mode-switch" role="group" aria-label="Modo da conversa">
-                  <button class="composer-mode-option is-active" type="button" data-action="set-conversation-mode" data-mode="chat" id="composer-chat-mode" aria-pressed="true" title="Usar o chat normal">Chat</button>
-                  <button class="composer-mode-option" type="button" data-action="set-conversation-mode" data-mode="agent" id="composer-agent-mode" aria-pressed="false" title="Ativar agente com pesquisa na web e apps conectados">Agente</button>
-                  <button class="composer-mode-option" type="button" data-action="set-conversation-mode" data-mode="site" id="composer-site-mode" aria-pressed="false" title="Criar ou revisar um site estático">Site</button>
-                </div>
               </div>
               <div class="composer-toolbar-controls">
                 <span class="composer-model-status" id="composer-model-status" aria-label="Chat normal: alternância automática entre NVIDIA NIM, Groq e Gemini" title="O chat alterna automaticamente entre NVIDIA NIM, Groq e Gemini">
                   <span class="composer-model-label" id="composer-model-label">Auto</span>
                 </span>
+                <div class="composer-mode-picker">
+                  <button class="composer-mode-trigger" type="button" id="composer-mode-trigger" data-action="toggle-mode-menu" aria-haspopup="true" aria-expanded="false" aria-controls="composer-mode-menu">
+                    <span id="composer-mode-current">Chat</span>${icon("chevronUp", 14)}
+                  </button>
+                  <div class="composer-mode-menu" id="composer-mode-menu" role="menu" aria-label="Escolher modo" hidden>
+                    <button type="button" role="menuitemradio" aria-checked="true" data-action="set-conversation-mode" data-mode="chat" id="composer-chat-mode"><span>Chat</span><small>Conversa normal</small></button>
+                    <button type="button" role="menuitemradio" aria-checked="false" data-action="set-conversation-mode" data-mode="agent" id="composer-agent-mode"><span>Agente</span><small>Pesquisa e ferramentas</small></button>
+                    <button type="button" role="menuitemradio" aria-checked="false" data-action="set-conversation-mode" data-mode="site" id="composer-site-mode"><span>Site</span><small>Criar e revisar sites</small></button>
+                  </div>
+                </div>
                 <button class="composer-voice-mode" type="button" data-action="toggle-voice-mode" id="composer-voice-mode" aria-label="Ativar respostas faladas" aria-pressed="false" title="Ativar respostas faladas">
                   ${icon("volumeOff", 17)}<span class="voice-mode-label">Voz</span>
                 </button>
@@ -92,6 +97,9 @@ export class Composer {
     this.chatModeButton = this.root.querySelector("#composer-chat-mode");
     this.agentModeButton = this.root.querySelector("#composer-agent-mode");
     this.siteModeButton = this.root.querySelector("#composer-site-mode");
+    this.modeTrigger = this.root.querySelector("#composer-mode-trigger");
+    this.modeCurrent = this.root.querySelector("#composer-mode-current");
+    this.modeMenu = this.root.querySelector("#composer-mode-menu");
     this.voiceInputButton = this.root.querySelector("#composer-voice-input");
     this.modelLabel = this.root.querySelector("#composer-model-label");
     this.quotaStatusRoot = this.root.querySelector("#composer-quota-status");
@@ -162,28 +170,20 @@ export class Composer {
 
   updateAgentModeButton() {
     const modeDisabled = this.demoMode || !this.canAttemptChat || this.isGenerating || this.voiceConversationActive;
-    if (this.agentModeButton) {
-      this.agentModeButton.disabled = modeDisabled;
-      this.agentModeButton.setAttribute("aria-pressed", String(this.agentMode));
-      this.agentModeButton.classList.toggle("is-active", this.agentMode);
-      this.agentModeButton.title = this.agentMode
-        ? "O agente pesquisa a web pública e usa integrações autorizadas."
-        : "Ativar agente com pesquisa na web e apps conectados";
+    const currentMode = this.siteMode ? "site" : this.agentMode ? "agent" : "chat";
+    const modeLabel = currentMode === "site" ? "Site" : currentMode === "agent" ? "Agente" : "Chat";
+    if (this.modeTrigger) {
+      this.modeTrigger.disabled = modeDisabled;
+      this.modeTrigger.title = modeDisabled ? "O seletor de modo não está disponível agora." : "Escolher modo de conversa";
+      this.modeTrigger.setAttribute("aria-label", `Modo atual: ${modeLabel}. Escolher outro modo`);
     }
-    if (this.siteModeButton) {
-      this.siteModeButton.disabled = modeDisabled;
-      this.siteModeButton.setAttribute("aria-pressed", String(this.siteMode));
-      this.siteModeButton.classList.toggle("is-active", this.siteMode);
-      this.siteModeButton.title = this.siteMode
-        ? "O modo Site cria uma prévia isolada e não usa conectores."
-        : "Criar ou revisar um site estático, sem publicação automática";
-    }
-    const isChatMode = !this.agentMode && !this.siteMode;
-    if (this.chatModeButton) {
-      this.chatModeButton.disabled = this.isGenerating || this.voiceConversationActive;
-      this.chatModeButton.setAttribute("aria-pressed", String(isChatMode));
-      this.chatModeButton.classList.toggle("is-active", isChatMode);
-      this.chatModeButton.title = isChatMode ? "O chat normal está ativo" : "Voltar ao chat normal";
+    if (this.modeCurrent) this.modeCurrent.textContent = modeLabel;
+    for (const [button, mode] of [[this.chatModeButton, "chat"], [this.agentModeButton, "agent"], [this.siteModeButton, "site"]]) {
+      if (!button) continue;
+      const active = currentMode === mode;
+      button.disabled = modeDisabled;
+      button.setAttribute("aria-checked", String(active));
+      button.classList.toggle("is-active", active);
     }
     this.textarea.placeholder = this.agentMode
       ? "Peça ao agente para pesquisar na web ou consultar apps conectados…"
@@ -495,9 +495,18 @@ export class Composer {
       this.fileInput.click();
       return;
     }
+    if (target.dataset.action === "toggle-mode-menu") {
+      if (target.disabled || !this.modeMenu) return;
+      const opening = this.modeMenu.hidden;
+      this.modeMenu.hidden = !opening;
+      this.modeTrigger?.setAttribute("aria-expanded", String(opening));
+      return;
+    }
     if (target.dataset.action === "set-conversation-mode") {
       if (target.disabled) return;
       this.setConversationMode(target.dataset.mode);
+      if (this.modeMenu) this.modeMenu.hidden = true;
+      this.modeTrigger?.setAttribute("aria-expanded", "false");
       return;
     }
     if (target.dataset.action === "toggle-voice-mode") {
