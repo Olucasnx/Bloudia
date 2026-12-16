@@ -42,3 +42,11 @@ test("only the public API route disables JWT verification", () => {
   assert.ok(config.includes("[functions.bloudia-api-v1]\nverify_jwt = false"));
   assert.ok(config.includes("[functions.bloudia-provider-chat]\nverify_jwt = true"));
 });
+
+test("streaming responses are translated to OpenAI-style Bloudia chunks without provider metadata", () => {
+  assert.ok(gateway.includes("text/event-stream; charset=utf-8"));
+  assert.ok(gateway.includes('"chat.completion.chunk"'));
+  assert.ok(gateway.includes('model: "bloudia"'));
+  assert.ok(gateway.includes('send("data: [DONE]'));
+  assert.doesNotMatch(gateway, /streaming_not_ready|gemini|groq|nvidia/i);
+});

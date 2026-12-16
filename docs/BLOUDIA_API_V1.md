@@ -9,7 +9,7 @@ The public API never exposes internal provider identities. Clients select the st
 ## Current endpoints
 
 - `GET /v1/models`: returns the public Bloudia model catalogue. Requires a Bloudia API key.
-- `POST /v1/chat/completions`: accepts the supported non-streaming Chat Completions subset.
+- `POST /v1/chat/completions`: accepts the supported Chat Completions subset, including Server-Sent Events when `stream: true` is set.
 - Authenticated Bloudia dashboard endpoint `bloudia-api-keys?view=usage`: returns the user's latest usage events and a 30-day summary.
 - Authenticated Bloudia dashboard endpoint `bloudia-api-keys`: creates, lists and revokes developer keys.
 
@@ -19,7 +19,7 @@ Use `Authorization: Bearer bld_live_...`. Keys are generated with cryptographic 
 
 ## Chat request support
 
-The current request subset supports `model`, `messages`, and `temperature`. The only public model alias is `bloudia`. `stream: true` and `max_tokens` return explicit unsupported-parameter errors rather than being silently ignored. Responses normalize the model to `bloudia`; provider identity is not returned.
+The current request subset supports `model`, `messages`, and `temperature`. The only public model alias is `bloudia`. `stream: true` is supported with OpenAI-style SSE chunks; `max_tokens` returns an explicit unsupported-parameter error rather than being silently ignored. Responses normalize the model to `bloudia`; provider identity is not returned.
 
 ## Usage, token accounting and limits
 

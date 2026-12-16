@@ -136,6 +136,146 @@ async function recordUsage(owner: { user_id: string; api_key_id: string }, reque
     console.error("[bloudia-api-v1] Usage event storage unavailable", { requestId });
   }
 }
+
+async function streamingResponse(
+  upstream: Response,
+  owner: { user_id: string; api_key_id: string },
+  requestId: string,
+  startedAt: number,
+  completionId: string,
+  created: number,
+  signal: AbortSignal,
+): Promise<Response> {
+  const contentType = upstream.headers.get("content-type") ?? "";
+  let fallbackText: string | null = null;
+  if (contentType.includes("application/json")) {
+    const payload = await upstream.json();
+    fallbackText = typeof payload?.reply === "string" ? payload.reply : null;
+    if (fallbackText === null) throw new Error("invalid_stream_fallback");
+  } else if (!upstream.body) {
+    throw new Error("stream_body_missing");
+  }
+
+  const reader = fallbackText === null ? upstream.body!.getReader() : null;
+  const encoder = new TextEncoder();
+  const decoder = new TextDecoder();
+  let usageRecorded = false;
+  const recordOnce = async (status: number) => {
+    if (usageRecorded) return;
+    usageRecorded = true;
+    await recordUsage(owner, requestId, status, startedAt);
+  };
+  const chunk = (delta: Record<string, unknown>, finishReason: string | null = null) => ({
+    id: completionId,
+    object: "chat.completion.chunk",
+    created,
+    model: "bloudia",
+    choices: [{ index: 0, delta, finish_reason: finishReason }],
+  });
+  const body = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const send = (value: string) => controller.enqueue(encoder.encode(value));
+      const sendChunk = (value: unknown) => send(`data: ${JSON.stringify(value)}\n\n`);
+      const finish = () => {
+        sendChunk(chunk({}, "stop"));
+        send("data: [DONE]\n\n");
+      };
+      try {
+        sendChunk(chunk({ role: "assistant" }));
+        if (fallbackText !== null) {
+          if (fallbackText) sendChunk(chunk({ content: fallbackText }));
+          finish();
+          await recordOnce(200);
+          controller.close();
+          return;
+        }
+
+        let buffer = "";
+        let ended = false;
+        let failed = false;
+        const dispatch = (frame: string) => {
+          const lines = frame.split(/\r?\n/);
+          const eventName = lines.find((line) => line.startsWith("event:"))?.slice(6).trim() ?? "";
+          const data = lines.filter((line) => line.startsWith("data:")).map((line) => line.slice(5).replace(/^ /, "")).join("\n");
+          if (!data) return false;
+          if (data.trim() === "[DONE]") return true;
+          let payload: Record<string, unknown>;
+          try {
+            const parsed = JSON.parse(data);
+            if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return false;
+            payload = parsed as Record<string, unknown>;
+          } catch { return false; }
+          if (eventName === "error" || payload.error || payload.type === "error") {
+            failed = true;
+            send(`event: error\ndata: ${JSON.stringify({ error: { message: "O serviço de IA não conseguiu concluir a resposta.", code: "upstream_error" } })}\n\n`);
+            return true;
+          }
+          const choices = payload.choices;
+          const choice = Array.isArray(choices) ? choices[0] as Record<string, unknown> | undefined : undefined;
+          const delta = choice?.delta && typeof choice.delta === "object" ? choice.delta as Record<string, unknown> : {};
+          const content = delta.content ?? delta.text ?? choice?.text;
+          const text = typeof content === "string"
+            ? content
+            : Array.isArray(content)
+              ? content.map((part) => typeof part === "string" ? part : typeof part?.text === "string" ? part.text : "").join("")
+              : "";
+          if (text) sendChunk(chunk({ content: text }));
+          return false;
+        };
+
+        while (!ended && !signal.aborted) {
+          const item = await reader!.read();
+          if (item.done) {
+            buffer += decoder.decode();
+            if (buffer.trim()) ended = dispatch(buffer);
+            break;
+          }
+          buffer += decoder.decode(item.value, { stream: true });
+          const frames = buffer.split(/\r?\n\r?\n/);
+          buffer = frames.pop() ?? "";
+          for (const frame of frames) {
+            if (dispatch(frame)) { ended = true; break; }
+          }
+        }
+        if (signal.aborted) {
+          await recordOnce(499);
+          return;
+        }
+        if (failed) {
+          send("data: [DONE]\n\n");
+          await recordOnce(502);
+        } else {
+          finish();
+          await recordOnce(200);
+        }
+        controller.close();
+      } catch {
+        await recordOnce(signal.aborted ? 499 : 502);
+        try {
+          send(`event: error\ndata: ${JSON.stringify({ error: { message: "A transmissão foi interrompida.", code: "stream_interrupted" } })}\n\n`);
+          send("data: [DONE]\n\n");
+          controller.close();
+        } catch { /* cliente cancelou o fluxo */ }
+      }
+    },
+    async cancel(reason) {
+      try { await reader?.cancel(reason); } catch { /* fluxo cancelado */ }
+      await recordOnce(499);
+    },
+  }, { highWaterMark: 1 });
+
+  return new Response(body, {
+    status: 200,
+    headers: {
+      ...CORS,
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      Connection: "keep-alive",
+      "x-request-id": requestId,
+    },
+  });
+}
+
 function requestKey(request: Request) {
   const authorization = request.headers.get("authorization") ?? "";
   const key = authorization.toLowerCase().startsWith("bearer bld_live_") ? authorization.slice(7).trim() : "";
@@ -174,7 +314,6 @@ Deno.serve(async (request: Request) => {
     input = parsed;
   } catch { return fail("invalid_json", "JSON inválido.", 400, requestId); }
   if (input.model !== "bloudia") return fail("model_not_found", "Modelo não disponível.", 404, requestId);
-  if (input.stream === true) return fail("streaming_not_ready", "Streaming ainda não está disponível nesta versão da API.", 400, requestId);
   if (input.max_tokens !== undefined) return fail("unsupported_parameter", "max_tokens ainda não está disponível nesta versão da API.", 400, requestId);
   if (!Array.isArray(input.messages) || !input.messages.length || input.messages.length > 80) return fail("invalid_messages", "Lista de mensagens inválida.", 400, requestId);
 
@@ -237,6 +376,20 @@ Deno.serve(async (request: Request) => {
   } catch {
     await recordUsage(owner, requestId, 502, startedAt);
     return fail("core_unavailable", "Serviço de IA indisponível.", 502, requestId);
+  }
+
+  if (!upstream.ok || !upstream.body) {
+    await recordUsage(owner, requestId, 502, startedAt);
+    return fail("core_unavailable", "Não foi possível concluir a solicitação.", 502, requestId);
+  }
+  if (input.stream === true) {
+    try {
+      const completionId = "chatcmpl-" + crypto.randomUUID().replace(/-/g, "");
+      return await streamingResponse(upstream, owner, requestId, startedAt, completionId, Math.floor(Date.now() / 1000), request.signal);
+    } catch {
+      await recordUsage(owner, requestId, 502, startedAt);
+      return fail("core_unavailable", "Não foi possível iniciar a transmissão.", 502, requestId);
+    }
   }
 
   let content: string;
