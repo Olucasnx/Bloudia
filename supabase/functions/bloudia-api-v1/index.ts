@@ -264,6 +264,7 @@ async function streamingResponse(
         }
         if (signal.aborted) {
           await recordOnce(499);
+          try { controller.close(); } catch { /* cliente já encerrou o fluxo */ }
           return;
         }
         if (failed) {
