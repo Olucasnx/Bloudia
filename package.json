@@ -6,6 +6,7 @@
   "description": "Assistente de IA mobile-first com integração de provedores server-side.",
   "scripts": {
     "start": "python3 -m http.server 4173 --bind 0.0.0.0",
-    "test": "node --test tests/*.test.js"
+    "test": "node --test tests/*.test.js",
+    "evaluate:models": "node scripts/evaluate-bloudia-models.js"
   }
 }
