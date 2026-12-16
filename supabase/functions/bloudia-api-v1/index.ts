@@ -85,17 +85,18 @@ async function validateKey(key: string) {
     || typeof owner.api_key_id !== "string" || !UUID.test(owner.api_key_id)) return null;
   return owner as { user_id: string; api_key_id: string; rate_limit_per_minute: number };
 }
-async function consumeStream(response: Response): Promise<{ content: string; usage: ApiTokenUsage | null }> {
+async function consumeStream(response: Response): Promise<{ content: string; usage: ApiTokenUsage | null; finishReason: string }> {
   if (!response.ok || !response.body) throw new Error("core_unavailable");
   if ((response.headers.get("content-type") ?? "").includes("application/json")) {
     const payload = await response.json();
-    if (typeof payload?.reply === "string" && payload.reply.trim()) return { content: payload.reply, usage: normalizeApiUsage(payload.usage) };
+    if (typeof payload?.reply === "string" && payload.reply.trim()) return { content: payload.reply, usage: normalizeApiUsage(payload.usage), finishReason: "stop" };
     throw new Error("empty_core_response");
   }
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "", output = "";
   let usage: ApiTokenUsage | null = null;
+  let finishReason = "stop";
   const dispatch = (frame: string) => {
     const lines = frame.split(/\r?\n/);
     const eventName = lines.find((line) => line.startsWith("event:"))?.slice(6).trim() ?? "";
@@ -104,6 +105,10 @@ async function consumeStream(response: Response): Promise<{ content: string; usa
     try {
       const payload = JSON.parse(data);
       if (eventName === "bloudia-usage") { usage = normalizeApiUsage(payload?.usage); return; }
+      if (eventName === "bloudia-finish") {
+        if (["stop", "length", "content_filter"].includes(payload?.finish_reason)) finishReason = payload.finish_reason;
+        return;
+      }
       const content = payload?.choices?.[0]?.delta?.content;
       if (typeof content === "string") output += content;
     } catch { /* ignora frames auxiliares do Core */ }
@@ -119,7 +124,7 @@ async function consumeStream(response: Response): Promise<{ content: string; usa
   buffer += decoder.decode();
   if (buffer.trim()) dispatch(buffer);
   if (!output) throw new Error("empty_core_response");
-  return { content: output, usage };
+  return { content: output, usage, finishReason };
 }
 async function recordUsage(owner: { user_id: string; api_key_id: string }, requestId: string, status: number, startedAt: number, usage: ApiTokenUsage | null = null) {
   try {
@@ -157,6 +162,7 @@ async function streamingResponse(
   const contentType = upstream.headers.get("content-type") ?? "";
   let fallbackText: string | null = null;
   let usage: ApiTokenUsage | null = null;
+  let finishReason = "stop";
   if (contentType.includes("application/json")) {
     const payload = await upstream.json();
     fallbackText = typeof payload?.reply === "string" ? payload.reply : null;
@@ -187,7 +193,7 @@ async function streamingResponse(
       const send = (value: string) => controller.enqueue(encoder.encode(value));
       const sendChunk = (value: unknown) => send(`data: ${JSON.stringify(value)}\n\n`);
       const finish = () => {
-        sendChunk(chunk({}, "stop"));
+        sendChunk(chunk({}, finishReason));
         if (includeUsage && usage) sendChunk({ id: completionId, object: "chat.completion.chunk", created, model: "bloudia", choices: [], usage });
         send("data: [DONE]\n\n");
       };
@@ -218,6 +224,10 @@ async function streamingResponse(
           } catch { return false; }
           if (eventName === "bloudia-usage") {
             usage = normalizeApiUsage(payload.usage);
+            return false;
+          }
+          if (eventName === "bloudia-finish") {
+            if (["stop", "length", "content_filter"].includes(payload.finish_reason as string)) finishReason = payload.finish_reason as string;
             return false;
           }
           if (eventName === "error" || payload.error || payload.type === "error") {
@@ -419,7 +429,7 @@ Deno.serve(async (request: Request) => {
     }
   }
 
-  let result: { content: string; usage: ApiTokenUsage | null };
+  let result: { content: string; usage: ApiTokenUsage | null; finishReason: string };
   try { result = await consumeStream(upstream); }
   catch {
     await recordUsage(owner, requestId, 502, startedAt);
@@ -431,7 +441,7 @@ Deno.serve(async (request: Request) => {
     object: "chat.completion",
     created: Math.floor(Date.now() / 1000),
     model: "bloudia",
-    choices: [{ index: 0, message: { role: "assistant", content: result.content }, finish_reason: "stop" }],
+    choices: [{ index: 0, message: { role: "assistant", content: result.content }, finish_reason: result.finishReason }],
     usage: result.usage,
   }, 200, requestId);
 });
