@@ -1392,6 +1392,11 @@ test("static-site generation asks before retrying with Groq", async () => {
   assert.equal(geminiCalls, 1);
   assert.equal(groqCalls, 1);
   assert.equal(groqRequest.model, "openai/gpt-oss-20b");
+  assert.equal(scenario.fallbackApprovals.size, 1);
+  const replay = await invoke(scenario, { ...request, fallbackApprovalToken: confirmationPayload.error.fallbackProposal.approvalToken });
+  assert.equal(replay.status, 409);
+  assert.equal((await replay.json()).error.code, "MODEL_FALLBACK_APPROVAL_INVALID");
+  assert.equal(groqCalls, 1);
   assert.equal(groqRequest.temperature, 0.3);
   assert.equal(groqRequest.max_completion_tokens, 8192);
   assert.deepEqual(groqRequest.response_format, { type: "json_object" });
@@ -1453,10 +1458,9 @@ test("approved Groq retry keeps tool calls paired and still waits for approval b
   };
   const confirmation = await invoke(scenario, request);
   assert.equal(confirmation.status, 409);
-  assert.equal((await confirmation.json()).error.code, "MODEL_FALLBACK_CONFIRMATION_REQUIRED");
-  assert.equal(groqRequests.length, 0);
-
   const confirmationPayload = await confirmation.json();
+  assert.equal(confirmationPayload.error.code, "MODEL_FALLBACK_CONFIRMATION_REQUIRED");
+  assert.equal(groqRequests.length, 0);
   const response = await invoke(scenario, { ...request, fallbackApprovalToken: confirmationPayload.error.fallbackProposal.approvalToken });
   assert.equal(response.status, 200);
   const payload = await response.json();
