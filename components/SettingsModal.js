@@ -39,6 +39,7 @@ export class SettingsModal {
     this.previousFocus = document.activeElement;
     this.draftSettings = clone(settings);
     this.hasAccount = Boolean(hasAccount);
+    this.activeCategory = "account";
     this.originalTheme = settings.theme;
     this.originalDeviceMode = settings.deviceMode === "mobile" ? "mobile" : "auto";
     this.render();
@@ -71,7 +72,17 @@ export class SettingsModal {
             <button class="icon-button close-button" type="button" data-action="close-settings" aria-label="Fechar configurações">${icon("close", 19)}</button>
           </header>
           <div class="settings-content" id="settings-content" role="region" aria-label="Preferências do Bloudia">
-            <section class="settings-section settings-account-section" aria-labelledby="account-settings-title">
+            <div class="settings-layout">
+              <nav class="settings-nav" aria-label="Categorias de configuração">
+                <p class="settings-nav-label">GERAL</p>
+                <button class="settings-nav-item is-active" type="button" data-action="settings-category" data-category="account" aria-current="page"><span class="settings-nav-icon">${icon("user", 17)}</span><span>Conta</span></button>
+                <button class="settings-nav-item" type="button" data-action="settings-category" data-category="personalization"><span class="settings-nav-icon">${icon("sliders", 17)}</span><span>Personalização</span></button>
+                <button class="settings-nav-item" type="button" data-action="settings-category" data-category="appearance"><span class="settings-nav-icon">${icon("sun", 17)}</span><span>Aparência</span></button>
+                <button class="settings-nav-item" type="button" data-action="settings-category" data-category="history"><span class="settings-nav-icon">${icon("clock", 17)}</span><span>Histórico</span></button>
+              </nav>
+              <div class="settings-pages">
+                <div class="settings-page" data-settings-page="account">
+                  <section class="settings-section settings-account-section" aria-labelledby="account-settings-title">
               <div class="settings-section-intro">
                 <h3 class="settings-section-title" id="account-settings-title">Conta e integrações</h3>
                 <p class="settings-section-copy">Gerencie seu perfil e conecte os serviços usados pelo Bloudia.</p>
@@ -89,8 +100,9 @@ export class SettingsModal {
                 </button>
               </div>
             </section>
-
-            <section class="settings-section" aria-labelledby="personality-title">
+                </div>
+                <div class="settings-page" data-settings-page="personalization">
+                  <section class="settings-section" aria-labelledby="personality-title">
               <div class="settings-section-intro">
                 <h3 class="settings-section-title" id="personality-title">Personalidade</h3>
                 <p class="settings-section-copy">Dê um tom próprio às conversas.</p>
@@ -114,7 +126,9 @@ export class SettingsModal {
               </div>
             </section>
 
-            <section class="settings-section settings-history-section" aria-labelledby="history-title">
+                </div>
+                <div class="settings-page" data-settings-page="history">
+                  <section class="settings-section settings-history-section" aria-labelledby="history-title">
               <div class="settings-history-copy">
                 <h3 class="settings-section-title" id="history-title">Histórico</h3>
                 <p class="settings-section-copy">Apague todas as conversas deste dispositivo.</p>
@@ -122,7 +136,9 @@ export class SettingsModal {
               <button class="settings-clear-history" type="button" data-action="clear-history">${icon("trash", 16)}<span>Limpar histórico</span></button>
             </section>
 
-            <section class="settings-section settings-appearance-section" aria-labelledby="appearance-title">
+                </div>
+                <div class="settings-page" data-settings-page="appearance">
+                  <section class="settings-section settings-appearance-section" aria-labelledby="appearance-title">
               <div class="settings-section-intro">
                 <h3 class="settings-section-title" id="appearance-title">Tema</h3>
               </div>
@@ -141,7 +157,10 @@ export class SettingsModal {
                 <button class="theme-option${settings.deviceMode !== "mobile" ? " is-selected" : ""}" type="button" data-action="device-mode-choice" data-mode="auto" aria-pressed="${settings.deviceMode !== "mobile"}">Automática</button>
                 <button class="theme-option${settings.deviceMode === "mobile" ? " is-selected" : ""}" type="button" data-action="device-mode-choice" data-mode="mobile" aria-pressed="${settings.deviceMode === "mobile"}">Celular</button>
               </div>
-            </section>
+                  </section>
+                </div>
+              </div>
+            </div>
           </div>
           <footer class="settings-footer">
             <div class="settings-footer-actions">
@@ -152,6 +171,15 @@ export class SettingsModal {
         </section>
       </div>
     `;
+    this.root.querySelectorAll("[data-settings-page]").forEach((page) => {
+      page.hidden = page.dataset.settingsPage !== this.activeCategory;
+    });
+    this.root.querySelectorAll("[data-action='settings-category']").forEach((button) => {
+      const active = button.dataset.category === this.activeCategory;
+      button.classList.toggle("is-active", active);
+      if (active) button.setAttribute("aria-current", "page");
+      else button.removeAttribute("aria-current");
+    });
     const nextOverlay = this.root.querySelector(".settings-overlay");
     if (nextOverlay) nextOverlay.hidden = !shouldRemainOpen;
   }
@@ -164,6 +192,21 @@ export class SettingsModal {
     }
 
     const { action } = target.dataset;
+    if (action === "settings-category") {
+      const category = target.dataset.category;
+      if (!["account", "personalization", "appearance", "history"].includes(category)) return;
+      this.activeCategory = category;
+      this.root.querySelectorAll("[data-settings-page]").forEach((page) => {
+        page.hidden = page.dataset.settingsPage !== category;
+      });
+      this.root.querySelectorAll("[data-action='settings-category']").forEach((button) => {
+        const active = button.dataset.category === category;
+        button.classList.toggle("is-active", active);
+        if (active) button.setAttribute("aria-current", "page");
+        else button.removeAttribute("aria-current");
+      });
+      return;
+    }
     if (action === "close-settings" || action === "cancel-settings") {
       this.close();
       return;
