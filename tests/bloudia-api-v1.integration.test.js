@@ -100,6 +100,22 @@ test("gateway rejects conflicting output-token aliases before consuming rate lim
   assert.equal(calls.some((call) => call.url.pathname.endsWith("/functions/v1/bloudia-provider-chat")), false);
 });
 
+test("gateway rejects null output-token limits instead of silently ignoring them", async () => {
+  for (const body of [
+    { max_tokens: null },
+    { max_completion_tokens: null },
+  ]) {
+    const { response, calls } = await invoke({
+      model: "bloudia",
+      messages: [{ role: "user", content: "Olá" }],
+      ...body,
+    });
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).error.code, "invalid_max_tokens");
+    assert.equal(calls.some((call) => call.url.pathname.endsWith("/rpc/bloudia_consume_api_rate_limit")), false);
+  }
+});
+
 test("gateway enforces a denied per-key rate-limit decision", async () => {
   const { response, calls } = await invoke({
     model: "bloudia",
