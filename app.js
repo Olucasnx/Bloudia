@@ -1058,7 +1058,7 @@ export class BloudiaApp {
           agentResult = await this.requestAgent(history, controller.signal, {
             staticSiteMode,
             currentProject,
-            approvedFallbackProvider: alternative.provider,
+            fallbackApprovalToken: proposal.approvalToken,
           });
         }
         result = agentResult.text;
@@ -1183,7 +1183,7 @@ export class BloudiaApp {
   async requestAgent(history, signal, {
     staticSiteMode = false,
     currentProject = null,
-    approvedFallbackProvider = null,
+    fallbackApprovalToken = null,
   } = {}) {
     if (!this.authSession || this.authSession.demo) throw new Error("O agente exige uma conta conectada ao Bloudia.");
     const normalizedProjectContext = staticSiteMode ? normalizeStaticProjectProposal(currentProject) : null;
@@ -1208,7 +1208,7 @@ export class BloudiaApp {
         mode: "static-site",
         ...(projectContext ? { projectContext } : {}),
       } : {}),
-      ...(approvedFallbackProvider ? { approvedFallbackProvider } : {}),
+      ...(fallbackApprovalToken ? { fallbackApprovalToken } : {}),
     };
     const requestBytes = new TextEncoder().encode(JSON.stringify(requestPayload)).length;
     if (requestBytes > MAX_AGENT_REQUEST_BYTES) {
@@ -1239,6 +1239,7 @@ export class BloudiaApp {
         AGENT_TIMEOUT: "A tarefa demorou mais do que o esperado. Tente um pedido menor.",
         AGENT_PROVIDERS_UNAVAILABLE: "Os provedores de IA não conseguiram concluir a tarefa. Tente novamente em instantes.",
         MODEL_FALLBACK_UNAVAILABLE: "O modelo alternativo aprovado não está disponível para esta tarefa.",
+        MODEL_FALLBACK_APPROVAL_INVALID: "A confirmação para trocar de modelo expirou ou já foi usada. Envie a solicitação novamente.",
         AGENT_RESPONSE_TRUNCATED: "A resposta foi cortada pelo limite de saída do modelo. Divida o pedido em partes menores e tente novamente.",
         AGENT_UNAVAILABLE: "O serviço de IA não conseguiu concluir a tarefa. Tente novamente em instantes.",
         STATIC_PROJECT_INVALID: "Não consegui estruturar os arquivos do site nesta resposta. Tente novamente com um pedido menor.",
