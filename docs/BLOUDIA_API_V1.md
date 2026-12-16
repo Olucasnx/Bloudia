@@ -37,4 +37,6 @@ The gateway derives the owner from the validated API-key digest and passes only 
 
 ## Not ready for public launch
 
+This feature branch does not enable public API traffic.
+
 Streaming responses, token quotas, billing, plan entitlements, dashboard UI, SDK packages, operational monitoring and a configured public API domain are not complete. Do not deploy or announce general availability until these controls, integration tests and operational safeguards are complete.
