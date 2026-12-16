@@ -1024,10 +1024,41 @@ export class BloudiaApp {
       if (mode === "agent" || mode === "site") {
         const staticSiteMode = mode === "site";
         const currentProject = staticSiteMode ? this.getCurrentStaticProject(chat.id) : null;
-        const agentResult = await this.requestAgent(history, controller.signal, { staticSiteMode, currentProject });
+        let agentResult;
+        try {
+          agentResult = await this.requestAgent(history, controller.signal, {
+            staticSiteMode,
+            currentProject,
+          });
+        } catch (error) {
+          const proposal = error?.code === "MODEL_FALLBACK_CONFIRMATION_REQUIRED"
+            ? error.fallbackProposal
+            : null;
+          const alternative = proposal?.alternative;
+          if (
+            proposal?.status !== "confirmation_required" ||
+            !["gemini", "groq"].includes(alternative?.provider)
+          ) throw error;
+
+          const providerLabel = alternative.provider === "groq" ? "Groq" : "Gemini";
+          const accepted = typeof window !== "undefined" &&
+            typeof window.confirm === "function" &&
+            window.confirm(
+              `O modelo principal não conseguiu concluir esta tarefa. Deseja tentar novamente usando ${providerLabel} (${alternative.displayName})? A solicitação será enviada a esse provedor somente se você confirmar.`,
+            );
+          if (!accepted) {
+            throw new Error("A troca de modelo foi cancelada. Sua solicitação não foi enviada a outro provedor.");
+          }
+
+          agentResult = await this.requestAgent(history, controller.signal, {
+            staticSiteMode,
+            currentProject,
+            approvedFallbackProvider: alternative.provider,
+          });
+        }
         result = agentResult.text;
         if (agentResult.modelId === DEFAULT_GROQ_MODEL_ID) {
-          this.showToast("Gemini indisponível; continuei pela Groq.");
+          this.showToast("Tarefa executada pelo modelo Groq.");
         }
         if (agentResult.pendingActions.length) assistantMessage.pendingActions = agentResult.pendingActions;
         else delete assistantMessage.pendingActions;
@@ -1144,7 +1175,11 @@ export class BloudiaApp {
     });
   }
 
-  async requestAgent(history, signal, { staticSiteMode = false, currentProject = null } = {}) {
+  async requestAgent(history, signal, {
+    staticSiteMode = false,
+    currentProject = null,
+    approvedFallbackProvider = null,
+  } = {}) {
     if (!this.authSession || this.authSession.demo) throw new Error("O agente exige uma conta conectada ao Bloudia.");
     const normalizedProjectContext = staticSiteMode ? normalizeStaticProjectProposal(currentProject) : null;
     const projectContext = normalizedProjectContext
@@ -1168,6 +1203,7 @@ export class BloudiaApp {
         mode: "static-site",
         ...(projectContext ? { projectContext } : {}),
       } : {}),
+      ...(approvedFallbackProvider ? { approvedFallbackProvider } : {}),
     };
     const requestBytes = new TextEncoder().encode(JSON.stringify(requestPayload)).length;
     if (requestBytes > MAX_AGENT_REQUEST_BYTES) {
@@ -1196,7 +1232,8 @@ export class BloudiaApp {
         AGENT_STORAGE_UNAVAILABLE: "O serviço do agente está indisponível. Tente novamente.",
         MODEL_RATE_LIMITED: "O provedor de IA atingiu um limite de uso. Aguarde um pouco e tente novamente.",
         AGENT_TIMEOUT: "A tarefa demorou mais do que o esperado. Tente um pedido menor.",
-        AGENT_PROVIDERS_UNAVAILABLE: "A chamada ao Gemini falhou e o provedor alternativo também não concluiu a tarefa. Tente novamente em instantes; se persistir, confira a configuração das APIs.",
+        AGENT_PROVIDERS_UNAVAILABLE: "Os provedores de IA não conseguiram concluir a tarefa. Tente novamente em instantes.",
+        MODEL_FALLBACK_UNAVAILABLE: "O modelo alternativo aprovado não está disponível para esta tarefa.",
         AGENT_RESPONSE_TRUNCATED: "A resposta foi cortada pelo limite de saída do modelo. Divida o pedido em partes menores e tente novamente.",
         AGENT_UNAVAILABLE: "O serviço de IA não conseguiu concluir a tarefa. Tente novamente em instantes.",
         STATIC_PROJECT_INVALID: "Não consegui estruturar os arquivos do site nesta resposta. Tente novamente com um pedido menor.",
@@ -1221,6 +1258,13 @@ export class BloudiaApp {
       }
       const error = new Error(message);
       error.code = code || "AGENT_REQUEST_FAILED";
+      if (
+        code === "MODEL_FALLBACK_CONFIRMATION_REQUIRED" &&
+        payload?.error?.fallbackProposal &&
+        typeof payload.error.fallbackProposal === "object"
+      ) {
+        error.fallbackProposal = payload.error.fallbackProposal;
+      }
       throw error;
     }
     if (typeof payload?.text !== "string") throw new Error("O agente retornou uma resposta inválida. Tente novamente.");
