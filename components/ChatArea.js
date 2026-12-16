@@ -217,7 +217,7 @@ function renderWelcome(assistantConfigured, statusReady, canAttemptChat, demoMod
           <path d="M145 83c18-11 37-4 39 13" fill="none" stroke="#b9d3ff" stroke-opacity=".55" stroke-width="4" stroke-linecap="round"/>
         </svg>
       </div>
-      <div class="welcome-eyebrow">BLOUDIA <span> / </span> INTELIGÊNCIA CRIATIVA</div>
+      
       <h1 class="welcome-title">${greeting}</h1>
       <p class="welcome-copy">O que vamos criar hoje?</p>
       ${notice}
