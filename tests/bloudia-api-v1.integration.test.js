@@ -51,6 +51,7 @@ async function invoke(body, options = {}) {
       method: "POST",
       headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
       body: JSON.stringify(body),
+      signal: options.signal,
     });
     return { response: await handler(request), calls };
   } finally {
@@ -175,6 +176,27 @@ test("non-streaming Chat Completions preserves usage and normalized finish reaso
   const usageCall = calls.find((call) => call.url.pathname.endsWith("/bloudia_api_usage"));
   assert.ok(usageCall);
   assert.equal(JSON.parse(usageCall.init.body).total_tokens, 22);
+});
+
+
+
+test("an already-aborted streaming request closes its response and records cancellation", async () => {
+  const controller = new AbortController();
+  controller.abort();
+  const { response, calls } = await invoke({
+    model: "bloudia",
+    messages: [{ role: "user", content: "Pode cancelar." }],
+    stream: true,
+  }, { signal: controller.signal });
+
+  assert.equal(response.status, 200);
+  const body = await response.text();
+  assert.match(body, /"role":"assistant"/);
+  const usageCall = calls.find((call) => call.url.pathname.endsWith("/bloudia_api_usage"));
+  assert.ok(usageCall);
+  assert.equal(JSON.parse(usageCall.init.body).status_code, 499);
+  assert.equal(JSON.parse(usageCall.init.body).input_tokens, null);
+  assert.equal(JSON.parse(usageCall.init.body).output_tokens, null);
 });
 
 test("max_completion_tokens is normalized and forwarded to the internal Core adapter", async () => {
