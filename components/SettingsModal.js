@@ -32,6 +32,11 @@ export class SettingsModal {
     onLoadIntegrations,
     onConnectIntegration,
     onDisconnectIntegration,
+    onLoadMemory,
+    onToggleMemory,
+    onAddMemory,
+    onDeleteMemory,
+    onClearMemory,
   }) {
     this.root = root;
     this.handlers = {
