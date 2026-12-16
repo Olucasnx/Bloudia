@@ -4,6 +4,7 @@ import {
   encryptIntegrationSecret,
   getAuthenticatedUserId,
   randomToken,
+  sha256Hex,
   supabaseRequest,
 } from "../_shared/integrations.ts";
 import {
@@ -1923,6 +1924,7 @@ function configuredAgentModels(
   );
 }
 
+const FALLBACK_APPROVAL_TABLE = "bloudia_model_fallback_approvals";
 const MEMORY_SETTINGS_TABLE = "bloudia_user_memory_settings";
 const MEMORY_TABLE = "bloudia_user_memories";
 
@@ -2043,6 +2045,30 @@ async function handleMemoryAction(userId: string, input: Record<string, unknown>
   return fail("UNKNOWN_MEMORY_ACTION", "A ação de memória não foi reconhecida.", 400);
 }
 
+async function issueFallbackApproval(
+  userId: string,
+  provider: "gemini" | "groq",
+  task: "agent" | "site",
+  requestHash: string,
+): Promise<string> {
+  const token = randomToken(32);
+  const tokenHash = await sha256Hex(token);
+  const now = Date.now();
+  await supabaseRequest(FALLBACK_APPROVAL_TABLE, {
+    method: "POST",
+    headers: { Prefer: "return=minimal" },
+    body: JSON.stringify({
+      token_hash: tokenHash,
+      user_id: userId,
+      provider,
+      task,
+      request_hash: requestHash,
+      expires_at: new Date(now + 90_000).toISOString(),
+    }),
+  });
+  return token;
+}
+
 async function agentRun(
   userId: string,
   input: Record<string, unknown>,
@@ -2105,14 +2131,43 @@ async function agentRun(
     staticSiteMode,
     hasStaticSiteImageReferences,
   );
-  const approvedFallbackProvider = input.approvedFallbackProvider === "gemini" ||
-      input.approvedFallbackProvider === "groq"
-    ? input.approvedFallbackProvider
-    : null;
+  const fallbackTask: "agent" | "site" = staticSiteMode ? "site" : "agent";
+  const requestHash = await sha256Hex(JSON.stringify({
+    task: fallbackTask,
+    messages,
+    systemPrompt: typeof input.systemPrompt === "string" ? input.systemPrompt : "",
+    projectContext: projectContext ?? null,
+  }));
+  const fallbackApprovalToken = typeof input.fallbackApprovalToken === "string"
+    ? input.fallbackApprovalToken
+    : "";
+  let approvedFallbackProvider: "gemini" | "groq" | null = null;
+  if (fallbackApprovalToken) {
+    if (!/^[A-Za-z0-9_-]{40,60}$/.test(fallbackApprovalToken)) {
+      return fail("MODEL_FALLBACK_APPROVAL_INVALID", "A confirmação para trocar de modelo é inválida ou expirou. Envie a solicitação novamente.", 409);
+    }
+    const consumedProvider = await supabaseRequest<unknown>(
+      "rpc/bloudia_consume_model_fallback_approval",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          p_user_id: userId,
+          p_token_hash: await sha256Hex(fallbackApprovalToken),
+          p_request_hash: requestHash,
+          p_task: fallbackTask,
+        }),
+      },
+    );
+    if (consumedProvider === "gemini" || consumedProvider === "groq") {
+      approvedFallbackProvider = consumedProvider;
+    } else {
+      return fail("MODEL_FALLBACK_APPROVAL_INVALID", "A confirmação para trocar de modelo já foi usada, expirou ou não corresponde a esta solicitação. Envie a solicitação novamente.", 409);
+    }
+  }
   const selectedModel = approvedFallbackProvider
     ? modelCatalog.find((model) => model.provider === approvedFallbackProvider)
     : selectModel({
-      task: staticSiteMode ? "site" : "agent",
+      task: fallbackTask,
       models: modelCatalog,
     });
   if (!selectedModel) {
@@ -2286,7 +2341,7 @@ async function agentRun(
         // resubmit the same request with the explicitly approved provider.
         if (!approvedFallbackProvider) {
           const proposal = proposeFallback({
-            task: staticSiteMode ? "site" : "agent",
+            task: fallbackTask,
             primaryModelId: activeModelId,
             models: modelCatalog,
             failedProvider: activeModelProvider,
@@ -2296,10 +2351,18 @@ async function agentRun(
               : "provider_unavailable",
           });
           if (proposal.status === "confirmation_required") {
+            const approvalToken = await issueFallbackApproval(
+              userId,
+              proposal.alternative.provider as "gemini" | "groq",
+              fallbackTask,
+              requestHash,
+            );
             const confirmationError = new Error(
               "agent_model_fallback_confirmation_required",
             );
-            Object.assign(confirmationError, { fallbackProposal: proposal });
+            Object.assign(confirmationError, {
+              fallbackProposal: { ...proposal, approvalToken, expiresInSeconds: 90 },
+            });
             throw confirmationError;
           }
         }
