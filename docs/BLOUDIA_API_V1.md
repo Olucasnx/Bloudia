@@ -63,4 +63,4 @@ The first gateway implementation is present on the feature branch:
 - Public responses normalize the model to `bloudia` and do not return provider identity.
 - The Core adapter continues to require Supabase JWT verification; only the public gateway route has `verify_jwt = false`.
 
-Not implemented in this milestone: streaming responses, `GET /v1/models`, developer key creation/revocation endpoints, atomic rate limiting, usage event writes, token quotas, billing, and dashboard UI. The endpoint must not be deployed or announced as generally available until those controls and integration tests are complete.
+Not implemented in this milestone: streaming responses, `GET /v1/models`, developer key creation/revocation endpoints, usage event writes, token quotas, billing, and dashboard UI. Atomic per-minute request limiting is now implemented through a server-only RPC and is enforced before Core execution. The endpoint must not be deployed or announced as generally available until those controls and integration tests are complete.
