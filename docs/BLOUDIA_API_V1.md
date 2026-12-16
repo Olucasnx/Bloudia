@@ -35,8 +35,12 @@ Per-key request rate limiting is atomic and enforced server-side before Core exe
 
 The gateway derives the owner from the validated API-key digest and passes only a short-lived HMAC-signed internal context to the existing authenticated Core adapter. Service-role and provider credentials remain server-side. Usage queries are scoped by the authenticated owner. RLS remains enabled and API tables are not directly accessible to browser clients.
 
+## Developer dashboard
+
+The Settings → API panel now provides one-time key creation, key listing and revocation, plus a 30-day usage summary and recent request activity. The raw key is held only in the open settings view and is cleared when that view closes. This UI is present on the feature branch and is not available in production yet.
+
 ## Not ready for public launch
 
 This feature branch does not enable public API traffic.
 
-Streaming responses, token quotas, billing, plan entitlements, dashboard UI, SDK packages, operational monitoring and a configured public API domain are not complete. Do not deploy or announce general availability until these controls, integration tests and operational safeguards are complete.
+Streaming responses, authoritative token accounting, token quotas, billing, plan entitlements, SDK packages, operational monitoring and a configured public API domain are not complete. Do not deploy or announce general availability until these controls, integration tests and operational safeguards are complete.
