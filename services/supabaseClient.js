@@ -475,6 +475,24 @@ export class SupabaseClient {
     }
   }
 
+  async manageMemory(payload, signal) {
+    const response = await this.invokeAgentFunction(payload, signal);
+    let result = null;
+    try { result = await response.json(); } catch { /* handled below */ }
+    if (!response.ok) {
+      const code = typeof result?.error?.code === "string" ? result.error.code : "";
+      const messages = {
+        AUTH_REQUIRED: "Entre na sua conta para gerenciar a memória.",
+        MEMORY_CONSENT_REQUIRED: "Ative a memória antes de salvar informações.",
+        INVALID_MEMORY: "A informação não pode ser salva. Revise o texto e tente novamente.",
+      };
+      const error = new Error(messages[code] ?? "Não foi possível atualizar a memória do Bloudia.");
+      error.code = code || "MEMORY_REQUEST_FAILED";
+      throw error;
+    }
+    return result ?? {};
+  }
+
   async invokeFunction(payload, signal) {
     const accessToken = await this.getAccessToken();
     const requestId = makeClientRequestId();
