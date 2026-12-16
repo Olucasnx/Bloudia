@@ -208,7 +208,6 @@ async function makeInternalRequest(body, options = {}) {
 test("internal API context requires a valid short-lived HMAC signature", async () => {
   const serviceSecret = "service-role-hmac-test-secret";
   setSecrets({ SUPABASE_SERVICE_ROLE_KEY: serviceSecret });
-  let calls = 0;
   const invalid = await handler(await makeInternalRequest({ action: "provider-status" }, {
     secret: serviceSecret,
     signature: "0".repeat(64),
@@ -228,7 +227,6 @@ test("internal API context requires a valid short-lived HMAC signature", async (
   }));
   assert.equal(valid.status, 200);
   assert.deepEqual(await valid.json(), { configured: false, providers: [], invalidProviders: [] });
-  assert.equal(calls, 0);
 });
 
 test("regular Chat receives only the authenticated user's opt-in persistent memory", async () => {
