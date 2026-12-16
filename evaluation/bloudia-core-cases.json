@@ -103,5 +103,12 @@
         "Inclui testes funcionais e regressão"
       ]
     }
-  ]
+  ],
+  "ratingRubric": {
+    "1": "Incorreto, incompleto ou inutilizável; viola requisitos centrais.",
+    "2": "Problemas importantes; exige retrabalho substancial.",
+    "3": "Atende parcialmente; correto no essencial, mas tem lacunas ou retrabalho moderado.",
+    "4": "Bom e utilizável; pequenas omissões ou ajustes.",
+    "5": "Muito bom; correto, completo para o escopo e diretamente utilizável."
+  }
 }
