@@ -295,3 +295,20 @@ test("Gemini is skipped when a strict output token limit is requested", async ()
   assert.equal(calls, 0);
   assert.equal((await response.json()).error.code, "OUTPUT_LIMIT_UNAVAILABLE");
 });
+
+
+test("Groq receives the requested output cap using its completion-token parameter", async () => {
+  setSecrets({ GROQ_API_KEY: "groq-output-limit-test-key" });
+  let requestPayload;
+  const response = await invoke(async (_url, init) => {
+    requestPayload = JSON.parse(init.body);
+    return stream("Resposta limitada.");
+  }, {
+    action: "provider-chat",
+    prompt: "Responda em uma frase.",
+    maxOutputTokens: 384,
+  });
+  assert.equal(response.status, 200);
+  assert.equal(requestPayload.max_completion_tokens, 384);
+  assert.equal(Object.hasOwn(requestPayload, "max_tokens"), false);
+});
