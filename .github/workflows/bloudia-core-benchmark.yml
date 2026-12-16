@@ -1,6 +1,9 @@
 name: Bloudia Core model benchmark
 
 on:
+  push:
+    branches:
+      - chatgpt/benchmark-resilience-2026-12-16
   workflow_dispatch:
     inputs:
       runs:
@@ -30,7 +33,7 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          BENCHMARK_RUNS: ${{ inputs.runs }}
+          BENCHMARK_RUNS: ${{ inputs.runs || '3' }}
         run: node scripts/run-bloudia-benchmark.js
       - name: Upload blinded responses and measurements (including partial results)
         if: always()
