@@ -34,12 +34,12 @@ function retryAfterMs(response, payload) {
   }
   const googleDelay = payload?.error?.details?.find?.((item) => item.retryDelay)?.retryDelay;
   if (typeof googleDelay === "string") {
-    const match = googleDelay.match(/^(\\d+(?:\\.\\d+)?)s$/);
+    const match = googleDelay.match(/^(\d+(?:\.\d+)?)s$/);
     if (match) return Number(match[1]) * 1000;
   }
   const groqReset = response.headers.get("x-ratelimit-reset-tokens");
   if (groqReset) {
-    const match = groqReset.match(/^(\\d+(?:\\.\\d+)?)(ms|s|m)$/);
+    const match = groqReset.match(/^(\d+(?:\.\d+)?)(ms|s|m)$/);
     if (match) return Number(match[1]) * ({ ms: 1, s: 1000, m: 60000 }[match[2]]);
   }
   return null;
