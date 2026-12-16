@@ -8,6 +8,8 @@ The public API never exposes internal provider identities. Clients select the st
 
 ## Current endpoints
 
+An OpenAPI 3.1 contract is maintained at [`docs/openapi/bloudia-api-v1.yaml`](./openapi/bloudia-api-v1.yaml) for editor import, client generation and contract review.
+
 - `GET /v1/models`: returns the public Bloudia model catalogue. Requires a Bloudia API key.
 - `POST /v1/chat/completions`: accepts the supported Chat Completions subset, including Server-Sent Events when `stream: true` is set.
 - Authenticated Bloudia dashboard endpoint `bloudia-api-keys?view=usage`: returns the user's latest usage events and a 30-day summary.
