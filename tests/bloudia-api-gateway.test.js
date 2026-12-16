@@ -9,6 +9,8 @@ const config = readFileSync(new URL("../supabase/config.toml", import.meta.url),
 test("gateway validates hashed keys and exposes only the Bloudia model alias", () => {
   assert.ok(gateway.includes("bloudia_validate_api_key"));
   assert.ok(gateway.includes("SHA-256"));
+  assert.ok(gateway.includes("max_tokens ainda não está disponível"));
+  assert.ok(gateway.includes('type.includes("application/json")'));
   assert.ok(gateway.includes('input.model!=="bloudia"'));
   assert.ok(gateway.includes('model:"bloudia"'));
   assert.doesNotMatch(gateway, /gemini|groq|nvidia/i);

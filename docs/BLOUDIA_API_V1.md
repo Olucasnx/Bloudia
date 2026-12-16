@@ -58,6 +58,7 @@ This foundation does not enable public API traffic. Do not apply the migration t
 The first gateway implementation is present on the feature branch:
 
 - `POST /v1/chat/completions` accepts non-streaming Chat Completions requests with the public model alias `bloudia`.
+- The current request subset supports `model`, `messages`, and `temperature`; `stream: true` and `max_tokens` return explicit unsupported-parameter errors rather than being silently ignored.
 - API keys are validated by SHA-256 digest through the server-only validation RPC.
 - The gateway passes the authenticated owner to the existing provider-chat/Core adapter using a short-lived HMAC-signed internal context. The service-role credential and provider credentials remain server-side.
 - Public responses normalize the model to `bloudia` and do not return provider identity.
