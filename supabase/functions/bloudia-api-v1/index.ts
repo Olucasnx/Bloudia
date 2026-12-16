@@ -339,7 +339,11 @@ Deno.serve(async (request: Request) => {
     input = parsed;
   } catch { return fail("invalid_json", "JSON inválido.", 400, requestId); }
   if (input.model !== "bloudia") return fail("model_not_found", "Modelo não disponível.", 404, requestId);
-  if (input.max_tokens !== undefined) return fail("unsupported_parameter", "max_tokens ainda não está disponível nesta versão da API.", 400, requestId);
+  if (input.max_tokens !== undefined && input.max_completion_tokens !== undefined) return fail("conflicting_parameters", "Use apenas um entre max_tokens e max_completion_tokens.", 400, requestId);
+  const requestedOutputTokens = input.max_completion_tokens ?? input.max_tokens;
+  if (requestedOutputTokens !== undefined && (!Number.isSafeInteger(requestedOutputTokens) || (requestedOutputTokens as number) < 1 || (requestedOutputTokens as number) > 16_384)) {
+    return fail("invalid_max_tokens", "max_tokens deve ser um inteiro entre 1 e 16384.", 400, requestId);
+  }
   if (!Array.isArray(input.messages) || !input.messages.length || input.messages.length > 80) return fail("invalid_messages", "Lista de mensagens inválida.", 400, requestId);
 
   const messages: Array<{ role: string; content: string }> = [];
@@ -404,6 +408,7 @@ Deno.serve(async (request: Request) => {
       body: JSON.stringify({
         action: "provider-chat",
         captureUsage: true,
+        ...(requestedOutputTokens !== undefined ? { maxOutputTokens: requestedOutputTokens } : {}),
         messages: messages.filter((message) => message.role !== "system"),
         systemPrompt: messages.filter((message) => message.role === "system").map((message) => message.content).join("\n\n").slice(0, 10000),
         temperature: input.temperature,
