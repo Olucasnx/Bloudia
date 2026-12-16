@@ -47,6 +47,7 @@ async function cleanup() {
 }
 
 let completed = false;
+let cleanupRequired = false;
 try {
   // Dedicated disposable accounts only: never run against accounts with real memories.
   for (const user of users) {
@@ -55,6 +56,7 @@ try {
     assert.equal(Array.isArray(state.memories) ? state.memories.length : 0, 0);
   }
 
+  cleanupRequired = true;
   for (const user of users) await call(user, "memory_enable");
 
   await call(users[0], "memory_add", {
@@ -89,5 +91,5 @@ try {
   completed = true;
   process.stdout.write("Bloudia persistent memory smoke test: PASS\n");
 } finally {
-  if (!completed) await cleanup();
+  if (cleanupRequired && !completed) await cleanup();
 }
