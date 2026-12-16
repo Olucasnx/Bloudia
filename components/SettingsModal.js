@@ -1,3 +1,4 @@
+import { normalizeIntegrationConnections } from "../services/integrationStatus.js";
 import { escapeHtml, icon } from "../utils/dom.js";
 
 function clone(value) {
@@ -27,11 +28,15 @@ export class SettingsModal {
     onClearHistory,
     onOpenConnectors,
     onOpenProfile,
+    onLoadIntegrations,
+    onConnectIntegration,
+    onDisconnectIntegration,
   }) {
     this.root = root;
     this.handlers = {
       onSave, onClose, onPreviewTheme, onPreviewDeviceMode,
       onClearHistory, onOpenConnectors, onOpenProfile,
+      onLoadIntegrations, onConnectIntegration, onDisconnectIntegration,
     };
     this.root.className = "settings-root";
     this.previousFocus = null;
@@ -44,12 +49,17 @@ export class SettingsModal {
     this.previousFocus = document.activeElement;
     this.draftSettings = clone(settings);
     this.hasAccount = Boolean(hasAccount);
+    this.profile = arguments[0]?.profile ?? null;
+    this.connections = normalizeIntegrationConnections();
+    this.integrationsLoading = false;
+    this.integrationsError = "";
     this.activeCategory = "home";
     this.originalTheme = settings.theme;
     this.originalDeviceMode = settings.deviceMode === "mobile" ? "mobile" : "auto";
     this.render();
     this.root.querySelector(".settings-overlay").hidden = false;
     document.body.classList.add("modal-open");
+    if (this.activeCategory === "integrations") void this.loadSettingsIntegrations();
     requestAnimationFrame(() => this.root.querySelector("[data-action='close-settings']")?.focus({ preventScroll: true }));
   }
 
@@ -109,34 +119,64 @@ export class SettingsModal {
         </div>`;
     }
     if (this.activeCategory === "integrations") {
+      const integrationRow = (provider, label, symbol) => {
+        const connection = this.connections?.[provider];
+        const connected = Boolean(connection?.connected);
+        const account = typeof connection?.accountLabel === "string" ? connection.accountLabel : "";
+        const status = this.integrationsLoading ? "Verificando conexão…" : connected ? `Conectado${account ? ` · ${escapeHtml(account)}` : ""}` : "Não conectado";
+        return `
+          <article class="settings-integration-row">
+            <span class="settings-integration-symbol" aria-hidden="true">${icon(symbol, 21)}</span>
+            <div class="settings-integration-info">
+              <strong>${label}</strong>
+              <span class="settings-integration-status${connected ? " is-connected" : ""}">${status}</span>
+            </div>
+            <div class="settings-integration-actions">
+              <button class="button button-small${connected ? "" : " button-primary"}" type="button" data-action="settings-connect" data-provider="${provider}" ${!this.hasAccount || this.integrationsLoading ? "disabled" : ""}>${this.integrationsLoading ? "Aguarde" : connected ? "Reconectar" : "Conectar"}</button>
+              ${connected ? `<button class="integration-disconnect" type="button" data-action="settings-disconnect" data-provider="${provider}" ${!this.hasAccount || this.integrationsLoading ? "disabled" : ""}>Desconectar</button>` : ""}
+            </div>
+          </article>`;
+      };
       return `
         <div class="settings-detail-page" data-settings-page="integrations">
-          <section class="settings-section">
+          <section class="settings-section settings-integrations-section">
             <div class="settings-section-intro">
-              <h3 class="settings-section-title">Conectores</h3>
-              <p class="settings-section-copy">Gerencie as conexões do Gmail e GitHub usadas pelo Bloudia.</p>
+              <h3 class="settings-section-title">Contas conectadas</h3>
+              <p class="settings-section-copy">Conecte serviços para o Bloudia trabalhar com suas ferramentas.</p>
             </div>
-            <button class="settings-hub-card" type="button" data-action="open-connectors">
-              <span class="settings-hub-icon">${icon("link", 19)}</span>
-              <span class="settings-hub-copy"><strong>Conectores</strong><small>Gmail e GitHub</small></span>
-              <span class="settings-hub-arrow">${icon("chevron", 16)}</span>
-            </button>
+            <div class="settings-integration-list">
+              ${integrationRow("gmail", "Gmail", "mail")}
+              ${integrationRow("github", "GitHub", "github")}
+            </div>
+            ${this.integrationsError ? `<p class="integration-error" role="alert">${escapeHtml(this.integrationsError)}</p>` : ""}
+            ${!this.hasAccount ? '<p class="connectors-login-notice">Entre na sua conta do Bloudia para gerenciar conectores.</p>' : ""}
+            <p class="settings-integration-note">O Bloudia só acessa suas contas com sua autorização. Ações externas exigem sua confirmação.</p>
           </section>
         </div>`;
     }
     if (this.activeCategory === "profile") {
+      const user = this.profile?.user ?? {};
+      const metadata = user.user_metadata ?? {};
+      const name = String(metadata.display_name ?? metadata.full_name ?? metadata.name ?? "").trim();
+      const email = String(user.email ?? "");
+      const avatar = String(metadata.avatar_url ?? metadata.picture ?? "");
+      const initials = (name || email || "B").split(/\\s+/).slice(0, 2).map((part) => Array.from(part)[0] ?? "").join("").toLocaleUpperCase("pt-BR");
       return `
         <div class="settings-detail-page" data-settings-page="profile">
-          <section class="settings-section">
-            <div class="settings-section-intro">
-              <h3 class="settings-section-title">Seu perfil</h3>
-              <p class="settings-section-copy">Atualize seu nome, e-mail e foto de perfil.</p>
+          <section class="settings-section settings-profile-section">
+            <div class="settings-profile-summary">
+              <span class="settings-profile-avatar">${avatar ? `<img src="${escapeHtml(avatar)}" alt="" />` : escapeHtml(initials || "B")}</span>
+              <div class="settings-profile-identity">
+                <strong>${escapeHtml(name || "Seu perfil")}</strong>
+                <span>${escapeHtml(email || "E-mail não disponível")}</span>
+              </div>
             </div>
-            <button class="settings-hub-card" type="button" data-action="open-profile" ${this.hasAccount ? "" : "disabled"}>
-              <span class="settings-hub-icon">${icon("user", 19)}</span>
-              <span class="settings-hub-copy"><strong>Editar perfil</strong><small>${this.hasAccount ? "Nome, e-mail e foto" : "Entre na sua conta para editar o perfil"}</small></span>
-              <span class="settings-hub-arrow">${icon("chevron", 16)}</span>
-            </button>
+            <div class="settings-profile-fields">
+              <div class="settings-profile-field"><span>Nome</span><strong>${escapeHtml(name || "Não informado")}</strong></div>
+              <div class="settings-profile-field"><span>E-mail</span><strong>${escapeHtml(email || "Não informado")}</strong></div>
+            </div>
+            <button class="settings-profile-edit" type="button" data-action="open-profile" ${this.hasAccount ? "" : "disabled"}> ${icon("edit", 16)} Editar perfil</button>
+            ${!this.hasAccount ? '<p class="connectors-login-notice">Entre na sua conta para editar seus dados.</p>' : ""}
           </section>
         </div>`;
     }
@@ -200,7 +240,7 @@ export class SettingsModal {
           <div class="settings-content" id="settings-content" role="region" aria-label="Configurações do Bloudia">
             ${isHome ? this.renderHome(settings) : this.renderDetail(settings, temperature)}
           </div>
-          <footer class="settings-footer" ${isHome ? "hidden" : ""}>
+          <footer class="settings-footer" ${isHome || !["general", "appearance"].includes(this.activeCategory) ? "hidden" : ""}>
             <div class="settings-footer-actions">
               <button class="button button-small" type="button" data-action="cancel-settings">Cancelar</button>
               <button class="button button-primary button-small" type="button" data-action="save-settings">Salvar</button>
@@ -224,6 +264,7 @@ export class SettingsModal {
       if (!SETTINGS_ITEMS.some((item) => item.id === category)) return;
       this.activeCategory = category;
       this.render();
+      if (category === "integrations") void this.loadSettingsIntegrations();
       return;
     }
     if (action === "settings-home") {
@@ -237,6 +278,10 @@ export class SettingsModal {
     }
     if (action === "save-settings") {
       this.saveAll();
+      return;
+    }
+    if (action === "settings-connect" || action === "settings-disconnect") {
+      void this.handleSettingsIntegration(action, target.dataset.provider);
       return;
     }
     if (action === "open-connectors" || action === "open-profile") {
@@ -261,6 +306,46 @@ export class SettingsModal {
       this.draftSettings.deviceMode = target.dataset.mode === "mobile" ? "mobile" : "auto";
       this.handlers.onPreviewDeviceMode?.(this.draftSettings.deviceMode);
       this.render();
+    }
+  }
+
+  async loadSettingsIntegrations() {
+    if (!this.hasAccount || typeof this.handlers.onLoadIntegrations !== "function") return;
+    this.integrationsLoading = true;
+    this.integrationsError = "";
+    this.render();
+    try {
+      const result = await this.handlers.onLoadIntegrations();
+      this.connections = normalizeIntegrationConnections(result?.connections);
+    } catch (error) {
+      this.integrationsError = error instanceof Error ? error.message : "Não foi possível carregar os conectores.";
+    } finally {
+      this.integrationsLoading = false;
+      if (this.activeCategory === "integrations") this.render();
+    }
+  }
+
+  async handleSettingsIntegration(action, provider) {
+    if (!this.hasAccount || this.integrationsLoading || !["gmail", "github"].includes(provider)) return;
+    if (action === "settings-disconnect") {
+      const label = provider === "gmail" ? "Gmail" : "GitHub";
+      if (!window.confirm(`Desconectar ${label} do Bloudia?`)) return;
+    }
+    this.integrationsLoading = true;
+    this.integrationsError = "";
+    this.render();
+    try {
+      if (action === "settings-connect") {
+        await this.handlers.onConnectIntegration?.(provider);
+      } else {
+        const result = await this.handlers.onDisconnectIntegration?.(provider);
+        this.connections = normalizeIntegrationConnections(result?.connections);
+      }
+    } catch (error) {
+      this.integrationsError = error instanceof Error ? error.message : "Não foi possível atualizar a conexão.";
+    } finally {
+      this.integrationsLoading = false;
+      if (this.activeCategory === "integrations") this.render();
     }
   }
 
