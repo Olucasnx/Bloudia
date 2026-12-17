@@ -7,7 +7,7 @@ info:
     only public model identifier is bloudia. This specification describes the
     feature branch contract; it is not a statement that the API is live.
 servers:
-  - url: https://{project_ref}.supabase.co/functions/v1/bloudia-api-v1
+  - url: https://{project_ref}.supabase.co/functions/v1/bloudia-api-v1/v1
     variables:
       project_ref:
         default: YOUR_SUPABASE_PROJECT_REF
