@@ -2,29 +2,27 @@ name: Bloudia Core tests
 
 on:
   pull_request:
-  push:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: bloudia-core-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   core:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run full regression suite
+      - name: Run complete regression suite
         run: npm test
-      - name: Test routing, evaluation, and benchmark runner
-        run: node --test tests/bloudia-core.test.js tests/bloudia-evaluation.test.js tests/benchmark-script.test.js tests/persistent-memory-migration.test.js
-      - name: Test persistent memory Edge Function flows
-        run: node --test --test-name-pattern="persistent memory|Agent context includes only" tests/edge-agent.test.js
-      - name: Test persistent memory in regular Chat
-        run: node --test --test-name-pattern="persistent memory" tests/edge-provider-chat.test.js
-      - name: Check modified frontend JavaScript syntax
+      - name: Check frontend JavaScript syntax
         run: |
           node --check app.js
           node --check components/SettingsModal.js

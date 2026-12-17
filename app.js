@@ -146,6 +146,10 @@ export class BloudiaApp {
     this.activeChatId = this.chats.some((chat) => chat.id === uiState.activeChatId) ? uiState.activeChatId : null;
 
     this.applyTheme(this.settings.theme);
+    this.systemThemeQuery = window.matchMedia?.("(prefers-color-scheme: dark)");
+    this.systemThemeQuery?.addEventListener?.("change", () => {
+      if (this.settings.theme === "system") this.applyTheme("system");
+    });
     this.applyDeviceMode(this.settings.deviceMode, { syncDrawer: false });
     this.sidebar = new Sidebar(document.getElementById("drawer-root"), {
       onNewChat: () => this.createNewChat(),
@@ -222,6 +226,10 @@ export class BloudiaApp {
       onAddMemory: (memory) => this.addMemory(memory),
       onDeleteMemory: (memoryId) => this.deleteMemory(memoryId),
       onClearMemory: () => this.clearMemory(),
+      onLoadApiKeys: () => this.loadApiKeys(),
+      onLoadApiUsage: () => this.loadApiUsage(),
+      onCreateApiKey: (label) => this.createApiKey(label),
+      onRevokeApiKey: (keyId) => this.revokeApiKey(keyId),
     });
     this.connectorsModal = new ConnectorsModal(document.getElementById("connectors-root"), {
       onClose: () => this.onConnectorsModalClose(),
@@ -1526,6 +1534,30 @@ export class BloudiaApp {
     return result;
   }
 
+  async loadApiKeys() {
+    if (!this.authSession || this.authSession.demo) throw new Error("Entre na sua conta do Bloudia para gerenciar chaves.");
+    return this.supabaseClient.manageApiKeys({ method: "GET" });
+  }
+
+  async loadApiUsage() {
+    if (!this.authSession || this.authSession.demo) throw new Error("Entre na sua conta do Bloudia para consultar o uso.");
+    return this.supabaseClient.manageApiKeys({ method: "GET", view: "usage" });
+  }
+
+  async createApiKey(label) {
+    if (!this.authSession || this.authSession.demo) throw new Error("Entre na sua conta do Bloudia para criar uma chave.");
+    const result = await this.supabaseClient.manageApiKeys({ method: "POST", label });
+    this.showToast("Chave de API criada. Copie o segredo agora.");
+    return result;
+  }
+
+  async revokeApiKey(keyId) {
+    if (!this.authSession || this.authSession.demo) throw new Error("Entre na sua conta do Bloudia para revogar uma chave.");
+    const result = await this.supabaseClient.manageApiKeys({ method: "DELETE", id: keyId });
+    this.showToast("Chave de API revogada.");
+    return result;
+  }
+
   openSettings() {
     this.closeDrawerOnMobile();
     this.drawerOpenBeforeSettings = this.drawerOpen;
@@ -1636,18 +1668,29 @@ export class BloudiaApp {
     toast.innerHTML = `${icon(type === "error" ? "info" : "check", 16)}<span></span>`;
     toast.querySelector("span").textContent = String(message);
     root.append(toast);
+    const composer = document.querySelector(".composer-card");
+    if (composer) {
+      const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
+      const composerTop = composer.getBoundingClientRect().top;
+      root.style.bottom = `${Math.max(0, viewportHeight - composerTop + 12)}px`;
+    }
     const timer = window.setTimeout(() => {
       toast.remove();
       this.toastTimers.delete(timer);
-    }, type === "error" ? 5200 : 2600);
+      if (!root.childElementCount) root.style.removeProperty("bottom");
+    }, type === "error" ? 5200 : 3000);
     this.toastTimers.add(timer);
   }
 
   applyTheme(theme) {
-    const selectedTheme = theme === "dark" ? "dark" : "light";
-    document.documentElement.dataset.theme = selectedTheme;
+    const preference = ["light", "dark", "system"].includes(theme) ? theme : "system";
+    const systemDark = window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? true;
+    const resolved = preference === "system" ? (systemDark ? "dark" : "light") : preference;
+    document.documentElement.dataset.theme = resolved;
+    document.documentElement.dataset.themePreference = preference;
+    try { localStorage.setItem("bloudia-theme-preference", preference); } catch {}
     const themeColor = document.querySelector('meta[name="theme-color"]');
-    if (themeColor) themeColor.content = selectedTheme === "light" ? "#fbfbfb" : "#1a1a1a";
+    if (themeColor) themeColor.content = resolved === "light" ? "#FFFFFF" : "#121212";
   }
 
   resolveLayoutMode(deviceMode = this.settings.deviceMode) {

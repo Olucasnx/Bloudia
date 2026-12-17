@@ -48,7 +48,7 @@ function clampNumber(value, minimum, maximum, fallback) {
 function normalizeSettings(candidate = {}) {
   const settings = candidate && typeof candidate === "object" ? candidate : {};
   return {
-    theme: settings.theme === "light" || settings.theme === "dark" ? settings.theme : DEFAULT_SETTINGS.theme,
+    theme: ["light", "dark", "system"].includes(settings.theme) ? settings.theme : DEFAULT_SETTINGS.theme,
     systemPrompt: String(settings.systemPrompt ?? DEFAULT_SETTINGS.systemPrompt).slice(0, 10000),
     temperature: Math.round(clampNumber(settings.temperature, 0, 2, DEFAULT_SETTINGS.temperature) * 10) / 10,
     deviceMode: settings.deviceMode === "mobile" ? "mobile" : DEFAULT_SETTINGS.deviceMode,

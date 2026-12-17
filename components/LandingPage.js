@@ -28,7 +28,7 @@ export class LandingPage {
       <main class="landing-page">
         <header class="landing-header">
           <a class="landing-brand" href="./" aria-label="Bloudia, início">
-            <span class="landing-brand-icon">${brandMarkMarkup({ decorative: true })}</span>
+            <span class="landing-brand-icon">${brandMarkMarkup({ className: "landing-brand-mark", decorative: true })}</span>
             <span>Bloudia</span>
           </a>
           <nav class="landing-nav" aria-label="Navegação principal">
@@ -50,16 +50,16 @@ export class LandingPage {
               <button class="landing-primary-cta" type="button" data-landing-start="signup">Começar agora ${icon("arrow-up-right", 17)}</button>
               <button class="landing-secondary-cta" type="button" data-landing-start="signin">Já tenho uma conta</button>
             </div>
-            <div class="landing-proof"><span class="landing-proof-mark">${icon("check", 13)}</span> Conheça a plataforma antes de criar sua conta.</div>
+            <div class="landing-proof"><span class="landing-proof-mark">${icon("check", 16)}</span> Conheça a plataforma antes de criar sua conta.</div>
           </div>
           <div class="landing-visual" aria-label="Prévia ilustrativa do Bloudia">
             <div class="landing-orbit landing-orbit-one"></div>
             <div class="landing-orbit landing-orbit-two"></div>
             <div class="landing-glow"></div>
             <div class="landing-preview">
-              <div class="landing-preview-top"><span class="landing-preview-dots"><i></i><i></i><i></i></span><span>bloudia.app</span><span class="landing-preview-status">● online</span></div>
+              <div class="landing-preview-top"><span class="landing-preview-dots"><i></i><i></i><i></i></span><span>bloudia.app</span><span class="landing-preview-status"><i aria-hidden="true"></i> online</span></div>
               <div class="landing-preview-body">
-                <div class="landing-preview-side"><span class="landing-mini-mark">${brandMarkMarkup({ decorative: true })}</span><span></span><span></span><span></span><span></span></div>
+                <div class="landing-preview-side"><span class="landing-mini-mark">${brandMarkMarkup({ className: "landing-mini-mark-symbol", decorative: true })}</span><span class="landing-side-icon" aria-hidden="true">${icon("message-square", 16)}</span><span class="landing-side-icon" aria-hidden="true">${icon("folder", 16)}</span><span class="landing-side-icon" aria-hidden="true">${icon("settings", 16)}</span><span class="landing-side-icon" aria-hidden="true">${icon("plus", 16)}</span></div>
                 <div class="landing-preview-chat">
                   <div class="landing-preview-label">UM ESPAÇO PARA CRIAR</div>
                   <h2>Por onde começamos?</h2>

@@ -223,3 +223,34 @@ test("Google login explains when its Supabase provider is still disabled", async
   }
 });
 
+
+
+test("developer API key management uses the authenticated session and scoped query parameters", async () => {
+  const priorFetch = globalThis.fetch;
+  const client = new SupabaseClient();
+  client.session = { access_token: "api-dashboard-token", expires_at: Date.now() + 3_600_000 };
+  const calls = [];
+  try {
+    globalThis.fetch = async (url, init) => {
+      calls.push({ url: String(url), init });
+      return Response.json({ data: [{ id: "key-1" }] });
+    };
+    const usage = await client.manageApiKeys({ method: "GET", view: "usage" });
+    assert.equal(usage.data[0].id, "key-1");
+    const parsed = new URL(calls[0].url);
+    assert.equal(parsed.pathname, "/functions/v1/bloudia-api-keys");
+    assert.equal(parsed.searchParams.get("view"), "usage");
+    assert.equal(new Headers(calls[0].init.headers).get("authorization"), "Bearer api-dashboard-token");
+    assert.equal(new Headers(calls[0].init.headers).get("apikey"), "sb_publishable_FLq1NnCUGebQpKCH4kylOQ_fwQGXF2v");
+
+    await client.manageApiKeys({ method: "POST", label: "Meu projeto" });
+    assert.equal(calls[1].init.method, "POST");
+    assert.deepEqual(JSON.parse(calls[1].init.body), { label: "Meu projeto" });
+
+    await client.manageApiKeys({ method: "DELETE", id: "key-1" });
+    assert.equal(new URL(calls[2].url).searchParams.get("id"), "key-1");
+    assert.equal(calls[2].init.method, "DELETE");
+  } finally {
+    globalThis.fetch = priorFetch;
+  }
+});

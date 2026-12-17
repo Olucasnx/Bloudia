@@ -183,49 +183,19 @@ function renderWelcome(assistantConfigured, statusReady, canAttemptChat, demoMod
         : !assistantConfigured
           ? `<div class="demo-notice" role="status">Não foi possível confirmar a disponibilidade. Você ainda pode tentar enviar.</div>`
           : "";
-
-  const hour = new Date().getHours();
-  const greeting = hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
-
+  const suggestionIcons = ["message-square", "edit", "calendar", "lightbulb"];
   return `
     <section class="welcome-panel" aria-label="Boas-vindas">
-      <div class="welcome-art" aria-hidden="true">
-        <svg viewBox="0 0 240 170" role="presentation">
-          <defs>
-            <linearGradient id="bloudia-ribbon" x1="25" y1="15" x2="205" y2="150" gradientUnits="userSpaceOnUse">
-              <stop offset="0" stop-color="#c9ddff"/>
-              <stop offset=".22" stop-color="#75aaff"/>
-              <stop offset=".56" stop-color="#347cff"/>
-              <stop offset=".82" stop-color="#1749a8"/>
-              <stop offset="1" stop-color="#0b2454"/>
-            </linearGradient>
-            <linearGradient id="bloudia-highlight" x1="35" y1="20" x2="150" y2="100" gradientUnits="userSpaceOnUse">
-              <stop stop-color="#fff" stop-opacity=".9"/>
-              <stop offset=".45" stop-color="#d7e7ff" stop-opacity=".35"/>
-              <stop offset="1" stop-color="#fff" stop-opacity="0"/>
-            </linearGradient>
-            <filter id="bloudia-depth" x="-30%" y="-40%" width="160%" height="190%">
-              <feGaussianBlur in="SourceAlpha" stdDeviation="7" result="blur"/>
-              <feOffset dy="10" result="offset"/>
-              <feComponentTransfer><feFuncA type="linear" slope=".32"/></feComponentTransfer>
-              <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
-            </filter>
-          </defs>
-          <path d="M43 102C20 75 34 38 68 31c29-6 50 15 47 40-3 22-25 31-18 49 8 22 44 25 63 9 19-16 14-43-6-51-17-7-36 4-36 20" fill="none" stroke="#071a3c" stroke-opacity=".6" stroke-width="31" stroke-linecap="round" stroke-linejoin="round" transform="translate(5 7)" filter="url(#bloudia-depth)"/>
-          <path d="M43 102C20 75 34 38 68 31c29-6 50 15 47 40-3 22-25 31-18 49 8 22 44 25 63 9 19-16 14-43-6-51-17-7-36 4-36 20" fill="none" stroke="url(#bloudia-ribbon)" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
-          <path d="M43 102C20 75 34 38 68 31c29-6 50 15 47 40" fill="none" stroke="url(#bloudia-highlight)" stroke-width="5" stroke-linecap="round"/>
-          <path d="M145 83c18-11 37-4 39 13" fill="none" stroke="#b9d3ff" stroke-opacity=".55" stroke-width="4" stroke-linecap="round"/>
-        </svg>
-      </div>
-      
-      <h1 class="welcome-title">${greeting}</h1>
-      <p class="welcome-copy">O que vamos criar hoje?</p>
+      ${brandMarkMarkup({ className: "welcome-mark", decorative: true })}
+      <h1 class="welcome-title">O que posso ajudar você a criar?</h1>
       ${notice}
-      <div class="suggestion-grid">
-        ${SUGGESTIONS.map((suggestion) => `
-          <button class="suggestion-card" type="button" data-action="suggestion" data-prompt="${escapeHtml(suggestion.text)}" aria-label="${escapeHtml(suggestion.text)}">
+      <p class="welcome-copy">Converse, explore ideias e transforme planos em projetos.</p>
+      <div class="suggestion-grid" aria-label="Sugestões para começar">
+        ${SUGGESTIONS.map((suggestion, index) => `
+          <button class="suggestion-card" type="button" data-action="suggestion" data-prompt="${escapeHtml(suggestion.text)}">
+            <span class="suggestion-icon" aria-hidden="true">${icon(suggestionIcons[index], 17)}</span>
             <span class="suggestion-label">${escapeHtml(suggestion.label)}</span>
-            <span class="suggestion-arrow" aria-hidden="true">${icon("arrow", 12)}</span>
+            <span class="suggestion-arrow" aria-hidden="true">${icon("arrow-up-right", 15)}</span>
           </button>
         `).join("")}
       </div>

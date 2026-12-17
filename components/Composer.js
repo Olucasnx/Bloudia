@@ -57,7 +57,7 @@ export class Composer {
               <div class="composer-toolbar-controls">
                 <div class="composer-mode-picker">
                   <button class="composer-mode-trigger" type="button" id="composer-mode-trigger" data-action="toggle-mode-menu" aria-haspopup="true" aria-expanded="false" aria-controls="composer-mode-menu">
-                    <span id="composer-mode-current">Chat</span>${icon("arrowUpDown", 14)}
+                    <span id="composer-mode-current">Chat</span>${icon("chevron", 14)}
                   </button>
                   <div class="composer-mode-menu" id="composer-mode-menu" role="menu" aria-label="Escolher modo" hidden>
                     <button type="button" role="menuitemradio" aria-checked="true" data-action="set-conversation-mode" data-mode="chat" id="composer-chat-mode"><span>Chat</span><small>Conversa normal</small></button>
