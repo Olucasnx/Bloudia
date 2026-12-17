@@ -193,13 +193,17 @@ function renderWelcome(assistantConfigured, statusReady, canAttemptChat, demoMod
       <h1 class="welcome-title">${greeting}</h1>
       <p class="welcome-copy">Como posso ajudar você hoje?</p>
       ${notice}
-      <div class="suggestion-grid">
-        ${SUGGESTIONS.map((suggestion) => `
-          <button class="suggestion-card" type="button" data-action="suggestion" data-prompt="${escapeHtml(suggestion.text)}" aria-label="${escapeHtml(suggestion.text)}">
-            <span class="suggestion-label">${escapeHtml(suggestion.label)}</span>
-            <span class="suggestion-arrow" aria-hidden="true">${icon("arrow", 12)}</span>
-          </button>
-        `).join("")}
+      <div class="suggestions-control">
+        <button class="suggestions-trigger" type="button" data-action="toggle-suggestions" aria-expanded="false" aria-controls="welcome-suggestions">
+          ${icon("plus", 18)}<span>Nova conversa</span>${icon("chevron", 16)}
+        </button>
+        <div class="suggestion-grid" id="welcome-suggestions" hidden>
+          ${SUGGESTIONS.map((suggestion) => `
+            <button class="suggestion-card" type="button" data-action="suggestion" data-prompt="${escapeHtml(suggestion.text)}">
+              ${icon("spark", 17)}<span class="suggestion-label">${escapeHtml(suggestion.label)}</span>
+            </button>
+          `).join("")}
+        </div>
       </div>
     </section>
   `;
@@ -357,7 +361,18 @@ export class ChatArea {
     if (action === "reject-agent-action") this.handlers.onAgentAction?.(chatId, messageId, id, "reject");
     if (action === "check-agent-action") this.handlers.onAgentAction?.(chatId, messageId, id, "check");
     if (action === "open-static-project") this.handlers.onOpenStaticProject?.(chatId, id);
-    if (action === "suggestion") this.handlers.onSuggestion?.(target.dataset.prompt ?? "");
+    if (action === "toggle-suggestions") {
+      const menu = this.chatRoot.querySelector("#welcome-suggestions");
+      const expanded = target.getAttribute("aria-expanded") !== "true";
+      if (menu) menu.hidden = !expanded;
+      target.setAttribute("aria-expanded", String(expanded));
+    }
+    if (action === "suggestion") {
+      this.handlers.onSuggestion?.(target.dataset.prompt ?? "");
+      const menu = this.chatRoot.querySelector("#welcome-suggestions");
+      if (menu) menu.hidden = true;
+      this.chatRoot.querySelector('[data-action="toggle-suggestions"]')?.setAttribute("aria-expanded", "false");
+    }
     if (action === "open-settings") this.handlers.onOpenSettings?.();
     if (action === "exit-demo") this.handlers.onExitDemo?.();
     if (action === "copy-message") this.handlers.onCopyMessage?.(id);

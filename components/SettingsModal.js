@@ -103,8 +103,9 @@ export class SettingsModal {
                 <h3 class="settings-section-title" id="appearance-title">Tema</h3>
               </div>
               <div class="theme-options" role="group" aria-label="Tema do aplicativo">
-                <button class="theme-option${settings.theme === "dark" ? " is-selected" : ""}" type="button" data-action="theme-choice" data-theme="dark" aria-pressed="${settings.theme === "dark"}">Escuro</button>
+                <button class="theme-option${settings.theme === "system" ? " is-selected" : ""}" type="button" data-action="theme-choice" data-theme="system" aria-pressed="${settings.theme === "system"}">Sistema</button>
                 <button class="theme-option${settings.theme === "light" ? " is-selected" : ""}" type="button" data-action="theme-choice" data-theme="light" aria-pressed="${settings.theme === "light"}">Claro</button>
+                <button class="theme-option${settings.theme === "dark" ? " is-selected" : ""}" type="button" data-action="theme-choice" data-theme="dark" aria-pressed="${settings.theme === "dark"}">Escuro</button>
               </div>
             </section>
 
@@ -155,7 +156,7 @@ export class SettingsModal {
       return;
     }
     if (action === "theme-choice") {
-      this.draftSettings.theme = target.dataset.theme === "light" ? "light" : "dark";
+      this.draftSettings.theme = ["system", "light", "dark"].includes(target.dataset.theme) ? target.dataset.theme : "system";
       this.handlers.onPreviewTheme?.(this.draftSettings.theme);
       this.render();
       this.root.querySelector(`[data-theme="${this.draftSettings.theme}"]`)?.focus({ preventScroll: true });

@@ -145,6 +145,10 @@ export class BloudiaApp {
     this.activeChatId = this.chats.some((chat) => chat.id === uiState.activeChatId) ? uiState.activeChatId : null;
 
     this.applyTheme(this.settings.theme);
+    this.systemThemeQuery = window.matchMedia?.("(prefers-color-scheme: dark)");
+    this.systemThemeQuery?.addEventListener?.("change", () => {
+      if (this.settings.theme === "system") this.applyTheme("system");
+    });
     this.applyDeviceMode(this.settings.deviceMode, { syncDrawer: false });
     this.sidebar = new Sidebar(document.getElementById("drawer-root"), {
       onNewChat: () => this.createNewChat(),
@@ -1547,10 +1551,14 @@ export class BloudiaApp {
   }
 
   applyTheme(theme) {
-    const selectedTheme = theme === "dark" ? "dark" : "light";
+    const preference = ["system", "light", "dark"].includes(theme) ? theme : "system";
+    const selectedTheme = preference === "system"
+      ? (window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+      : preference;
+    document.documentElement.dataset.themePreference = preference;
     document.documentElement.dataset.theme = selectedTheme;
     const themeColor = document.querySelector('meta[name="theme-color"]');
-    if (themeColor) themeColor.content = selectedTheme === "light" ? "#fbfbfb" : "#1a1a1a";
+    if (themeColor) themeColor.content = selectedTheme === "light" ? "#FFFFFF" : "#121212";
   }
 
   resolveLayoutMode(deviceMode = this.settings.deviceMode) {

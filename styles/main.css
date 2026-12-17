@@ -3136,3 +3136,310 @@ body { background: var(--bg); }
 @media (prefers-reduced-motion: reduce) {
   .composer-mic-button.is-listening { animation: none; }
 }
+
+/* Bloudia visual refresh: flat Freebuff-inspired interface, with brand blue. */
+:root {
+  color-scheme: light;
+  --bg: #FFFFFF;
+  --bg-deep: #FFFFFF;
+  --surface: #F5F5F5;
+  --surface-1: #F5F5F5;
+  --surface-2: #F0F0F0;
+  --surface-3: #E8E8E8;
+  --surface-hover: #F0F0F0;
+  --surface-sunken: #F5F5F5;
+  --border: #E0E0E0;
+  --line: var(--border);
+  --line-strong: #D4D4D4;
+  --line-soft: #E0E0E0;
+  --icon: #6B7280;
+  --text: #121212;
+  --text-soft: #121212;
+  --muted: #6B7280;
+  --subtle: #6B7280;
+  --accent: #2563EB;
+  --accent-hover: #2563EB;
+  --accent-ink: #FFFFFF;
+  --accent-text: #2563EB;
+  --accent-soft: #EFF6FF;
+  --accent-line: #2563EB;
+  --brand-ink: #2563EB;
+  --action-bg: #2563EB;
+  --action-ink: #FFFFFF;
+  --action-hover: #2563EB;
+  --live: #2563EB;
+  --success: #2563EB;
+  --card-fill: transparent;
+  --card-fill-strong: transparent;
+  --bg-image: none;
+  --bg-glow: none;
+  --shadow-xs: none;
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: none;
+  --edge: none;
+  --edge-strong: none;
+  --edge-accent: none;
+  --edge-press: none;
+  --gloss: none;
+  --focus-ring: 0 0 0 2px var(--accent);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121212;
+  --bg-deep: #121212;
+  --surface: #1C1C1C;
+  --surface-1: #1C1C1C;
+  --surface-2: #1C1C1C;
+  --surface-3: #262626;
+  --surface-hover: #1F1F1F;
+  --surface-sunken: #121212;
+  --border: #3F3F3F;
+  --line: var(--border);
+  --line-strong: #555555;
+  --line-soft: #3F3F3F;
+  --icon: #A0A0A0;
+  --text: #FFFFFF;
+  --text-soft: #FFFFFF;
+  --muted: #A0A0A0;
+  --subtle: #A0A0A0;
+  --accent: #3B82F6;
+  --accent-hover: #2563EB;
+  --accent-ink: #FFFFFF;
+  --accent-text: #3B82F6;
+  --accent-soft: #1C1C1C;
+  --accent-line: #3B82F6;
+  --brand-ink: #3B82F6;
+  --action-bg: #3B82F6;
+  --action-ink: #FFFFFF;
+  --action-hover: #2563EB;
+  --live: #3B82F6;
+  --success: #3B82F6;
+  --scrim: rgb(0 0 0 / 58%);
+}
+body { background: var(--bg) !important; background-image: none !important; color: var(--text); }
+#app-shell, .app-main, .chat-area, .message-scroll, .composer-shell,
+.sidebar, .settings-dialog, .settings-content, .connectors-dialog,
+.connectors-header, .connectors-content, .profile-dialog, .static-project-dialog,
+.auth-overlay, .auth-stage { background-color: var(--bg); background-image: none !important; }
+
+/* Keep all button families consistent and flat. */
+.button, .button-primary, .sidebar-primary .button,
+.settings-clear-history, .suggestion-trigger, .suggestion-card,
+.auth-submit, .auth-google-button, .auth-demo-button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: none !important;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: normal;
+  transform: none !important;
+}
+.button { background: transparent; color: var(--text); }
+.button:hover { background: var(--surface-hover); border-color: var(--border); }
+.button-primary, .sidebar-primary .button {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #FFFFFF;
+}
+.button-primary:hover, .sidebar-primary .button:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+.button-small { min-height: 44px; }
+.icon-button, .composer-tool-button, .composer-voice-mode, .composer-mic-button {
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--icon);
+}
+.icon-button:hover, .composer-tool-button:hover, .composer-voice-mode:hover:not(:disabled),
+.composer-mic-button:hover:not(:disabled) { background: var(--surface-hover); color: var(--text); }
+svg { stroke-width: 1.7; }
+
+/* Monogram always renders as a lowercase b; no tile, mask, shadow, or image dependency. */
+.app-mark {
+  display: inline-flex;
+  width: auto;
+  height: auto;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+  font-family: var(--font-sans);
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.08em;
+  animation: none;
+}
+.app-mark-glyph { display: none; }
+.welcome-mark { margin: 0 auto 18px; }
+.brand-mark, .auth-brand-mark { display: inline-flex; width: auto; height: auto; background: none; -webkit-mask: none; mask: none; font-size: 28px; }
+.brand-lockup { gap: 9px; }
+.brand-copy { flex-direction: row; align-items: center; }
+.brand-sub { display: none; }
+.auth-brand { display: flex; align-items: center; gap: 9px; }
+.auth-brand-copy { display: flex; flex-direction: column; min-width: 0; }
+.auth-brand-copy strong { line-height: 1.1; }
+.auth-brand-copy small { color: var(--muted); }
+.auth-brand-tile, .auth-brand-mark { background: transparent; border: 0; box-shadow: none; }
+
+/* Welcome screen: plain center, outlined suggestion trigger, unclipped menu. */
+.chat-area.is-welcome, :root[data-theme="light"] .chat-area.is-welcome { background: var(--bg); }
+.welcome-panel { width: min(100%, 460px); padding: 12px 8px; gap: 0; }
+.welcome-title { color: var(--text); font-size: clamp(26px, 7.4vw, 30px); font-weight: 500; line-height: 1.2; letter-spacing: -0.035em; }
+.welcome-copy { margin-top: 6px; color: var(--text); font-size: 18px; }
+.demo-notice { max-width: 100%; border: 0; background: transparent; color: var(--muted); border-radius: 0; white-space: normal; }
+.demo-notice button { min-height: 36px; border: 1px solid var(--border); border-radius: 10px; background: transparent; }
+.suggestions-control { position: relative; width: max-content; max-width: 100%; margin-top: 22px; }
+.suggestions-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.suggestions-trigger:hover { background: var(--surface-hover); }
+.suggestions-trigger svg:first-child { color: var(--icon); }
+.suggestions-trigger svg:last-child { color: var(--icon); transform: rotate(90deg); }
+.suggestion-grid:not([hidden]) {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 8px);
+  left: 50%;
+  display: grid;
+  width: min(300px, calc(100vw - 40px));
+  max-width: calc(100vw - 40px);
+  gap: 0;
+  margin: 0;
+  padding: 6px 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-1);
+  transform: translateX(-50%);
+}
+.suggestion-card {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  justify-content: flex-start;
+  gap: 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
+}
+.suggestion-card:hover { background: var(--surface-hover); }
+.suggestion-card svg { flex: none; color: var(--icon); }
+
+/* Header and drawer are neutral, with no filled active pills. */
+.topbar { background: transparent; }
+.topbar-plan { border: 0; background: transparent; color: var(--muted); }
+.sidebar { width: min(86vw, 320px); padding-inline: 16px; border: 0; background: var(--bg); }
+.sidebar-header { min-height: 56px; }
+.sidebar-search { border: 1px solid var(--border); border-radius: 10px; background: transparent; }
+.conversation-group-title { text-transform: none; letter-spacing: 0; font-size: 14px; }
+.conversation-item { min-height: 56px; border-radius: 0; color: var(--text); }
+.conversation-item.is-active, .conversation-item.is-active:hover { background: transparent; color: var(--accent); }
+.conversation-item:hover { background: transparent; color: var(--accent); }
+.conversation-open { padding-inline: 10px; font-size: 17px; }
+.sidebar-settings { min-height: 56px; height: auto; border-radius: 0; color: var(--text); font-size: 16px; }
+.sidebar-settings:hover { background: transparent; color: var(--accent); }
+.sidebar-footer { border: 0; }
+.local-note { color: var(--muted); }
+
+/* Composer stays complete and functional, while fitting small phone widths. */
+.composer-shell { padding: 0 max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+.composer-card {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 56px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface-1);
+  box-shadow: none;
+}
+.composer-card:focus-within { border-color: var(--border); box-shadow: 0 0 0 2px var(--accent); }
+.composer-textarea { flex: 1; width: auto; min-width: 0; min-height: 36px; padding: 7px 5px; font-size: 16px; color: var(--text); }
+.composer-textarea::placeholder { color: var(--muted); }
+.composer-toolbar { display: flex; width: auto; flex: none; gap: 2px; margin: 0; }
+.composer-toolbar-primary { display: contents; }
+.composer-toolbar-controls { gap: 0; }
+.composer-tool-button { flex: none; }
+.composer-mode-switch { display: none; }
+.composer-model-status, .composer-assistant-status { display: none; }
+.composer-submit { width: 40px; height: 40px; margin: 0; border-radius: 10px; background: transparent; box-shadow: none; color: var(--icon); }
+.composer-submit:hover:not(:disabled), .composer-submit:disabled { background: transparent; color: var(--icon); }
+.composer-submit.is-stop { background: transparent; color: var(--text); }
+.composer-voice-mode { display: none; }
+.composer-hint { display: none; }
+.composer-quota-status { max-width: 100%; }
+
+/* Settings and dialogs: clear type hierarchy, neutral separators, no clipped width. */
+.settings-overlay { align-items: center; padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); background: var(--scrim); }
+.settings-dialog { width: min(100%, 560px); max-height: calc(var(--app-height, 100dvh) - 24px); border: 1px solid var(--border); border-radius: 12px; background: var(--bg); box-shadow: none; }
+.settings-header { padding: 18px 18px 12px; border: 0; }
+.settings-heading { font-size: 28px; font-weight: 500; }
+.settings-content { padding-inline: 18px; }
+.settings-section { padding: 14px 0; border: 0; }
+.settings-section-title { font-size: 18px; font-weight: 500; }
+.settings-section-copy { color: var(--muted); }
+.theme-options { flex-wrap: wrap; max-width: 100%; background: transparent; }
+.theme-option { min-height: 40px; border: 1px solid var(--border); border-radius: 10px; color: var(--text); }
+.theme-option.is-selected, [data-theme="light"] .theme-option.is-selected { background: var(--accent-soft); color: var(--accent); box-shadow: none; }
+.settings-footer { background: var(--bg); }
+.settings-footer-actions { gap: 8px; }
+.settings-footer-actions .button { flex: 1; }
+
+/* Fix narrow viewports and prevent horizontal overflow on every screen. */
+html, body, #app-shell, .app-main, .chat-area, #settings-root, #connectors-root, #profile-root, #auth-root { max-width: 100%; }
+body { overflow-x: hidden; }
+* { min-width: 0; }
+img, svg { max-width: 100%; }
+@media (max-width: 420px) {
+  .topbar { padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right)); }
+  .topbar-plan { max-width: 38vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .welcome-panel { padding-inline: 0; }
+  .welcome-copy { font-size: 17px; }
+  .composer-shell { padding-inline: 10px; }
+  .composer-tool-button, .composer-mic-button, .composer-submit { width: 36px; min-width: 36px; height: 36px; }
+  .composer-textarea { font-size: 15px; }
+  .settings-history-section { align-items: flex-start; flex-wrap: wrap; }
+  .settings-clear-history { max-width: 100%; }
+  .settings-appearance-section { align-items: flex-start; flex-direction: column; gap: 8px; }
+  .settings-device-section .theme-options { width: 100%; }
+  .auth-stage { width: 100%; padding-inline: 14px; }
+  .auth-card { width: 100%; }
+}
+
+/* Keep chat modes and voice controls available after the compact composer restyle. */
+.composer-mode-switch { display: inline-flex; gap: 2px; padding: 0; border: 0; border-radius: 0; background: transparent; }
+.composer-mode-option { height: 36px; min-height: 36px; padding-inline: 7px; border: 1px solid transparent; border-radius: 8px; }
+.composer-mode-option.is-active, .composer-mode-option.is-active:hover:not(:disabled) { border-color: var(--border); background: var(--surface-1); color: var(--accent); }
+.composer-voice-mode { display: inline-flex; }
+.voice-mode-label { display: none; }
+.composer-toolbar-primary { display: flex; }
+@media (max-width: 420px) {
+  .composer-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .composer-textarea { width: 100%; }
+  .composer-toolbar { width: 100%; justify-content: space-between; }
+  .composer-toolbar-primary { gap: 2px; }
+  .composer-toolbar-controls { gap: 0; }
+  .composer-mode-option { padding-inline: 5px; font-size: 10.5px; }
+}
