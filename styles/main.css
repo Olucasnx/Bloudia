@@ -4818,3 +4818,55 @@ button:not(:disabled):active { transform: scale(.975); transition-duration: 80ms
 @media (prefers-reduced-motion: reduce) {
   .welcome-mark, .welcome-title, .welcome-copy, .suggestion-grid { animation: none !important; }
 }
+
+
+/* Freebuff-inspired visual refresh: presentation only. */
+:root {
+  --radius-xs: 6px;
+  --radius-sm: 9px;
+  --radius-md: 12px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+}
+body { background: var(--bg); background-image: none; }
+:where(button, a, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid #93C5FD;
+  outline-offset: 2px;
+  box-shadow: none;
+}
+.button, .composer-card, .settings-dialog, .settings-category,
+.suggestion-card, .conversation-item, .connector-card {
+  box-shadow: var(--shadow-xs);
+}
+.button { border-color: var(--line); transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease; }
+.button-primary, .composer-submit, .sidebar-primary .button {
+  background: #2563EB;
+  border-color: #2563EB;
+  color: #FFFFFF;
+  box-shadow: none;
+}
+.button-primary:hover, .composer-submit:hover, .sidebar-primary .button:hover {
+  background: #1D4ED8;
+  border-color: #1D4ED8;
+}
+a { color: #2563EB; }
+a:hover { color: #1D4ED8; }
+.composer-card, .settings-dialog {
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-sm);
+}
+.suggestion-card {
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+.suggestion-card:hover, .conversation-item:hover {
+  background: var(--surface-2);
+  border-color: var(--line-strong);
+}
+.app-mark { color: var(--accent); filter: none; }
+@media (max-width: 640px) {
+  .sidebar { box-shadow: var(--shadow-lg); }
+  .composer-card { border-radius: 18px; }
+}
