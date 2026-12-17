@@ -5939,3 +5939,5 @@ input, textarea, select { accent-color: #3B82F6; }
  .welcome-title{font-size:26px!important}
  .message-column.is-welcome{padding-inline:14px!important}
 }
+
+.landing-brand-mark,.landing-mini-mark-symbol{animation:none!important;filter:none!important;box-shadow:none!important}
