@@ -5941,3 +5941,11 @@ input, textarea, select { accent-color: #3B82F6; }
 }
 
 .landing-brand-mark,.landing-mini-mark-symbol{animation:none!important;filter:none!important;box-shadow:none!important}
+
+
+/* Keep the submit action functional but visually neutral on the welcome screen */
+.composer-submit{background:transparent!important;border:1px solid #3F3F3F!important;border-radius:50%!important;color:#A0A0A0!important;box-shadow:none!important}
+.composer-submit:hover:not(:disabled){background:#262626!important;border-color:#5A5A5A!important;color:#EDEDED!important;box-shadow:none!important}
+.composer-submit:disabled{background:transparent!important;border-color:#2E2E2E!important;color:#6B6B6B!important;box-shadow:none!important}
+.composer-mode-trigger,.composer-tool-button,.composer-voice-mode,.composer-mic-button{color:#A0A0A0!important}
+.composer-mode-trigger:hover:not(:disabled),.composer-tool-button:hover:not(:disabled),.composer-voice-mode:hover:not(:disabled),.composer-mic-button:hover:not(:disabled){background:#262626!important;color:#EDEDED!important}
