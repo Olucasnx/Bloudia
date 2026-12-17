@@ -18,7 +18,7 @@ An OpenAPI 3.1 contract is maintained at [`docs/openapi/bloudia-api-v1.yaml`](./
 The API base URL follows the Supabase Edge Function URL pattern:
 
 ```text
-https://YOUR_SUPABASE_PROJECT_REF.supabase.co/functions/v1/bloudia-api-v1
+https://YOUR_SUPABASE_PROJECT_REF.supabase.co/functions/v1/bloudia-api-v1/v1
 ```
 
 Append `/chat/completions` or `/models` to that base URL. The public API domain can be introduced later without changing the request contract.
