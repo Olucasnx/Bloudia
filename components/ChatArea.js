@@ -183,26 +183,24 @@ function renderWelcome(assistantConfigured, statusReady, canAttemptChat, demoMod
         : !assistantConfigured
           ? `<div class="demo-notice" role="status">Não foi possível confirmar a disponibilidade. Você ainda pode tentar enviar.</div>`
           : "";
-
-  const hour = new Date().getHours();
-  const greeting = hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
-
+  const suggestionIcons = ["book-open", "file-pen-line", "calendar-days", "lightbulb"];
   return `
     <section class="welcome-panel" aria-label="Boas-vindas">
       ${brandMarkMarkup({ className: "welcome-mark", decorative: true })}
       <h1 class="welcome-title">O que posso ajudar você a criar?</h1>
       ${notice}
       <p class="welcome-copy">Converse, explore ideias e transforme planos em projetos.</p>
-      <div class="suggestion-grid">
-        ${SUGGESTIONS.map((suggestion) => `
-          <button class="suggestion-card" type="button" data-action="suggestion" data-prompt="${escapeHtml(suggestion.text)}" aria-label="${escapeHtml(suggestion.text)}">
+      <div class="suggestion-grid" aria-label="Sugestões para começar">
+        ${SUGGESTIONS.map((suggestion, index) => `
+          <button class="suggestion-card" type="button" data-action="suggestion" data-prompt="${escapeHtml(suggestion.text)}">
+            <span class="suggestion-icon" aria-hidden="true">${icon(suggestionIcons[index], 17)}</span>
             <span class="suggestion-label">${escapeHtml(suggestion.label)}</span>
-            <span class="suggestion-arrow" aria-hidden="true">${icon("arrow", 12)}</span>
+            <span class="suggestion-arrow" aria-hidden="true">${icon("arrow-up-right", 15)}</span>
           </button>
         `).join("")}
       </div>
     </section>
-  `
+  `;
 }
 
 export class ChatArea {
