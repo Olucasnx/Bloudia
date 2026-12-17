@@ -18,3 +18,9 @@ test("developer key operations are scoped to the authenticated owner", () => {
   assert.match(source, /revoked_at/);
   assert.match(config, /\[functions\.bloudia-api-keys\]\s*verify_jwt = true/i);
 });
+
+test("key management JSON body is bounded by bytes before parsing", () => {
+  assert.match(source, /request\.body\?\.getReader\(\)/);
+  assert.match(source, /totalBytes > 2048/);
+  assert.match(source, /await reader\.cancel\(\)/);
+});
