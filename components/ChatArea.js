@@ -183,7 +183,7 @@ function renderWelcome(assistantConfigured, statusReady, canAttemptChat, demoMod
         : !assistantConfigured
           ? `<div class="demo-notice" role="status">Não foi possível confirmar a disponibilidade. Você ainda pode tentar enviar.</div>`
           : "";
-  const suggestionIcons = ["book-open", "file-pen-line", "calendar-days", "lightbulb"];
+  const suggestionIcons = ["message-square", "edit", "calendar", "lightbulb"];
   return `
     <section class="welcome-panel" aria-label="Boas-vindas">
       ${brandMarkMarkup({ className: "welcome-mark", decorative: true })}

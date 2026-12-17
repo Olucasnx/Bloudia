@@ -1668,10 +1668,17 @@ export class BloudiaApp {
     toast.innerHTML = `${icon(type === "error" ? "info" : "check", 16)}<span></span>`;
     toast.querySelector("span").textContent = String(message);
     root.append(toast);
+    const composer = document.querySelector(".composer-card");
+    if (composer) {
+      const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
+      const composerTop = composer.getBoundingClientRect().top;
+      root.style.bottom = `${Math.max(0, viewportHeight - composerTop + 12)}px`;
+    }
     const timer = window.setTimeout(() => {
       toast.remove();
       this.toastTimers.delete(timer);
-    }, type === "error" ? 5200 : 2600);
+      if (!root.childElementCount) root.style.removeProperty("bottom");
+    }, type === "error" ? 5200 : 3000);
     this.toastTimers.add(timer);
   }
 

@@ -53,6 +53,8 @@ const ICON_PATHS = {
   "code-2": '<path d="m8 8-4 4 4 4m8-8 4 4-4 4m-3-7-2 14"/>',
   bot: '<rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4m-4 5h.01M16 13h.01M8 17h8M2 13v3m20-3v3"/>',
   "panels-top-left": '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 9v12"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"/>',
+  lightbulb: '<path d="M9 18h6m-5 3h4"/><path d="M8 14.5A7 7 0 1 1 16 14a4 4 0 0 0-1 2.7V18h-6v-1.3A4 4 0 0 0 8 14.5Z"/>',
   externalLink: '<path d="M14 3h7v7m0-7L10 14"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
 };
 
