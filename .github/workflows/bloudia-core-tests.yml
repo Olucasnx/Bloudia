@@ -1,0 +1,30 @@
+name: Bloudia Core tests
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bloudia-core-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run complete regression suite
+        run: npm test
+      - name: Check frontend JavaScript syntax
+        run: |
+          node --check app.js
+          node --check components/SettingsModal.js
+          node --check services/supabaseClient.js
+          node --check scripts/smoke-test-persistent-memory.mjs

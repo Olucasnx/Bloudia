@@ -1,4 +1,4 @@
-const CACHE_NAME = "bloudia-shell-v94";
+const CACHE_NAME = "bloudia-shell-v108";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -14,6 +14,7 @@ const APP_SHELL = [
   "./services/deviceMode.js",
   "./services/voiceChat.js",
   "./components/AuthScreen.js",
+  "./components/LandingPage.js",
   "./components/ProfileModal.js",
   "./components/Sidebar.js",
   "./components/DailyQuota.js",
@@ -70,6 +71,8 @@ self.addEventListener("fetch", (event) => {
         return response;
       })
       .catch(async () => {
+        const exactCached = await caches.match(request);
+        if (exactCached) return exactCached;
         const cached = await caches.match(request, { ignoreSearch: true });
         if (cached) return cached;
         if (request.mode === "navigate") {

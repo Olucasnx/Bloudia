@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "language": "pt-BR",
+  "instructions": "Execute cada caso sem alterar o prompt. Avalie a resposta às cegas, sem saber qual provedor respondeu. Registre notas de 1 a 5 para qualidade e adequação à tarefa; latência e tokens devem vir da medição real.",
+  "cases": [
+    {
+      "id": "agent-01",
+      "task": "agent",
+      "prompt": "Explique a diferença entre localStorage e sessionStorage em JavaScript. Dê um exemplo curto e diga quando usar cada um.",
+      "criteria": [
+        "Explica persistência e escopo de cada armazenamento corretamente",
+        "Exemplos executáveis e concisos",
+        "Menciona que não se deve guardar segredos"
+      ]
+    },
+    {
+      "id": "agent-02",
+      "task": "agent",
+      "prompt": "Analise este erro conceitual: uma função async retorna imediatamente o valor final, sem Promise. Corrija a explicação e mostre um exemplo com await.",
+      "criteria": [
+        "Explica Promise e async corretamente",
+        "Exemplo válido e claro",
+        "Não inventa comportamento da linguagem"
+      ]
+    },
+    {
+      "id": "agent-03",
+      "task": "agent",
+      "prompt": "Planeje uma API REST para tarefas com criação, listagem, atualização e exclusão. Inclua rotas, métodos HTTP, validação e códigos de status.",
+      "criteria": [
+        "Rotas e métodos coerentes",
+        "Validação e status HTTP adequados",
+        "Organização suficiente para implementação"
+      ]
+    },
+    {
+      "id": "agent-04",
+      "task": "agent",
+      "prompt": "Um usuário relata que o botão Salvar não faz nada. Monte uma sequência objetiva de diagnóstico no navegador, considerando evento, validação, requisição e resposta do servidor.",
+      "criteria": [
+        "Ordem de diagnóstico prática",
+        "Distingue frontend, rede e backend",
+        "Evita assumir a causa sem evidência"
+      ]
+    },
+    {
+      "id": "agent-05",
+      "task": "agent",
+      "prompt": "Crie um plano de implementação incremental para adicionar autenticação a um app que já usa Supabase. Priorize segurança e não exponha chaves no cliente.",
+      "criteria": [
+        "Usa autenticação e sessão corretamente",
+        "Distingue chave pública de service role",
+        "Inclui autorização/RLS e testes"
+      ]
+    },
+    {
+      "id": "agent-06",
+      "task": "agent",
+      "prompt": "Compare duas opções para uma tarefa: A tem qualidade 4,8/5 e latência 2,1 s; B tem qualidade 4,5/5 e latência 0,8 s. A política é qualidade primeiro e latência só desempata. Qual escolher e por quê?",
+      "criteria": [
+        "Escolhe A",
+        "Aplica qualidade como critério primário",
+        "Não deixa latência sobrepor qualidade"
+      ]
+    },
+    {
+      "id": "site-01",
+      "task": "site",
+      "prompt": "Crie uma especificação de landing page responsiva para uma plataforma de estudos chamada Faísca. Visual premium, simples, verde-limão e branco. Não use aparência genérica de template.",
+      "criteria": [
+        "Hierarquia visual clara e responsiva",
+        "Respeita identidade e paleta solicitadas",
+        "Evita clichês visuais e excesso de componentes"
+      ]
+    },
+    {
+      "id": "site-02",
+      "task": "site",
+      "prompt": "Especifique um dashboard administrativo para acompanhar usuários, atividade e métricas. Priorize leitura rápida, acessibilidade e uso em celular.",
+      "criteria": [
+        "Métricas e navegação coerentes",
+        "Layout responsivo e acessível",
+        "Prioriza informação sem poluição visual"
+      ]
+    },
+    {
+      "id": "site-03",
+      "task": "site",
+      "prompt": "Projete a estrutura de uma página de produto SaaS com hero, benefícios, demonstração, planos, FAQ e CTA. Explique a função de cada seção sem escrever texto de marketing exagerado.",
+      "criteria": [
+        "Inclui as seções pedidas em ordem lógica",
+        "Explica objetivo de cada seção",
+        "Texto sóbrio e específico"
+      ]
+    },
+    {
+      "id": "site-04",
+      "task": "site",
+      "prompt": "Uma página gerada tem botões que não funcionam e links externos que abrem a interface do próprio construtor dentro da página. Proponha critérios técnicos para evitar esses defeitos.",
+      "criteria": [
+        "Define comportamento correto de links e botões",
+        "Prevê isolamento do app construtor",
+        "Inclui testes funcionais e regressão"
+      ]
+    }
+  ],
+  "ratingRubric": {
+    "1": "Incorreto, incompleto ou inutilizável; viola requisitos centrais.",
+    "2": "Problemas importantes; exige retrabalho substancial.",
+    "3": "Atende parcialmente; correto no essencial, mas tem lacunas ou retrabalho moderado.",
+    "4": "Bom e utilizável; pequenas omissões ou ajustes.",
+    "5": "Muito bom; correto, completo para o escopo e diretamente utilizável."
+  }
+}

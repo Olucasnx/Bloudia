@@ -92,6 +92,20 @@ function hasSubstantiveVisualAnchor(html, css) {
   return /\b(?:background-image|background)\s*:\s*(?:url\s*\(|(?:linear|radial|conic)-gradient\s*\()/i.test(css);
 }
 
+function hasDesignSystemTokens(css) {
+  const root = css.match(/:root\s*\{([^}]*)\}/i)?.[1] ?? "";
+  const declared = [...root.matchAll(/--[a-z0-9_-]+\s*:/gi)].length;
+  const used = new Set(
+    [...css.matchAll(/var\(\s*(--[a-z0-9_-]+)/gi)].map((match) => match[1]),
+  );
+  return declared >= 4 && used.size >= 3;
+}
+
+function hasComposedLayout(css) {
+  return /\bdisplay\s*:\s*(?:grid|flex)\b/i.test(css)
+    && /(?:\bmax-width\s*:|\bminmax\s*\(|\bclamp\s*\()/i.test(css);
+}
+
 function hasMultipleContentSections(html) {
   const main = html.match(/<main\b[^>]*>([\s\S]*?)<\/main\s*>/i)?.[1] ?? "";
   const sections = main.match(/<(?:section|article)\b/gi) ?? [];
@@ -115,6 +129,7 @@ function hasBloudiaAppShellImitation(source) {
 }
 
 function hasExternalRuntimeDependency(html, css, script) {
+  const embeddedFrame = /<iframe\b/i.test(html) || /createElement\s*\(\s*["']iframe["']\s*\)|(?:\.src|setAttribute\s*\(\s*["']src["'])[^;\n]{0,160}(?:["']\/|["']https?:)/i.test(script);
   const externalHtmlResource = /<(?:script|link|iframe|img|source|video|audio|object|embed|image|use)\b[^>]*\b(?:src|srcset|href|data)\s*=\s*(?:"|')?\s*(?:https?:)?\/\//i.test(html);
   const unavailableLocalMedia = /<(?:img|source|video|audio)\b[^>]*\b(?:src|srcset)\s*=\s*(?:"|')\s*(?!data:|blob:|#)[^"']+/i.test(html);
   const cssResourceValues = Array.from(css.matchAll(/url\(\s*(["']?)(.*?)\1\s*\)/gi), (match) => match[2].trim());
@@ -123,7 +138,7 @@ function hasExternalRuntimeDependency(html, css, script) {
   const externalScriptRequest = /\b(?:fetch|XMLHttpRequest|WebSocket|EventSource)\b|\bnavigator\s*\.\s*sendBeacon\s*\(|\bimport\s*(?:\(|["'])|\bimport\s+[\w*{]/i.test(script);
   const scriptExecutionEscape = /\b(?:eval|Function)\s*\(/i.test(script)
     || /\bjavascript\s*:/i.test(html);
-  return externalHtmlResource || unavailableLocalMedia || externalCssResource || externalScriptRequest || scriptExecutionEscape;
+  return embeddedFrame || externalHtmlResource || unavailableLocalMedia || externalCssResource || externalScriptRequest || scriptExecutionEscape;
 }
 
 function hasOnlyConsoleOutput(script) {
@@ -160,14 +175,20 @@ export function reviewStaticSiteProject(project, { allowBloudiaBrand = false, al
   const add = (track, code, message, blocking = true) => findings.push({ track, code, message, blocking });
 
   // Design and content review.
+  if (!hasDesignSystemTokens(css)) {
+    add("design", "missing-design-system", "Melhore a consistência visual com tokens reutilizáveis em :root.", false);
+  }
+  if (!hasComposedLayout(css)) {
+    add("design", "weak-layout-composition", "Considere aprimorar a composição com CSS Grid/Flexbox e medidas fluidas.", false);
+  }
   if (!hasNonEmptyTag(html, "title")) add("design", "missing-title", "Defina um título de página claro e específico.");
   if (!hasNonEmptyTag(html, "h1")) add("design", "missing-heading", "Crie um título principal visível que deixe claro o propósito do site.");
   if (!/<main\b/i.test(html)) add("design", "missing-main", "Organize o conteúdo principal dentro de um elemento main semântico.");
   if (!hasSubstantiveVisualAnchor(html, css)) {
-    add("design", "missing-visual-anchor", "Inclua um ponto focal visual autoral no conteúdo principal; um logotipo isolado não substitui a arte da página.");
+    add("design", "missing-visual-anchor", "Inclua um ponto focal visual autoral no conteúdo principal; um logotipo isolado não substitui a arte da página.", false);
   }
   if (!allowSingleScreen && !hasMultipleContentSections(html)) {
-    add("design", "shallow-page-structure", "Desenvolva a página além do hero: crie ao menos duas seções substantivas com conteúdo específico; preserve uma tela única apenas quando isso tiver sido solicitado explicitamente.");
+    add("design", "shallow-page-structure", "Desenvolva a página além do hero: crie ao menos duas seções substantivas com conteúdo específico; preserve uma tela única apenas quando isso tiver sido solicitado explicitamente.", false);
   }
   if (/\b(?:lorem\s+ipsum|placeholder\s+text|image\s+placeholder|your\s+(?:company|text|brand)\s+here|texto\s+de\s+exemplo|insira\s+(?:seu|sua)\s+(?:texto|imagem|nome)|\[\s*todo\s*\])\b/i.test(source)) {
     add("context-data", "placeholder-content", "Substitua placeholders por conteúdo útil baseado no pedido; não invente dados específicos.");
@@ -213,7 +234,7 @@ export function reviewStaticSiteProject(project, { allowBloudiaBrand = false, al
     add("functionality", "unwired-button", "Conecte cada botão a uma ação real ou use um link semântico se ele apenas navega.");
   }
   if (hasExternalRuntimeDependency(html, css, script)) {
-    add("security", "external-or-unsafe-runtime", "Remova dependências, imagens, fontes, imports e chamadas de rede externas; o site precisa funcionar offline com segurança.");
+    add("security", "external-or-unsafe-runtime", "Remova iframes, aplicações incorporadas, dependências, imagens, fontes, imports e chamadas de rede externas. O site deve ser independente: nenhum botão pode carregar ou reproduzir a interface do Bloudia dentro dele; implemente ações locais no próprio documento.");
   }
   if (/\btransition\s*:\s*all\b/i.test(css)) {
     add("performance", "transition-all", "Anime apenas propriedades necessárias em vez de transition: all para manter a interface fluida.", false);
@@ -235,6 +256,6 @@ export function formatStaticSiteReview(findings) {
   return [
     "REVISÃO DE QUALIDADE — uma revisão local por especialidades encontrou pontos que precisam de correção antes da entrega.",
     ...items.map((finding) => `Trilha ${finding.track}: ${finding.message}`),
-    "Revise o briefing e as referências do usuário. Crie uma página visualmente completa, com ponto focal autoral, conteúdo específico e navegação apenas por âncoras válidas no mesmo documento. Não copie a interface do Bloudia nem navegue para o app hospedeiro. Corrija os defeitos e retorne novamente o JSON completo dos três arquivos. Não mencione esta revisão interna ao usuário.",
+    "Revise o briefing e as referências do usuário. Entregue direção de arte própria, sistema de design consistente, composição editorial bem resolvida, conteúdo específico e responsividade real. Evite templates genéricos e repetição de cartões. Preserve a navegação apenas por âncoras válidas no mesmo documento. Não copie a interface do Bloudia nem navegue para o app hospedeiro. Corrija os defeitos e retorne novamente o JSON completo dos três arquivos. Não mencione esta revisão interna ao usuário.",
   ].join("\n");
 }

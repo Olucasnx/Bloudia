@@ -113,7 +113,7 @@ test("agent-mode generation calls the dedicated agent route and preserves pendin
       preview: { repository: "acme/roadmap", title: "Ajustar guia", body: "Adicionar detalhes." },
       status: "pending",
     }]);
-    assert.deepEqual(app.toasts, [{ message: "Gemini indisponível; continuei pela Groq.", type: undefined }]);
+    assert.deepEqual(app.toasts, [{ message: "Tarefa executada pelo modelo Groq.", type: undefined }]);
   });
 });
 
@@ -171,7 +171,7 @@ test("Agent provider outages and truncated responses show clear safe guidance", 
     {
       code: "AGENT_PROVIDERS_UNAVAILABLE",
       status: 502,
-      expected: /chamada ao Gemini falhou.*provedor alternativo/i,
+      expected: /provedores de IA não conseguiram concluir a tarefa/i,
     },
     {
       code: "AGENT_RESPONSE_TRUNCATED",
@@ -629,4 +629,27 @@ test("stopping an API request aborts the request and does not start another prov
     assert.equal(result.assistantMessage.status, "stopped");
     assert.deepEqual(result.app.toasts, []);
   });
+});
+
+
+test("Agent fallback retries send a server-issued one-time token instead of a provider override", async () => {
+  const { app } = makeApp({ invokeFunction: async () => Response.json({}) });
+  let request;
+  app.supabaseClient.invokeAgentFunction = async (payload) => {
+    request = payload;
+    return Response.json({
+      text: "Resposta pelo provedor alternativo.",
+      pendingActions: [],
+      sources: [],
+    });
+  };
+
+  await app.requestAgent(
+    [{ role: "user", content: "Continue a tarefa original." }],
+    new AbortController().signal,
+    { fallbackApprovalToken: "A".repeat(43) },
+  );
+
+  assert.equal(request.fallbackApprovalToken, "A".repeat(43));
+  assert.equal(Object.hasOwn(request, "approvedFallbackProvider"), false);
 });

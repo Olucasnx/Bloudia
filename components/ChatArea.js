@@ -142,10 +142,10 @@ function renderAssistantMessage(message, chatId, searchSuggestionsHtml = "") {
   const isStreaming = message.status === "streaming";
   const body = message.content
     ? renderMarkdown(message.content)
-    : (isStreaming ? `<div class="typing-indicator" role="status">Pensando<span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>` : "");
+    : (isStreaming ? `<div class="typing-indicator" role="status"><span class="generation-indicator" aria-hidden="true">${icon("spark", 17)}</span><span>Pensando</span><span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>` : "");
   const error = message.error ? `<div class="message-error">${escapeHtml(message.error)}</div>` : "";
   const streamingIndicator = isStreaming && message.content
-    ? `<div class="typing-indicator" role="status">Gerando resposta<span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>`
+    ? `<div class="typing-indicator" role="status"><span class="generation-indicator" aria-hidden="true">${icon("spark", 17)}</span><span>Gerando resposta</span><span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>`
     : "";
   const actions = isStreaming
     ? `<button class="message-action" type="button" data-action="stop-generation" data-chat-id="${escapeHtml(chatId)}">${icon("stop", 15)}<span>Parar geração</span></button>`
@@ -161,7 +161,7 @@ function renderAssistantMessage(message, chatId, searchSuggestionsHtml = "") {
   return `
     <article class="message message-assistant" data-message-id="${escapeHtml(message.id)}">
       <div class="message-head">
-        <span class="message-avatar">${icon(message.siteMode ? "file" : message.agentMode ? "spark" : "chat", 13)}</span><span>${message.siteMode ? "Bloudia · criador de sites" : message.agentMode ? "Bloudia · agente" : "Bloudia"}</span>${providerBadge}${formatStatus(message)}
+        <span class="message-avatar">${icon(message.siteMode ? "file" : message.agentMode ? "bot" : "chat", 13)}</span><span>${message.siteMode ? "Bloudia · criador de sites" : message.agentMode ? "Bloudia · agente" : "Bloudia"}</span>${providerBadge}${formatStatus(message)}
       </div>
       <div class="assistant-message-body">${body}${streamingIndicator}${error}</div>
       ${(Array.isArray(message.pendingActions) ? message.pendingActions : []).map((action) => renderPendingAgentAction(action, chatId, message.id)).join("")}
@@ -183,27 +183,21 @@ function renderWelcome(assistantConfigured, statusReady, canAttemptChat, demoMod
         : !assistantConfigured
           ? `<div class="demo-notice" role="status">Não foi possível confirmar a disponibilidade. Você ainda pode tentar enviar.</div>`
           : "";
-
-  const hour = new Date().getHours();
-  const greeting = hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
-
+  const suggestionIcons = ["book-open", "file-pen-line", "calendar-days", "lightbulb"];
   return `
     <section class="welcome-panel" aria-label="Boas-vindas">
-      <div class="welcome-mark">${brandMarkMarkup({ decorative: true })}</div>
-      <h1 class="welcome-title">${greeting}</h1>
-      <p class="welcome-copy">Como posso ajudar você hoje?</p>
+      ${brandMarkMarkup({ className: "welcome-mark", decorative: true })}
+      <h1 class="welcome-title">O que posso ajudar você a criar?</h1>
       ${notice}
-      <div class="suggestions-control">
-        <button class="suggestions-trigger" type="button" data-action="toggle-suggestions" aria-expanded="false" aria-controls="welcome-suggestions">
-          ${icon("plus", 18)}<span>Nova conversa</span>${icon("chevron", 16)}
-        </button>
-        <div class="suggestion-grid" id="welcome-suggestions" hidden>
-          ${SUGGESTIONS.map((suggestion) => `
-            <button class="suggestion-card" type="button" data-action="suggestion" data-prompt="${escapeHtml(suggestion.text)}">
-              ${icon("spark", 17)}<span class="suggestion-label">${escapeHtml(suggestion.label)}</span>
-            </button>
-          `).join("")}
-        </div>
+      <p class="welcome-copy">Converse, explore ideias e transforme planos em projetos.</p>
+      <div class="suggestion-grid" aria-label="Sugestões para começar">
+        ${SUGGESTIONS.map((suggestion, index) => `
+          <button class="suggestion-card" type="button" data-action="suggestion" data-prompt="${escapeHtml(suggestion.text)}">
+            <span class="suggestion-icon" aria-hidden="true">${icon(suggestionIcons[index], 17)}</span>
+            <span class="suggestion-label">${escapeHtml(suggestion.label)}</span>
+            <span class="suggestion-arrow" aria-hidden="true">${icon("arrow-up-right", 15)}</span>
+          </button>
+        `).join("")}
       </div>
     </section>
   `;
@@ -296,7 +290,7 @@ export class ChatArea {
     if (!body) return;
     const scroll = this.chatRoot.querySelector(".message-scroll");
     const wasNearBottom = !scroll || scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 150;
-    const typing = `<div class="typing-indicator" role="status">Gerando resposta<span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>`;
+    const typing = `<div class="typing-indicator" role="status"><span class="generation-indicator" aria-hidden="true">${icon("spark", 17)}</span><span>Gerando resposta</span><span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>`;
     body.innerHTML = content ? `${renderMarkdown(content)}${typing}` : `<div class="typing-indicator" role="status">Pensando<span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>`;
     const existingSources = article.querySelector(".message-sources");
     const nextSources = normalizeSources(sources);
@@ -361,18 +355,7 @@ export class ChatArea {
     if (action === "reject-agent-action") this.handlers.onAgentAction?.(chatId, messageId, id, "reject");
     if (action === "check-agent-action") this.handlers.onAgentAction?.(chatId, messageId, id, "check");
     if (action === "open-static-project") this.handlers.onOpenStaticProject?.(chatId, id);
-    if (action === "toggle-suggestions") {
-      const menu = this.chatRoot.querySelector("#welcome-suggestions");
-      const expanded = target.getAttribute("aria-expanded") !== "true";
-      if (menu) menu.hidden = !expanded;
-      target.setAttribute("aria-expanded", String(expanded));
-    }
-    if (action === "suggestion") {
-      this.handlers.onSuggestion?.(target.dataset.prompt ?? "");
-      const menu = this.chatRoot.querySelector("#welcome-suggestions");
-      if (menu) menu.hidden = true;
-      this.chatRoot.querySelector('[data-action="toggle-suggestions"]')?.setAttribute("aria-expanded", "false");
-    }
+    if (action === "suggestion") this.handlers.onSuggestion?.(target.dataset.prompt ?? "");
     if (action === "open-settings") this.handlers.onOpenSettings?.();
     if (action === "exit-demo") this.handlers.onExitDemo?.();
     if (action === "copy-message") this.handlers.onCopyMessage?.(id);

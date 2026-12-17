@@ -69,11 +69,38 @@ const PREVIEW_NAVIGATION_GUARD = `<script>(() => {
   document.addEventListener("click", (event) => {
     const anchor = event.target?.closest?.("a[href]");
     if (!anchor) return;
+
     const href = (anchor.getAttribute("href") ?? "").trim();
     const target = (anchor.getAttribute("target") ?? "").trim().toLowerCase();
-    if ((href.startsWith("#") || /^(?:mailto|tel):/i.test(href)) && (!target || target === "_self")) return;
+    const isSameDocumentHash = href.startsWith("#") && (!target || target === "_self");
+
+    // A srcdoc document inherits its embedding page's URL as its base URL.
+    // Letting the browser process "#section" can therefore navigate the parent
+    // app instead of scrolling inside this isolated preview.
     event.preventDefault();
     event.stopImmediatePropagation();
+
+    if (!isSameDocumentHash) return;
+
+    const rawId = href.slice(1);
+    if (!rawId) {
+      window.scrollTo({ top: 0, behavior: "instant" });
+      return;
+    }
+
+    let id = rawId;
+    try {
+      id = decodeURIComponent(rawId);
+    } catch {
+      // Keep the literal fragment when it is not valid percent-encoding.
+    }
+
+    const destination = document.getElementById(id)
+      || Array.from(document.getElementsByName(id))[0];
+    destination?.scrollIntoView({
+      behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+      block: "start",
+    });
   }, true);
   document.addEventListener("submit", (event) => {
     event.preventDefault();

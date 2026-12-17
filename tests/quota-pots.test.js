@@ -13,21 +13,13 @@ const quota = {
   usageDay: "2026-12-06",
 };
 
-test("daily quota shows the remaining balance in hours with an accessible meter", () => {
+test("daily quota shows a compact remaining-time balance with an accessible meter", () => {
   const markup = renderDailyQuotaMarkup(quota);
 
-  assert.match(markup, /Uso diário do Agente e Sites/);
-  assert.match(markup, /<strong class="daily-quota-value">4,00 h<\/strong>/);
-  assert.match(markup, /<span class="daily-quota-total">de 5,00 h<\/span>/);
-  assert.match(markup, /role="meter" aria-label="Saldo diário restante" aria-valuemin="0" aria-valuemax="5" aria-valuenow="4\.0000" aria-valuetext="4,00 h disponíveis de 5,00 h"/);
-  assert.match(markup, /class="daily-quota-meter" role="meter"[^>]*>[\s\S]*?class="daily-quota-meter-fill" style="--quota-level: 80\.0%"/);
-  assert.match(markup, /0,75 h usados/);
-  assert.match(markup, /0,25 h reservados/);
-  assert.match(markup, /Renova às /);
-  assert.match(markup, /Cota compartilhada do Agente e Sites/);
-  assert.match(markup, /Latência por modelo/);
-  assert.match(markup, /role="status" hidden/);
-  assert.doesNotMatch(markup, /\d+ min|15 min por resposta/);
+  assert.match(markup, /<strong class="daily-quota-value" aria-label="Tempo disponível: 4h">4h<\/strong>/);
+  assert.match(markup, /role="meter" aria-label="Tempo diário disponível para Agente e Sites" aria-valuemin="0" aria-valuemax="5" aria-valuenow="4\.0000" aria-valuetext="4h disponíveis"/);
+  assert.match(markup, /class="daily-quota-meter"[^>]*>[\s\S]*?class="daily-quota-meter-fill" style="--quota-level: 80\.0%"/);
+  assert.doesNotMatch(markup, /saldo diário restante|h usados|h reservados|Renova às|Latência por modelo/);
 });
 
 test("daily quota is omitted when the snapshot is missing or invalid", () => {
@@ -42,7 +34,7 @@ test("the remaining balance is shown in the hamburger drawer and cleared without
 
   sidebar.setDailyQuota(quota);
   assert.equal(sidebar.quotaRoot.hidden, false);
-  assert.match(sidebar.quotaContentRoot.innerHTML, /4,00 h/);
+  assert.match(sidebar.quotaContentRoot.innerHTML, /4h/);
   assert.match(sidebar.quotaContentRoot.innerHTML, /role="meter"/);
 
   sidebar.setDailyQuota(null);
@@ -68,7 +60,7 @@ test("an authenticated account sees a retryable usage state when the quota canno
   const retryButton = { dataset: { action: "refresh-quota" } };
   sidebar.handleClick({ target: { closest: () => retryButton } });
   await new Promise((resolve) => setImmediate(resolve));
-  assert.match(sidebar.quotaContentRoot.innerHTML, /4,00 h/);
+  assert.match(sidebar.quotaContentRoot.innerHTML, /4h/);
   assert.match(sidebar.quotaContentRoot.innerHTML, /role="meter"/);
 });
 
@@ -141,7 +133,7 @@ test("an exhausted quota renders an empty meter without a misleading fill", () =
   });
 
   assert.match(markup, /class="daily-quota-meter is-empty"/);
-  assert.match(markup, /aria-valuenow="0\.0000" aria-valuetext="0,00 h disponíveis de 5,00 h"/);
+  assert.match(markup, /aria-valuenow="0\.0000" aria-valuetext="0min disponíveis"/);
   assert.match(markup, /style="--quota-level: 0\.0%"/);
 });
 
@@ -153,6 +145,6 @@ test("the remaining meter is full when the full daily balance is available", () 
     remainingMs: 18_000_000,
   });
 
-  assert.match(markup, /aria-valuenow="5\.0000" aria-valuetext="5,00 h disponíveis de 5,00 h"/);
+  assert.match(markup, /aria-valuenow="5\.0000" aria-valuetext="5h disponíveis"/);
   assert.match(markup, /style="--quota-level: 100\.0%"/);
 });

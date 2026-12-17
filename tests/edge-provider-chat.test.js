@@ -175,3 +175,193 @@ test("the provider route validates the user and messages before making external 
   assert.equal(invalidMessages.status, 400);
   assert.equal(calls, 0);
 });
+
+async function makeInternalRequest(body, options = {}) {
+  const secret = options.secret ?? "service-role-hmac-test-secret";
+  const userId = options.userId ?? testUserId;
+  const timestamp = String(options.timestamp ?? Date.now());
+  const requestId = options.requestId ?? "req-internal-hmac-1";
+  const message = new TextEncoder().encode(userId + "." + timestamp + "." + requestId);
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const signatureBytes = new Uint8Array(await crypto.subtle.sign("HMAC", key, message));
+  const signature = [...signatureBytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  return new Request("https://supabase.test/functions/v1/bloudia-provider-chat", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer internal-service-role-token",
+      "Content-Type": "application/json",
+      "x-bloudia-api-user": userId,
+      "x-bloudia-api-timestamp": timestamp,
+      "x-bloudia-api-request": requestId,
+      "x-bloudia-api-signature": options.signature ?? signature,
+    },
+    body: JSON.stringify(body),
+  });
+}
+
+test("internal API context requires a valid short-lived HMAC signature", async () => {
+  const serviceSecret = "service-role-hmac-test-secret";
+  setSecrets({ SUPABASE_SERVICE_ROLE_KEY: serviceSecret });
+  const invalid = await handler(await makeInternalRequest({ action: "provider-status" }, {
+    secret: serviceSecret,
+    signature: "0".repeat(64),
+  }));
+  assert.equal(invalid.status, 401);
+
+  const expired = await handler(await makeInternalRequest({ action: "provider-status" }, {
+    secret: serviceSecret,
+    timestamp: Date.now() - 60_000,
+    requestId: "req-internal-hmac-expired",
+  }));
+  assert.equal(expired.status, 401);
+
+  const valid = await handler(await makeInternalRequest({ action: "provider-status" }, {
+    secret: serviceSecret,
+    requestId: "req-internal-hmac-valid",
+  }));
+  assert.equal(valid.status, 200);
+  assert.deepEqual(await valid.json(), { configured: false, providers: [], invalidProviders: [] });
+});
+
+test("regular Chat receives only the authenticated user's opt-in persistent memory", async () => {
+  setSecrets({
+    GEMINI_API_KEY: "gemini-chat-test-key",
+    SUPABASE_URL: "https://supabase.test",
+    SUPABASE_SERVICE_ROLE_KEY: "service-role-test-key",
+  });
+  const response = await invoke(async (url, init) => {
+    const parsed = new URL(String(url));
+    if (parsed.hostname === "supabase.test") {
+      assert.equal(new Headers(init.headers).get("accept-encoding"), "identity");
+      if (parsed.pathname.endsWith("/bloudia_user_memory_settings")) {
+        assert.equal(parsed.searchParams.get("user_id"), `eq.${testUserId}`);
+        return Response.json([{ enabled: true }]);
+      }
+      if (parsed.pathname.endsWith("/bloudia_user_memories")) {
+        assert.equal(parsed.searchParams.get("user_id"), `eq.${testUserId}`);
+        return Response.json([
+          {
+            user_id: testUserId,
+            category: "preference",
+            content: "Prefere explicações com exemplos",
+            consented_at: new Date().toISOString(),
+            status: "active",
+          },
+          {
+            user_id: "b0918201-1bc2-4def-8a34-14f1dc2b58a7",
+            category: "project",
+            content: "Memória de outra conta",
+            consented_at: new Date().toISOString(),
+            status: "active",
+          },
+        ]);
+      }
+      assert.fail(`Unexpected memory endpoint: ${parsed.pathname}`);
+    }
+    const payload = JSON.parse(init.body);
+    assert.match(payload.messages[0].content, /Prefere explicações com exemplos/);
+    assert.doesNotMatch(payload.messages[0].content, /Memória de outra conta/);
+    return Response.json({ choices: [{ message: { content: "Resposta com contexto." } }] });
+  }, {
+    action: "provider-chat",
+    messages: [{ role: "user", content: "Me explique este assunto." }],
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    reply: "Resposta com contexto.",
+    providerUsed: "gemini",
+  });
+});
+
+
+test("provider retries without optional usage metadata when the provider rejects stream_options", async () => {
+  setSecrets({ GROQ_API_KEY: "groq-usage-fallback-test-key" });
+  let calls = 0;
+  const response = await invoke(async (_url, init) => {
+    calls += 1;
+    const payload = JSON.parse(init.body);
+    if (calls === 1) {
+      assert.deepEqual(payload.stream_options, { include_usage: true });
+      return Response.json({ error: { message: "stream_options include_usage is unsupported" } }, { status: 400 });
+    }
+    assert.equal(Object.hasOwn(payload, "stream_options"), false);
+    return stream("Resposta sem metadados de uso.");
+  }, {
+    action: "provider-chat",
+    captureUsage: true,
+    prompt: "Teste de compatibilidade.",
+  });
+
+  assert.equal(calls, 2);
+  assert.equal(response.status, 200);
+  assert.match(await response.text(), /Resposta sem metadados de uso/);
+});
+
+
+test("provider completion finish reasons are forwarded only as private normalized metadata", async () => {
+  setSecrets({ GROQ_API_KEY: "groq-finish-reason-test-key" });
+  const response = await invoke(async () => new Response([
+    `data: ${JSON.stringify({ choices: [{ delta: { content: "Resposta." }, finish_reason: "length" }] })}\n\n`,
+    "data: [DONE]\n\n",
+  ].join(""), { headers: { "Content-Type": "text/event-stream; charset=utf-8" } }), {
+    action: "provider-chat",
+    prompt: "Teste finish_reason.",
+  });
+  assert.equal(response.status, 200);
+  const body = await response.text();
+  assert.match(body, /event: bloudia-finish/);
+  assert.match(body, /"finish_reason":"length"/);
+  assert.doesNotMatch(body, /groq|llama/i);
+});
+
+
+test("requested output token limits map to supported provider parameters", async () => {
+  setSecrets({ NVIDIA_API_KEY: "nvidia-output-limit-test-key" });
+  let requestPayload;
+  const response = await invoke(async (_url, init) => {
+    requestPayload = JSON.parse(init.body);
+    return stream("Resposta limitada.");
+  }, {
+    action: "provider-chat",
+    prompt: "Responda em uma frase.",
+    maxOutputTokens: 512,
+  });
+  assert.equal(response.status, 200);
+  assert.equal(requestPayload.max_tokens, 512);
+});
+
+test("Gemini is skipped when a strict output token limit is requested", async () => {
+  setSecrets({ GEMINI_API_KEY: "gemini-output-limit-test-key" });
+  let calls = 0;
+  const response = await invoke(async () => { calls += 1; return Response.json({}); }, {
+    action: "provider-chat",
+    prompt: "Responda.",
+    maxOutputTokens: 256,
+  });
+  assert.equal(response.status, 503);
+  assert.equal(calls, 0);
+  assert.equal((await response.json()).error.code, "OUTPUT_LIMIT_UNAVAILABLE");
+});
+
+
+test("Groq receives the requested output cap using its completion-token parameter", async () => {
+  setSecrets({ GROQ_API_KEY: "groq-output-limit-test-key" });
+  let requestPayload;
+  const response = await invoke(async (_url, init) => {
+    requestPayload = JSON.parse(init.body);
+    return stream("Resposta limitada.");
+  }, {
+    action: "provider-chat",
+    prompt: "Responda em uma frase.",
+    maxOutputTokens: 384,
+  });
+  assert.equal(response.status, 200);
+  assert.equal(requestPayload.max_completion_tokens, 384);
+  assert.equal(Object.hasOwn(requestPayload, "max_tokens"), false);
+});

@@ -475,6 +475,60 @@ export class SupabaseClient {
     }
   }
 
+  async manageMemory(payload, signal) {
+    const response = await this.invokeAgentFunction(payload, signal);
+    let result = null;
+    try { result = await response.json(); } catch { /* handled below */ }
+    if (!response.ok) {
+      const code = typeof result?.error?.code === "string" ? result.error.code : "";
+      const messages = {
+        AUTH_REQUIRED: "Entre na sua conta para gerenciar a memória.",
+        MEMORY_CONSENT_REQUIRED: "Ative a memória antes de salvar informações.",
+        INVALID_MEMORY: "A informação não pode ser salva. Revise o texto e tente novamente.",
+      };
+      const error = new Error(messages[code] ?? "Não foi possível atualizar a memória do Bloudia.");
+      error.code = code || "MEMORY_REQUEST_FAILED";
+      throw error;
+    }
+    return result ?? {};
+  }
+
+  async manageApiKeys({ method = "GET", id = "", view = "", label = "" } = {}) {
+    const accessToken = await this.getAccessToken();
+    const url = new URL(`${SUPABASE_URL}/functions/v1/bloudia-api-keys`);
+    if (id) url.searchParams.set("id", id);
+    if (view) url.searchParams.set("view", view);
+    const headers = {
+      apikey: SUPABASE_PUBLISHABLE_KEY,
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    };
+    let response;
+    try {
+      response = await fetch(url.toString(), {
+        method,
+        headers,
+        ...(method === "POST" ? { body: JSON.stringify({ label }) } : {}),
+      });
+    } catch {
+      throw new Error("Não foi possível conectar ao serviço da API. Tente novamente.");
+    }
+    let payload = null;
+    try { payload = await response.json(); } catch { /* erro tratado abaixo */ }
+    if (!response.ok) {
+      const code = typeof payload?.error?.code === "string" ? payload.error.code : "";
+      const message = code === "unauthorized"
+        ? "Entre novamente na sua conta do Bloudia."
+        : code === "invalid_label"
+          ? "O nome da chave deve ter entre 1 e 64 caracteres."
+          : "Não foi possível gerenciar a API agora. Tente novamente.";
+      const error = new Error(message);
+      error.code = code || "API_KEY_REQUEST_FAILED";
+      throw error;
+    }
+    return payload ?? {};
+  }
+
   async invokeFunction(payload, signal) {
     const accessToken = await this.getAccessToken();
     const requestId = makeClientRequestId();

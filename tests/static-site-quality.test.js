@@ -3,6 +3,21 @@ import test from "node:test";
 import { formatStaticSiteReview, reviewStaticSiteProject } from "../supabase/functions/_shared/static-site-quality.js";
 import { makeReviewedStaticSiteProject } from "./fixtures/staticSiteFixtures.js";
 
+test("professional sites need reusable design tokens and a composed grid or flex layout", () => {
+  const project = makeReviewedStaticSiteProject();
+  const css = project.files.find(({ path }) => path === "styles.css");
+  css.content = css.content.replace(/:root\s*\{[^}]*\}/i, "");
+  css.content = css.content.replace(/display\s*:\s*(?:grid|flex)/gi, "display: block");
+
+  const review = reviewStaticSiteProject(project);
+  const codes = new Set(review.findings.map(({ code }) => code));
+
+  assert.equal(codes.has("missing-design-system"), true);
+  assert.equal(codes.has("weak-layout-composition"), true);
+  assert.equal(review.passed, true);
+  assert.equal(review.findings.filter(({ code }) => ["missing-design-system", "weak-layout-composition"].includes(code)).every(({ blocking }) => !blocking), true);
+});
+
 test("a reviewed site passes the design, function, security, accessibility, performance and context tracks", () => {
   const review = reviewStaticSiteProject(makeReviewedStaticSiteProject());
 
@@ -129,4 +144,23 @@ test("the senior review identifies offline, responsive, keyboard, reduced-motion
     "console-only-script",
     "unwired-button",
   ]) assert.equal(codes.has(code), true, `expected review finding ${code}`);
+});
+
+
+test("the quality review rejects embedded applications and dynamically created iframe previews", () => {
+  const project = makeReviewedStaticSiteProject();
+  const html = project.files.find(({ path }) => path === "index.html");
+  const script = project.files.find(({ path }) => path === "script.js");
+
+  html.content += '<iframe src="/"></iframe>';
+  const embeddedHtmlReview = reviewStaticSiteProject(project);
+  assert.equal(embeddedHtmlReview.passed, false);
+  assert.equal(embeddedHtmlReview.findings.some(({ code }) => code === "external-or-unsafe-runtime"), true);
+
+  html.content = html.content.replace('<iframe src="/"></iframe>', "");
+  script.content += '\ndocument.querySelector("button")?.addEventListener("click", () => { const frame = document.createElement("iframe"); frame.src = "/"; document.body.append(frame); });';
+  const dynamicFrameReview = reviewStaticSiteProject(project);
+  assert.equal(dynamicFrameReview.passed, false);
+  assert.equal(dynamicFrameReview.findings.some(({ code }) => code === "external-or-unsafe-runtime"), true);
+  assert.match(dynamicFrameReview.findings.find(({ code }) => code === "external-or-unsafe-runtime").message, /interface do Bloudia/i);
 });
