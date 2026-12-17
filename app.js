@@ -1672,10 +1672,14 @@ export class BloudiaApp {
   }
 
   applyTheme(theme) {
-    const selectedTheme = theme === "dark" ? "dark" : "light";
-    document.documentElement.dataset.theme = selectedTheme;
+    const preference = ["light", "dark", "system"].includes(theme) ? theme : "system";
+    const systemDark = window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? true;
+    const resolved = preference === "system" ? (systemDark ? "dark" : "light") : preference;
+    document.documentElement.dataset.theme = resolved;
+    document.documentElement.dataset.themePreference = preference;
+    try { localStorage.setItem("bloudia-theme-preference", preference); } catch {}
     const themeColor = document.querySelector('meta[name="theme-color"]');
-    if (themeColor) themeColor.content = selectedTheme === "light" ? "#fbfbfb" : "#1a1a1a";
+    if (themeColor) themeColor.content = resolved === "light" ? "#FFFFFF" : "#121212";
   }
 
   resolveLayoutMode(deviceMode = this.settings.deviceMode) {
