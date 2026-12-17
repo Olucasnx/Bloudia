@@ -195,3 +195,33 @@
   --accent-fill-hover: #60A5FA;
   --focus-ring: 0 0 0 3px #60A5FA;
 }
+
+
+/* Temas semânticos: a interface consome apenas estes tokens. */
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121212; --bg-deep: #121212; --surface-1: #1C1C1C; --surface-2: #1C1C1C; --surface-3: #262626; --surface-hover: #262626; --surface-sunken: #121212;
+  --card-fill: #1C1C1C; --card-fill-strong: #1C1C1C; --chip-fill: transparent; --chip-line: #3F3F3F;
+  --paper: #1C1C1C; --paper-soft: #262626; --paper-ink: #FFFFFF; --paper-muted: #A0A0A0;
+  --line: #3F3F3F; --line-strong: #3F3F3F; --line-soft: #3F3F3F;
+  --text: #FFFFFF; --text-soft: #FFFFFF; --muted: #A0A0A0; --subtle: #A0A0A0; --icon: #A0A0A0;
+  --accent: #3B82F6; --accent-hover: #2563EB; --accent-ink: #FFFFFF; --accent-soft: #1F1F1F; --accent-line: #3B82F6; --accent-text: #3B82F6;
+  --brand-tile: transparent; --brand-ink: #3B82F6; --brand-ring: transparent;
+  --action-bg: #3B82F6; --action-ink: #FFFFFF; --action-hover: #2563EB; --accent-fill: #3B82F6; --accent-fill-hover: #2563EB;
+  --scrim: rgb(0 0 0 / 68%); --shadow-xs: none; --shadow-sm: none; --shadow-md: none; --shadow-lg: none; --gloss: none; --edge: none; --edge-strong: none; --edge-accent: none; --edge-press: none;
+  --focus-ring: 0 0 0 2px #3B82F6;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #FFFFFF; --bg-deep: #FFFFFF; --surface-1: #F5F5F5; --surface-2: #F5F5F5; --surface-3: #F0F0F0; --surface-hover: #F0F0F0; --surface-sunken: #FFFFFF;
+  --card-fill: #F5F5F5; --card-fill-strong: #F5F5F5; --chip-fill: transparent; --chip-line: #D4D4D4;
+  --paper: #F5F5F5; --paper-soft: #F0F0F0; --paper-ink: #121212; --paper-muted: #6B7280;
+  --line: #E0E0E0; --line-strong: #D4D4D4; --line-soft: #E0E0E0;
+  --text: #121212; --text-soft: #121212; --muted: #6B7280; --subtle: #6B7280; --icon: #6B7280;
+  --accent: #2563EB; --accent-hover: #1D4ED8; --accent-ink: #FFFFFF; --accent-soft: #EFF6FF; --accent-line: #2563EB; --accent-text: #2563EB;
+  --brand-tile: transparent; --brand-ink: #3B82F6; --brand-ring: transparent;
+  --action-bg: #2563EB; --action-ink: #FFFFFF; --action-hover: #1D4ED8; --accent-fill: #2563EB; --accent-fill-hover: #1D4ED8;
+  --scrim: rgb(18 18 18 / 38%); --shadow-xs: none; --shadow-sm: none; --shadow-md: none; --shadow-lg: none; --gloss: none; --edge: none; --edge-strong: none; --edge-accent: none; --edge-press: none;
+  --focus-ring: 0 0 0 2px #2563EB;
+}
