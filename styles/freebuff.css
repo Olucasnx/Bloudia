@@ -898,9 +898,146 @@ html:root[data-theme] body:not(.landing-active) #app-shell .sidebar .sidebar-pri
   color: var(--text) !important;
   opacity: 1 !important;
 }
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell {
+  padding: 0 calc(var(--safe-right, 0px) + 16px) calc(var(--safe-bottom, 0px) + 16px) calc(var(--safe-left, 0px) + 16px) !important;
+  background: var(--bg) !important;
+}
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-frame {
+  width: 100% !important;
+  max-width: 640px !important;
+  margin-inline: auto !important;
+}
 html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell form.composer-card {
-  border-color: var(--border) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  width: 100% !important;
+  min-height: 188px !important;
+  height: auto !important;
+  padding: 20px 22px 14px !important;
+  border: 2px solid var(--border) !important;
+  border-radius: 28px !important;
+  outline: 0 !important;
   background: var(--surface) !important;
   background-color: var(--surface) !important;
   opacity: 1 !important;
+}
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell form.composer-card:focus-within {
+  border-color: var(--border) !important;
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 1px !important;
+}
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-textarea,
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-textarea:focus,
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-textarea:focus-visible {
+  flex: 1 1 auto !important;
+  min-height: 44px !important;
+  padding: 7px 2px 0 !important;
+  font-size: clamp(20px, 4.2vw, 30px) !important;
+  line-height: 1.32 !important;
+}
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-toolbar {
+  flex: none !important;
+  min-height: 64px !important;
+  margin-top: auto !important;
+  gap: 4px !important;
+}
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-tool-button,
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-mode-trigger,
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-voice-mode,
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-mic-button {
+  width: 44px !important;
+  min-width: 44px !important;
+  height: 44px !important;
+  min-height: 44px !important;
+  border: 0 !important;
+  border-radius: 12px !important;
+  background: transparent !important;
+  color: var(--icon) !important;
+}
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-mode-trigger {
+  width: auto !important;
+  min-width: 0 !important;
+  padding: 0 6px !important;
+  font-size: 13px !important;
+}
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-mode-trigger:hover,
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-tool-button:hover,
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-voice-mode:hover:not(:disabled),
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-mic-button:hover:not(:disabled) {
+  background: var(--surface-2) !important;
+  color: var(--text) !important;
+}
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-voice-mode { margin-left: auto !important; }
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-model-status,
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-model-label {
+  color: var(--muted) !important;
+  font-size: 12px !important;
+}
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-submit {
+  flex: none !important;
+  width: clamp(54px, 10.3vw, 74px) !important;
+  min-width: clamp(54px, 10.3vw, 74px) !important;
+  height: clamp(54px, 10.3vw, 74px) !important;
+  min-height: clamp(54px, 10.3vw, 74px) !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 20px !important;
+  background: var(--accent) !important;
+  color: #FFFFFF !important;
+  opacity: 1 !important;
+}
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-submit:hover:not(:disabled) {
+  background: var(--accent-hover) !important;
+  color: #FFFFFF !important;
+}
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-submit:disabled {
+  background: var(--accent) !important;
+  color: #FFFFFF !important;
+  opacity: .48 !important;
+}
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-submit svg {
+  width: 28px !important;
+  height: 28px !important;
+  color: currentColor !important;
+}
+@media (max-width: 600px) {
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell {
+    padding-right: calc(var(--safe-right, 0px) + 12px) !important;
+    padding-bottom: calc(var(--safe-bottom, 0px) + 12px) !important;
+    padding-left: calc(var(--safe-left, 0px) + 12px) !important;
+  }
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell form.composer-card {
+    min-height: 160px !important;
+    padding: 16px 16px 10px !important;
+    border-radius: 24px !important;
+  }
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-textarea,
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-textarea:focus,
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-textarea:focus-visible {
+    min-height: 48px !important;
+    font-size: 20px !important;
+  }
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-toolbar { min-height: 54px !important; }
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-tool-button,
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-mode-trigger,
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-voice-mode,
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-mic-button {
+    width: 40px !important;
+    min-width: 40px !important;
+    height: 40px !important;
+    min-height: 40px !important;
+  }
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-mode-trigger {
+    width: auto !important;
+    min-width: 0 !important;
+  }
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-submit {
+    width: 54px !important;
+    min-width: 54px !important;
+    height: 54px !important;
+    min-height: 54px !important;
+    border-radius: 16px !important;
+  }
 }

@@ -30,7 +30,7 @@ test("dark and light palettes use the exact shared FreeBuff-inspired semantic co
 test("theme preference is resolved before paint and respects system color preference", () => {
   assert.ok(html.includes('localStorage.getItem("bloudia-theme-preference")'));
   assert.ok(html.includes('["light", "dark", "system"].includes(savedPreference)'));
-  assert.ok(html.includes("styles/freebuff.css?v=7"));
+  assert.ok(html.includes("styles/freebuff.css?v=9"));
   assert.ok(html.includes('matchMedia("(prefers-color-scheme: dark)").matches'));
   assert.ok(html.includes("document.documentElement.dataset.theme = theme"));
   assert.ok(html.includes('data-theme="dark"'));
@@ -48,6 +48,13 @@ test("legacy light-mode rules cannot reintroduce boxed navigation, blue sidebar 
   assert.match(css, /:root\[data-theme\] body:not\(\.landing-active\) \.suggestion-grid > \.suggestion-card[\s\S]*?background:\s*transparent !important/);
   assert.match(css, /:root\[data-theme\] body:not\(\.landing-active\) \.suggestion-grid > \.suggestion-card[\s\S]*?opacity:\s*1 !important/);
   assert.match(css, /:root\[data-theme\] body:not\(\.landing-active\) \.composer-card[\s\S]*?border-color:\s*var\(--border\) !important[\s\S]*?opacity:\s*1 !important/);
+});
+
+test("composer matches the taller reference card with large text and a blue send control", () => {
+  assert.match(css, /form\.composer-card\s*\{[^}]*min-height:\s*188px !important[^}]*border-radius:\s*28px !important/s);
+  assert.match(css, /\.composer-textarea:focus-visible[\s\S]*?font-size:\s*clamp\(20px, 4\.2vw, 30px\) !important/);
+  assert.match(css, /\.composer-submit\s*\{[\s\S]*?background:\s*var\(--accent\) !important/);
+  assert.match(css, /\.composer-submit svg\s*\{[\s\S]*?width:\s*28px !important/);
 });
 
 test("composer focus stays on the outer field and the send action is visible in welcome state", () => {
