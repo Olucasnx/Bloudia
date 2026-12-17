@@ -6248,3 +6248,382 @@ body { background: var(--bg) !important; color: var(--text) !important; }
   .landing-preview-chat { padding-inline: 14px !important; }
   .landing-hero h1, .landing-section-heading h2 { overflow-wrap: anywhere; }
 }
+
+/* ========================================================================
+   Freebuff-inspired semantic finish: balanced light surfaces + legible UI.
+   Keep theme styling token-driven so one mode cannot leak into the other.
+   ======================================================================== */
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121212;
+  --bg-deep: #121212;
+  --surface: #1C1C1C;
+  --surface-1: #1C1C1C;
+  --surface-2: #202020;
+  --surface-3: #262626;
+  --surface-hover: #262626;
+  --surface-sunken: #121212;
+  --border: #343434;
+  --line: #343434;
+  --line-strong: #444444;
+  --line-soft: #343434;
+  --text: #F5F5F5;
+  --text-soft: #F5F5F5;
+  --muted: #A1A1A1;
+  --subtle: #777777;
+  --icon: #A1A1A1;
+  --paper: #202020;
+  --paper-soft: #262626;
+  --paper-ink: #F5F5F5;
+  --paper-muted: #A1A1A1;
+  --card-fill: #1C1C1C;
+  --card-fill-strong: #202020;
+  --chip-fill: #202020;
+  --chip-line: #343434;
+  --accent: #3B82F6;
+  --accent-hover: #2563EB;
+  --accent-ink: #FFFFFF;
+  --accent-soft: rgb(59 130 246 / 12%);
+  --accent-line: #3B82F6;
+  --accent-text: #60A5FA;
+  --brand-ink: #60A5FA;
+  --action-bg: #3B82F6;
+  --action-ink: #FFFFFF;
+  --action-hover: #2563EB;
+  --accent-fill: #3B82F6;
+  --accent-fill-hover: #2563EB;
+  --live: #34D399;
+  --success: #34D399;
+  --danger: #F87171;
+  --danger-soft: rgb(248 113 113 / 12%);
+  --scrim: rgb(0 0 0 / 62%);
+  --focus-ring: 0 0 0 2px #60A5FA;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #FFFFFF;
+  --bg-deep: #F6F7F9;
+  --surface: #FFFFFF;
+  --surface-1: #FFFFFF;
+  --surface-2: #F7F8FA;
+  --surface-3: #EEF1F4;
+  --surface-hover: #EDF1F5;
+  --surface-sunken: #F4F6F8;
+  --border: #E1E5EA;
+  --line: #E1E5EA;
+  --line-strong: #D2D8E0;
+  --line-soft: #E9ECF0;
+  --text: #17191D;
+  --text-soft: #242830;
+  --muted: #626B78;
+  --subtle: #78818D;
+  --icon: #66717F;
+  --paper: #F1F3F6;
+  --paper-soft: #E9EDF2;
+  --paper-ink: #20242A;
+  --paper-muted: #68717E;
+  --card-fill: #FFFFFF;
+  --card-fill-strong: #F7F8FA;
+  --chip-fill: #F7F8FA;
+  --chip-line: #DCE1E7;
+  --accent: #2563EB;
+  --accent-hover: #1D4ED8;
+  --accent-ink: #FFFFFF;
+  --accent-soft: #EAF1FF;
+  --accent-line: #2563EB;
+  --accent-text: #1D4ED8;
+  --brand-ink: #2563EB;
+  --action-bg: #2563EB;
+  --action-ink: #FFFFFF;
+  --action-hover: #1D4ED8;
+  --accent-fill: #2563EB;
+  --accent-fill-hover: #1D4ED8;
+  --live: #168354;
+  --success: #168354;
+  --danger: #C93636;
+  --danger-soft: #FCEEEE;
+  --scrim: rgb(20 27 38 / 38%);
+  --focus-ring: 0 0 0 2px #2563EB;
+}
+
+/* Main canvas, navigation and message surfaces. */
+:root[data-theme="light"],
+:root[data-theme="light"] body,
+:root[data-theme="light"] #app-shell,
+:root[data-theme="light"] .app-main,
+:root[data-theme="light"] .chat-area,
+:root[data-theme="light"] .message-scroll,
+:root[data-theme="light"] .chat-area.is-welcome {
+  background: var(--bg) !important;
+  color: var(--text) !important;
+}
+:root[data-theme="light"] .topbar,
+:root[data-theme="light"] .composer-shell {
+  background: var(--bg) !important;
+  color: var(--text) !important;
+  border-color: var(--line) !important;
+}
+:root[data-theme="light"] .sidebar {
+  background: var(--bg-deep) !important;
+  color: var(--text) !important;
+  border-right: 1px solid var(--line) !important;
+}
+:root[data-theme="light"] .brand-name,
+:root[data-theme="light"] .sidebar-account-name,
+:root[data-theme="light"] .conversation-title,
+:root[data-theme="light"] .welcome-title,
+:root[data-theme="light"] .assistant-message,
+:root[data-theme="light"] .assistant-message-body,
+:root[data-theme="light"] .composer-mode-trigger,
+:root[data-theme="light"] .landing-brand,
+:root[data-theme="light"] .landing-hero h1,
+:root[data-theme="light"] .landing-section-heading h2,
+:root[data-theme="light"] .landing-feature h3 {
+  color: var(--text) !important;
+}
+:root[data-theme="light"] .brand-sub,
+:root[data-theme="light"] .sidebar-account-email,
+:root[data-theme="light"] .sidebar-empty,
+:root[data-theme="light"] .conversation-group-title,
+:root[data-theme="light"] .message-head,
+:root[data-theme="light"] .message-status,
+:root[data-theme="light"] .message-provider,
+:root[data-theme="light"] .welcome-copy,
+:root[data-theme="light"] .composer-hint,
+:root[data-theme="light"] .composer-quota-status,
+:root[data-theme="light"] .landing-hero-copy > p,
+:root[data-theme="light"] .landing-feature p {
+  color: var(--muted) !important;
+}
+:root[data-theme="light"] .conversation-item:hover,
+:root[data-theme="light"] .conversation-item.is-active,
+:root[data-theme="light"] .sidebar-primary .button:hover,
+:root[data-theme="light"] .sidebar-search:focus-within,
+:root[data-theme="light"] .sidebar-settings:hover,
+:root[data-theme="light"] .message-action:hover {
+  background: var(--surface-3) !important;
+  border-color: var(--line) !important;
+  color: var(--text) !important;
+}
+:root[data-theme="light"] .conversation-item.is-active .conversation-title,
+:root[data-theme="light"] .conversation-item.is-active .conversation-open {
+  color: var(--accent) !important;
+}
+:root[data-theme="light"] .sidebar-search,
+:root[data-theme="light"] .daily-quota,
+:root[data-theme="light"] .sidebar-quota .daily-quota {
+  background: var(--surface-1) !important;
+  color: var(--text) !important;
+  border-color: var(--line) !important;
+}
+:root[data-theme="light"] .sidebar-search input,
+:root[data-theme="light"] .sidebar-search input::placeholder {
+  color: var(--muted) !important;
+}
+:root[data-theme="light"] .user-bubble {
+  background: var(--paper) !important;
+  border-color: var(--line) !important;
+  color: var(--paper-ink) !important;
+}
+:root[data-theme="light"] .message-sources,
+:root[data-theme="light"] .agent-approval-card,
+:root[data-theme="light"] .static-project-message-card,
+:root[data-theme="light"] .demo-notice {
+  background: var(--surface-2) !important;
+  border-color: var(--line) !important;
+  color: var(--text) !important;
+}
+:root[data-theme="light"] .suggestion-card {
+  background: var(--surface-1) !important;
+  border-color: var(--line) !important;
+  color: var(--text) !important;
+}
+:root[data-theme="light"] .suggestion-card:hover {
+  background: var(--surface-2) !important;
+  border-color: var(--line-strong) !important;
+}
+
+/* Composer and controls: separate the editor from the page without heavy shadows. */
+:root[data-theme="light"] .composer-card {
+  background: var(--surface-1) !important;
+  border: 1px solid var(--line-strong) !important;
+  color: var(--text) !important;
+}
+:root[data-theme="light"] .composer-card:focus-within {
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 2px rgb(37 99 235 / 12%) !important;
+}
+:root[data-theme="light"] .composer-textarea,
+:root[data-theme="light"] .composer-mode-trigger { color: var(--text) !important; }
+:root[data-theme="light"] .composer-textarea::placeholder { color: var(--subtle) !important; }
+:root[data-theme="light"] .composer-tool-button,
+:root[data-theme="light"] .composer-voice-mode,
+:root[data-theme="light"] .composer-mic-button,
+:root[data-theme="light"] .composer-submit {
+  color: var(--icon) !important;
+}
+:root[data-theme="light"] .composer-tool-button:hover,
+:root[data-theme="light"] .composer-mode-trigger:hover,
+:root[data-theme="light"] .composer-voice-mode:hover,
+:root[data-theme="light"] .composer-mic-button:hover,
+:root[data-theme="light"] .composer-submit:hover:not(:disabled) {
+  background: var(--surface-3) !important;
+  color: var(--text) !important;
+}
+:root[data-theme="light"] .button:not(.button-primary),
+:root[data-theme="light"] .landing-secondary-cta {
+  background: var(--surface-1) !important;
+  border-color: var(--line-strong) !important;
+  color: var(--text) !important;
+}
+:root[data-theme="light"] .button:not(.button-primary):hover,
+:root[data-theme="light"] .landing-secondary-cta:hover {
+  background: var(--surface-2) !important;
+  border-color: var(--line-strong) !important;
+}
+:root[data-theme="light"] .button-primary,
+:root[data-theme="light"] .landing-primary-cta,
+:root[data-theme="light"] .landing-header-cta,
+:root[data-theme="light"] .settings-footer .button-primary {
+  background: var(--action-bg) !important;
+  border-color: var(--action-bg) !important;
+  color: var(--action-ink) !important;
+}
+
+/* Menus, dialogs, settings, profile and connectors need their own surfaces. */
+:root[data-theme="light"] .settings-overlay,
+:root[data-theme="light"] .connectors-overlay,
+:root[data-theme="light"] .profile-overlay {
+  background: var(--scrim) !important;
+}
+:root[data-theme="light"] .settings-dialog,
+:root[data-theme="light"] .settings-content,
+:root[data-theme="light"] .settings-home,
+:root[data-theme="light"] .settings-detail-page,
+:root[data-theme="light"] .connectors-dialog,
+:root[data-theme="light"] .connectors-content,
+:root[data-theme="light"] .profile-dialog,
+:root[data-theme="light"] .auth-card {
+  background: var(--surface-1) !important;
+  color: var(--text) !important;
+  border-color: var(--line) !important;
+}
+:root[data-theme="light"] .settings-header,
+:root[data-theme="light"] .settings-footer {
+  background: var(--surface-1) !important;
+  border-color: var(--line) !important;
+}
+:root[data-theme="light"] .settings-heading,
+:root[data-theme="light"] .settings-section-title,
+:root[data-theme="light"] .settings-list-label,
+:root[data-theme="light"] .settings-title,
+:root[data-theme="light"] .auth-title {
+  color: var(--text) !important;
+}
+:root[data-theme="light"] .settings-section-copy,
+:root[data-theme="light"] .settings-field > label,
+:root[data-theme="light"] .settings-list-description,
+:root[data-theme="light"] .settings-list-value,
+:root[data-theme="light"] .settings-list-icon,
+:root[data-theme="light"] .settings-back-button,
+:root[data-theme="light"] .auth-copy {
+  color: var(--muted) !important;
+}
+:root[data-theme="light"] .settings-list-row:hover,
+:root[data-theme="light"] .theme-option:hover,
+:root[data-theme="light"] .settings-back-button:hover {
+  background: var(--surface-2) !important;
+  color: var(--text) !important;
+}
+:root[data-theme="light"] .theme-option.is-selected {
+  background: var(--accent-soft) !important;
+  border-color: var(--accent-line) !important;
+  color: var(--accent-text) !important;
+}
+:root[data-theme="light"] .settings-integration-row,
+:root[data-theme="light"] .settings-memory-row,
+:root[data-theme="light"] .settings-api-key-row,
+:root[data-theme="light"] .settings-api-event,
+:root[data-theme="light"] .settings-api-notice,
+:root[data-theme="light"] .settings-api-secret,
+:root[data-theme="light"] .settings-profile-summary {
+  background: var(--surface-2) !important;
+  border-color: var(--line) !important;
+  color: var(--text) !important;
+}
+:root[data-theme="light"] input,
+:root[data-theme="light"] textarea,
+:root[data-theme="light"] select,
+:root[data-theme="light"] .settings-field input,
+:root[data-theme="light"] .settings-field textarea,
+:root[data-theme="light"] .settings-field select,
+:root[data-theme="light"] .settings-api-input,
+:root[data-theme="light"] .settings-select,
+:root[data-theme="light"] .settings-memory-input,
+:root[data-theme="light"] .auth-field input,
+:root[data-theme="light"] .profile-field input {
+  background: var(--surface-1) !important;
+  border-color: var(--line-strong) !important;
+  color: var(--text) !important;
+}
+:root[data-theme="light"] input::placeholder,
+:root[data-theme="light"] textarea::placeholder,
+:root[data-theme="light"] .auth-field input::placeholder {
+  color: var(--subtle) !important;
+}
+:root[data-theme="light"] .dropdown-menu,
+:root[data-theme="light"] .popover,
+:root[data-theme="light"] .composer-mode-menu,
+:root[data-theme="light"] .modal,
+:root[data-theme="light"] .modal-content,
+:root[data-theme="light"] .modal-panel {
+  background: var(--surface-1) !important;
+  border-color: var(--line) !important;
+  color: var(--text) !important;
+}
+:root[data-theme="light"] .composer-mode-menu button:hover,
+:root[data-theme="light"] .dropdown-menu button:hover {
+  background: var(--surface-2) !important;
+  color: var(--text) !important;
+}
+
+/* Landing remains spacious and quiet; preview cards retain a visible edge. */
+:root[data-theme="light"] .landing-root,
+:root[data-theme="light"] .landing-page {
+  background: var(--bg) !important;
+  color: var(--text) !important;
+}
+:root[data-theme="light"] .landing-header {
+  border-color: var(--line) !important;
+}
+:root[data-theme="light"] .landing-preview,
+:root[data-theme="light"] .landing-preview-message {
+  background: var(--surface-2) !important;
+  border-color: var(--line) !important;
+  color: var(--text) !important;
+}
+:root[data-theme="light"] .landing-preview-top,
+:root[data-theme="light"] .landing-preview-side {
+  border-color: var(--line) !important;
+  color: var(--muted) !important;
+}
+:root[data-theme="light"] .landing-preview-suggestions span {
+  background: var(--surface-1) !important;
+  border-color: var(--line) !important;
+  color: var(--muted) !important;
+}
+
+/* Repair cramped navigation/action rows on compact viewports. */
+@media (max-width: 600px) {
+  .sidebar-nav-item,
+  .sidebar-link,
+  .settings-list-row {
+    min-height: 48px !important;
+    font-size: 14px !important;
+  }
+  .settings-list-description { font-size: 12px !important; }
+  .settings-dialog { width: 100%; }
+  .composer-card { border-radius: 14px !important; }
+}
