@@ -121,7 +121,7 @@ export class SettingsModal {
                 <span class="settings-list-label">${item.label}</span>
                 <span class="settings-list-description">${descriptions[item.id]}</span>
               </span>
-              ${item.id === "appearance" ? `<span class="settings-list-value">${settings.theme === "light" ? "Claro" : "Escuro"}</span>` : ""}
+              ${item.id === "appearance" ? `<span class="settings-list-value">${settings.theme === "light" ? "Claro" : settings.theme === "system" ? "Sistema" : "Escuro"}</span>` : ""}
               <span class="settings-list-arrow" aria-hidden="true">${icon("chevronRight", 17)}</span>
             </button>
           `).join("")}
