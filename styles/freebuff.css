@@ -685,8 +685,21 @@ textarea::placeholder { color: var(--muted) !important; }
 .auth-field > span { color: var(--muted) !important; }
 
 /* Landing and preview: no tiles, gradients, floating overlap or horizontal crop. */
-.landing-root,
-.landing-page { width: min(calc(100% - 32px), 1080px) !important; max-width: 100%; margin-inline: auto; color: var(--text) !important; }
+.landing-root {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 70 !important;
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+  color: var(--text) !important;
+}
+.landing-page {
+  width: min(calc(100% - 32px), 1080px) !important;
+  max-width: 100%;
+  margin-inline: auto;
+  color: var(--text) !important;
+}
 .landing-header { min-height: 60px; border-bottom: 1px solid var(--border) !important; }
 .landing-brand { display: inline-flex !important; align-items: center; gap: 9px !important; color: var(--text) !important; white-space: nowrap; }
 .landing-brand-icon,

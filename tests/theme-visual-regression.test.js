@@ -30,11 +30,16 @@ test("dark and light palettes use the exact shared FreeBuff-inspired semantic co
 test("theme preference is resolved before paint and respects system color preference", () => {
   assert.ok(html.includes('localStorage.getItem("bloudia-theme-preference")'));
   assert.ok(html.includes('["light", "dark", "system"].includes(savedPreference)'));
-  assert.ok(html.includes("styles/freebuff.css?v=6"));
+  assert.ok(html.includes("styles/freebuff.css?v=7"));
   assert.ok(html.includes('matchMedia("(prefers-color-scheme: dark)").matches'));
   assert.ok(html.includes("document.documentElement.dataset.theme = theme"));
   assert.ok(html.includes('data-theme="dark"'));
   assert.ok(css.includes("background: var(--bg) !important"));
+});
+
+test("landing overlay spans the viewport so signed-out pages cannot reveal the chat behind its edges", () => {
+  assert.match(css, /\.landing-root\s*\{[^}]*position:\s*fixed !important[^}]*inset:\s*0 !important[^}]*z-index:\s*70 !important[^}]*width:\s*100% !important[^}]*margin:\s*0 !important/s);
+  assert.match(css, /\.landing-page\s*\{[^}]*width:\s*min\(calc\(100% - 32px\), 1080px\) !important/s);
 });
 
 test("legacy light-mode rules cannot reintroduce boxed navigation, blue sidebar actions or tiled suggestions", () => {
