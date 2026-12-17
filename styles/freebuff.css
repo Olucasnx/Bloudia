@@ -922,6 +922,8 @@ html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-s
   background: var(--surface) !important;
   background-color: var(--surface) !important;
   opacity: 1 !important;
+  box-shadow: 0 5px 0 color-mix(in srgb, var(--border) 55%, var(--bg)), inset 0 1px 0 rgb(255 255 255 / 8%) !important;
+  transition: box-shadow .18s ease, border-color .18s ease, outline-color .18s ease !important;
 }
 html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell form.composer-card:focus-within {
   border-color: var(--border) !important;
@@ -987,15 +989,24 @@ html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-s
   background: var(--accent) !important;
   color: #FFFFFF !important;
   opacity: 1 !important;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 24%), 0 5px 0 color-mix(in srgb, var(--accent-hover) 75%, #000000) !important;
+  transition: transform .16s ease, box-shadow .16s ease, background-color .16s ease !important;
 }
 html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-submit:hover:not(:disabled) {
   background: var(--accent-hover) !important;
   color: #FFFFFF !important;
+  transform: translateY(-2px) !important;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 24%), 0 7px 0 color-mix(in srgb, var(--accent-hover) 75%, #000000) !important;
+}
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-submit:active:not(:disabled) {
+  transform: translateY(3px) !important;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 18%), 0 2px 0 color-mix(in srgb, var(--accent-hover) 75%, #000000) !important;
 }
 html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-submit:disabled {
   background: var(--accent) !important;
   color: #FFFFFF !important;
-  opacity: .48 !important;
+  opacity: .58 !important;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 16%), 0 3px 0 color-mix(in srgb, var(--accent-hover) 75%, #000000) !important;
 }
 html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-submit svg {
   width: 28px !important;
@@ -1009,35 +1020,46 @@ html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-s
     padding-left: calc(var(--safe-left, 0px) + 12px) !important;
   }
   html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell form.composer-card {
-    min-height: 160px !important;
-    padding: 16px 16px 10px !important;
-    border-radius: 24px !important;
+    min-height: 124px !important;
+    padding: 12px 14px 8px !important;
+    border-radius: 20px !important;
+    box-shadow: 0 4px 0 color-mix(in srgb, var(--border) 55%, var(--bg)), inset 0 1px 0 rgb(255 255 255 / 8%) !important;
   }
   html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-textarea,
   html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-textarea:focus,
   html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-textarea:focus-visible {
-    min-height: 48px !important;
-    font-size: 20px !important;
+    min-height: 40px !important;
+    padding-top: 4px !important;
+    font-size: 18px !important;
   }
-  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-toolbar { min-height: 54px !important; }
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-toolbar { min-height: 42px !important; }
   html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-tool-button,
   html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-mode-trigger,
   html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-voice-mode,
   html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-mic-button {
-    width: 40px !important;
-    min-width: 40px !important;
-    height: 40px !important;
-    min-height: 40px !important;
+    width: 36px !important;
+    min-width: 36px !important;
+    height: 36px !important;
+    min-height: 36px !important;
   }
   html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-mode-trigger {
     width: auto !important;
     min-width: 0 !important;
   }
   html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-submit {
-    width: 54px !important;
-    min-width: 54px !important;
-    height: 54px !important;
-    min-height: 54px !important;
-    border-radius: 16px !important;
+    width: 48px !important;
+    min-width: 48px !important;
+    height: 48px !important;
+    min-height: 48px !important;
+    border-radius: 14px !important;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 24%), 0 4px 0 color-mix(in srgb, var(--accent-hover) 75%, #000000) !important;
+  }
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-submit:hover:not(:disabled) {
+    transform: translateY(-1px) !important;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 24%), 0 5px 0 color-mix(in srgb, var(--accent-hover) 75%, #000000) !important;
+  }
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-submit:active:not(:disabled) {
+    transform: translateY(2px) !important;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 18%), 0 1px 0 color-mix(in srgb, var(--accent-hover) 75%, #000000) !important;
   }
 }
