@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { brandMarkMarkup } from "../components/BrandMark.js";
 import { icon } from "../utils/dom.js";
 
 const css = await readFile(new URL("../styles/freebuff.css", import.meta.url), "utf8");
@@ -27,7 +28,7 @@ test("dark and light palettes use the exact shared FreeBuff-inspired semantic co
 test("theme preference is resolved before paint and respects system color preference", () => {
   assert.ok(html.includes('localStorage.getItem("bloudia-theme-preference")'));
   assert.ok(html.includes('["light", "dark", "system"].includes(savedPreference)'));
-  assert.ok(html.includes("styles/freebuff.css?v=4"));
+  assert.ok(html.includes("styles/freebuff.css?v=5"));
   assert.ok(html.includes('matchMedia("(prefers-color-scheme: dark)").matches'));
   assert.ok(html.includes("document.documentElement.dataset.theme = theme"));
   assert.ok(html.includes('data-theme="dark"'));
@@ -52,6 +53,18 @@ test("composer focus stays on the outer field and the send action is visible in 
 test("success notices are composer-anchored and automatically disappear after three seconds", () => {
   assert.match(app, /composerTop \+ 12/);
   assert.match(app, /type === "error" \? 5200 : 3000/);
+});
+
+test("brand identity uses an accessible original dialogue-and-idea SVG rather than a typed letter", () => {
+  const decorative = brandMarkMarkup({ className: "welcome-mark", decorative: true });
+  assert.match(decorative, /<svg class="app-mark-glyph"[^>]*viewBox="0 0 48 48"/);
+  assert.match(decorative, /class="app-mark-dialogue"/);
+  assert.match(decorative, /class="app-mark-reply"/);
+  assert.match(decorative, /class="app-mark-spark"/);
+  assert.match(decorative, /aria-hidden="true"/);
+  assert.doesNotMatch(decorative, /<span class="app-mark-glyph">b<\/span>/);
+  assert.match(brandMarkMarkup(), /role="img" aria-label="Bloudia"/);
+  assert.match(css, /\.app-mark-glyph[\s\S]*?width:\s*1em !important[\s\S]*?height:\s*1em !important/);
 });
 
 test("welcome suggestions render four distinct outline icons instead of the fallback info icon", () => {
