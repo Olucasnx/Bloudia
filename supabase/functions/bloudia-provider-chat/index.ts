@@ -1,4 +1,5 @@
 import { loadPersistentMemoryContext } from "../_shared/bloudia-memory.ts";
+import { BLOUDIA_EXTERNAL_MODELS } from "../_shared/bloudia-model-registry.js";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -27,14 +28,23 @@ const SYSTEM_INSTRUCTION = [
 ].join("\n\n");
 
 type ProviderId = "nvidia" | "groq" | "gemini";
-type ProviderConfig = { id: ProviderId; keyName: string; endpoint: string; model: string };
+type ProviderConfig = {
+  id: string;
+  providerId: ProviderId;
+  providerName: string;
+  credentialName: string;
+  endpoint: string;
+  upstreamModelId: string;
+  family: string;
+  category: "connect";
+  status: "registered";
+  capabilities: readonly string[];
+};
 type ChatMessage = { role: "user" | "assistant"; content: string };
 
-const PROVIDERS: ProviderConfig[] = [
-  { id: "nvidia", keyName: "NVIDIA_API_KEY", endpoint: "https://integrate.api.nvidia.com/v1/chat/completions", model: "nvidia/nemotron-3-ultra-550b-a55b" },
-  { id: "groq", keyName: "GROQ_API_KEY", endpoint: "https://api.groq.com/openai/v1/chat/completions", model: "llama-3.3-70b-versatile" },
-  { id: "gemini", keyName: "GEMINI_API_KEY", endpoint: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", model: "gemini-3.5-flash-lite" },
-];
+// The registry is shared with the versioned catalog migration and eval tooling.
+// Keep adapter routing sourced from the same records to prevent stale model IDs.
+const PROVIDERS = BLOUDIA_EXTERNAL_MODELS as unknown as readonly ProviderConfig[];
 
 type ProviderCredential = { config: ProviderConfig; apiKey: string };
 type ProviderTokenUsage = { prompt_tokens: number; completion_tokens: number; total_tokens: number };
@@ -159,10 +169,10 @@ function configuredCredentials(): { providers: ProviderCredential[]; invalidProv
   const providers: ProviderCredential[] = [];
   const invalidProviderIds: ProviderId[] = [];
   for (const config of PROVIDERS) {
-    const apiKey = Deno.env.get(config.keyName)?.trim() ?? "";
+    const apiKey = Deno.env.get(config.credentialName)?.trim() ?? "";
     if (!apiKey) continue;
     if (!/^[\x21-\x7E]+$/.test(apiKey)) {
-      invalidProviderIds.push(config.id);
+      invalidProviderIds.push(config.providerId);
       continue;
     }
     providers.push({ config, apiKey });
@@ -171,17 +181,17 @@ function configuredCredentials(): { providers: ProviderCredential[]; invalidProv
 }
 
 function providerRequestBody(provider: ProviderConfig, messages: Array<{ role: string; content: string }>, temperature: number, captureUsage = false, maxOutputTokens: number | null = null) {
-  const body: Record<string, unknown> = { model: provider.model, messages, stream: true };
+  const body: Record<string, unknown> = { model: provider.upstreamModelId, messages, stream: true };
   if (captureUsage) body.stream_options = { include_usage: true };
   // Gemini 3.5 Flash-Lite deprecates sampling controls; leave the provider's default intact.
-  if (provider.id !== "gemini") body.temperature = temperature;
+  if (provider.providerId !== "gemini") body.temperature = temperature;
   // Gemini's OpenAI-compatible Developer API docs do not specify an output-token-cap field;
   // do not assume Vertex's max_tokens/max_completion_tokens aliases apply here.
-  if (provider.id === "nvidia") {
+  if (provider.providerId === "nvidia") {
     body.top_p = 0.95;
     body.max_tokens = maxOutputTokens ?? 16_384;
     body.chat_template_kwargs = { enable_thinking: true };
-  } else if (provider.id === "groq" && maxOutputTokens !== null) {
+  } else if (provider.providerId === "groq" && maxOutputTokens !== null) {
     body.max_completion_tokens = maxOutputTokens;
   }
   return body;
@@ -409,16 +419,16 @@ async function providerChatResponse(request: Request, requestId: string, input: 
   const providers: ProviderCredential[] = [];
   const invalidProviderIds: ProviderId[] = [];
   for (const config of PROVIDERS) {
-    const apiKey = Deno.env.get(config.keyName)?.trim() ?? "";
+    const apiKey = Deno.env.get(config.credentialName)?.trim() ?? "";
     if (!apiKey) continue;
     if (!/^[\x21-\x7E]+$/.test(apiKey)) {
-      invalidProviderIds.push(config.id);
+      invalidProviderIds.push(config.providerId);
       continue;
     }
     providers.push({ config, apiKey });
   }
   if (input.action === "provider-status") {
-    return jsonResponse({ configured: providers.length > 0, providers: providers.map(({ config }) => config.id), invalidProviders: invalidProviderIds }, 200, requestId);
+    return jsonResponse({ configured: providers.length > 0, providers: providers.map(({ config }) => config.providerId), invalidProviders: invalidProviderIds }, 200, requestId);
   }
   if (providers.length === 0) {
     const invalid = invalidProviderIds.length > 0;
@@ -444,14 +454,14 @@ async function providerChatResponse(request: Request, requestId: string, input: 
   const attemptedProviders: ProviderId[] = [];
   const captureUsage = input.captureUsage === true;
   const maxOutputTokens = normalized.maxOutputTokens;
-  const eligibleProviders = maxOutputTokens === null ? providers : providers.filter(({ config }) => config.id !== "gemini");
+  const eligibleProviders = maxOutputTokens === null ? providers : providers.filter(({ config }) => config.providerId !== "gemini");
   if (maxOutputTokens !== null && eligibleProviders.length === 0) {
     return errorResponse("OUTPUT_LIMIT_UNAVAILABLE", "O limite de saída solicitado não é compatível com os provedores configurados.", 503, requestId, { providers: [] });
   }
 
   for (const { config, apiKey } of eligibleProviders) {
     if (request.signal.aborted) throw new DOMException("A solicitação foi cancelada.", "AbortError");
-    attemptedProviders.push(config.id);
+    attemptedProviders.push(config.providerId);
     let upstream: Response;
     try {
       upstream = await fetchProviderHeaders(request, config, apiKey, normalized.messages, normalized.temperature, captureUsage, maxOutputTokens);
@@ -459,7 +469,7 @@ async function providerChatResponse(request: Request, requestId: string, input: 
       if (request.signal.aborted) throw error;
       console.error("[bloudia-provider-chat] Provider request failed", {
         requestId,
-        provider: config.id,
+        provider: config.providerId,
         cause: error instanceof Error ? error.name : "UnknownError",
       });
       continue;
@@ -467,7 +477,7 @@ async function providerChatResponse(request: Request, requestId: string, input: 
     if (!upstream.ok) {
       const status = upstream.status;
       try { await upstream.body?.cancel(); } catch { /* corpo encerrado */ }
-      console.error("[bloudia-provider-chat] Provider returned non-success", { requestId, provider: config.id, status });
+      console.error("[bloudia-provider-chat] Provider returned non-success", { requestId, provider: config.providerId, status });
       continue;
     }
 
@@ -478,7 +488,7 @@ async function providerChatResponse(request: Request, requestId: string, input: 
       headers.set("Content-Type", "text/event-stream; charset=utf-8");
       headers.set("X-Request-Id", requestId);
       headers.set("X-Bloudia-Handler", "bloudia-provider-chat");
-      headers.set("X-Bloudia-Provider", config.id);
+      headers.set("X-Bloudia-Provider", config.providerId);
       return new Response(filterProviderStream(upstream.body, request.signal, captureUsage), { status: 200, headers });
     }
 
@@ -487,15 +497,15 @@ async function providerChatResponse(request: Request, requestId: string, input: 
     const reply = extractReply(payload);
     if (!reply) {
       try { await upstream.body?.cancel(); } catch { /* corpo encerrado */ }
-      console.error("[bloudia-provider-chat] Provider returned an empty response", { requestId, provider: config.id });
+      console.error("[bloudia-provider-chat] Provider returned an empty response", { requestId, provider: config.providerId });
       continue;
     }
     const usage = captureUsage && payload && typeof payload === "object" && !Array.isArray(payload)
       ? normalizeProviderUsage((payload as Record<string, unknown>).usage)
       : null;
-    const response = jsonResponse({ reply, providerUsed: config.id, ...(captureUsage ? { usage } : {}) }, 200, requestId);
+    const response = jsonResponse({ reply, providerUsed: config.providerId, ...(captureUsage ? { usage } : {}) }, 200, requestId);
     response.headers.set("X-Bloudia-Handler", "bloudia-provider-chat");
-    response.headers.set("X-Bloudia-Provider", config.id);
+    response.headers.set("X-Bloudia-Provider", config.providerId);
     return response;
   }
 

@@ -55,10 +55,19 @@ O botão **Voz IA** é uma opção separada para narrar respostas de mensagens d
 
 O reconhecimento de fala usa a API do navegador, reconhece em português brasileiro e requer permissão para o microfone; o suporte varia entre navegadores e dispositivos. O Bloudia salva no histórico o texto reconhecido, não grava nem armazena a fala original. O processamento do áudio pelo reconhecimento pode seguir as práticas do navegador.
 
+## API de desenvolvedor e catálogo de modelos
+
+A API v1 e o formato OpenAI-compatible implementados estão documentados em [`docs/BLOUDIA_API_V1.md`](docs/BLOUDIA_API_V1.md), com o contrato OpenAPI em [`docs/openapi/bloudia-api-v1.yaml`](docs/openapi/bloudia-api-v1.yaml). A v1 publica apenas o alias `bloudia`; não anuncie modelos upstream como seleções públicas. O registro interno e o estado real das integrações estão em [`docs/BLOUDIA_MODEL_REGISTRY.md`](docs/BLOUDIA_MODEL_REGISTRY.md).
+
+## Preparação de datasets para treinamento
+
+O validador local SFT/DPO e as limitações do estágio de treinamento estão descritos em [`training/README.md`](training/README.md). Nenhum modelo próprio ou treinamento é declarado neste repositório.
+
 ## Testes
 
 ```bash
 npm test
+python3 -m unittest discover -s training -p 'test_*.py' -v
 ```
 
 ## Dados e interface
