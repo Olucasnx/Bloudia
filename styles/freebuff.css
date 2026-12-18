@@ -1162,5 +1162,41 @@ html:root[data-theme] body:not(.landing-active) #app-shell .app-main .chat-area.
   box-shadow: inset 0 1px 0 var(--depth-highlight), 0 1px 0 var(--depth-edge) !important;
 }
 @media (max-width: 600px) {
+  :root[data-theme] {
+    --depth-card: inset 0 1px 0 var(--depth-highlight), 0 1px 0 var(--depth-edge);
+    --depth-panel: inset 0 1px 0 var(--depth-highlight), 0 2px 0 var(--depth-edge), 0 12px 24px -22px rgb(0 0 0 / 40%);
+  }
   :root[data-theme] .landing-feature { padding: 13px !important; }
+  :root[data-theme] body:not(.landing-active) #app-shell .app-main .chat-area.is-welcome .suggestion-grid {
+    gap: 6px !important;
+    margin-top: 20px !important;
+  }
+  :root[data-theme] body:not(.landing-active) #app-shell .app-main .chat-area.is-welcome .suggestion-grid > button.suggestion-card,
+  :root[data-theme] body:not(.landing-active) #app-shell .app-main .chat-area.is-welcome .suggestion-grid > button.suggestion-card:hover,
+  :root[data-theme] body:not(.landing-active) #app-shell .app-main .chat-area.is-welcome .suggestion-grid > button.suggestion-card:active {
+    min-height: 50px !important;
+    padding: 8px 12px !important;
+  }
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell form.composer-card {
+    border-width: 1px !important;
+    box-shadow: 0 2px 0 color-mix(in srgb, var(--border) 55%, var(--bg)) !important;
+  }
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-submit {
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 24%), 0 2px 0 color-mix(in srgb, var(--accent-hover) 75%, #000000) !important;
+  }
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-submit:hover:not(:disabled) {
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 24%), 0 3px 0 color-mix(in srgb, var(--accent-hover) 75%, #000000) !important;
+  }
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-submit:active:not(:disabled) {
+    transform: translateY(1px) !important;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 18%), 0 1px 0 color-mix(in srgb, var(--accent-hover) 75%, #000000) !important;
+  }
+  :root[data-theme] .sidebar-footer {
+    display: flex !important;
+    flex: none !important;
+    flex-direction: column !important;
+    gap: 6px !important;
+    padding-bottom: calc(var(--safe-bottom, 0px) + 8px) !important;
+  }
+  :root[data-theme] .local-note { min-height: 22px; }
 }
