@@ -64,7 +64,7 @@ function request(path, method = "GET", body = undefined, authorization = "") {
 
 test("public registry exposes the stable alias only for a configured integration with a recent passing verification", async () => {
   const operational = { passed: false };
-  installFetch({ operational });
+  const calls = installFetch({ operational });
   try {
     const empty = await handler(request("/models"));
     assert.equal(empty.status, 200);
@@ -78,6 +78,8 @@ test("public registry exposes the stable alias only for a configured integration
     assert.equal(visible.status, 200);
     const payload = await visible.json();
     assert.deepEqual(payload.data.map((model) => model.id), ["bloudia"]);
+    const verificationQuery = calls.find((call) => call.url.pathname.endsWith("/rest/v1/bloudia_model_verifications"));
+    assert.equal(verificationQuery.url.searchParams.get("method"), "in.(provider_smoke_test,deployment_health)");
     assert.equal(JSON.stringify(payload).includes("groq"), false);
     assert.equal(JSON.stringify(payload).includes("configured-test-secret"), false);
     const caps = await handler(request("/models/bloudia/capabilities"));

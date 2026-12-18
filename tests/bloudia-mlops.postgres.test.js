@@ -126,6 +126,14 @@ test("registry RPCs validate actors, record immutable history, and gate availabi
 
   await db.query(
     "select public.bloudia_registry_record_verification($1::uuid, $2::text, $3::text, $4::text, $5::text)",
+    [actorId, newModel.id, "benchmark_gate", "passed", "https://evidence.example/run/16"],
+  );
+  await expectPgError(db.query(
+    "select public.bloudia_registry_set_model_status($1::uuid, $2::text, $3::text)",
+    [actorId, newModel.id, "available"],
+  ), "P0001");
+  await db.query(
+    "select public.bloudia_registry_record_verification($1::uuid, $2::text, $3::text, $4::text, $5::text)",
     [actorId, newModel.id, "provider_smoke_test", "passed", "https://evidence.example/run/17"],
   );
   await db.query(

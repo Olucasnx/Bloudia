@@ -187,6 +187,7 @@ begin
     if not exists (
       select 1 from public.bloudia_model_verifications verification
        where verification.model_id = p_model_id and verification.result = 'passed'
+         and verification.method in ('provider_smoke_test', 'deployment_health')
          and verification.verified_at > now() - interval '30 days'
     ) then
       raise exception 'model requires a passing operational verification less than 30 days old';

@@ -18,7 +18,7 @@ Esses nomes correspondem a adapters existentes; não são modelos próprios da B
 
 ## Catálogo público e administração
 
-`GET /v1/models` da API v1 e `GET /functions/v1/bloudia-model-registry/models` expõem apenas o alias estável `bloudia`; não revelam IDs upstream, provedores, endpoints ou credenciais. A listagem só mostra esse alias quando ao menos um modelo de chat tem estado `available`, o secret correspondente está configurado e há verificação `passed` nos últimos 30 dias. Falha ou indisponibilidade de consulta ao catálogo fecha a descoberta (lista vazia). Os endpoints públicos de detalhes/capacidades também dependem desse gate.
+`GET /v1/models` da API v1 e `GET /functions/v1/bloudia-model-registry/models` expõem apenas o alias estável `bloudia`; não revelam IDs upstream, provedores, endpoints ou credenciais. A listagem só mostra esse alias quando ao menos um modelo de chat tem estado `available`, o secret correspondente está configurado e há verificação operacional (`provider_smoke_test` ou `deployment_health`) `passed` nos últimos 30 dias. Falha ou indisponibilidade de consulta ao catálogo fecha a descoberta (lista vazia). Os endpoints públicos de detalhes/capacidades também dependem desse gate.
 
 A função Edge `bloudia-model-registry` oferece rotas administrativas autenticadas para providers/modelos, versões, capacidades, histórico e verificações. Todas exigem token de sessão Supabase válido e usuário listado em `BLOUDIA_MODEL_REGISTRY_ADMIN_USER_IDS` (UUIDs separados por vírgula ou espaço). A função usa service role internamente; tabelas não ficam acessíveis diretamente aos papéis `anon` e `authenticated`. Configure `SUPABASE_URL`, uma chave pública (`SUPABASE_ANON_KEY` ou `SUPABASE_PUBLISHABLE_KEY`), `SUPABASE_SERVICE_ROLE_KEY` e a allowlist antes de qualquer publicação.
 
@@ -30,7 +30,7 @@ Rotas administrativas principais:
 - `PATCH /admin/models/{id}` (metadados permitidos ou alteração isolada de status);
 - `POST /admin/models/{id}/verifications` (método, resultado e referência HTTPS de evidência).
 
-As mudanças passam por RPCs restritas a `service_role`; o histórico guarda ator e snapshots. O RPC bloqueia `available` sem verificação `passed` recente e, para modelos `native`/`adapted`, também exige checkpoint/deployment `stable`. A evidência é fornecida pelo administrador: a função não executa um smoke test no upstream nem valida automaticamente o conteúdo da URL. A presença de uma credencial tampouco prova que ela funciona. Portanto não inserir status/verificações como fato sem teste e evidência reais.
+As mudanças passam por RPCs restritas a `service_role`; o histórico guarda ator e snapshots. O RPC bloqueia `available` sem verificação operacional (`provider_smoke_test` ou `deployment_health`) `passed` recente e, para modelos `native`/`adapted`, também exige checkpoint/deployment `stable`. A evidência é fornecida pelo administrador: a função não executa um smoke test no upstream nem valida automaticamente o conteúdo da URL. A presença de uma credencial tampouco prova que ela funciona. Portanto não inserir status/verificações como fato sem teste e evidência reais.
 
 `verify_jwt = false` na configuração da Edge Function permite que ela faça a autenticação customizada acima via Supabase Auth; isso não torna rotas administrativas públicas. Os testes de contrato usam stubs de Auth/PostgREST e não substituem validação HTTP/Deno nem teste em projeto Supabase.
 

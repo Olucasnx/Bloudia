@@ -92,6 +92,7 @@ async function hasVerifiedProvider() {
         select: "id",
         model_id: `eq.${model.id}`,
         result: "eq.passed",
+        method: "in.(provider_smoke_test,deployment_health)",
         verified_at: `gte.${cutoff}`,
         limit: "1",
       });

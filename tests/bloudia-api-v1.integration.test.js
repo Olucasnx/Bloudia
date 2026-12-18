@@ -196,6 +196,8 @@ test("models catalogue exposes the router only when a configured integration has
     const verified = await handler(request);
     assert.equal(verified.status, 200);
     assert.deepEqual((await verified.json()).data.map((model) => model.id), ["bloudia"]);
+    const verificationQuery = calls.find((call) => call.url.pathname.endsWith("/bloudia_model_verifications"));
+    assert.equal(verificationQuery.url.searchParams.get("method"), "in.(provider_smoke_test,deployment_health)");
   } finally {
     secrets.delete("GEMINI_API_KEY");
     globalThis.fetch = originalFetch;
