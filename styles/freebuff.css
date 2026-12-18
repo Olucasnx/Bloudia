@@ -1199,4 +1199,29 @@ html:root[data-theme] body:not(.landing-active) #app-shell .app-main .chat-area.
     padding-bottom: calc(var(--safe-bottom, 0px) + 8px) !important;
   }
   :root[data-theme] .local-note { min-height: 22px; }
+
+  /* The legacy .brand-mark mask belongs to the old CSS-mask logo, not the inline SVG. */
+  :root[data-theme] .sidebar-header .brand-lockup .brand-mark {
+    -webkit-mask: none !important;
+    mask: none !important;
+  }
+  :root[data-theme] .sidebar-header .brand-lockup .brand-mark .app-mark-glyph {
+    width: 28px !important;
+    height: 28px !important;
+    font-size: 28px !important;
+  }
+
+  /* Settings categories should read as a clean list, not a stack of boxed tiles. */
+  :root[data-theme] .settings-list-row {
+    min-height: 62px !important;
+    margin: 0 !important;
+    padding: 10px 4px !important;
+    border: 0 !important;
+    border-bottom: 1px solid var(--border) !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    transform: none !important;
+  }
+  :root[data-theme] .settings-list-row:last-child { border-bottom: 0 !important; }
 }
