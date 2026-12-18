@@ -28,7 +28,7 @@ const gemmaCloudMigration = await readFile(
   "utf8",
 );
 const elapsedQuotaMigration = await readFile(
-  new URL("../supabase/migrations/20261210120000_charge_daily_quota_by_elapsed_time.sql", import.meta.url),
+  new URL("../supabase/migrations/20261209191953_charge_daily_quota_by_elapsed_time.sql", import.meta.url),
   "utf8",
 );
 const legacyModelQuotaMigration = await readFile(
