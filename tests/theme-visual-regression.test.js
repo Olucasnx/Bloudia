@@ -30,7 +30,7 @@ test("dark and light palettes use the exact shared FreeBuff-inspired semantic co
 test("theme preference is resolved before paint and respects system color preference", () => {
   assert.ok(html.includes('localStorage.getItem("bloudia-theme-preference")'));
   assert.ok(html.includes('["light", "dark", "system"].includes(savedPreference)'));
-  assert.ok(html.includes("styles/freebuff.css?v=15"));
+  assert.ok(html.includes("styles/freebuff.css?v=16"));
   assert.ok(html.includes('matchMedia("(prefers-color-scheme: dark)").matches'));
   assert.ok(html.includes("document.documentElement.dataset.theme = theme"));
   assert.ok(html.includes('data-theme="dark"'));
@@ -87,10 +87,11 @@ test("brand identity preserves the circular flow silhouette in accessible SVG an
   assert.doesNotMatch(decorative, /<span class="app-mark-glyph">b<\/span>/);
   assert.match(brandMarkMarkup(), /role="img" aria-label="Bloudia"/);
   assert.match(css, /\.app-mark-glyph[\s\S]*?width:\s*1em !important[\s\S]*?height:\s*1em !important/);
-  assert.match(css, /\.app-mark-flow\s*\{[^}]*stroke:\s*currentColor !important[^}]*stroke-width:\s*2\.6 !important/s);
-  assert.match(appIcon, /stroke-width="2\.6"/);
-  assert.match(html, /assets\/app-icon\.svg\?v=8/);
-  assert.match(manifest, /assets\/app-icon\.svg\?v=8/);
+  assert.match(css, /\.app-mark-core,[\s\S]*?\.app-mark-flow\s*\{\s*fill:\s*currentColor !important;\s*stroke:\s*none !important/);
+  assert.match(decorative, /translate\(-33\.6 -33\.6\) scale\(2\.4\)/);
+  assert.match(appIcon, /translate\(-33\.6 -33\.6\) scale\(2\.4\)/);
+  assert.match(html, /assets\/app-icon\.svg\?v=9/);
+  assert.match(manifest, /assets\/app-icon\.svg\?v=9/);
   assert.match(appIcon, /viewBox="0 0 48 48"/);
   for (const path of decorative.matchAll(/d="([^"]+)"/g)) assert.ok(appIcon.includes(path[1]));
 });

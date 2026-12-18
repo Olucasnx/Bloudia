@@ -278,14 +278,8 @@ a,
   line-height: 1 !important;
   text-shadow: none !important;
 }
-.app-mark-core { fill: currentColor !important; stroke: none !important; }
-.app-mark-flow {
-  fill: none !important;
-  stroke: currentColor !important;
-  stroke-width: 2.6 !important;
-  stroke-linecap: round !important;
-  stroke-linejoin: round !important;
-}
+.app-mark-core,
+.app-mark-flow { fill: currentColor !important; stroke: none !important; }
 .welcome-mark .app-mark-glyph { font-size: 40px !important; }
 .brand-copy { display: grid; gap: 2px; min-width: 0; }
 .brand-name { color: var(--text) !important; font-size: 18px !important; font-weight: 600 !important; line-height: 1.15; }

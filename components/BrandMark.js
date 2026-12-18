@@ -1,11 +1,13 @@
-// Símbolo original do Bloudia: ciclo aberto com traços de fluxo.
+// Marca do Bloudia: ciclo aberto com duas faixas diagonais de fluxo.
 export function brandMarkMarkup({ className = "", label = "Bloudia", decorative = false } = {}) {
   const classes = ["app-mark", className].filter(Boolean).join(" ");
   const a11y = decorative ? 'aria-hidden="true"' : `role="img" aria-label="${label}"`;
   return `<span class="${classes}" ${a11y}>
     <svg class="app-mark-glyph" width="1em" height="1em" viewBox="0 0 48 48" focusable="false" aria-hidden="true">
-      <path class="app-mark-core" fill="currentColor" d="M24 5C13.5 5 5 13.5 5 24s8.5 19 19 19 19-8.5 19-19H35.5c0 6.4-5.1 11.5-11.5 11.5S12.5 30.4 12.5 24 17.6 12.5 24 12.5V5Z" />
-      <path class="app-mark-flow" d="M27 14 34 7M32 21l7-7" />
+      <g transform="translate(-33.6 -33.6) scale(2.4)">
+        <path class="app-mark-core" fill="currentColor" d="M24 16C19.6 16 16 19.6 16 24l7.2 7.7c.3.2.7.3 1.1.3 4.2 0 7.7-3.6 7.7-8h-4.1c0 2.2-1.8 3.9-3.9 4l-3.9-4c0-2.2 1.8-4 4-4v-4Z" />
+        <path class="app-mark-flow" fill="currentColor" d="M24 20 28 16h4l-4 4h-4Zm0 4 4-4h4l-4 4h-4Z" />
+      </g>
     </svg>
   </span>`;
 }
