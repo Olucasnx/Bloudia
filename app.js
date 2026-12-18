@@ -294,6 +294,9 @@ export class BloudiaApp {
       const provider = notice.provider === "gmail" ? "Gmail" : "GitHub";
       if (notice.result === "connected") {
         this.showToast(`${provider} conectado ao Bloudia.`);
+        // Reopen the connector list after OAuth returns so its status is fetched
+        // from the server and the newly linked account is immediately visible.
+        this.openConnectors();
       } else {
         const message = notice.reason === "permissions_insufficient"
           ? notice.provider === "github"
