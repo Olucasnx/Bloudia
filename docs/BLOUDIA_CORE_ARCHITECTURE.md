@@ -47,7 +47,7 @@ Implementação inicial adicionada à branch (migration ainda não aplicada ao p
 - As tabelas têm RLS ativada e não concedem acesso a `anon` ou `authenticated`; somente `service_role` no servidor tem privilégios. O Edge Function deriva o usuário da sessão verificada pelo gateway e sempre filtra as consultas pelo mesmo `user_id`.
 - A recuperação de contexto foi extraída para `_shared/bloudia-memory.ts` e conectada ao Chat comum e ao fluxo Agente/Site. As operações de gestão (ativar, listar, salvar, excluir) continuam centralizadas no endpoint autenticado do Agente.
 
-A migration é `supabase/migrations/20261216100000_bloudia_persistent_memory.sql`. Ela está apenas no branch/PR; não foi aplicada ao banco remoto. Antes de qualquer uso real, aplicar a migration, validar RLS/grants e executar testes de isolamento no ambiente de desenvolvimento/staging.
+A migration é `supabase/migrations/20261216100354_bloudia_persistent_memory.sql`. Ela está apenas no branch/PR; não foi aplicada ao banco remoto. Antes de qualquer uso real, aplicar a migration, validar RLS/grants e executar testes de isolamento no ambiente de desenvolvimento/staging.
 
 ## Componentes e responsabilidades
 

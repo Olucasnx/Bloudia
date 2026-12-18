@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const migration = readFileSync(
-  new URL("../supabase/migrations/20261216190000_bloudia_api_v1_foundation.sql", import.meta.url),
+  new URL("../supabase/migrations/20261217125944_bloudia_api_v1_foundation.sql", import.meta.url),
   "utf8",
 );
 const usageMigration = readFileSync(
-  new URL("../supabase/migrations/20261216192000_bloudia_api_nullable_token_usage.sql", import.meta.url),
+  new URL("../supabase/migrations/20261217130006_bloudia_api_nullable_token_usage.sql", import.meta.url),
   "utf8",
 );
 const docs = readFileSync(

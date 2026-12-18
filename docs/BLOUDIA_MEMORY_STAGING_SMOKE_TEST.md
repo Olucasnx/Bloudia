@@ -17,7 +17,7 @@ It checks:
 - Create two disposable test users in the staging Auth project.
 - Both accounts must start with memory disabled and no saved records.
 - The script clears memory and disables memory for both test accounts when it finishes, including after a failed assertion.
-- Run only after the migration `20261216100000_bloudia_persistent_memory.sql` has been applied and the updated `bloudia-agent` Edge Function has been deployed to staging.
+- Run only after the migration `20261216100354_bloudia_persistent_memory.sql` has been applied and the updated `bloudia-agent` Edge Function has been deployed to staging.
 - The script never prints or writes access tokens.
 
 ## Run
