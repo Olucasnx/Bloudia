@@ -1176,6 +1176,11 @@ html:root[data-theme] body:not(.landing-active) #app-shell .app-main .chat-area.
   :root[data-theme] body:not(.landing-active) #app-shell .app-main .chat-area.is-welcome .suggestion-grid > button.suggestion-card:active {
     min-height: 50px !important;
     padding: 8px 12px !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    transform: none !important;
   }
   html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell form.composer-card {
     border-width: 1px !important;
