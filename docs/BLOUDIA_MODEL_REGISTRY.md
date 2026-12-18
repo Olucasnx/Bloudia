@@ -2,41 +2,52 @@
 
 ## Propósito e limites atuais
 
-O registry separa identidade de modelo da implementação de cada provedor. A lista canônica consumida pelo adapter está em `supabase/functions/_shared/bloudia-model-registry.js`; a migration `20261218120000_bloudia_model_registry.sql` cria o catálogo relacional em PostgreSQL. O adapter usa esses mesmos registros para escolher endpoints e IDs upstream, reduzindo divergência entre código e catálogo.
+O registry separa identidade de modelo da implementação de cada provedor. A lista canônica consumida pelos adapters está em `supabase/functions/_shared/bloudia-model-registry.js`; migrations versionadas mantêm metadados, estados e evidências no PostgreSQL. Credenciais permanecem em secrets de runtime; checkpoints e datasets não são copiados para o banco.
 
-O estado `registered` significa **há integração no código**. Não significa que a credencial está cadastrada, o endpoint upstream está saudável, existe licença verificada para qualquer uso ou que o modelo passou por avaliação da Bloudia. Context window, limites, licenças e métricas permanecem nulos/não publicados até serem verificados. A migration registra apenas referências externas, sem copiar pesos.
+`registered` significa que existe uma integração correspondente no código. Não prova que a credencial está configurada, que o upstream está saudável, que a licença foi aprovada ou que o modelo passou por avaliação da Bloudia. As seeds iniciais não marcam nenhum provedor como disponível.
 
 ## Integrações registradas no código
 
-| ID interno do modelo | Categoria | Provedor | ID upstream | Estado | Capacidades implementadas |
+| ID interno do modelo | Categoria | Provedor | ID upstream | Estado seed | Capacidades implementadas |
 |---|---|---|---|---|---|
 | `nvidia/nemotron-3-ultra-550b-a55b` | Bloudia Connect | NVIDIA NIM | `nvidia/nemotron-3-ultra-550b-a55b` | registered | Chat Completions, streaming |
 | `groq/llama-3.3-70b-versatile` | Bloudia Connect | Groq | `llama-3.3-70b-versatile` | registered | Chat Completions, streaming |
 | `gemini/gemini-3.5-flash-lite` | Bloudia Connect | Google Gemini | `gemini-3.5-flash-lite` | registered | Chat Completions, streaming |
 
-Esses nomes correspondem ao adapter existente em `bloudia-provider-chat`. Não são modelos próprios da Bloudia. A lista é um snapshot do código, não uma checagem de disponibilidade upstream.
+Esses nomes correspondem a adapters existentes; não são modelos próprios da Bloudia. A lista de código não é checagem de disponibilidade upstream.
 
-## IDs públicos da API v1
+## Catálogo público e administração
 
-A API v1 publica somente o alias estável `bloudia`. O gateway escolhe um provedor internamente e normaliza a resposta. Os IDs internos de upstream não são anunciados como modelos selecionáveis pelo endpoint público. Não há registro `Bloudia Native` ou `Bloudia Adapted`: nenhum checkpoint treinado/adaptado pela Bloudia foi encontrado nesta auditoria.
+`GET /v1/models` da API v1 e `GET /functions/v1/bloudia-model-registry/models` expõem apenas o alias estável `bloudia`; não revelam IDs upstream, provedores, endpoints ou credenciais. A listagem só mostra esse alias quando ao menos um modelo de chat tem estado `available`, o secret correspondente está configurado e há verificação `passed` nos últimos 30 dias. Falha ou indisponibilidade de consulta ao catálogo fecha a descoberta (lista vazia). Os endpoints públicos de detalhes/capacidades também dependem desse gate.
 
-O endpoint atual `GET /v1/models` segue o subconjunto OpenAI descrito em `BLOUDIA_API_V1.md`; ele não deve ser confundido com uma API administrativa do catálogo completo.
+A função Edge `bloudia-model-registry` oferece rotas administrativas autenticadas para providers/modelos, versões, capacidades, histórico e verificações. Todas exigem token de sessão Supabase válido e usuário listado em `BLOUDIA_MODEL_REGISTRY_ADMIN_USER_IDS` (UUIDs separados por vírgula ou espaço). A função usa service role internamente; tabelas não ficam acessíveis diretamente aos papéis `anon` e `authenticated`. Configure `SUPABASE_URL`, uma chave pública (`SUPABASE_ANON_KEY` ou `SUPABASE_PUBLISHABLE_KEY`), `SUPABASE_SERVICE_ROLE_KEY` e a allowlist antes de qualquer publicação.
 
-## Banco de dados
+Rotas administrativas principais:
 
-A migration cria `bloudia_model_providers`, `bloudia_models`, `bloudia_model_versions` e `bloudia_model_capabilities`. Metadados são separados dos arquivos de pesos por `artifact_uri` e hash opcional. RLS fica habilitado e os papéis `anon` e `authenticated` não recebem acesso direto; o backend com `service_role` é o único acesso previsto nesta fase.
+- `GET /admin/providers`, `GET /admin/models` e `GET /admin/models/{id}`;
+- `GET /admin/models/{id}/versions`, `/capabilities`, `/history` e `/verifications`;
+- `POST /admin/models` (novos registros começam obrigatoriamente `registered`);
+- `PATCH /admin/models/{id}` (metadados permitidos ou alteração isolada de status);
+- `POST /admin/models/{id}/verifications` (método, resultado e referência HTTPS de evidência).
 
-**Estado neste branch:** migration criada e testada estaticamente; ainda não aplicada ao projeto Supabase. Aplicação e publicação exigem revisão e execução autorizada. Não há operação de escrita pública para editar o registry.
+As mudanças passam por RPCs restritas a `service_role`; o histórico guarda ator e snapshots. O RPC bloqueia `available` sem verificação `passed` recente e, para modelos `native`/`adapted`, também exige checkpoint/deployment `stable`. A evidência é fornecida pelo administrador: a função não executa um smoke test no upstream nem valida automaticamente o conteúdo da URL. A presença de uma credencial tampouco prova que ela funciona. Portanto não inserir status/verificações como fato sem teste e evidência reais.
 
-A migration seguinte, `20261218130000_bloudia_mlops_metadata.sql`, prepara metadados versionados para datasets, benchmark runs/resultados, training runs, avaliações, deployments e eventos de evolução. Guarda hashes/URIs, nunca dataset bruto ou pesos em PostgreSQL. Triggers bloqueiam promoção para `stable` sem benchmark concluído e avaliação aprovada com gate positivo. São tabelas de fundação: não existem ainda APIs/admin UI/worker para executar esses fluxos nem identity/role de revisores autorizados; o status estático não equivale a um sistema MLOps operacional.
+`verify_jwt = false` na configuração da Edge Function permite que ela faça a autenticação customizada acima via Supabase Auth; isso não torna rotas administrativas públicas. Os testes de contrato usam stubs de Auth/PostgREST e não substituem validação HTTP/Deno nem teste em projeto Supabase.
 
-## Adicionar modelo
+## Banco de dados e estado de implantação
 
-1. Verificar licença, checkpoint exato, limite de uso e política de retenção do provedor.
-2. Implementar e testar um adapter com timeout, cancelamento, erros sanitizados e confirmação de capacidades.
-3. Adicionar o registro ao módulo compartilhado e migration idempotente correspondente.
-4. Adicionar testes de contrato/roteamento, registrar capacidades com evidência e executar benchmark versionado.
-5. Não marcar como `available` até credenciais, health check e smoke test reais passarem.
-6. Só incluir no catálogo público se o contrato da API oferecer seleção explícita e isso estiver implementado/documentado.
+- `20261218120000_bloudia_model_registry.sql`: providers, modelos, versões, capacidades e seeds apenas `registered`.
+- `20261218130000_bloudia_mlops_metadata.sql`: metadados de datasets, benchmark runs/resultados, training runs, avaliações, deployments e eventos de evolução.
+- `20261218140000_bloudia_model_registry_operations.sql`: verificações, histórico e RPCs administrativos/gates.
 
-Nunca adicionar uma família Bloudia Native/Adapted antes de existir um checkpoint real, licença/proveniência documentada, avaliação reproduzível e endpoint de inferência operacional.
+RLS está habilitado; papéis de browser não recebem acesso direto. As migrations foram exercitadas em PostgreSQL descartável via PGlite, não aplicadas a projeto Supabase remoto. A validação PGlite com roles/schema `auth` simulados não comprova compatibilidade integral com o Supabase real. Nenhuma publicação ou migration remota foi feita.
+
+## Próximos passos para disponibilidade real
+
+1. Revisar as migrations contra um ambiente Supabase de staging descartável e obter aprovação antes de aplicar.
+2. Configurar secrets e allowlist em ambiente autorizado; não compartilhar credenciais nos registros.
+3. Executar smoke test real do adapter/upstream, avaliar licenças, registrar URL de evidência verificável e resultado/ator.
+4. Só então mudar o modelo para `available` e observar se o catálogo público o anuncia; monitorar e renovar a verificação antes de 30 dias.
+5. Manter benchmarking e avaliação separados: essa função não executa benchmarks e a verificação operacional não é resultado de benchmark.
+
+Nenhum checkpoint treinado/adaptado pela Bloudia foi encontrado ou registrado como artefato. Não anunciar famílias `Bloudia Native`/`Adapted` sem artefato real, licença/proveniência, avaliação reproduzível e endpoint operacional.

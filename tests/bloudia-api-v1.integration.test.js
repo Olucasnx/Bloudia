@@ -27,7 +27,7 @@ function sseResponse() {
   ].join(""), { headers: { "Content-Type": "text/event-stream; charset=utf-8" } });
 }
 
-function mockFetch({ allowed = true, provider = sseResponse(), calls = [] } = {}) {
+function mockFetch({ allowed = true, provider = sseResponse(), calls = [], registryState = { models: [], verifiedModelIds: new Set() } } = {}) {
   return async (input, init = {}) => {
     const url = new URL(String(input));
     calls.push({ url, init });
@@ -38,6 +38,11 @@ function mockFetch({ allowed = true, provider = sseResponse(), calls = [] } = {}
       return Response.json([{ allowed, remaining: allowed ? 29 : 0, reset_at: new Date(Date.now() + 60000).toISOString() }]);
     }
     if (url.pathname.endsWith("/functions/v1/bloudia-provider-chat")) return provider;
+    if (url.pathname.endsWith("/bloudia_models")) return Response.json(registryState.models);
+    if (url.pathname.endsWith("/bloudia_model_verifications")) {
+      const modelId = url.searchParams.get("model_id")?.slice(3) ?? "";
+      return Response.json(registryState.verifiedModelIds.has(modelId) ? [{ id: "verification-test" }] : []);
+    }
     if (url.pathname.endsWith("/bloudia_api_usage")) return new Response(null, { status: 201 });
     throw new Error("Unexpected mocked fetch: " + url.pathname);
   };
@@ -171,16 +176,28 @@ test("gateway requires stream_options to accompany stream mode", async () => {
   assert.equal(calls.some((call) => call.url.pathname.endsWith("/rpc/bloudia_consume_api_rate_limit")), false);
 });
 
-test("models catalogue exposes only the stable public Bloudia alias", async () => {
+test("models catalogue exposes the router only when a configured integration has a recent passing verification", async () => {
   const calls = [];
-  globalThis.fetch = mockFetch({ calls });
+  const registryState = { models: [], verifiedModelIds: new Set() };
+  globalThis.fetch = mockFetch({ calls, registryState });
+  const request = new Request("https://api.bloudia.test/v1/models", {
+    headers: { Authorization: "Bearer " + apiKey },
+  });
   try {
-    const response = await handler(new Request("https://api.bloudia.test/v1/models", {
-      headers: { Authorization: "Bearer " + apiKey },
-    }));
-    assert.equal(response.status, 200);
-    assert.deepEqual((await response.json()).data.map((model) => model.id), ["bloudia"]);
+    secrets.set("GEMINI_API_KEY", "configured-test-provider-secret");
+    const registeredOnly = await handler(request.clone());
+    assert.equal(registeredOnly.status, 200);
+    assert.deepEqual((await registeredOnly.json()).data, []);
+    registryState.models.push({ id: "gemini/test-model", provider_id: "gemini" });
+    const unverified = await handler(request.clone());
+    assert.equal(unverified.status, 200);
+    assert.deepEqual((await unverified.json()).data, []);
+    registryState.verifiedModelIds.add("gemini/test-model");
+    const verified = await handler(request);
+    assert.equal(verified.status, 200);
+    assert.deepEqual((await verified.json()).data.map((model) => model.id), ["bloudia"]);
   } finally {
+    secrets.delete("GEMINI_API_KEY");
     globalThis.fetch = originalFetch;
   }
 });

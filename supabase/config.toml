@@ -21,3 +21,7 @@ verify_jwt = true
 
 [functions.bloudia-api-keys]
 verify_jwt = true
+
+[functions.bloudia-model-registry]
+# Public GET routes are read-only; admin writes verify the Supabase session via Auth and an ID allowlist.
+verify_jwt = false

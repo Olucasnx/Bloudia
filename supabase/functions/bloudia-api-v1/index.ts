@@ -1,3 +1,5 @@
+import { BLOUDIA_EXTERNAL_MODELS } from "../_shared/bloudia-model-registry.js";
+
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, content-type, x-client-request-id",
@@ -73,6 +75,35 @@ async function serviceRest(path: string, init: RequestInit = {}) {
   headers.set("Accept-Encoding", "identity");
   return await fetch(baseUrl + "/rest/v1/" + path, { ...init, headers });
 }
+async function hasVerifiedProvider() {
+  const configuredProviders = new Set(BLOUDIA_EXTERNAL_MODELS
+    .filter((model) => /^[\x21-\x7E]+$/.test(Deno.env.get(model.credentialName)?.trim() ?? ""))
+    .map((model) => model.providerId));
+  if (!configuredProviders.size) return false;
+  try {
+    const modelsQuery = new URLSearchParams({ select: "id,provider_id", status: "eq.available", model_type: "eq.chat_completion", limit: "100" });
+    const modelsResponse = await serviceRest(`bloudia_models?${modelsQuery}`);
+    if (!modelsResponse.ok) return false;
+    const models = await modelsResponse.json();
+    const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+    for (const model of Array.isArray(models) ? models : []) {
+      if (!configuredProviders.has(model.provider_id) || typeof model.id !== "string") continue;
+      const verificationQuery = new URLSearchParams({
+        select: "id",
+        model_id: `eq.${model.id}`,
+        result: "eq.passed",
+        verified_at: `gte.${cutoff}`,
+        limit: "1",
+      });
+      const verificationResponse = await serviceRest(`bloudia_model_verifications?${verificationQuery}`);
+      if (verificationResponse.ok && (await verificationResponse.json()).length) return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
 async function validateKey(key: string) {
   const response = await serviceRest("rpc/bloudia_validate_api_key", {
     method: "POST",
@@ -332,7 +363,8 @@ Deno.serve(async (request: Request) => {
 
   const path = new URL(request.url).pathname;
   if (request.method === "GET" && path.endsWith("/models")) {
-    return json({ object: "list", data: [{ id: "bloudia", object: "model", owned_by: "bloudia" }] }, 200, requestId);
+    const data = await hasVerifiedProvider() ? [{ id: "bloudia", object: "model", owned_by: "bloudia" }] : [];
+    return json({ object: "list", data }, 200, requestId);
   }
   const directFunctionPath = path.endsWith("/bloudia-api-v1");
   if (request.method !== "POST" || (!directFunctionPath && path !== "/" && !path.endsWith("/chat/completions"))) {
