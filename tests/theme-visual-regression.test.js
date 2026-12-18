@@ -30,7 +30,7 @@ test("dark and light palettes use the exact shared FreeBuff-inspired semantic co
 test("theme preference is resolved before paint and respects system color preference", () => {
   assert.ok(html.includes('localStorage.getItem("bloudia-theme-preference")'));
   assert.ok(html.includes('["light", "dark", "system"].includes(savedPreference)'));
-  assert.ok(html.includes("styles/freebuff.css?v=17"));
+  assert.ok(html.includes("styles/freebuff.css?v=18"));
   assert.ok(html.includes('matchMedia("(prefers-color-scheme: dark)").matches'));
   assert.ok(html.includes("document.documentElement.dataset.theme = theme"));
   assert.ok(html.includes('data-theme="dark"'));
@@ -42,11 +42,13 @@ test("landing overlay spans the viewport so signed-out pages cannot reveal the c
   assert.match(css, /\.landing-page\s*\{[^}]*width:\s*min\(calc\(100% - 32px\), 1080px\) !important/s);
 });
 
-test("legacy flat styles resolve to neutral raised navigation, suggestions and composer surfaces", () => {
+test("the tactile styling stays on main surfaces without boxing tiny sidebar controls", () => {
   assert.match(css, /:root\[data-theme\] body:not\(\.landing-active\) \.sidebar-search[\s\S]*?background:\s*transparent !important/);
-  assert.match(css, /html:root\[data-theme\] body:not\(\.landing-active\) #app-shell \.sidebar \.sidebar-primary > button\.button-primary,[\s\S]*?background:\s*var\(--surface\) !important/);
-  assert.match(css, /html:root\[data-theme\] body:not\(\.landing-active\) #app-shell \.app-main \.chat-area\.is-welcome \.suggestion-grid > button\.suggestion-card,[\s\S]*?background:\s*var\(--surface\) !important[\s\S]*?box-shadow:\s*var\(--depth-raised\) !important/);
+  assert.match(css, /html:root\[data-theme\] body:not\(\.landing-active\) #app-shell \.app-main \.chat-area\.is-welcome \.suggestion-grid > button\.suggestion-card,[\s\S]*?background:\s*var\(--surface\) !important[\s\S]*?box-shadow:\s*var\(--depth-card\) !important/);
   assert.match(css, /:root\[data-theme\] body:not\(\.landing-active\) \.composer-card[\s\S]*?border-color:\s*var\(--border\) !important[\s\S]*?opacity:\s*1 !important/);
+  const tactileLayer = css.slice(css.indexOf("/* Discreet 3D finish"));
+  assert.doesNotMatch(tactileLayer, /\.icon-button[\s\S]*?box-shadow:/);
+  assert.doesNotMatch(tactileLayer, /\.conversation-open[\s\S]*?box-shadow:/);
 });
 
 test("composer matches the taller reference card with large text and a blue send control", () => {
@@ -72,14 +74,14 @@ test("composer focus stays on the outer field and the send action is visible in 
   assert.match(css, /placeholder-shown\) \.composer-submit\s*\{\s*display:\s*inline-flex !important/);
 });
 
-test("the simple raised 3D treatment is shared across app, landing, controls, forms, and overlays", () => {
-  assert.ok(html.includes("styles/freebuff.css?v=17"));
-  assert.match(css, /--depth-raised:\s*inset 0 1px 0 var\(--depth-highlight\), 0 3px 0 var\(--depth-edge\)/);
-  assert.match(css, /:root\[data-theme\] \.settings-dialog[\s\S]*?box-shadow:\s*var\(--depth-panel\) !important/);
-  assert.match(css, /:root\[data-theme\] \.landing-feature\s*\{[^}]*border: 1px solid var\(--border\) !important[^}]*background: var\(--surface\) !important[^}]*box-shadow: var\(--depth-panel\) !important/s);
-  assert.match(css, /:root\[data-theme\] \.settings-integration-row[\s\S]*?box-shadow: var\(--depth-raised\) !important/);
-  assert.match(css, /:root\[data-theme\] \.textarea-large[\s\S]*?box-shadow: inset 0 2px 0/);
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?transition: none !important/);
+test("the site-wide 3D finish is restrained and shares the composer's small hard edge", () => {
+  assert.ok(html.includes("styles/freebuff.css?v=18"));
+  assert.match(css, /--depth-card:\s*inset 0 1px 0 var\(--depth-highlight\), 0 2px 0 var\(--depth-edge\)/);
+  assert.match(css, /:root\[data-theme\] \.settings-dialog,[\s\S]*?box-shadow:\s*var\(--depth-panel\) !important/);
+  assert.match(css, /:root\[data-theme\] \.landing-feature\s*\{[^}]*padding: 16px !important[^}]*border: 1px solid var\(--border\) !important[^}]*background: var\(--surface\) !important/s);
+  assert.match(css, /:root\[data-theme\] \.suggestion-card,[\s\S]*?:root\[data-theme\] \.landing-feature,[\s\S]*?box-shadow: var\(--depth-card\) !important/);
+  assert.match(css, /:root\[data-theme\] \.settings-integration-row[\s\S]*?box-shadow: var\(--depth-card\) !important/);
+  assert.match(css, /:root\[data-theme\] \.textarea-large,[\s\S]*?box-shadow: inset 0 1px 2px/);
 });
 
 test("success notices are composer-anchored and automatically disappear after three seconds", () => {

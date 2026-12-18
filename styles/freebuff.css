@@ -1067,21 +1067,16 @@ html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-s
   }
 }
 
-/* Simple tactile depth, carried from the composer across the whole interface. */
+/* Discreet 3D finish: reserve depth for primary surfaces, not every tiny control. */
 :root[data-theme] {
   --depth-edge: color-mix(in srgb, var(--border) 58%, var(--bg));
-  --depth-highlight: rgb(255 255 255 / 10%);
-  --depth-raised: inset 0 1px 0 var(--depth-highlight), 0 3px 0 var(--depth-edge);
-  --depth-raised-hover: inset 0 1px 0 var(--depth-highlight), 0 4px 0 var(--depth-edge);
-  --depth-pressed: inset 0 1px 0 rgb(255 255 255 / 8%), 0 1px 0 var(--depth-edge);
-  --depth-panel: inset 0 1px 0 var(--depth-highlight), 0 6px 0 var(--depth-edge), 0 22px 40px -28px rgb(0 0 0 / 48%);
+  --depth-highlight: rgb(255 255 255 / 9%);
+  --depth-card: inset 0 1px 0 var(--depth-highlight), 0 2px 0 var(--depth-edge);
+  --depth-panel: inset 0 1px 0 var(--depth-highlight), 0 3px 0 var(--depth-edge), 0 16px 30px -24px rgb(0 0 0 / 42%);
 }
-:root[data-theme="light"] {
-  --depth-highlight: rgb(255 255 255 / 88%);
-  --depth-panel: inset 0 1px 0 var(--depth-highlight), 0 6px 0 var(--depth-edge), 0 22px 40px -28px rgb(30 45 70 / 22%);
-}
+:root[data-theme="light"] { --depth-highlight: rgb(255 255 255 / 82%); }
 
-/* Floating workspaces and panels get a clean lower edge and soft separation. */
+/* Raised panels and content cards; no added shadow on icons or nested actions. */
 :root[data-theme] .settings-dialog,
 :root[data-theme] .connectors-dialog,
 :root[data-theme] .profile-dialog,
@@ -1091,155 +1086,27 @@ html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-s
 :root[data-theme] .composer-mode-menu,
 :root[data-theme] .dropdown-menu,
 :root[data-theme] .popover,
-:root[data-theme] .toast,
-:root[data-theme] .daily-quota,
-:root[data-theme] .settings-profile-summary,
-:root[data-theme] .settings-api-notice,
-:root[data-theme] .settings-api-secret,
-:root[data-theme] .settings-hub-card,
-:root[data-theme] .integration-card,
-:root[data-theme] .settings-integration-row,
-:root[data-theme] .settings-api-key-row,
-:root[data-theme] .settings-api-event,
-:root[data-theme] .static-project-library-card,
-:root[data-theme] .static-project-message-card,
-:root[data-theme] .agent-approval-card {
+:root[data-theme] .toast {
   box-shadow: var(--depth-panel) !important;
 }
-
-/* Raised controls share the same solid edge and press-down response. */
-:root[data-theme] .button,
-:root[data-theme] .static-project-button,
-:root[data-theme] .auth-primary-button,
-:root[data-theme] .auth-submit,
-:root[data-theme] .auth-google-button,
-:root[data-theme] .auth-demo-button,
-:root[data-theme] .landing-header-cta,
-:root[data-theme] .landing-primary-cta,
-:root[data-theme] .landing-secondary-cta,
-:root[data-theme] .composer-tool-button,
-:root[data-theme] .composer-mode-trigger,
-:root[data-theme] .composer-voice-mode,
-:root[data-theme] .composer-mic-button,
-:root[data-theme] .composer-submit,
-:root[data-theme] .agent-approval-button,
-:root[data-theme] .daily-quota-retry,
-:root[data-theme] .composer-quota-retry,
-:root[data-theme] .settings-clear-history,
-:root[data-theme] .settings-profile-edit,
-:root[data-theme] .settings-back-button,
-:root[data-theme] .settings-api-create,
-:root[data-theme] .settings-api-secret-field button,
-:root[data-theme] .static-project-message-open,
-:root[data-theme] .static-project-file-option,
-:root[data-theme] .theme-option,
-:root[data-theme] .settings-nav-item,
-:root[data-theme] .settings-list-row,
-:root[data-theme] .conversation-item,
-:root[data-theme] .message-action,
-:root[data-theme] .icon-button,
-:root[data-theme] .header-icon-button,
-:root[data-theme] .topbar-menu,
-:root[data-theme] .topbar-new-chat,
-:root[data-theme] .topbar-projects,
-:root[data-theme] .topbar-settings,
-:root[data-theme] .sidebar-close,
-:root[data-theme] .sidebar-settings,
-:root[data-theme] .sidebar-signout,
-:root[data-theme] .connectors-close,
-:root[data-theme] .close-button {
-  box-shadow: var(--depth-raised) !important;
-  transition: transform .16s ease, box-shadow .16s ease, background-color .16s ease, border-color .16s ease, color .16s ease !important;
-}
-:root[data-theme] .button:hover:not(:disabled),
-:root[data-theme] .static-project-button:hover:not(:disabled),
-:root[data-theme] .auth-primary-button:hover:not(:disabled),
-:root[data-theme] .auth-submit:hover:not(:disabled),
-:root[data-theme] .auth-google-button:hover:not(:disabled),
-:root[data-theme] .auth-demo-button:hover:not(:disabled),
-:root[data-theme] .landing-header-cta:hover,
-:root[data-theme] .landing-primary-cta:hover,
-:root[data-theme] .landing-secondary-cta:hover,
-:root[data-theme] .composer-tool-button:hover,
-:root[data-theme] .composer-mode-trigger:hover,
-:root[data-theme] .composer-voice-mode:hover:not(:disabled),
-:root[data-theme] .composer-mic-button:hover:not(:disabled),
-:root[data-theme] .agent-approval-button:hover:not(:disabled),
-:root[data-theme] .icon-button:hover,
-:root[data-theme] .topbar-menu:hover,
-:root[data-theme] .topbar-new-chat:hover,
-:root[data-theme] .topbar-projects:hover,
-:root[data-theme] .topbar-settings:hover,
-:root[data-theme] .sidebar-close:hover,
-:root[data-theme] .sidebar-settings:hover,
-:root[data-theme] .sidebar-signout:hover,
-:root[data-theme] .connectors-close:hover,
-:root[data-theme] .close-button:hover {
-  transform: translateY(-1px) !important;
-  box-shadow: var(--depth-raised-hover) !important;
-}
-:root[data-theme] .button:active:not(:disabled),
-:root[data-theme] .static-project-button:active:not(:disabled),
-:root[data-theme] .auth-primary-button:active:not(:disabled),
-:root[data-theme] .auth-submit:active:not(:disabled),
-:root[data-theme] .landing-primary-cta:active,
-:root[data-theme] .landing-secondary-cta:active,
-:root[data-theme] .composer-tool-button:active,
-:root[data-theme] .composer-mode-trigger:active,
-:root[data-theme] .composer-voice-mode:active:not(:disabled),
-:root[data-theme] .composer-mic-button:active:not(:disabled),
-:root[data-theme] .composer-submit:active:not(:disabled),
-:root[data-theme] .settings-list-row:active,
-:root[data-theme] .settings-nav-item:active,
-:root[data-theme] .conversation-item:active,
-:root[data-theme] .icon-button:active,
-:root[data-theme] .topbar-menu:active,
-:root[data-theme] .topbar-new-chat:active,
-:root[data-theme] .topbar-projects:active,
-:root[data-theme] .topbar-settings:active {
-  transform: translateY(2px) !important;
-  box-shadow: var(--depth-pressed) !important;
-}
-
-/* Small actions keep their existing silhouettes; only their depth is added. */
-:root[data-theme] .sidebar-primary > .button-primary,
-:root[data-theme] .sidebar-primary > .button-primary:hover {
-  border: 1px solid var(--border) !important;
-  border-radius: 12px !important;
-  background: var(--surface) !important;
-  color: var(--text) !important;
-}
-:root[data-theme] .composer-submit {
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 24%), 0 5px 0 color-mix(in srgb, var(--accent-hover) 75%, #000000) !important;
-}
-:root[data-theme] .composer-submit:hover:not(:disabled) {
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 24%), 0 7px 0 color-mix(in srgb, var(--accent-hover) 75%, #000000) !important;
-}
-:root[data-theme] .composer-submit:active:not(:disabled) {
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 18%), 0 2px 0 color-mix(in srgb, var(--accent-hover) 75%, #000000) !important;
-}
-
-/* Chips and previews are also tactile, but stay visually quiet. */
+:root[data-theme] .suggestion-card,
 :root[data-theme] .landing-feature,
-:root[data-theme] .landing-preview-message,
-:root[data-theme] .landing-preview-suggestions span,
-:root[data-theme] .settings-list-icon,
-:root[data-theme] .settings-hub-icon,
-:root[data-theme] .landing-feature-icon,
-:root[data-theme] .landing-side-icon,
-:root[data-theme] .static-project-file-type,
-:root[data-theme] .static-project-message-mark,
-:root[data-theme] .static-project-library-icon,
-:root[data-theme] .static-project-empty-mark,
-:root[data-theme] .message-avatar,
-:root[data-theme] .message-provider,
-:root[data-theme] .demo-notice {
-  box-shadow: inset 0 1px 0 var(--depth-highlight), 0 2px 0 var(--depth-edge) !important;
-}
-:root[data-theme] .user-bubble,
+:root[data-theme] .settings-hub-card,
+:root[data-theme] .integration-card,
+:root[data-theme] .static-project-library-card,
 :root[data-theme] .static-project-message-card,
-:root[data-theme] .daily-quota-summary {
-  box-shadow: inset 0 1px 0 var(--depth-highlight), 0 3px 0 var(--depth-edge) !important;
+:root[data-theme] .agent-approval-card,
+:root[data-theme] .settings-api-notice,
+:root[data-theme] .settings-api-secret,
+:root[data-theme] .settings-profile-summary {
+  box-shadow: var(--depth-card) !important;
+}
+:root[data-theme] .landing-feature {
+  min-height: 0;
+  padding: 16px !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 14px !important;
+  background: var(--surface) !important;
 }
 html:root[data-theme] body:not(.landing-active) #app-shell .app-main .chat-area.is-welcome .suggestion-grid > button.suggestion-card,
 html:root[data-theme] body:not(.landing-active) #app-shell .app-main .chat-area.is-welcome .suggestion-grid > button.suggestion-card:hover,
@@ -1247,237 +1114,53 @@ html:root[data-theme] body:not(.landing-active) #app-shell .app-main .chat-area.
   border: 1px solid var(--border) !important;
   border-radius: 12px !important;
   background: var(--surface) !important;
-  box-shadow: var(--depth-raised) !important;
+  box-shadow: var(--depth-card) !important;
   transform: none !important;
 }
-html:root[data-theme] body:not(.landing-active) #app-shell .app-main .chat-area.is-welcome .suggestion-grid > button.suggestion-card:hover {
-  background: var(--surface-2) !important;
-  box-shadow: var(--depth-raised-hover) !important;
-  transform: translateY(-1px) !important;
-}
-html:root[data-theme] body:not(.landing-active) #app-shell .app-main .chat-area.is-welcome .suggestion-grid > button.suggestion-card:active {
-  transform: translateY(2px) !important;
-  box-shadow: var(--depth-pressed) !important;
-}
-:root[data-theme] .settings-list-row:hover,
-:root[data-theme] .settings-nav-item:hover,
-:root[data-theme] .conversation-item:hover,
-:root[data-theme] .conversation-item.is-active,
-:root[data-theme] .static-project-file-option:hover,
-:root[data-theme] .static-project-file-option.is-active,
-:root[data-theme] .theme-option:hover,
-:root[data-theme] .theme-option[aria-checked="true"] {
-  box-shadow: var(--depth-raised) !important;
-}
-
-/* Inputs sit slightly recessed into the raised controls around them. */
-:root[data-theme] .textarea-large,
-:root[data-theme] .settings-field input:not([type="range"]),
-:root[data-theme] .settings-select,
-:root[data-theme] .settings-api-input,
-:root[data-theme] .settings-api-secret-field input,
-:root[data-theme] .settings-profile-field input,
-:root[data-theme] .auth-field input,
-:root[data-theme] .auth-field textarea,
-:root[data-theme] .profile-dialog input,
-:root[data-theme] .sidebar-search input {
-  border-color: var(--border) !important;
-  background: var(--surface-sunken) !important;
-  box-shadow: inset 0 2px 0 color-mix(in srgb, var(--border) 30%, var(--bg)), inset 0 1px 0 var(--depth-highlight) !important;
-}
-:root[data-theme] .sidebar {
-  box-shadow: inset -1px 0 0 var(--border), 3px 0 0 color-mix(in srgb, var(--border) 40%, var(--bg)) !important;
-}
-:root[data-theme] .topbar {
-  box-shadow: inset 0 -1px 0 var(--border), 0 2px 0 color-mix(in srgb, var(--border) 40%, var(--bg)) !important;
-}
-
-@media (max-width: 600px) {
-  :root[data-theme] {
-    --depth-raised: inset 0 1px 0 var(--depth-highlight), 0 2px 0 var(--depth-edge);
-    --depth-raised-hover: inset 0 1px 0 var(--depth-highlight), 0 3px 0 var(--depth-edge);
-    --depth-panel: inset 0 1px 0 var(--depth-highlight), 0 4px 0 var(--depth-edge), 0 14px 28px -22px rgb(0 0 0 / 44%);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  :root[data-theme] .button,
-  :root[data-theme] .static-project-button,
-  :root[data-theme] .auth-primary-button,
-  :root[data-theme] .auth-submit,
-  :root[data-theme] .landing-primary-cta,
-  :root[data-theme] .landing-secondary-cta,
-  :root[data-theme] .composer-tool-button,
-  :root[data-theme] .composer-mode-trigger,
-  :root[data-theme] .composer-voice-mode,
-  :root[data-theme] .composer-mic-button,
-  :root[data-theme] .composer-submit,
-  :root[data-theme] .settings-list-row,
-  :root[data-theme] .settings-nav-item,
-  :root[data-theme] .conversation-item,
-  :root[data-theme] .icon-button { transition: none !important; }
-}
-
-/* Give every interactive surface a real face, not a floating shadow alone. */
-:root[data-theme] .button:not(.button-primary),
-:root[data-theme] .static-project-button-secondary,
-:root[data-theme] .auth-google-button,
-:root[data-theme] .auth-demo-button,
-:root[data-theme] .landing-header-cta,
-:root[data-theme] .landing-secondary-cta,
-:root[data-theme] .composer-tool-button,
-:root[data-theme] .composer-mode-trigger,
-:root[data-theme] .composer-voice-mode,
-:root[data-theme] .composer-mic-button,
-:root[data-theme] .message-action,
-:root[data-theme] .icon-button,
-:root[data-theme] .header-icon-button,
-:root[data-theme] .topbar-menu,
-:root[data-theme] .topbar-new-chat,
-:root[data-theme] .topbar-projects,
-:root[data-theme] .topbar-settings,
-:root[data-theme] .sidebar-close,
-:root[data-theme] .sidebar-settings,
-:root[data-theme] .sidebar-signout,
-:root[data-theme] .connectors-close,
-:root[data-theme] .close-button {
+:root[data-theme] .settings-list-row {
+  margin-block: 3px !important;
   border: 1px solid var(--border) !important;
+  border-radius: 10px !important;
   background: var(--surface) !important;
-}
-:root[data-theme] .settings-nav-item,
-:root[data-theme] .settings-list-row,
-:root[data-theme] .static-project-file-option,
-:root[data-theme] .theme-option {
-  border: 1px solid var(--border) !important;
-  border-radius: 11px !important;
-  background: var(--surface) !important;
-}
-:root[data-theme] .settings-list-row { min-height: 62px; padding-inline: 12px !important; }
-:root[data-theme] .settings-nav-item:hover,
-:root[data-theme] .settings-list-row:hover,
-:root[data-theme] .static-project-file-option:hover,
-:root[data-theme] .theme-option:hover {
-  border-color: color-mix(in srgb, var(--border) 35%, var(--accent)) !important;
-  background: var(--surface-2) !important;
-  transform: translateY(-1px) !important;
-  box-shadow: var(--depth-raised-hover) !important;
-}
-:root[data-theme] .settings-nav-item.is-active,
-:root[data-theme] .settings-list-row:focus-visible,
-:root[data-theme] .static-project-file-option.is-active,
-:root[data-theme] .theme-option.is-selected {
-  box-shadow: var(--depth-raised) !important;
-}
-:root[data-theme] .settings-nav-item.is-active,
-:root[data-theme] .theme-option.is-selected {
-  border-color: var(--accent) !important;
-  background: var(--accent-soft) !important;
-  color: var(--accent) !important;
-}
-:root[data-theme] .conversation-item:hover,
-:root[data-theme] .conversation-item.is-active {
-  border: 1px solid var(--border) !important;
-  border-radius: 11px !important;
-  box-shadow: var(--depth-raised) !important;
-}
-
-/* Formerly flat landing and settings cards become restrained raised tiles. */
-:root[data-theme] .landing-feature {
-  min-height: 150px;
-  padding: 20px !important;
-  border: 1px solid var(--border) !important;
-  border-radius: 16px !important;
-  background: var(--surface) !important;
-  box-shadow: var(--depth-panel) !important;
-}
-:root[data-theme] .landing-feature-icon {
-  display: inline-grid !important;
-  place-items: center !important;
-  width: 40px !important;
-  height: 40px !important;
-  margin: 0 0 12px !important;
-  border: 1px solid var(--border) !important;
-  border-radius: 12px !important;
-  background: var(--accent-soft) !important;
-  box-shadow: var(--depth-raised) !important;
-  color: var(--accent) !important;
+  box-shadow: inset 0 1px 0 var(--depth-highlight), 0 1px 0 var(--depth-edge) !important;
 }
 :root[data-theme] .settings-integration-row,
 :root[data-theme] .settings-memory-row,
-:root[data-theme] .settings-api-key-row,
-:root[data-theme] .settings-api-event {
-  margin-block: 7px !important;
-  padding: 13px !important;
+:root[data-theme] .settings-api-key-row {
+  margin-block: 6px !important;
+  padding: 11px 12px !important;
   border: 1px solid var(--border) !important;
-  border-radius: 12px !important;
+  border-radius: 10px !important;
   background: var(--surface) !important;
-  box-shadow: var(--depth-raised) !important;
+  box-shadow: var(--depth-card) !important;
 }
-:root[data-theme] .settings-integration-row:hover,
-:root[data-theme] .settings-memory-row:hover,
-:root[data-theme] .settings-api-key-row:hover {
-  transform: translateY(-1px);
-  box-shadow: var(--depth-raised-hover) !important;
-}
-:root[data-theme] .landing-preview-suggestions span,
-:root[data-theme] .landing-preview-message,
-:root[data-theme] .settings-api-event-status,
-:root[data-theme] .message-provider,
-:root[data-theme] .demo-notice {
-  border: 1px solid var(--border) !important;
-  border-radius: 9px !important;
-  background: var(--surface-2) !important;
-}
-:root[data-theme] .sidebar-primary > .button-primary,
-:root[data-theme] .sidebar-primary > .button-primary:hover {
-  box-shadow: var(--depth-raised) !important;
-}
-@media (max-width: 600px) {
-  :root[data-theme] .landing-feature { min-height: 0; padding: 15px !important; }
-  :root[data-theme] .settings-list-row { min-height: 56px; }
-  :root[data-theme] .settings-integration-row,
-  :root[data-theme] .settings-memory-row,
-  :root[data-theme] .settings-api-key-row,
-  :root[data-theme] .settings-api-event { padding: 10px !important; }
+:root[data-theme] .user-bubble { box-shadow: var(--depth-card) !important; }
+
+/* A light inset edge keeps editable fields related to the raised composer. */
+:root[data-theme] .textarea-large,
+:root[data-theme] .settings-select,
+:root[data-theme] .settings-api-input,
+:root[data-theme] .auth-field input,
+:root[data-theme] .profile-dialog input {
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--border) 38%, var(--bg)) !important;
 }
 
-/* Catch the remaining small actions (profile, auth, voice, files and code tabs). */
-:root[data-theme] .integration-disconnect,
-:root[data-theme] .auth-switch-row button,
-:root[data-theme] .profile-remove-avatar,
-:root[data-theme] .attachment-chip-remove,
-:root[data-theme] .voice-conversation-retry,
-:root[data-theme] .conversation-action,
-:root[data-theme] .conversation-open,
-:root[data-theme] .static-project-pane-switch button {
-  border: 1px solid var(--border) !important;
-  border-radius: 9px !important;
-  background: var(--surface) !important;
-  box-shadow: var(--depth-raised) !important;
-  transition: transform .16s ease, box-shadow .16s ease, background-color .16s ease !important;
+/* Primary actions get a small pressable edge; icon-only buttons stay flat. */
+:root[data-theme] .landing-primary-cta,
+:root[data-theme] .auth-submit,
+:root[data-theme] .static-project-button-primary {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 20%), 0 2px 0 color-mix(in srgb, var(--accent-hover) 70%, #000000) !important;
 }
-:root[data-theme] .integration-disconnect:hover,
-:root[data-theme] .auth-switch-row button:hover,
-:root[data-theme] .profile-remove-avatar:hover,
-:root[data-theme] .attachment-chip-remove:hover,
-:root[data-theme] .voice-conversation-retry:hover,
-:root[data-theme] .conversation-action:hover,
-:root[data-theme] .conversation-open:hover,
-:root[data-theme] .static-project-pane-switch button:hover {
-  transform: translateY(-1px);
-  box-shadow: var(--depth-raised-hover) !important;
+:root[data-theme] .landing-primary-cta:active,
+:root[data-theme] .auth-submit:active:not(:disabled),
+:root[data-theme] .static-project-button-primary:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 16%), 0 1px 0 color-mix(in srgb, var(--accent-hover) 70%, #000000) !important;
 }
-:root[data-theme] .static-project-pane-switch button.is-active {
-  border-color: var(--accent) !important;
-  background: var(--accent-soft) !important;
-  color: var(--accent) !important;
+:root[data-theme] .conversation-item:hover,
+:root[data-theme] .conversation-item.is-active {
+  box-shadow: inset 0 1px 0 var(--depth-highlight), 0 1px 0 var(--depth-edge) !important;
 }
-@media (prefers-reduced-motion: reduce) {
-  :root[data-theme] .integration-disconnect,
-  :root[data-theme] .auth-switch-row button,
-  :root[data-theme] .profile-remove-avatar,
-  :root[data-theme] .attachment-chip-remove,
-  :root[data-theme] .voice-conversation-retry,
-  :root[data-theme] .conversation-action,
-  :root[data-theme] .conversation-open,
-  :root[data-theme] .static-project-pane-switch button { transition: none !important; }
+@media (max-width: 600px) {
+  :root[data-theme] .landing-feature { padding: 13px !important; }
 }
