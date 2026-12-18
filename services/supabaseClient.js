@@ -493,11 +493,12 @@ export class SupabaseClient {
     return result ?? {};
   }
 
-  async manageApiKeys({ method = "GET", id = "", view = "", label = "" } = {}) {
+  async manageApiKeys({ method = "GET", id = "", view = "", label = "", permanent = false } = {}) {
     const accessToken = await this.getAccessToken();
     const url = new URL(`${SUPABASE_URL}/functions/v1/bloudia-api-keys`);
     if (id) url.searchParams.set("id", id);
     if (view) url.searchParams.set("view", view);
+    if (permanent) url.searchParams.set("permanent", "true");
     const headers = {
       apikey: SUPABASE_PUBLISHABLE_KEY,
       Authorization: `Bearer ${accessToken}`,

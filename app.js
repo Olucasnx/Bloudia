@@ -171,7 +171,6 @@ export class BloudiaApp {
       chatRoot: document.getElementById("chat-root"),
       onToggleDrawer: () => this.setDrawerOpen(!this.drawerOpen),
       onNewChat: () => this.createNewChat(),
-      onSuggestion: (prompt) => this.composer?.setDraft(prompt),
       onCopyMessage: (id) => this.copyMessage(id),
       onCopyCode: (code, button) => this.copyCode(code, button),
       onRegenerate: (chatId, messageId) => this.regenerateResponse(chatId, messageId),
@@ -230,6 +229,7 @@ export class BloudiaApp {
       onLoadApiUsage: () => this.loadApiUsage(),
       onCreateApiKey: (label) => this.createApiKey(label),
       onRevokeApiKey: (keyId) => this.revokeApiKey(keyId),
+      onDeleteApiKey: (keyId) => this.deleteApiKey(keyId),
     });
     this.connectorsModal = new ConnectorsModal(document.getElementById("connectors-root"), {
       onClose: () => this.onConnectorsModalClose(),
@@ -1558,6 +1558,13 @@ export class BloudiaApp {
     if (!this.authSession || this.authSession.demo) throw new Error("Entre na sua conta do Bloudia para revogar uma chave.");
     const result = await this.supabaseClient.manageApiKeys({ method: "DELETE", id: keyId });
     this.showToast("Chave de API revogada.");
+    return result;
+  }
+
+  async deleteApiKey(keyId) {
+    if (!this.authSession || this.authSession.demo) throw new Error("Entre na sua conta do Bloudia para excluir uma chave.");
+    const result = await this.supabaseClient.manageApiKeys({ method: "DELETE", id: keyId, permanent: true });
+    this.showToast("Chave de API excluída permanentemente.");
     return result;
   }
 

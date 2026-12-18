@@ -19,6 +19,13 @@ test("developer key operations are scoped to the authenticated owner", () => {
   assert.match(config, /\[functions\.bloudia-api-keys\]\s*verify_jwt = true/i);
 });
 
+test("permanent key deletion is authenticated, owner-scoped, and removes only the requested key", () => {
+  assert.match(source, /request\.method === "DELETE" && requestUrl\.searchParams\.get\("permanent"\) === "true"/);
+  assert.match(source, /method: "DELETE"/);
+  assert.match(source, /id: "eq\." \+ deleteId, user_id: "eq\." \+ userId/);
+  assert.match(source, /return json\(\{ deleted: true, id: deleteId \}\)/);
+});
+
 test("key management JSON body is bounded by bytes before parsing", () => {
   assert.match(source, /request\.body\?\.getReader\(\)/);
   assert.match(source, /totalBytes > 2048/);

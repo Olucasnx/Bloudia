@@ -659,6 +659,9 @@ textarea::placeholder { color: var(--muted) !important; }
 .settings-memory-row,
 .settings-api-key-row,
 .settings-api-event { border-color: var(--border) !important; background: transparent !important; color: var(--text) !important; }
+.settings-api-key-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex: none; }
+.settings-api-key-delete { color: var(--danger) !important; }
+.settings-api-key-delete:hover:not(:disabled) { color: var(--danger) !important; }
 .settings-api-notice,
 .settings-api-secret,
 .settings-profile-summary { border: 1px solid var(--border) !important; border-radius: 10px !important; background: var(--surface) !important; color: var(--text) !important; }

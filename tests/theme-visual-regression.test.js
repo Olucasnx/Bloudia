@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { brandMarkMarkup } from "../components/BrandMark.js";
-import { icon } from "../utils/dom.js";
 
 const css = await readFile(new URL("../styles/freebuff.css", import.meta.url), "utf8");
 const app = await readFile(new URL("../app.js", import.meta.url), "utf8");
@@ -30,7 +29,7 @@ test("dark and light palettes use the exact shared FreeBuff-inspired semantic co
 test("theme preference is resolved before paint and respects system color preference", () => {
   assert.ok(html.includes('localStorage.getItem("bloudia-theme-preference")'));
   assert.ok(html.includes('["light", "dark", "system"].includes(savedPreference)'));
-  assert.ok(html.includes("styles/freebuff.css?v=21"));
+  assert.ok(html.includes("styles/freebuff.css?v=22"));
   assert.ok(html.includes('matchMedia("(prefers-color-scheme: dark)").matches'));
   assert.ok(html.includes("document.documentElement.dataset.theme = theme"));
   assert.ok(html.includes('data-theme="dark"'));
@@ -44,7 +43,6 @@ test("landing overlay spans the viewport so signed-out pages cannot reveal the c
 
 test("the tactile styling stays on main surfaces without boxing tiny sidebar controls", () => {
   assert.match(css, /:root\[data-theme\] body:not\(\.landing-active\) \.sidebar-search[\s\S]*?background:\s*transparent !important/);
-  assert.match(css, /html:root\[data-theme\] body:not\(\.landing-active\) #app-shell \.app-main \.chat-area\.is-welcome \.suggestion-grid > button\.suggestion-card,[\s\S]*?background:\s*var\(--surface\) !important[\s\S]*?box-shadow:\s*var\(--depth-card\) !important/);
   assert.match(css, /:root\[data-theme\] body:not\(\.landing-active\) \.composer-card[\s\S]*?border-color:\s*var\(--border\) !important[\s\S]*?opacity:\s*1 !important/);
   const tactileLayer = css.slice(css.indexOf("/* Discreet 3D finish"));
   assert.doesNotMatch(tactileLayer, /\.icon-button[\s\S]*?box-shadow:/);
@@ -74,18 +72,15 @@ test("composer focus stays on the outer field and the send action is visible in 
   assert.match(css, /placeholder-shown\) \.composer-submit\s*\{\s*display:\s*inline-flex !important/);
 });
 
-test("the site-wide 3D finish is restrained, with separated cards on mobile", () => {
-  assert.ok(html.includes("styles/freebuff.css?v=21"));
+test("the site-wide 3D finish is restrained and mobile surfaces stay simple", () => {
+  assert.ok(html.includes("styles/freebuff.css?v=22"));
   assert.match(css, /--depth-card:\s*inset 0 1px 0 var\(--depth-highlight\), 0 2px 0 var\(--depth-edge\)/);
   assert.match(css, /:root\[data-theme\] \.settings-dialog,[\s\S]*?box-shadow:\s*var\(--depth-panel\) !important/);
   assert.match(css, /:root\[data-theme\] \.landing-feature\s*\{[^}]*padding: 16px !important[^}]*border: 1px solid var\(--border\) !important[^}]*background: var\(--surface\) !important/s);
-  assert.match(css, /:root\[data-theme\] \.suggestion-card,[\s\S]*?:root\[data-theme\] \.landing-feature,[\s\S]*?box-shadow: var\(--depth-card\) !important/);
   assert.match(css, /:root\[data-theme\] \.settings-integration-row[\s\S]*?box-shadow: var\(--depth-card\) !important/);
   assert.match(css, /:root\[data-theme\] \.textarea-large,[\s\S]*?box-shadow: inset 0 1px 2px/);
   const mobileFinish = css.slice(css.lastIndexOf("@media (max-width: 600px)"));
   assert.match(mobileFinish, /--depth-card:\s*inset 0 1px 0 var\(--depth-highlight\), 0 1px 0 var\(--depth-edge\)/);
-  assert.match(mobileFinish, /\.suggestion-grid\s*\{\s*gap: 6px !important/);
-  assert.match(mobileFinish, /suggestion-grid > button\.suggestion-card[\s\S]*?border: 0 !important;[\s\S]*?border-radius: 0 !important;[\s\S]*?background: transparent !important;[\s\S]*?box-shadow: none !important/);
   assert.match(mobileFinish, /form\.composer-card\s*\{\s*border-width: 1px !important;\s*box-shadow: 0 2px 0/);
   assert.match(mobileFinish, /\.composer-submit:active:not\(:disabled\)\s*\{\s*transform: translateY\(1px\) !important/);
   assert.match(mobileFinish, /\.sidebar-footer[\s\S]*?flex: none !important/);
@@ -116,11 +111,7 @@ test("brand identity preserves the circular flow silhouette in accessible SVG an
   for (const path of decorative.matchAll(/d="([^"]+)"/g)) assert.ok(appIcon.includes(path[1]));
 });
 
-test("welcome suggestions render four distinct outline icons instead of the fallback info icon", () => {
-  assert.match(chat, /\["message-square", "edit", "calendar", "lightbulb"\]/);
-  for (const name of ["message-square", "edit", "calendar", "lightbulb"]) {
-    const svg = icon(name, 18);
-    assert.match(svg, /<svg/);
-    assert.doesNotMatch(svg, /<circle cx="12" cy="12" r="9"/);
-  }
+test("welcome screen no longer renders suggested prompt options", () => {
+  assert.doesNotMatch(chat, /SUGGESTIONS|suggestion-grid|suggestion-card|data-action="suggestion"/);
+  assert.match(chat, /welcome-copy/);
 });

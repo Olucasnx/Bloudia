@@ -151,7 +151,24 @@ Deno.serve(async (request: Request) => {
       return json({ data: rows[0], key: secret }, 201);
     }
 
-    const id = new URL(request.url).searchParams.get("id") ?? "";
+    const requestUrl = new URL(request.url);
+    if (request.method === "DELETE" && requestUrl.searchParams.get("permanent") === "true") {
+      const deleteId = requestUrl.searchParams.get("id") ?? "";
+      if (!UUID.test(deleteId)) return json({ error: { code: "invalid_key_id", message: "Identificador de chave inválido." } }, 400);
+      const deleteQuery = new URLSearchParams({ id: "eq." + deleteId, user_id: "eq." + userId, select: "id" });
+      const deleteResponse = await rest("bloudia_api_keys?" + deleteQuery.toString(), {
+        method: "DELETE",
+        headers: { Prefer: "return=representation" },
+      });
+      if (!deleteResponse.ok) throw new Error("delete_failed");
+      const deletedRows = await deleteResponse.json();
+      if (!Array.isArray(deletedRows) || deletedRows.length !== 1) {
+        return json({ error: { code: "key_not_found", message: "Chave não encontrada." } }, 404);
+      }
+      return json({ deleted: true, id: deleteId });
+    }
+
+    const id = requestUrl.searchParams.get("id") ?? "";
     if (!UUID.test(id)) return json({ error: { code: "invalid_key_id", message: "Identificador de chave inválido." } }, 400);
     const query = new URLSearchParams({ id: "eq." + id, user_id: "eq." + userId, status: "eq.active", select: "id" });
     const response = await rest("bloudia_api_keys?" + query.toString(), {

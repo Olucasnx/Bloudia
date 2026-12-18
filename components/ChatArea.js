@@ -5,13 +5,6 @@ import { brandMarkMarkup } from "./BrandMark.js";
 
 const CHAT_PROVIDER_LABELS = Object.freeze({ nvidia: "NVIDIA NIM", groq: "Groq", gemini: "Gemini" });
 
-const SUGGESTIONS = [
-  { label: "Explique um assunto", text: "Explique um assunto difícil em palavras simples." },
-  { label: "Revise um texto", text: "Revise este texto e deixe-o mais claro." },
-  { label: "Planeje minha semana", text: "Ajude-me a planejar uma semana mais leve." },
-  { label: "Crie ideias", text: "Me dê ideias criativas para…" },
-];
-
 export function formatGenerationElapsed(milliseconds) {
   const totalSeconds = Math.max(0, Math.floor((Number(milliseconds) || 0) / 1000));
   const hours = Math.floor(totalSeconds / 3600);
@@ -183,31 +176,21 @@ function renderWelcome(assistantConfigured, statusReady, canAttemptChat, demoMod
         : !assistantConfigured
           ? `<div class="demo-notice" role="status">Não foi possível confirmar a disponibilidade. Você ainda pode tentar enviar.</div>`
           : "";
-  const suggestionIcons = ["message-square", "edit", "calendar", "lightbulb"];
   return `
     <section class="welcome-panel" aria-label="Boas-vindas">
       ${brandMarkMarkup({ className: "welcome-mark", decorative: true })}
       <h1 class="welcome-title">O que posso ajudar você a criar?</h1>
       ${notice}
       <p class="welcome-copy">Converse, explore ideias e transforme planos em projetos.</p>
-      <div class="suggestion-grid" aria-label="Sugestões para começar">
-        ${SUGGESTIONS.map((suggestion, index) => `
-          <button class="suggestion-card" type="button" data-action="suggestion" data-prompt="${escapeHtml(suggestion.text)}">
-            <span class="suggestion-icon" aria-hidden="true">${icon(suggestionIcons[index], 17)}</span>
-            <span class="suggestion-label">${escapeHtml(suggestion.label)}</span>
-            <span class="suggestion-arrow" aria-hidden="true">${icon("arrow-up-right", 15)}</span>
-          </button>
-        `).join("")}
-      </div>
     </section>
   `;
 }
 
 export class ChatArea {
-  constructor({ headerRoot, chatRoot, onToggleDrawer, onNewChat, onSuggestion, onCopyMessage, onCopyCode, onRegenerate, onStop, onAgentAction, onOpenSettings, onExitDemo, onOpenStaticProject, onOpenStaticProjects }) {
+  constructor({ headerRoot, chatRoot, onToggleDrawer, onNewChat, onCopyMessage, onCopyCode, onRegenerate, onStop, onAgentAction, onOpenSettings, onExitDemo, onOpenStaticProject, onOpenStaticProjects }) {
     this.headerRoot = headerRoot;
     this.chatRoot = chatRoot;
-    this.handlers = { onToggleDrawer, onNewChat, onSuggestion, onCopyMessage, onCopyCode, onRegenerate, onStop, onAgentAction, onOpenSettings, onExitDemo, onOpenStaticProject, onOpenStaticProjects };
+    this.handlers = { onToggleDrawer, onNewChat, onCopyMessage, onCopyCode, onRegenerate, onStop, onAgentAction, onOpenSettings, onExitDemo, onOpenStaticProject, onOpenStaticProjects };
 
     this.headerRoot.addEventListener("click", (event) => this.handleHeaderClick(event));
     this.chatRoot.addEventListener("click", (event) => this.handleChatClick(event));
@@ -355,7 +338,6 @@ export class ChatArea {
     if (action === "reject-agent-action") this.handlers.onAgentAction?.(chatId, messageId, id, "reject");
     if (action === "check-agent-action") this.handlers.onAgentAction?.(chatId, messageId, id, "check");
     if (action === "open-static-project") this.handlers.onOpenStaticProject?.(chatId, id);
-    if (action === "suggestion") this.handlers.onSuggestion?.(target.dataset.prompt ?? "");
     if (action === "open-settings") this.handlers.onOpenSettings?.();
     if (action === "exit-demo") this.handlers.onExitDemo?.();
     if (action === "copy-message") this.handlers.onCopyMessage?.(id);

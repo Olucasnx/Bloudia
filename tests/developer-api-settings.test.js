@@ -11,6 +11,9 @@ test("developer API settings provide one-time key reveal and revocation", () => 
   assert.ok(settings.includes("createdApiKey"));
   assert.ok(settings.includes('data-action="api-copy-key"'));
   assert.ok(settings.includes('data-action="api-revoke"'));
+  assert.ok(settings.includes('data-action="api-delete"'));
+  assert.ok(settings.includes("deleteSettingsApiKey"));
+  assert.ok(settings.includes("O histórico de uso vinculado também será apagado"));
   assert.ok(settings.includes("Por segurança, ela não será exibida novamente"));
 });
 
@@ -24,4 +27,5 @@ test("API management uses the authenticated Supabase session and server endpoint
   assert.ok(client.includes("/functions/v1/bloudia-api-keys"));
   assert.ok(client.includes("Authorization: `Bearer ${accessToken}`"));
   assert.ok(app.includes("this.supabaseClient.manageApiKeys"));
+  assert.ok(app.includes('manageApiKeys({ method: "DELETE", id: keyId, permanent: true })'));
 });
