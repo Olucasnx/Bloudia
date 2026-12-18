@@ -124,6 +124,9 @@ Deno.serve(async (request: Request) => {
     if (request.method === "GET") {
       const url = new URL(request.url);
       if (url.searchParams.get("view") === "usage") return json(await getUsage(userId));
+      if (url.searchParams.get("view") === "features") {
+        return json({ features: { permanent_key_deletion: true } });
+      }
       const query = new URLSearchParams({
         user_id: "eq." + userId,
         select: "id,label,key_prefix,status,rate_limit_per_minute,created_at,last_used_at,expires_at,revoked_at",

@@ -24,6 +24,7 @@ test("permanent key deletion is authenticated, owner-scoped, and removes only th
   assert.match(source, /method: "DELETE"/);
   assert.match(source, /id: "eq\." \+ deleteId, user_id: "eq\." \+ userId/);
   assert.match(source, /return json\(\{ deleted: true, id: deleteId \}\)/);
+  assert.match(source, /permanent_key_deletion: true/);
 });
 
 test("key management JSON body is bounded by bytes before parsing", () => {

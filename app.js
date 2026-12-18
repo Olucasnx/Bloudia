@@ -227,6 +227,7 @@ export class BloudiaApp {
       onClearMemory: () => this.clearMemory(),
       onLoadApiKeys: () => this.loadApiKeys(),
       onLoadApiUsage: () => this.loadApiUsage(),
+      onLoadApiKeyFeatures: () => this.loadApiKeyFeatures(),
       onCreateApiKey: (label) => this.createApiKey(label),
       onRevokeApiKey: (keyId) => this.revokeApiKey(keyId),
       onDeleteApiKey: (keyId) => this.deleteApiKey(keyId),
@@ -1545,6 +1546,11 @@ export class BloudiaApp {
   async loadApiUsage() {
     if (!this.authSession || this.authSession.demo) throw new Error("Entre na sua conta do Bloudia para consultar o uso.");
     return this.supabaseClient.manageApiKeys({ method: "GET", view: "usage" });
+  }
+
+  async loadApiKeyFeatures() {
+    if (!this.authSession || this.authSession.demo) throw new Error("Entre na sua conta do Bloudia para consultar os recursos da API.");
+    return this.supabaseClient.manageApiKeys({ method: "GET", view: "features" });
   }
 
   async createApiKey(label) {

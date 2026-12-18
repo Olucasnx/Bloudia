@@ -40,6 +40,7 @@ export class SettingsModal {
     onClearMemory,
     onLoadApiKeys,
     onLoadApiUsage,
+    onLoadApiKeyFeatures,
     onCreateApiKey,
     onRevokeApiKey,
     onDeleteApiKey,
@@ -50,7 +51,7 @@ export class SettingsModal {
       onClearHistory, onOpenConnectors, onOpenProfile,
       onLoadIntegrations, onConnectIntegration, onDisconnectIntegration,
       onLoadMemory, onToggleMemory, onAddMemory, onDeleteMemory, onClearMemory,
-      onLoadApiKeys, onLoadApiUsage, onCreateApiKey, onRevokeApiKey, onDeleteApiKey,
+      onLoadApiKeys, onLoadApiUsage, onLoadApiKeyFeatures, onCreateApiKey, onRevokeApiKey, onDeleteApiKey,
     };
     this.root.className = "settings-root";
     this.previousFocus = null;
@@ -75,6 +76,7 @@ export class SettingsModal {
     this.apiKeys = [];
     this.apiUsage = null;
     this.apiLoading = false;
+    this.apiKeyDeletionAvailable = false;
     this.apiBusy = false;
     this.apiError = "";
     this.createdApiKey = "";
@@ -263,7 +265,7 @@ export class SettingsModal {
             </div>
             <div class="settings-api-key-actions">
               ${active ? `<button class="integration-disconnect" type="button" data-action="api-revoke" data-key-id="${escapeHtml(key.id)}" ${this.apiBusy ? "disabled" : ""}>Revogar</button>` : ""}
-              <button class="integration-disconnect settings-api-key-delete" type="button" data-action="api-delete" data-key-id="${escapeHtml(key.id)}" ${this.apiBusy ? "disabled" : ""}>Excluir</button>
+              <button class="integration-disconnect settings-api-key-delete" type="button" data-action="api-delete" data-key-id="${escapeHtml(key.id)}" title="${this.apiKeyDeletionAvailable ? "Excluir permanentemente esta chave" : "Exclusão permanente indisponível até a atualização do serviço"}" ${this.apiBusy || !this.apiKeyDeletionAvailable ? "disabled" : ""}>Excluir</button>
             </div>
           </article>`;
       }).join("");
@@ -523,12 +525,14 @@ export class SettingsModal {
     this.apiError = "";
     this.render();
     try {
-      const [keys, usage] = await Promise.all([
+      const [keys, usage, features] = await Promise.all([
         this.handlers.onLoadApiKeys?.(),
         this.handlers.onLoadApiUsage?.(),
+        this.handlers.onLoadApiKeyFeatures?.(),
       ]);
       this.apiKeys = Array.isArray(keys?.data) ? keys.data : [];
       this.apiUsage = usage ?? null;
+      this.apiKeyDeletionAvailable = features?.features?.permanent_key_deletion === true;
     } catch (error) {
       this.apiError = error instanceof Error ? error.message : "Não foi possível carregar os dados da API.";
     } finally {
@@ -588,7 +592,7 @@ export class SettingsModal {
   }
 
   async deleteSettingsApiKey(keyId) {
-    if (!this.hasAccount || this.apiBusy || !keyId) return;
+    if (!this.hasAccount || !this.apiKeyDeletionAvailable || this.apiBusy || !keyId) return;
     const key = this.apiKeys.find((item) => item.id === keyId);
     if (!key) return;
     if (!window.confirm(`Excluir permanentemente a chave "${key.label}"? O histórico de uso vinculado também será apagado. Esta ação não pode ser desfeita.`)) return;

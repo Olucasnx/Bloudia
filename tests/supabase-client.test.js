@@ -255,6 +255,9 @@ test("developer API key management uses the authenticated session and scoped que
     assert.equal(new URL(calls[3].url).searchParams.get("id"), "key-1");
     assert.equal(new URL(calls[3].url).searchParams.get("permanent"), "true");
     assert.equal(calls[3].init.method, "DELETE");
+
+    await client.manageApiKeys({ method: "GET", view: "features" });
+    assert.equal(new URL(calls[4].url).searchParams.get("view"), "features");
   } finally {
     globalThis.fetch = priorFetch;
   }
