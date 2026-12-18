@@ -30,7 +30,7 @@ test("dark and light palettes use the exact shared FreeBuff-inspired semantic co
 test("theme preference is resolved before paint and respects system color preference", () => {
   assert.ok(html.includes('localStorage.getItem("bloudia-theme-preference")'));
   assert.ok(html.includes('["light", "dark", "system"].includes(savedPreference)'));
-  assert.ok(html.includes("styles/freebuff.css?v=12"));
+  assert.ok(html.includes("styles/freebuff.css?v=13"));
   assert.ok(html.includes('matchMedia("(prefers-color-scheme: dark)").matches'));
   assert.ok(html.includes("document.documentElement.dataset.theme = theme"));
   assert.ok(html.includes('data-theme="dark"'));
@@ -81,14 +81,15 @@ test("success notices are composer-anchored and automatically disappear after th
 test("brand identity uses an accessible original abstract SVG mark rather than a typed letter", () => {
   const decorative = brandMarkMarkup({ className: "welcome-mark", decorative: true });
   assert.match(decorative, /<svg class="app-mark-glyph"[^>]*viewBox="0 0 48 48"/);
-  assert.match(decorative, /class="app-mark-core"/);
-  assert.match(decorative, /class="app-mark-flow"/);
+  assert.match(decorative, /class="app-mark-dialogue"/);
+  assert.match(decorative, /class="app-mark-reply"/);
+  assert.match(decorative, /class="app-mark-spark"/);
   assert.match(decorative, /aria-hidden="true"/);
   assert.doesNotMatch(decorative, /<span class="app-mark-glyph">b<\/span>/);
   assert.match(brandMarkMarkup(), /role="img" aria-label="Bloudia"/);
   assert.match(css, /\.app-mark-glyph[\s\S]*?width:\s*1em !important[\s\S]*?height:\s*1em !important/);
-  assert.match(html, /assets\/app-icon\.svg\?v=5/);
-  assert.match(manifest, /assets\/app-icon\.svg\?v=5/);
+  assert.match(html, /assets\/app-icon\.svg\?v=6/);
+  assert.match(manifest, /assets\/app-icon\.svg\?v=6/);
   assert.match(appIcon, /viewBox="0 0 48 48"/);
   for (const path of decorative.matchAll(/d="([^"]+)"/g)) assert.ok(appIcon.includes(path[1]));
 });

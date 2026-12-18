@@ -278,8 +278,7 @@ a,
   line-height: 1 !important;
   text-shadow: none !important;
 }
-.app-mark-core,
-.app-mark-flow { fill: currentColor !important; stroke: none !important; }
+.app-mark-spark { fill: currentColor !important; stroke: none !important; }
 .welcome-mark .app-mark-glyph { font-size: 40px !important; }
 .brand-copy { display: grid; gap: 2px; min-width: 0; }
 .brand-name { color: var(--text) !important; font-size: 18px !important; font-weight: 600 !important; line-height: 1.15; }
