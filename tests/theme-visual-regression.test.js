@@ -30,7 +30,7 @@ test("dark and light palettes use the exact shared FreeBuff-inspired semantic co
 test("theme preference is resolved before paint and respects system color preference", () => {
   assert.ok(html.includes('localStorage.getItem("bloudia-theme-preference")'));
   assert.ok(html.includes('["light", "dark", "system"].includes(savedPreference)'));
-  assert.ok(html.includes("styles/freebuff.css?v=11"));
+  assert.ok(html.includes("styles/freebuff.css?v=12"));
   assert.ok(html.includes('matchMedia("(prefers-color-scheme: dark)").matches'));
   assert.ok(html.includes("document.documentElement.dataset.theme = theme"));
   assert.ok(html.includes('data-theme="dark"'));
@@ -66,7 +66,8 @@ test("mobile composer uses a compact footprint with layered tactile depth", () =
 });
 
 test("composer focus stays on the outer field and the send action is visible in welcome state", () => {
-  assert.match(css, /\.composer-card:focus-within\s*\{[^}]*outline:\s*2px solid var\(--accent\)/s);
+  assert.match(css, /\.composer-card:focus-within\s*\{[^}]*outline:\s*none !important/s);
+  assert.doesNotMatch(css, /composer-card:focus-within\s*\{[^}]*outline:\s*2px solid var\(--accent\)/s);
   assert.match(css, /\.composer-textarea,[\s\S]*?\.composer-textarea:focus-visible\s*\{[\s\S]*?outline:\s*0 !important/);
   assert.match(css, /\.composer-submit\s*\{[\s\S]*?display:\s*inline-flex !important/);
   assert.match(css, /placeholder-shown\) \.composer-submit\s*\{\s*display:\s*inline-flex !important/);

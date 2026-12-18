@@ -498,8 +498,7 @@ a,
 }
 .composer-card:focus-within {
   border-color: var(--border) !important;
-  outline: 2px solid var(--accent) !important;
-  outline-offset: 1px !important;
+  outline: none !important;
   box-shadow: none !important;
 }
 .composer-textarea,
@@ -927,8 +926,8 @@ html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-s
 }
 html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell form.composer-card:focus-within {
   border-color: var(--border) !important;
-  outline: 2px solid var(--accent) !important;
-  outline-offset: 1px !important;
+  outline: none !important;
+  box-shadow: 0 5px 0 color-mix(in srgb, var(--border) 55%, var(--bg)), inset 0 1px 0 rgb(255 255 255 / 8%) !important;
 }
 html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-textarea,
 html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-textarea:focus,
