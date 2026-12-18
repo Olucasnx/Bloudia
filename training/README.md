@@ -42,6 +42,10 @@ Testes:
 python3 -m unittest discover -s training -p 'test_*.py' -v
 ```
 
+## Treinamento remoto em GPU — somente preparação
+
+O runbook `training/REMOTE_GPU_RUNBOOK.md` descreve o ciclo de aprovação e `training/remote-run.example.json` é apenas um template desativado, sem provedor, checkpoint, dataset, orçamento ou parâmetros inventados. Nenhum serviço GPU foi provisionado e nenhum treinamento foi executado. Não remova `enabled: false` até haver autorização explícita, preço/orçamento aprovado, licença/proveniência verificadas e todos os gates preenchidos.
+
 ## Antes de adicionar treino real
 
 1. Selecionar um checkpoint e verificar a licença e os termos de uso para o objetivo comercial pretendido.

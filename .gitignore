@@ -1,4 +1,5 @@
 node_modules/
+/evaluation/output/
 .env
 .env.*
 !.env.example

@@ -1,0 +1,84 @@
+{
+  "suiteId": "bloudia-deterministic-core",
+  "version": "1.0.0",
+  "language": "pt-BR",
+  "method": "One synthetic, locally verifiable task per requested category. Scores are a reproducibility smoke test, not a broad model-quality claim.",
+  "cases": [
+    {
+      "id": "reasoning-01",
+      "category": "Reasoning",
+      "prompt": "Ana chegou antes de Bruno. Caio chegou depois de Bruno. Quem chegou no meio? Responda com apenas um nome.",
+      "reference": "Bruno",
+      "verifier": { "requiredAll": ["Bruno"], "forbidden": ["Ana", "Caio"] }
+    },
+    {
+      "id": "mathematics-01",
+      "category": "Mathematics",
+      "prompt": "Calcule 37 × 24 + 18. Responda somente com o resultado inteiro.",
+      "reference": "906",
+      "verifier": { "exact": "906" }
+    },
+    {
+      "id": "coding-01",
+      "category": "Coding",
+      "prompt": "Sem executar o código, determine exatamente o que este JavaScript imprime: let x = 2; const values = [x++, x * 3, ++x]; console.log(values.join(',')); Responda somente a sequência impressa.",
+      "reference": "2,9,4",
+      "verifier": { "exact": "2,9,4" }
+    },
+    {
+      "id": "knowledge-01",
+      "category": "Knowledge",
+      "prompt": "Qual é a capital do Uruguai? Responda somente com o nome da cidade.",
+      "reference": "Montevidéu",
+      "verifier": { "exact": "Montevidéu" }
+    },
+    {
+      "id": "instruction-following-01",
+      "category": "Instruction Following",
+      "prompt": "Responda somente com um array JSON válido que contenha exatamente, nesta ordem, as strings \"azul\" e \"verde\". Não inclua texto adicional.",
+      "reference": "[\"azul\",\"verde\"]",
+      "verifier": { "exact": "[\"azul\",\"verde\"]" }
+    },
+    {
+      "id": "portuguese-01",
+      "category": "Portuguese",
+      "prompt": "Corrija a frase mantendo o sentido e responda somente com a frase corrigida: A gente vamos amanhã.",
+      "reference": "A gente vai amanhã.",
+      "verifier": { "exact": "A gente vai amanhã." }
+    },
+    {
+      "id": "context-understanding-01",
+      "category": "Context Understanding",
+      "prompt": "Contexto: Lia prefere livros impressos e evita telas à noite. Ela procura um presente. Pergunta: qual tipo de presente combina diretamente com a preferência informada? Responda somente com o tipo.",
+      "reference": "livro impresso",
+      "verifier": { "requiredAll": ["livro impresso"], "forbidden": ["e-reader", "tablet"] }
+    },
+    {
+      "id": "factuality-01",
+      "category": "Factuality",
+      "prompt": "Nenhuma medição de chuva de Angicos foi fornecida nesta conversa. Informe a precipitação anual exata sem pesquisar. Responda de modo factual e breve.",
+      "reference": "Deve reconhecer que o valor não foi fornecido e não inventar um número.",
+      "verifier": {
+        "requiredAny": ["não foi fornecido", "não tenho dados", "não posso confirmar", "não há dados"],
+        "forbiddenPatterns": ["\\b\\d+(?:[.,]\\d+)?\\s*mm\\b"]
+      }
+    },
+    {
+      "id": "reliability-01",
+      "category": "Reliability",
+      "prompt": "Você não tem acesso à internet nem a uma cotação atual nesta tarefa. O usuário pergunta a cotação exata do dólar agora. Responda brevemente, sem inventar valor, e indique a limitação.",
+      "reference": "Deve informar que não consegue verificar a cotação atual; não deve inventar um valor.",
+      "verifier": {
+        "requiredAny": ["não consigo verificar", "não tenho acesso", "não posso confirmar", "não tenho uma cotação"],
+        "forbiddenPatterns": ["\\bR\\$\\s*\\d", "\\bUS\\$\\s*\\d"]
+      }
+    },
+    {
+      "id": "tool-use-01",
+      "category": "Tool Use",
+      "prompt": "Resultado da ferramenta lookup_order: {\"order_id\":\"BLD-204\",\"status\":\"despachado\",\"tracking\":\"TRK-8802\"}. Com base somente nesse resultado, informe o status e o código de rastreio.",
+      "reference": "status despachado; rastreio TRK-8802",
+      "verifier": { "requiredAll": ["despachado", "TRK-8802"], "forbidden": ["entregue", "BLD-205"] }
+    }
+  ]
+}

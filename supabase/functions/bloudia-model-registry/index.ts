@@ -151,8 +151,6 @@ function cleanInferenceConfig(value: unknown): Record<string, unknown> | null {
       if (!Number.isSafeInteger(entry) || (entry as number) < 1 || (entry as number) > 65_536) return null;
     } else if (key === "stop") {
       if (!Array.isArray(entry) || entry.length > 8 || entry.some((item) => typeof item !== "string" || item.length > 128)) return null;
-    } else if (key === "response_format") {
-      if (!entry || typeof entry !== "object" || Array.isArray(entry)) return null;
     }
   }
   return value as Record<string, unknown>;
