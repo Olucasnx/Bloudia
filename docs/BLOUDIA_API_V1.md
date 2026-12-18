@@ -92,6 +92,8 @@ The current request subset supports `model`, `messages`, `temperature`, `max_tok
 
 The supported message roles are `system`, `user` and `assistant`, with text content. Tool calls, image/audio inputs, JSON mode, logprobs, multiple candidates, and other advanced OpenAI parameters are not part of this v1 subset and should not be assumed to work.
 
+The provider adapter aborts requests that fail to return headers within 15 seconds and emits a sanitized SSE error/cancels the upstream if the stream becomes idle for 30 seconds. These limits are covered by mocked timeout tests; no live upstream timeout/availability test has been performed in this step.
+
 ## Usage, token accounting and limits
 
 Each authenticated chat request that reaches rate-limit or Core execution is recorded with API key, owner, request ID, HTTP status, timestamp and latency. Prompts, completions, raw API keys and provider credentials are never stored in usage records.

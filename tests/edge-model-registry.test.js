@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { once } from "node:events";
 
 let handler;
 const env = new Map([
@@ -9,6 +11,7 @@ const env = new Map([
 ]);
 const userId = "11111111-1111-4111-8111-111111111111";
 const originalFetch = globalThis.fetch;
+const nativeFetch = globalThis.fetch;
 globalThis.Deno = { env: { get: (key) => env.get(key) }, serve: (callback) => { handler = callback; } };
 await import("../supabase/functions/bloudia-model-registry/index.ts");
 assert.equal(typeof handler, "function");
@@ -87,6 +90,95 @@ test("public registry exposes the stable alias only for a configured integration
   } finally {
     env.delete("GROQ_API_KEY");
     globalThis.fetch = originalFetch;
+  }
+});
+
+test("local HTTP transport covers public list/detail, CORS, and admin denial with mocked Supabase dependencies", async () => {
+  const operational = { passed: false };
+  const previousFetch = globalThis.fetch;
+  installFetch({ operational });
+  env.set("GROQ_API_KEY", "local-http-only-test-secret");
+  const server = createServer(async (incoming, outgoing) => {
+    try {
+      const chunks = [];
+      for await (const chunk of incoming) chunks.push(chunk);
+      const body = chunks.length ? Buffer.concat(chunks).toString("utf8") : undefined;
+      const request = new Request(`http://127.0.0.1${incoming.url}`, {
+        method: incoming.method,
+        headers: incoming.headers,
+        ...(body === undefined ? {} : { body }),
+      });
+      const response = await handler(request);
+      outgoing.statusCode = response.status;
+      response.headers.forEach((value, name) => outgoing.setHeader(name, value));
+      if (response.body) {
+        const reader = response.body.getReader();
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          outgoing.write(value);
+        }
+      }
+      outgoing.end();
+    } catch {
+      outgoing.statusCode = 500;
+      outgoing.end();
+    }
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  const base = `http://127.0.0.1:${address.port}/functions/v1/bloudia-model-registry`;
+  try {
+    const unavailable = await nativeFetch(`${base}/models`);
+    assert.equal(unavailable.status, 200);
+    assert.equal(unavailable.headers.get("access-control-allow-origin"), "*");
+    assert.deepEqual((await unavailable.json()).data, []);
+
+    operational.passed = true;
+    const list = await nativeFetch(`${base}/models`);
+    assert.deepEqual((await list.json()).data.map((item) => item.id), ["bloudia"]);
+    const detail = await nativeFetch(`${base}/models/bloudia`);
+    assert.equal(detail.status, 200);
+    assert.equal((await detail.json()).id, "bloudia");
+    const denied = await nativeFetch(`${base}/admin/models`);
+    assert.equal(denied.status, 401);
+
+    env.set("BLOUDIA_MODEL_REGISTRY_ADMIN_USER_IDS", userId);
+    const adminHeaders = { Authorization: "Bearer user-session-token" };
+    const adminList = await nativeFetch(`${base}/admin/models`, { headers: adminHeaders });
+    assert.equal(adminList.status, 200);
+    assert.deepEqual((await adminList.json()).data.map((item) => item.id), ["nvidia/test"]);
+    const newModel = {
+      id: "groq/local-http-model",
+      provider_id: "groq",
+      display_name: "Local HTTP fixture",
+      description: "Only a mocked route test.",
+      family: "Test",
+      category: "connect",
+      model_type: "chat_completion",
+      upstream_model_id: "local-http-upstream",
+      inference_config: { temperature: 0.2 },
+    };
+    const created = await nativeFetch(`${base}/admin/models`, {
+      method: "POST",
+      headers: { ...adminHeaders, "Content-Type": "application/json" },
+      body: JSON.stringify(newModel),
+    });
+    assert.equal(created.status, 201);
+    assert.equal((await created.json()).data.id, newModel.id);
+    const updated = await nativeFetch(`${base}/admin/models/${encodeURIComponent(newModel.id)}`, {
+      method: "PATCH",
+      headers: { ...adminHeaders, "Content-Type": "application/json" },
+      body: JSON.stringify({ description: "Updated over local HTTP." }),
+    });
+    assert.equal(updated.status, 200);
+    assert.equal((await updated.json()).data.description, "Updated over local HTTP.");
+  } finally {
+    env.delete("BLOUDIA_MODEL_REGISTRY_ADMIN_USER_IDS");
+    env.delete("GROQ_API_KEY");
+    globalThis.fetch = previousFetch;
+    await new Promise((resolve) => server.close(resolve));
   }
 });
 

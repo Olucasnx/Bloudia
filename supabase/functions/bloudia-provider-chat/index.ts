@@ -16,6 +16,7 @@ const MAX_CONTEXT_CHARS = 550_000;
 const MAX_SYSTEM_PROMPT_CHARS = 10_000;
 const MAX_REPLY_CHARS = 100_000;
 const PROVIDER_HEADER_TIMEOUT_MS = 15_000;
+const PROVIDER_STREAM_IDLE_TIMEOUT_MS = 30_000;
 const USER_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const SYSTEM_INSTRUCTION = [
@@ -197,7 +198,7 @@ function providerRequestBody(provider: ProviderConfig, messages: Array<{ role: s
   return body;
 }
 
-async function fetchProviderHeaders(
+export async function fetchProviderHeaders(
   request: Request,
   provider: ProviderConfig,
   apiKey: string,
@@ -205,9 +206,11 @@ async function fetchProviderHeaders(
   temperature: number,
   captureUsage = false,
   maxOutputTokens: number | null = null,
+  headerTimeoutMs = PROVIDER_HEADER_TIMEOUT_MS,
 ): Promise<Response> {
+  if (!Number.isSafeInteger(headerTimeoutMs) || headerTimeoutMs < 1) throw new Error("headerTimeoutMs must be a positive safe integer");
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), PROVIDER_HEADER_TIMEOUT_MS);
+  const timeout = setTimeout(() => controller.abort(), headerTimeoutMs);
   const abortRequest = () => controller.abort();
   if (request.signal.aborted) abortRequest();
   else request.signal.addEventListener("abort", abortRequest, { once: true });
@@ -256,8 +259,27 @@ function extractReply(payload: unknown): string {
   return text.trim().slice(0, MAX_REPLY_CHARS);
 }
 
-function filterProviderStream(source: ReadableStream<Uint8Array>, signal: AbortSignal, captureUsage = false): ReadableStream<Uint8Array> {
+export function filterProviderStream(
+  source: ReadableStream<Uint8Array>,
+  signal: AbortSignal,
+  captureUsage = false,
+  idleTimeoutMs = PROVIDER_STREAM_IDLE_TIMEOUT_MS,
+): ReadableStream<Uint8Array> {
+  if (!Number.isSafeInteger(idleTimeoutMs) || idleTimeoutMs < 1) throw new Error("idleTimeoutMs must be a positive safe integer");
   const reader = source.getReader();
+  const readWithTimeout = async () => {
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        reader.read(),
+        new Promise<ReadableStreamReadResult<Uint8Array>>((_, reject) => {
+          timeoutId = setTimeout(() => reject(new DOMException("Provider stream idle timeout", "TimeoutError")), idleTimeoutMs);
+        }),
+      ]);
+    } finally {
+      if (timeoutId !== undefined) clearTimeout(timeoutId);
+    }
+  };
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
   let controllerRef: ReadableStreamDefaultController<Uint8Array> | undefined;
@@ -378,7 +400,7 @@ function filterProviderStream(source: ReadableStream<Uint8Array>, signal: AbortS
       queuedOutput = false;
       try {
         while (!ended && !cancelled) {
-          const { value, done } = await reader.read();
+          const { value, done } = await readWithTimeout();
           if (done) {
             buffer += decoder.decode();
             processBuffer(true);
@@ -401,7 +423,7 @@ function filterProviderStream(source: ReadableStream<Uint8Array>, signal: AbortS
       } catch {
         if (cancelled || ended) return;
         enqueue(`event: error\ndata: ${JSON.stringify({ error: true })}\n\n`);
-        close();
+        close(true);
         signal.removeEventListener("abort", abort);
       }
     },

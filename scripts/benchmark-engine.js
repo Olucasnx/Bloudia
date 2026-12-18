@@ -44,7 +44,8 @@ export async function runBenchmarkCli(args) {
 
   const report = evaluateBenchmarkSubmission({ suite, submission });
   const duplicate = history.runs.some((previous) => previous.suiteId === report.suiteId
-    && previous.suiteVersion === report.suiteVersion && previous.runId === report.runId);
+    && previous.suiteVersion === report.suiteVersion && previous.resultOrigin === report.resultOrigin
+    && previous.runId === report.runId);
   if (duplicate) throw new Error(`Run ID already exists in history: ${report.runId}`);
   report.comparisons = compareBenchmarkReports(report, history.runs);
   const nextHistory = { schemaVersion: 1, runs: [...history.runs, report] };

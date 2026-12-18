@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 let handler;
+let filterProviderStream;
+let fetchProviderHeaders;
 const testUserId = "6f9619ff-8b86-4d11-b42d-00c04fc964ff";
 const secrets = new Map();
 const originalFetch = globalThis.fetch;
@@ -9,8 +11,12 @@ globalThis.Deno = {
   env: { get: (name) => secrets.get(name) },
   serve: (callback) => { handler = callback; },
 };
-await import("../supabase/functions/bloudia-provider-chat/index.ts");
+const providerModule = await import("../supabase/functions/bloudia-provider-chat/index.ts");
+filterProviderStream = providerModule.filterProviderStream;
+fetchProviderHeaders = providerModule.fetchProviderHeaders;
+assert.equal(typeof fetchProviderHeaders, "function", "provider header fetch should be testable without live credentials");
 assert.equal(typeof handler, "function", "the provider chat Edge Function should register its handler");
+assert.equal(typeof filterProviderStream, "function", "the provider stream filter should be exported for contract tests");
 
 function setSecrets(values = {}) {
   secrets.clear();
@@ -46,6 +52,51 @@ const stream = (content, reasoning = "hidden reasoning") => new Response([
   `data: ${JSON.stringify({ choices: [{ delta: { reasoning_content: reasoning, content } }] })}\n\n`,
   "data: [DONE]\n\n",
 ].join(""), { headers: { "Content-Type": "text/event-stream; charset=utf-8" } });
+
+test("provider stream idle timeout emits a sanitized SSE error and cancels the stalled upstream", async () => {
+  let upstreamCancelled = false;
+  const encoder = new TextEncoder();
+  const source = new ReadableStream({
+    start(controller) {
+      controller.enqueue(encoder.encode(`data: ${JSON.stringify({ choices: [{ delta: { content: "partial" } }] })}\n\n`));
+    },
+    cancel() { upstreamCancelled = true; },
+  });
+  const filtered = filterProviderStream(source, new AbortController().signal, false, 20);
+  const reader = filtered.getReader();
+  const first = await reader.read();
+  assert.match(new TextDecoder().decode(first.value), /partial/);
+  const timedOut = await reader.read();
+  assert.match(new TextDecoder().decode(timedOut.value), /event: error/);
+  assert.doesNotMatch(new TextDecoder().decode(timedOut.value), /timeout|provider|secret/i);
+  assert.equal((await reader.read()).done, true);
+  assert.equal(upstreamCancelled, true);
+});
+
+test("provider header timeout aborts a stalled upstream request without exposing its credential", async () => {
+  const originalFetch = globalThis.fetch;
+  const key = "header-timeout-secret-test";
+  let upstreamSignal;
+  globalThis.fetch = (_url, init) => new Promise((_resolve, reject) => {
+    upstreamSignal = init.signal;
+    upstreamSignal.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")), { once: true });
+  });
+  try {
+    await assert.rejects(fetchProviderHeaders(
+      new Request("https://supabase.test/functions/v1/bloudia-provider-chat"),
+      { providerId: "groq", upstreamModelId: "llama-3.3-70b-versatile", endpoint: "https://api.groq.com/openai/v1/chat/completions" },
+      key,
+      [{ role: "user", content: "test" }],
+      0,
+      false,
+      null,
+      15,
+    ), (error) => error.name === "AbortError");
+    assert.equal(upstreamSignal.aborted, true);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
 
 test("provider chat uses Nemotron first, applies NVIDIA's requested settings, and filters reasoning from its stream", async () => {
   const nvidiaKey = "nvapi-test-key-server-only";
