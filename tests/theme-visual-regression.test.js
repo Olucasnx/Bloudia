@@ -30,7 +30,7 @@ test("dark and light palettes use the exact shared FreeBuff-inspired semantic co
 test("theme preference is resolved before paint and respects system color preference", () => {
   assert.ok(html.includes('localStorage.getItem("bloudia-theme-preference")'));
   assert.ok(html.includes('["light", "dark", "system"].includes(savedPreference)'));
-  assert.ok(html.includes("styles/freebuff.css?v=10"));
+  assert.ok(html.includes("styles/freebuff.css?v=11"));
   assert.ok(html.includes('matchMedia("(prefers-color-scheme: dark)").matches'));
   assert.ok(html.includes("document.documentElement.dataset.theme = theme"));
   assert.ok(html.includes('data-theme="dark"'));
@@ -54,13 +54,13 @@ test("composer matches the taller reference card with large text and a blue send
   assert.match(css, /form\.composer-card\s*\{[^}]*min-height:\s*188px !important[^}]*border-radius:\s*28px !important/s);
   assert.match(css, /\.composer-textarea:focus-visible[\s\S]*?font-size:\s*clamp\(20px, 4\.2vw, 30px\) !important/);
   assert.match(css, /\.composer-submit\s*\{[\s\S]*?background:\s*var\(--accent\) !important/);
-  assert.match(css, /\.composer-submit svg\s*\{[\s\S]*?width:\s*28px !important/);
+  assert.match(css, /\.composer-submit svg\s*\{[\s\S]*?width:\s*25px !important/);
 });
 
 test("mobile composer uses a compact footprint with layered tactile depth", () => {
   assert.match(css, /min-height:\s*124px !important/);
   assert.match(css, /font-size:\s*18px !important/);
-  assert.match(css, /width:\s*48px !important[\s\S]*?height:\s*48px !important/);
+  assert.match(css, /width:\s*44px !important[\s\S]*?height:\s*44px !important/);
   assert.match(css, /inset 0 1px 0 rgb\(255 255 255 \/ 24%\), 0 4px 0 color-mix/);
   assert.match(css, /box-shadow: 0 4px 0 color-mix\(in srgb, var\(--border\) 55%, var\(--bg\)\)/);
 });
