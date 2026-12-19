@@ -244,6 +244,7 @@ export async function requestApiChat({
         Accept: "text/event-stream, application/json",
         Authorization: `Bearer ${accessToken}`,
         "Content-Type": "application/json",
+        "X-Bloudia-Supabase-Environment": supabaseClient?.environment === "staging" ? "staging" : "production",
       },
       body: JSON.stringify({
         ...(normalized.length ? { messages: normalized } : { prompt }),
