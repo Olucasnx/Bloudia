@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import agentHandler from "../api/agent.js";
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "../services/supabaseClient.js";
+import { STAGING_SUPABASE_CONFIG } from "../services/supabaseConfig.js";
 
 const SUPABASE_PROXY_URL = `${SUPABASE_URL}/functions/v1/bloudia-ai-proxy`;
 
@@ -159,19 +160,36 @@ test("preflight and invalid requests are handled before calling Supabase", async
   });
 });
 
-test("the route blocks staging requests before they can reach the production Supabase project", async () => {
-  let upstreamCalls = 0;
-  const response = await withFetch(async () => {
-    upstreamCalls += 1;
-    return Response.json({ unexpected: true });
+test("the route sends staging sessions only to the staging Supabase project", async () => {
+  let requestedUrl = "";
+  let requestHeaders;
+  const response = await withFetch(async (url, init) => {
+    requestedUrl = String(url);
+    requestHeaders = new Headers(init.headers);
+    return Response.json({ configured: false, providers: [] });
   }, () => invoke(makeRequest({
-    body: { prompt: "Não deve ser encaminhado" },
+    body: { prompt: "Teste isolado" },
     headers: { "x-bloudia-supabase-environment": "staging" },
   })));
 
-  assert.equal(response.statusCode, 503);
-  assert.equal(response.json().error.code, "STAGING_AI_NOT_CONFIGURED");
-  assert.match(response.json().error.message, /bloqueada.*produção/i);
+  assert.equal(requestedUrl, `${STAGING_SUPABASE_CONFIG.url}/functions/v1/bloudia-ai-proxy`);
+  assert.equal(requestHeaders.get("apikey"), STAGING_SUPABASE_CONFIG.publishableKey);
+  assert.equal(requestHeaders.get("authorization"), "Bearer test-user-token");
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(response.json(), { configured: false, providers: [] });
+});
+
+test("the route rejects unknown Supabase environments before making an upstream request", async () => {
+  let upstreamCalls = 0;
+  const response = await withFetch(async () => {
+    upstreamCalls += 1;
+    return Response.json({});
+  }, () => invoke(makeRequest({
+    body: { prompt: "Não deve ser encaminhado" },
+    headers: { "x-bloudia-supabase-environment": "preview" },
+  })));
+  assert.equal(response.statusCode, 400);
+  assert.equal(response.json().error.code, "INVALID_SUPABASE_ENVIRONMENT");
   assert.equal(upstreamCalls, 0);
 });
 
