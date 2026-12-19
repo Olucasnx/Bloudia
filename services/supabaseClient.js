@@ -2,7 +2,13 @@ import { SUPABASE_ENVIRONMENT, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "./
 export { SUPABASE_ENVIRONMENT, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "./supabaseConfig.js";
 // Publishable keys are public by design; provider secrets remain server-side.
 const EDGE_FUNCTION_NAME = "bloudia-ai-proxy";
-const SESSION_KEY = "bloudia:supabase-session:v1";
+export function getSupabaseSessionStorageKey(environment = SUPABASE_ENVIRONMENT) {
+  if (environment === "production") return "bloudia:supabase-session:v1";
+  if (environment === "staging") return "bloudia:supabase-session:staging:v1";
+  throw new Error("Ambiente Supabase inválido para armazenamento de sessão.");
+}
+
+const SESSION_KEY = getSupabaseSessionStorageKey();
 const PKCE_VERIFIER_KEY = `${SESSION_KEY}:pkce-verifier`;
 const AVATAR_BUCKET = "avatars";
 const MAX_AVATAR_BYTES = 3 * 1024 * 1024;
