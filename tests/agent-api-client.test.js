@@ -74,6 +74,26 @@ test("the browser client sends the signed-in chat to /api/agent and streams only
   });
 });
 
+test("staging AI requests are marked as staging and never silently use the production proxy", async () => {
+  await withFetch(async (_url, init) => {
+    assert.equal(init.headers["X-Bloudia-Supabase-Environment"], "staging");
+    return Response.json({
+      error: {
+        code: "STAGING_AI_NOT_CONFIGURED",
+        message: "O ambiente Staging ainda não tem a Edge Function de IA configurada.",
+      },
+    }, { status: 503 });
+  }, async () => {
+    await assert.rejects(
+      requestApiChat({
+        supabaseClient: { ...makeSupabaseClient(), environment: "staging" },
+        prompt: "Teste isolado",
+      }),
+      /Staging ainda não tem a Edge Function/i,
+    );
+  });
+});
+
 test("the client accepts a single prompt and safely displays structured provider errors", async () => {
   await withFetch(async (_url, init) => {
     assert.equal(JSON.parse(init.body).prompt, "Olá");
