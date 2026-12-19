@@ -5,7 +5,7 @@ const MAX_REQUEST_BYTES = 700_000;
 const SUPABASE_AI_PROXY_URL = `${SUPABASE_URL}/functions/v1/bloudia-ai-proxy`;
 const ALLOWED_PRODUCTION_ORIGINS = new Set(["https://bloudia.vercel.app"]);
 const ALLOWED_METHODS = "GET, POST, OPTIONS";
-const ALLOWED_HEADERS = "Authorization, Content-Type";
+const ALLOWED_HEADERS = "Authorization, Content-Type, X-Bloudia-Supabase-Environment";
 const FORWARDED_HEADERS = [
   "content-type",
   "cache-control",
