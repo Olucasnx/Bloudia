@@ -58,6 +58,7 @@ function authErrorMessage(payload, status) {
 export class SupabaseClient {
   constructor() {
     this.session = null;
+    this.environment = SUPABASE_ENVIRONMENT;
   }
 
   readStoredSession() {
