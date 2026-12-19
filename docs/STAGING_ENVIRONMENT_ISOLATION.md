@@ -1,49 +1,50 @@
-# Staging e Production — plano de isolamento
+# Staging e Production — isolamento de ambientes
 
-## Estado
+## Estado dos projetos Supabase
 
-- Projeto Supabase de produção existente: `xzvuihlchawfpskumukw`.
-- Projeto Supabase Staging criado: `dvfuyxgvjfnxvfdhvtrh`.
-- URL pública de Staging: `https://dvfuyxgvjfnxvfdhvtrh.supabase.co`.
-- A URL informada pelo operador terminava em `/rest/v1/`; esse sufixo é a rota REST e não faz parte de `SUPABASE_URL`.
-- O projeto Staging aparece como saudável, sem migrations e sem Edge Functions publicadas na captura fornecida.
-- Não foram feitas alterações nos projetos Supabase.
+- Produção: projeto `Bloudia`, ref `xzvuihlchawfpskumukw`.
+- Staging: projeto `Bloudia Staging`, ref `dvfuyxgvjfnxvfdhvtrh`.
+- Ambos aparecem como saudáveis.
+- Staging ainda não possui migrations, tabelas públicas ou Edge Functions publicadas.
+- Nenhuma alteração foi aplicada aos projetos Supabase nesta etapa.
 
-## Constatações do código
+## Implementação no repositório
 
-Em `services/supabaseClient.js`, a URL e a publishable key de produção estão declaradas como constantes no código do navegador. Todas as chamadas de Auth, REST, Storage e Edge Functions usam essas constantes.
+- `services/supabaseConfig.js` centraliza URL e publishable key públicas de cada ambiente.
+- Produção continua sendo o padrão quando não há seleção explícita.
+- A seleção de Staging é feita com `?supabase_env=staging`; a escolha fica guardada apenas na sessão da aba para sobreviver ao retorno OAuth.
+- Para voltar explicitamente à produção, use `?supabase_env=production`.
+- Valores de ambiente desconhecidos são rejeitados; não há fallback silencioso.
+- `SupabaseClient` expõe o ambiente selecionado e usa URL/chave do mesmo projeto em Auth, REST, Storage e Edge Functions.
+- O cliente de IA identifica o ambiente em um cabeçalho próprio.
+- A rota Vercel `/api/agent` bloqueia chamadas marcadas como Staging até que a Edge Function de IA seja configurada nesse projeto. Isso impede encaminhar um token de sessão do Staging para a Edge Function de produção.
 
-O repositório é servido como módulos ES estáticos: `npm start` executa apenas `python3 -m http.server`. Não há script de build nem configuração de Vite. Portanto, variáveis de ambiente de build da Vercel não serão incorporadas automaticamente ao JavaScript do navegador.
+## Limitações que continuam bloqueando o uso completo de Staging
 
-A configuração atual não oferece uma seleção segura de ambiente. Apenas trocar a URL seria insuficiente: também é necessária a publishable key correspondente ao projeto Staging e a configuração das URLs de callback, provedores e funções.
+O banco Staging está vazio e não tem Edge Functions. Portanto, a seleção do ambiente já está implementada no código, mas o aplicativo completo ainda não pode funcionar nesse ambiente. Cadastro/login podem alcançar o Auth do Staging, porém recursos que dependem de tabelas, buckets, RPCs ou Edge Functions continuarão indisponíveis até a configuração própria do projeto.
 
-## Plano seguro de implementação
+A aplicação é servida como módulos ES estáticos: `npm start` executa apenas `python3 -m http.server`. Não há etapa de build que injete variáveis de ambiente no navegador. Por isso, a configuração pública está centralizada no módulo de configuração do cliente, e não em Secrets do GitHub Actions.
 
-1. Introduzir configuração pública de runtime para o cliente Supabase, validada e carregada antes de inicializar `SupabaseClient`.
-2. Fazer o cliente rejeitar configuração incompleta ou inválida; não permitir fallback silencioso de Staging para Production.
-3. Manter os valores de produção como configuração exclusiva do deployment de produção. Staging deve receber a URL e a publishable key do projeto Staging por configuração própria.
-4. Garantir que a configuração de runtime contenha somente URL e publishable key. Nunca colocar `sb_secret_*`, `service_role`, senhas de banco ou chaves de provedores no navegador.
-5. Adicionar testes automatizados para validar seleção de ambiente, rejeição de configuração ausente e impedir mistura de URL/chave entre projetos.
-6. Configurar separadamente Authentication redirect URLs, OAuth callbacks, Edge Functions e secrets no projeto Staging, somente depois de revisar as migrations e dependências.
-7. Executar testes locais e testes que não consumam serviços pagos. Não considerar os workflows bloqueados por faturamento como aprovados.
+## Segurança
 
-## Bloqueios antes da conexão real
+- Somente URL e publishable key são incluídas no código público. Publishable keys são destinadas a clientes públicos e dependem de grants/RLS corretos.
+- Nunca colocar `sb_secret_*`, `service_role`, senha do banco ou credenciais de provedores no navegador.
+- A rota Vercel permanece presa à produção e rejeita explicitamente chamadas de IA marcadas como Staging.
+- A configuração de produção existente foi preservada.
+- Não foram executadas migrations, publicações de Edge Functions, alterações de secrets, mudanças em Auth, deploys, merges ou promoções.
 
-- Obter a publishable key de Staging diretamente do painel Supabase e cadastrá-la apenas no mecanismo de configuração pública do deployment de Staging. Não é necessário enviar a chave pelo chat.
-- Definir como o deployment de Staging receberá a configuração pública. A aplicação atual não possui build-time env nem endpoint de configuração documentado.
-- Revisar as migrations e políticas RLS antes de aplicá-las ao banco Staging.
-- Configurar as Edge Functions e secrets separadamente; não copiar secrets de produção sem revisão.
-- Confirmar que o projeto Staging não está conectado a dados ou credenciais de produção.
+## Validação
 
-## Restrições desta etapa
+Foram adicionados testes para:
+- padrão de produção e seleção explícita de Staging;
+- rejeição de ambiente inválido;
+- identificação do ambiente nas chamadas de IA;
+- bloqueio da rota de IA para Staging antes de qualquer chamada ao Supabase de produção.
 
-- Não executar migrations remotas.
-- Não publicar Edge Functions.
-- Não alterar secrets, Auth ou configurações dos projetos Supabase.
-- Não modificar o projeto de produção.
-- Não fazer merge, deploy ou promoção.
-- Não executar novamente workflows pagos enquanto o limite de gastos estiver esgotado.
+Os testes ainda precisam ser executados em ambiente local/CI. O workflow GitHub Actions anteriormente consultado foi bloqueado por limite de faturamento antes de iniciar; isso não é evidência de falha no código nem de aprovação dos testes.
 
-## Critério de conclusão
+## Decisão
 
-A separação só será considerada concluída quando a aplicação em Staging usar exclusivamente a URL e a publishable key de Staging, os testes automatizados comprovarem a separação, e a configuração de produção permanecer inalterada. Até lá, o estado é **PREPARAÇÃO — NÃO APROVADO PARA DEPLOY**.
+**IMPLEMENTAÇÃO DE ISOLAMENTO NO CÓDIGO — PARCIALMENTE PRONTA; STAGING NÃO APROVADO PARA USO COMPLETO.**
+
+O próximo trabalho no projeto Supabase Staging — fora do escopo desta etapa — é revisar e aplicar migrations, configurar políticas RLS, Storage, Auth/redirects, secrets necessários e Edge Functions próprias. Só depois disso os fluxos completos poderão ser validados.
