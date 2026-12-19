@@ -27,6 +27,12 @@ test("the selected environment survives an OAuth redirect through tab session st
   assert.equal(resolveSupabaseConfig({ search: "?supabase_env=production", storedEnvironment: "staging" }).environment, "production");
 });
 
+test("production and staging never share browser auth session storage", () => {
+  assert.equal(getSupabaseSessionStorageKey("production"), "bloudia:supabase-session:v1");
+  assert.equal(getSupabaseSessionStorageKey("staging"), "bloudia:supabase-session:staging:v1");
+  assert.throws(() => getSupabaseSessionStorageKey("preview"), /Ambiente Supabase inválido/);
+});
+
 test("unknown Supabase environments fail closed instead of silently using production", () => {
   assert.throws(
     () => resolveSupabaseConfig({ search: "?supabase_env=preview" }),
