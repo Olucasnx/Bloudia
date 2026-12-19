@@ -17,7 +17,7 @@
 - Valores desconhecidos são rejeitados; não há fallback silencioso.
 - As sessões de autenticação de Production e Staging usam chaves de armazenamento distintas.
 - O cliente de IA identifica o ambiente em um cabeçalho próprio.
-- A rota Vercel `/api/agent` bloqueia chamadas marcadas como Staging até que a integração de IA seja configurada e validada no Staging. Isso impede encaminhar uma sessão do Staging para a Edge Function de produção.
+- A rota Vercel `/api/agent` escolhe URL e publishable key pelo ambiente explícito informado pelo cliente. Chamadas marcadas como Staging são encaminhadas somente ao projeto Staging; valores inválidos são rejeitados. Production continua sendo o padrão.
 
 ## Banco de dados Staging
 
