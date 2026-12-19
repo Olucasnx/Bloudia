@@ -159,6 +159,22 @@ test("preflight and invalid requests are handled before calling Supabase", async
   });
 });
 
+test("the route blocks staging requests before they can reach the production Supabase project", async () => {
+  let upstreamCalls = 0;
+  const response = await withFetch(async () => {
+    upstreamCalls += 1;
+    return Response.json({ unexpected: true });
+  }, () => invoke(makeRequest({
+    body: { prompt: "Não deve ser encaminhado" },
+    headers: { "x-bloudia-supabase-environment": "staging" },
+  })));
+
+  assert.equal(response.statusCode, 503);
+  assert.equal(response.json().error.code, "STAGING_AI_NOT_CONFIGURED");
+  assert.match(response.json().error.message, /bloqueada.*produção/i);
+  assert.equal(upstreamCalls, 0);
+});
+
 test("the route rejects unsupported methods and sanitizes Supabase connection failures", async () => {
   const method = await invoke(makeRequest({ method: "DELETE", body: undefined }));
   assert.equal(method.statusCode, 405);
