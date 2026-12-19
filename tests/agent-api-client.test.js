@@ -42,6 +42,7 @@ test("the browser client sends the signed-in chat to /api/agent and streams only
     assert.equal(init.headers["Content-Type"], "application/json");
     assert.match(init.headers.Accept, /text\/event-stream/);
     assert.equal(init.headers.Authorization, "Bearer test-user-token");
+    assert.equal(init.headers["X-Bloudia-Supabase-Environment"], "production");
     assert.equal(init.signal, controller.signal);
     const payload = JSON.parse(init.body);
     assert.deepEqual(payload.messages, [
