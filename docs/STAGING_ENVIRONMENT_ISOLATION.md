@@ -16,6 +16,7 @@
 - Para voltar explicitamente à produção, use `?supabase_env=production`.
 - Valores desconhecidos são rejeitados; não há fallback silencioso.
 - As sessões de autenticação de Production e Staging usam chaves de armazenamento distintas.
+- A interface exibe um aviso destacado de `AMBIENTE DE TESTES · STAGING` sempre que a sessão está conectada ao projeto Staging.
 - O cliente de IA identifica o ambiente em um cabeçalho próprio.
 - A rota Vercel `/api/agent` escolhe URL e publishable key pelo ambiente explícito informado pelo cliente. Chamadas marcadas como Staging são encaminhadas somente ao projeto Staging; valores inválidos são rejeitados. Production continua sendo o padrão.
 
