@@ -137,7 +137,7 @@ test("preflight and invalid requests are handled before calling Supabase", async
     assert.equal(preflight.statusCode, 204);
     assert.equal(preflight.headers.get("access-control-allow-origin"), "https://bloudia.vercel.app");
     assert.equal(preflight.headers.get("access-control-allow-methods"), "GET, POST, OPTIONS");
-    assert.equal(preflight.headers.get("access-control-allow-headers"), "Authorization, Content-Type");
+    assert.equal(preflight.headers.get("access-control-allow-headers"), "Authorization, Content-Type, X-Bloudia-Supabase-Environment");
 
     const missingAuth = await invoke(makeRequest({ headers: { authorization: "" } }));
     assert.equal(missingAuth.statusCode, 401);
