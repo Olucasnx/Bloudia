@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { getSupabaseSessionStorageKey } from "../services/supabaseClient.js";
 import {
   PRODUCTION_SUPABASE_CONFIG,
   STAGING_SUPABASE_CONFIG,
