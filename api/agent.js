@@ -306,6 +306,22 @@ export default async function agentHandler(request, response) {
     sendEmpty(response, 204);
     return;
   }
+
+  const requestedEnvironment = headerValue(request, "x-bloudia-supabase-environment").trim().toLowerCase();
+  if (requestedEnvironment === "staging") {
+    sendJson(response, 503, {
+      error: {
+        code: "STAGING_AI_NOT_CONFIGURED",
+        message: "O ambiente Staging ainda não tem a Edge Function de IA configurada. A solicitação foi bloqueada para não enviar sua sessão ao projeto de produção.",
+      },
+    });
+    return;
+  }
+  if (requestedEnvironment && requestedEnvironment !== "production") {
+    sendJson(response, 400, { error: { code: "INVALID_SUPABASE_ENVIRONMENT", message: "Ambiente Supabase inválido." } });
+    return;
+  }
+
   if (request.method !== "GET" && request.method !== "POST") {
     setHeader(response, "Allow", ALLOWED_METHODS);
     sendJson(response, 405, { error: { code: "METHOD_NOT_ALLOWED", message: "Use GET, POST ou OPTIONS." } });
