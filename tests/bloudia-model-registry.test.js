@@ -7,12 +7,13 @@ const providerSource = readFileSync(new URL("../supabase/functions/bloudia-provi
 const migration = readFileSync(new URL("../supabase/migrations/20261218120000_bloudia_model_registry.sql", import.meta.url), "utf8");
 const apiDocs = readFileSync(new URL("../docs/BLOUDIA_API_V1.md", import.meta.url), "utf8");
 
-test("registry lists only the three upstream adapters implemented in provider-chat", () => {
-  assert.deepEqual(BLOUDIA_EXTERNAL_MODELS.map((model) => model.providerId), ["nvidia", "groq", "gemini"]);
+test("registry lists the upstream adapters implemented in provider-chat", () => {
+  assert.deepEqual(BLOUDIA_EXTERNAL_MODELS.map((model) => model.providerId), ["nvidia", "groq", "gemini", "kimi"]);
   assert.deepEqual(BLOUDIA_EXTERNAL_MODELS.map((model) => model.upstreamModelId), [
     "nvidia/nemotron-3-ultra-550b-a55b",
     "llama-3.3-70b-versatile",
     "gemini-3.5-flash-lite",
+    "kimi-k3.1-pro",
   ]);
   for (const model of BLOUDIA_EXTERNAL_MODELS) {
     assert.equal(model.category, "connect");
