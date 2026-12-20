@@ -28,7 +28,7 @@ const SYSTEM_INSTRUCTION = [
   "Finalize com poucas linhas explicando o que mudou e quais verificações foram feitas ou ficaram impossibilitadas.",
 ].join("\n\n");
 
-type ProviderId = "nvidia" | "groq" | "gemini" | "kimi" | "claude";
+type ProviderId = "groq" | "gemini" | "kimi" | "claude";
 type ProviderConfig = {
   id: string;
   providerId: ProviderId;
@@ -199,11 +199,7 @@ function providerRequestBody(provider: ProviderConfig, messages: Array<{ role: s
   if (provider.providerId !== "gemini") body.temperature = temperature;
   // Gemini's OpenAI-compatible Developer API docs do not specify an output-token-cap field;
   // do not assume Vertex's max_tokens/max_completion_tokens aliases apply here.
-  if (provider.providerId === "nvidia") {
-    body.top_p = 0.95;
-    body.max_tokens = maxOutputTokens ?? 16_384;
-    body.chat_template_kwargs = { enable_thinking: true };
-  } else if (provider.providerId === "groq" && maxOutputTokens !== null) {
+  if (provider.providerId === "groq" && maxOutputTokens !== null) {
     body.max_completion_tokens = maxOutputTokens;
   } else if (provider.providerId === "kimi" && maxOutputTokens !== null) {
     body.max_tokens = maxOutputTokens;
@@ -515,7 +511,7 @@ async function providerChatResponse(request: Request, requestId: string, input: 
       invalid ? "ASSISTANT_CONFIGURATION_ERROR" : "ASSISTANT_UNAVAILABLE",
       invalid
         ? "Uma chave de provedor está malformada nas secrets do Supabase. Corrija a configuração e tente novamente."
-        : "O assistente ainda não está configurado. Cadastre NVIDIA_API_KEY, GROQ_API_KEY, GEMINI_API_KEY, KIMI_API_KEY ou ANTHROPIC_API_KEY nas secrets das Edge Functions do Supabase.",
+        : "O assistente ainda não está configurado. Cadastre GROQ_API_KEY, GEMINI_API_KEY, KIMI_API_KEY ou CLAUDE_API_KEY nas secrets das Edge Functions do Supabase.",
       503,
       requestId,
       { providers: [] },
