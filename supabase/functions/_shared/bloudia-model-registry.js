@@ -52,6 +52,18 @@ export const BLOUDIA_EXTERNAL_MODELS = Object.freeze([
     status: "registered",
     capabilities: Object.freeze(["chat_completions", "streaming"]),
   }),
+  Object.freeze({
+    id: "claude/claude-sonnet-5-5",
+    providerId: "claude",
+    providerName: "Anthropic Claude",
+    credentialName: "ANTHROPIC_API_KEY",
+    endpoint: "https://api.anthropic.com/v1/messages",
+    upstreamModelId: "claude-sonnet-5-5",
+    family: "Claude Sonnet 5.5",
+    category: "connect",
+    status: "registered",
+    capabilities: Object.freeze(["chat_completions", "streaming"]),
+  }),
 ]);
 
 /** The sole public alias exposed by the current v1 Chat Completions contract. */
