@@ -29,6 +29,18 @@ export const BLOUDIA_EXTERNAL_MODELS = Object.freeze([
     capabilities: Object.freeze(["chat_completions", "streaming"]),
   }),
   Object.freeze({
+    id: "kimi/kimi-k3.1-pro",
+    providerId: "kimi",
+    providerName: "Kimi (Moonshot AI)",
+    credentialName: "KIMI_API_KEY",
+    endpoint: "https://api.moonshot.ai/v1/chat/completions",
+    upstreamModelId: "kimi-k3.1-pro",
+    family: "Kimi K3.1",
+    category: "connect",
+    status: "registered",
+    capabilities: Object.freeze(["chat_completions", "streaming"]),
+  }),
+  Object.freeze({
     id: "gemini/gemini-3.5-flash-lite",
     providerId: "gemini",
     providerName: "Google Gemini",
