@@ -190,7 +190,7 @@ async function readEventStream(response, onDelta, signal) {
   }
 }
 
-const API_PROVIDER_IDS = new Set(["nvidia", "groq", "gemini", "kimi"]);
+const API_PROVIDER_IDS = new Set(["nvidia", "groq", "gemini", "kimi", "claude"]);
 
 function apiResponseError(payload, status) {
   const rawError = payload?.error;
@@ -204,7 +204,7 @@ function apiResponseError(payload, status) {
   }
   if (status === 401 || status === 403) return new Error("Sua sessão do Bloudia expirou. Entre novamente para continuar.");
   if (status === 404) return new Error("A rota de IA não foi encontrada. Verifique a publicação da Vercel e da Edge Function do Supabase.");
-  if (status === 503) return new Error("O assistente ainda não está configurado. Confira as secrets NVIDIA, Groq, Gemini e Kimi nas Edge Functions do Supabase.");
+  if (status === 503) return new Error("O assistente ainda não está configurado. Confira as secrets NVIDIA, Groq, Gemini, Kimi e Anthropic nas Edge Functions do Supabase.");
   if (status === 502) return new Error("Os provedores de IA estão indisponíveis ou atingiram seus limites. Tente novamente em alguns instantes.");
   return new Error("Não foi possível gerar uma resposta. Tente novamente.");
 }
