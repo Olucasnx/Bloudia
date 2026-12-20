@@ -28,7 +28,7 @@ const SYSTEM_INSTRUCTION = [
   "Finalize com poucas linhas explicando o que mudou e quais verificações foram feitas ou ficaram impossibilitadas.",
 ].join("\n\n");
 
-type ProviderId = "nvidia" | "groq" | "gemini";
+type ProviderId = "nvidia" | "groq" | "gemini" | "kimi";
 type ProviderConfig = {
   id: string;
   providerId: ProviderId;
@@ -194,6 +194,8 @@ function providerRequestBody(provider: ProviderConfig, messages: Array<{ role: s
     body.chat_template_kwargs = { enable_thinking: true };
   } else if (provider.providerId === "groq" && maxOutputTokens !== null) {
     body.max_completion_tokens = maxOutputTokens;
+  } else if (provider.providerId === "kimi" && maxOutputTokens !== null) {
+    body.max_tokens = maxOutputTokens;
   }
   return body;
 }
@@ -458,7 +460,7 @@ async function providerChatResponse(request: Request, requestId: string, input: 
       invalid ? "ASSISTANT_CONFIGURATION_ERROR" : "ASSISTANT_UNAVAILABLE",
       invalid
         ? "Uma chave de provedor está malformada nas secrets do Supabase. Corrija a configuração e tente novamente."
-        : "O assistente ainda não está configurado. Cadastre NVIDIA_API_KEY, GROQ_API_KEY ou GEMINI_API_KEY nas secrets das Edge Functions do Supabase.",
+        : "O assistente ainda não está configurado. Cadastre NVIDIA_API_KEY, GROQ_API_KEY, GEMINI_API_KEY ou KIMI_API_KEY nas secrets das Edge Functions do Supabase.",
       503,
       requestId,
       { providers: [] },
