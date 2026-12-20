@@ -159,6 +159,34 @@ test("Kimi uses its server-side key and OpenAI-compatible streaming endpoint", a
   assert.equal(body.includes(kimiKey), false);
 });
 
+test("Claude uses the native Anthropic Messages API and normalizes text streaming", async () => {
+  const claudeKey = "anthropic-test-key-server-only";
+  setSecrets({ ANTHROPIC_API_KEY: claudeKey });
+  const response = await invoke(async (url, init) => {
+    assert.equal(String(url), "https://api.anthropic.com/v1/messages");
+    const headers = new Headers(init.headers);
+    assert.equal(headers.get("x-api-key"), claudeKey);
+    assert.equal(headers.get("anthropic-version"), "2026-10-21");
+    const payload = JSON.parse(init.body);
+    assert.equal(payload.model, "claude-sonnet-5-5");
+    assert.equal(payload.max_tokens, 4096);
+    assert.equal(payload.stream, true);
+    assert.match(payload.system, /português brasileiro/i);
+    assert.deepEqual(payload.messages, [{ role: "user", content: "Teste Claude." }]);
+    return new Response([
+      'event: message_start\ndata: {"type":"message_start","message":{"usage":{"input_tokens":7,"output_tokens":0}}}\n\n',
+      'event: content_block_start\ndata: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}\n\n',
+      'event: content_block_delta\ndata: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Resposta Claude."}}\n\n',
+      'event: message_stop\ndata: {"type":"message_stop"}\n\n',
+    ].join(""), { headers: { "Content-Type": "text/event-stream; charset=utf-8" } });
+  }, { action: "provider-chat", prompt: "Teste Claude." });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("x-bloudia-provider"), "claude");
+  const body = await response.text();
+  assert.match(body, /Resposta Claude/);
+  assert.doesNotMatch(body, /anthropic-test-key-server-only/);
+});
+
 test("missing providers are skipped and failures fall through from Groq to Gemini", async () => {
   setSecrets({ GROQ_API_KEY: "groq-only-test-key", GEMINI_API_KEY: "gemini-fallback-test-key" });
   const calls = [];
