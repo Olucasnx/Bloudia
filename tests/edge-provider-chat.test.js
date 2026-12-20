@@ -120,7 +120,7 @@ test("Kimi uses its server-side key and OpenAI-compatible streaming endpoint", a
 
 test("Claude uses the native Anthropic Messages API and normalizes text streaming", async () => {
   const claudeKey = "anthropic-test-key-server-only";
-  setSecrets({ ANTHROPIC_API_KEY: claudeKey });
+  setSecrets({ CLAUDE_API_KEY: claudeKey });
   const response = await invoke(async (url, init) => {
     assert.equal(String(url), "https://api.anthropic.com/v1/messages");
     const headers = new Headers(init.headers);
