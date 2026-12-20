@@ -154,8 +154,9 @@ test("Kimi uses its server-side key and OpenAI-compatible streaming endpoint", a
   }, { action: "provider-chat", prompt: "Teste Kimi.", temperature: 0.4 });
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("x-bloudia-provider"), "kimi");
-  assert.match(await response.text(), /Resposta Kimi/);
-  assert.equal((await response.text()).includes(kimiKey), false);
+  const body = await response.text();
+  assert.match(body, /Resposta Kimi/);
+  assert.equal(body.includes(kimiKey), false);
 });
 
 test("missing providers are skipped and failures fall through from Groq to Gemini", async () => {
