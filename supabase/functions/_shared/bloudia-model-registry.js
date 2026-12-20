@@ -5,18 +5,6 @@
  */
 export const BLOUDIA_EXTERNAL_MODELS = Object.freeze([
   Object.freeze({
-    id: "nvidia/nemotron-3-ultra-550b-a55b",
-    providerId: "nvidia",
-    providerName: "NVIDIA NIM",
-    credentialName: "NVIDIA_API_KEY",
-    endpoint: "https://integrate.api.nvidia.com/v1/chat/completions",
-    upstreamModelId: "nvidia/nemotron-3-ultra-550b-a55b",
-    family: "Nemotron",
-    category: "connect",
-    status: "registered",
-    capabilities: Object.freeze(["chat_completions", "streaming"]),
-  }),
-  Object.freeze({
     id: "groq/llama-3.3-70b-versatile",
     providerId: "groq",
     providerName: "Groq",
