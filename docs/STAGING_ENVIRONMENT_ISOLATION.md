@@ -35,7 +35,7 @@ As migrations foram aplicadas somente ao Staging. O projeto de produção `xzvui
 
 ## Edge Functions Staging
 
-As 10 funções abaixo foram publicadas no projeto Staging e confirmadas como `ACTIVE`. Após a integração de Kimi, `bloudia-provider-chat` foi atualizado para a versão 12 e continua `ACTIVE`, com `verify_jwt=true`:
+As 10 funções abaixo foram publicadas no projeto Staging e confirmadas como `ACTIVE`. Após a integração de Kimi, `bloudia-provider-chat` foi atualizado para a versão 13 e continua `ACTIVE`, com `verify_jwt=true`:
 
 - `bloudia-agent`
 - `bloudia-ai`
@@ -54,7 +54,7 @@ As opções `verify_jwt` foram definidas conforme `supabase/config.toml`. As fun
 
 As credenciais externas não foram copiadas de Production nem expostas. Para ativar todos os recursos, ainda precisam ser cadastradas como Edge Function Secrets no projeto Staging, conforme os recursos que serão testados:
 
-- Provedores de IA: `NVIDIA_API_KEY`, `GROQ_API_KEY` (e variantes `GROQ_API_KEY_1` a `GROQ_API_KEY_10`, se utilizadas), `GEMINI_API_KEY` e `KIMI_API_KEY`.
+- Provedores de IA: `NVIDIA_API_KEY`, `GROQ_API_KEY` (e variantes `GROQ_API_KEY_1` a `GROQ_API_KEY_10`, se utilizadas), `GEMINI_API_KEY`, `KIMI_API_KEY` e `ANTHROPIC_API_KEY`.
 - Google OAuth: `GOOGLE_OAUTH_CLIENT_ID` e `GOOGLE_OAUTH_CLIENT_SECRET`.
 - GitHub App: `GITHUB_APP_SLUG`, `GITHUB_APP_ID` e `GITHUB_APP_PRIVATE_KEY`.
 - Administração do Registry: `BLOUDIA_MODEL_REGISTRY_ADMIN_USER_IDS` com os UUIDs autorizados especificamente no Staging.
@@ -67,9 +67,9 @@ Também é necessário configurar os provedores de Auth e os URLs de redirect pe
 
 - A API do Supabase confirmou as migrations, tabelas, RLS, funções SQL, bucket e estado das Edge Functions.
 - A publicação de uma função confirma o bundle implantado e o estado `ACTIVE`, mas não substitui smoke tests HTTP autenticados.
-- O GitHub Actions executou o workflow `Bloudia Core tests` em dois commits recentes; ambos os jobs terminaram com `failure`. A API de logs retornou `BlobNotFound` nas duas tentativas de leitura, então a causa exata ainda não pôde ser identificada. Não há evidência suficiente para afirmar que a falha foi causada por faturamento ou pelo código.
-- A migration `add_kimi_provider_registry` foi aplicada somente ao Staging. O catálogo agora registra `kimi/kimi-k3.1-pro` como modelo externo; isso registra a integração, mas não comprova que a credencial esteja configurada nem que a API upstream esteja respondendo.
-- A versão 12 da Edge Function `bloudia-provider-chat` foi implantada no Staging e confirmada como `ACTIVE`. Ainda falta um smoke test autenticado que comprove a leitura de `KIMI_API_KEY` e uma resposta real do provedor.
+- O GitHub Actions está executando o workflow `Bloudia Core tests` no commit mais recente. Duas execuções anteriores terminaram com `failure`, mas a API de logs retornou `BlobNotFound` nas tentativas de leitura; a causa exata ainda não foi identificada. Não há evidência suficiente para atribuir a falha ao faturamento ou ao código.
+- As migrations `add_kimi_provider_registry` e `add_claude_provider_registry` foram aplicadas somente ao Staging. O catálogo agora registra `kimi/kimi-k3.1-pro` e `claude/claude-sonnet-5-5` como modelos externos; isso registra as integrações, mas não comprova que as credenciais estejam configuradas nem que as APIs upstream estejam respondendo.
+- A versão 13 da Edge Function `bloudia-provider-chat` foi implantada no Staging e confirmada como `ACTIVE`. Ainda faltam smoke tests autenticados para comprovar a leitura de `KIMI_API_KEY` e `ANTHROPIC_API_KEY` e respostas reais dos provedores.
 - O app servido no domínio principal continua apontando para Production por padrão. A seleção Staging só estará disponível no app publicado depois que a mudança de código for integrada e implantada.
 - Nenhum merge ou deploy da aplicação Vercel foi realizado.
 
