@@ -44,7 +44,7 @@ export const BLOUDIA_EXTERNAL_MODELS = Object.freeze([
     id: "claude/claude-sonnet-5-5",
     providerId: "claude",
     providerName: "Claude",
-    credentialName: "ANTHROPIC_API_KEY",
+    credentialName: "CLAUDE_API_KEY",
     endpoint: "https://api.anthropic.com/v1/messages",
     upstreamModelId: "claude-sonnet-5-5",
     family: "Claude Sonnet 5.5",
