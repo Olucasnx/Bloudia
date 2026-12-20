@@ -22,9 +22,9 @@
 
 ## Banco de dados Staging
 
-Foram aplicadas, em ordem, as 26 migrations versionadas do repositório no projeto `dvfuyxgvjfnxvfdhvtrh`. A consulta posterior confirmou:
+Foram aplicadas, em ordem, as 27 migrations versionadas do repositório no projeto `dvfuyxgvjfnxvfdhvtrh`. A consulta posterior confirmou:
 
-- 26 entradas de migration registradas no histórico do projeto.
+- 27 entradas de migration registradas no histórico do projeto.
 - 28 tabelas `public.bloudia_*` criadas.
 - RLS habilitado nas 28 tabelas verificadas.
 - 22 funções SQL `public.bloudia_*` criadas.
@@ -35,7 +35,7 @@ As migrations foram aplicadas somente ao Staging. O projeto de produção `xzvui
 
 ## Edge Functions Staging
 
-As 10 funções abaixo foram publicadas no projeto Staging e confirmadas como `ACTIVE`, versão 1:
+As 10 funções abaixo foram publicadas no projeto Staging e confirmadas como `ACTIVE`, versão 1. Essa confirmação corresponde ao bundle anterior à integração de Kimi; a atualização de `bloudia-provider-chat` ainda não foi implantada:
 
 - `bloudia-agent`
 - `bloudia-ai`
@@ -54,7 +54,7 @@ As opções `verify_jwt` foram definidas conforme `supabase/config.toml`. As fun
 
 As credenciais externas não foram copiadas de Production nem expostas. Para ativar todos os recursos, ainda precisam ser cadastradas como Edge Function Secrets no projeto Staging, conforme os recursos que serão testados:
 
-- Provedores de IA: `NVIDIA_API_KEY`, `GROQ_API_KEY` (e variantes `GROQ_API_KEY_1` a `GROQ_API_KEY_10`, se utilizadas) e `GEMINI_API_KEY`.
+- Provedores de IA: `NVIDIA_API_KEY`, `GROQ_API_KEY` (e variantes `GROQ_API_KEY_1` a `GROQ_API_KEY_10`, se utilizadas), `GEMINI_API_KEY` e `KIMI_API_KEY`.
 - Google OAuth: `GOOGLE_OAUTH_CLIENT_ID` e `GOOGLE_OAUTH_CLIENT_SECRET`.
 - GitHub App: `GITHUB_APP_SLUG`, `GITHUB_APP_ID` e `GITHUB_APP_PRIVATE_KEY`.
 - Administração do Registry: `BLOUDIA_MODEL_REGISTRY_ADMIN_USER_IDS` com os UUIDs autorizados especificamente no Staging.
@@ -67,7 +67,7 @@ Também é necessário configurar os provedores de Auth e os URLs de redirect pe
 
 - A API do Supabase confirmou as migrations, tabelas, RLS, funções SQL, bucket e estado das Edge Functions.
 - A publicação de uma função confirma o bundle implantado e o estado `ACTIVE`, mas não substitui smoke tests HTTP autenticados.
-- Os testes automatizados do repositório foram adicionados, mas ainda não foram executados nesta sessão. O GitHub Actions anteriormente falhou antes do início do runner por bloqueio de faturamento; isso não é falha do código.
+- O GitHub Actions executou o workflow `Bloudia Core tests` no commit atualizado, mas o job terminou com `failure`. A API de logs retornou `BlobNotFound`, então a causa exata ainda não pôde ser identificada. Não há evidência suficiente para afirmar que a falha foi causada por faturamento ou pelo código.
 - O app servido no domínio principal continua apontando para Production por padrão. A seleção Staging só estará disponível no app publicado depois que a mudança de código for integrada e implantada.
 - Nenhum merge ou deploy da aplicação Vercel foi realizado.
 
