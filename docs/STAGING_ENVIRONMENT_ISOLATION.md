@@ -22,9 +22,9 @@
 
 ## Banco de dados Staging
 
-Foram aplicadas, em ordem, as 27 migrations versionadas do repositório no projeto `dvfuyxgvjfnxvfdhvtrh`. A consulta posterior confirmou:
+Foram aplicadas, em ordem, as 28 migrations versionadas do repositório no projeto `dvfuyxgvjfnxvfdhvtrh`. A consulta posterior confirmou:
 
-- 27 entradas de migration registradas no histórico do projeto.
+- 28 entradas de migration registradas no histórico do projeto.
 - 28 tabelas `public.bloudia_*` criadas.
 - RLS habilitado nas 28 tabelas verificadas.
 - 22 funções SQL `public.bloudia_*` criadas.
@@ -67,7 +67,7 @@ Também é necessário configurar os provedores de Auth e os URLs de redirect pe
 
 - A API do Supabase confirmou as migrations, tabelas, RLS, funções SQL, bucket e estado das Edge Functions.
 - A publicação de uma função confirma o bundle implantado e o estado `ACTIVE`, mas não substitui smoke tests HTTP autenticados.
-- O GitHub Actions está executando o workflow `Bloudia Core tests` no commit mais recente. Duas execuções anteriores terminaram com `failure`, mas a API de logs retornou `BlobNotFound` nas tentativas de leitura; a causa exata ainda não foi identificada. Não há evidência suficiente para atribuir a falha ao faturamento ou ao código.
+- O GitHub Actions está executando o workflow `Bloudia Core tests` no commit mais recente. Três execuções recentes terminaram com `failure`, mas a API de logs retornou `BlobNotFound` nas tentativas de leitura; a causa exata ainda não foi identificada. Não há evidência suficiente para atribuir a falha ao faturamento ou ao código.
 - As migrations `add_kimi_provider_registry` e `add_claude_provider_registry` foram aplicadas somente ao Staging. O catálogo agora registra `kimi/kimi-k3.1-pro` e `claude/claude-sonnet-5-5` como modelos externos; isso registra as integrações, mas não comprova que as credenciais estejam configuradas nem que as APIs upstream estejam respondendo.
 - A versão 13 da Edge Function `bloudia-provider-chat` foi implantada no Staging e confirmada como `ACTIVE`. Ainda faltam smoke tests autenticados para comprovar a leitura de `KIMI_API_KEY` e `ANTHROPIC_API_KEY` e respostas reais dos provedores.
 - O app servido no domínio principal continua apontando para Production por padrão. A seleção Staging só estará disponível no app publicado depois que a mudança de código for integrada e implantada.
