@@ -35,7 +35,7 @@ As migrations foram aplicadas somente ao Staging. O projeto de produção `xzvui
 
 ## Edge Functions Staging
 
-As 10 funções abaixo foram publicadas no projeto Staging e confirmadas como `ACTIVE`, versão 1. Essa confirmação corresponde ao bundle anterior à integração de Kimi; a atualização de `bloudia-provider-chat` ainda não foi implantada:
+As 10 funções abaixo foram publicadas no projeto Staging e confirmadas como `ACTIVE`. Após a integração de Kimi, `bloudia-provider-chat` foi atualizado para a versão 12 e continua `ACTIVE`, com `verify_jwt=true`:
 
 - `bloudia-agent`
 - `bloudia-ai`
@@ -67,7 +67,9 @@ Também é necessário configurar os provedores de Auth e os URLs de redirect pe
 
 - A API do Supabase confirmou as migrations, tabelas, RLS, funções SQL, bucket e estado das Edge Functions.
 - A publicação de uma função confirma o bundle implantado e o estado `ACTIVE`, mas não substitui smoke tests HTTP autenticados.
-- O GitHub Actions executou o workflow `Bloudia Core tests` no commit atualizado, mas o job terminou com `failure`. A API de logs retornou `BlobNotFound`, então a causa exata ainda não pôde ser identificada. Não há evidência suficiente para afirmar que a falha foi causada por faturamento ou pelo código.
+- O GitHub Actions executou o workflow `Bloudia Core tests` em dois commits recentes; ambos os jobs terminaram com `failure`. A API de logs retornou `BlobNotFound` nas duas tentativas de leitura, então a causa exata ainda não pôde ser identificada. Não há evidência suficiente para afirmar que a falha foi causada por faturamento ou pelo código.
+- A migration `add_kimi_provider_registry` foi aplicada somente ao Staging. O catálogo agora registra `kimi/kimi-k3.1-pro` como modelo externo; isso registra a integração, mas não comprova que a credencial esteja configurada nem que a API upstream esteja respondendo.
+- A versão 12 da Edge Function `bloudia-provider-chat` foi implantada no Staging e confirmada como `ACTIVE`. Ainda falta um smoke test autenticado que comprove a leitura de `KIMI_API_KEY` e uma resposta real do provedor.
 - O app servido no domínio principal continua apontando para Production por padrão. A seleção Staging só estará disponível no app publicado depois que a mudança de código for integrada e implantada.
 - Nenhum merge ou deploy da aplicação Vercel foi realizado.
 
