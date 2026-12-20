@@ -8,9 +8,8 @@ const migration = readFileSync(new URL("../supabase/migrations/20261218120000_bl
 const apiDocs = readFileSync(new URL("../docs/BLOUDIA_API_V1.md", import.meta.url), "utf8");
 
 test("registry lists the upstream adapters implemented in provider-chat", () => {
-  assert.deepEqual(BLOUDIA_EXTERNAL_MODELS.map((model) => model.providerId), ["nvidia", "groq", "gemini", "kimi", "claude"]);
+  assert.deepEqual(BLOUDIA_EXTERNAL_MODELS.map((model) => model.providerId), ["groq", "gemini", "kimi", "claude"]);
   assert.deepEqual(BLOUDIA_EXTERNAL_MODELS.map((model) => model.upstreamModelId), [
-    "nvidia/nemotron-3-ultra-550b-a55b",
     "llama-3.3-70b-versatile",
     "gemini-3.5-flash-lite",
     "kimi-k3.1-pro",
@@ -27,7 +26,6 @@ test("registry lists the upstream adapters implemented in provider-chat", () => 
 test("public v1 model aliases do not expose upstream provider IDs", () => {
   assert.deepEqual(BLOUDIA_PUBLIC_MODEL_IDS, ["bloudia"]);
   assert.equal(isPublicModelId("bloudia"), true);
-  assert.equal(isPublicModelId("nvidia/nemotron-3-ultra-550b-a55b"), false);
   assert.equal(getRegisteredModel("groq/llama-3.3-70b-versatile").providerId, "groq");
   assert.equal(getRegisteredModel("not-a-registered-model"), null);
   assert.match(apiDocs, /only public model alias is `bloudia`/i);
