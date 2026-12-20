@@ -139,6 +139,25 @@ test("provider chat uses Nemotron first, applies NVIDIA's requested settings, an
   assert.equal(body.includes(nvidiaKey), false);
 });
 
+test("Kimi uses its server-side key and OpenAI-compatible streaming endpoint", async () => {
+  const kimiKey = "kimi-test-key-server-only";
+  setSecrets({ KIMI_API_KEY: kimiKey });
+  const response = await invoke(async (url, init) => {
+    assert.equal(String(url), "https://api.moonshot.ai/v1/chat/completions");
+    assert.equal(new Headers(init.headers).get("authorization"), `Bearer ${kimiKey}`);
+    const payload = JSON.parse(init.body);
+    assert.equal(payload.model, "kimi-k3.1-pro");
+    assert.equal(payload.stream, true);
+    assert.equal(payload.temperature, 0.4);
+    assert.deepEqual(payload.messages.slice(1), [{ role: "user", content: "Teste Kimi." }]);
+    return stream("Resposta Kimi.");
+  }, { action: "provider-chat", prompt: "Teste Kimi.", temperature: 0.4 });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("x-bloudia-provider"), "kimi");
+  assert.match(await response.text(), /Resposta Kimi/);
+  assert.equal((await response.text()).includes(kimiKey), false);
+});
+
 test("missing providers are skipped and failures fall through from Groq to Gemini", async () => {
   setSecrets({ GROQ_API_KEY: "groq-only-test-key", GEMINI_API_KEY: "gemini-fallback-test-key" });
   const calls = [];
