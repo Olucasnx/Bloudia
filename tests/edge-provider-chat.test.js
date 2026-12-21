@@ -98,7 +98,7 @@ test("provider header timeout aborts a stalled upstream request without exposing
   }
 });
 
-test("Kimi uses NVIDIA_API_KEY and the NVIDIA-hosted OpenAI-compatible endpoint", async () => {
+test("Kimi uses KIMI_API_KEY and the NVIDIA-hosted OpenAI-compatible endpoint", async () => {
   const kimiKey = "nvidia-test-key-server-only";
   setSecrets({ KIMI_API_KEY: kimiKey });
   const response = await invoke(async (url, init) => {
