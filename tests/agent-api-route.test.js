@@ -87,7 +87,7 @@ test("the Vercel route forwards chat to the Supabase proxy and relays the provid
         "Content-Type": "text/event-stream; charset=utf-8",
         "Cache-Control": "no-store",
         "X-Request-Id": "req-provider-1",
-        "X-Bloudia-Provider": "nvidia",
+        "X-Bloudia-Provider": "kimi",
         "X-Bloudia-Handler": "bloudia-provider-chat",
       },
     });
@@ -95,7 +95,7 @@ test("the Vercel route forwards chat to the Supabase proxy and relays the provid
     const response = await invoke(makeRequest({ body: requestBody }));
     assert.equal(response.statusCode, 200);
     assert.equal(response.headers.get("content-type"), "text/event-stream; charset=utf-8");
-    assert.equal(response.headers.get("x-bloudia-provider"), "nvidia");
+    assert.equal(response.headers.get("x-bloudia-provider"), "kimi");
     assert.equal(response.headers.get("x-request-id"), "req-provider-1");
     assert.equal(response.body, upstreamStream);
   });
@@ -111,7 +111,7 @@ test("the Vercel route forwards chat to the Supabase proxy and relays the provid
     temperature: requestBody.temperature,
   });
   assert.equal("_route" in forwardedBody, false);
-  assert.equal(JSON.stringify(forwardedBody).includes("NVIDIA_API_KEY"), false);
+  assert.equal(JSON.stringify(forwardedBody).includes("KIMI_API_KEY"), false);
 });
 
 test("the authenticated GET status request is resolved by Supabase without exposing secret values", async () => {
@@ -120,14 +120,14 @@ test("the authenticated GET status request is resolved by Supabase without expos
     assert.equal(String(url), SUPABASE_PROXY_URL);
     assert.equal(new Headers(init.headers).get("authorization"), "Bearer test-user-token");
     forwardedBody = JSON.parse(init.body);
-    return Response.json({ configured: true, providers: ["nvidia", "groq", "gemini"] }, {
+    return Response.json({ configured: true, providers: ["kimi", "groq", "gemini"] }, {
       headers: { "X-Request-Id": "req-status-1", "X-Bloudia-Handler": "bloudia-provider-chat" },
     });
   }, () => invoke(makeRequest({ method: "GET", body: undefined })));
 
   assert.deepEqual(forwardedBody, { action: "provider-status" });
   assert.equal(response.statusCode, 200);
-  assert.deepEqual(response.json(), { configured: true, providers: ["nvidia", "groq", "gemini"] });
+  assert.deepEqual(response.json(), { configured: true, providers: ["kimi", "groq", "gemini"] });
   assert.equal(response.headers.get("cache-control"), "no-store");
 });
 
