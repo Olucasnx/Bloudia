@@ -12,7 +12,7 @@ test("registry lists the upstream adapters implemented in provider-chat", () => 
   assert.deepEqual(BLOUDIA_EXTERNAL_MODELS.map((model) => model.upstreamModelId), [
     "llama-3.3-70b-versatile",
     "gemini-3.5-flash-lite",
-    "kimi-k3.1-pro",
+    "moonshotai/kimi-k3.1-pro",
     "claude-sonnet-5-5",
   ]);
   for (const model of BLOUDIA_EXTERNAL_MODELS) {
