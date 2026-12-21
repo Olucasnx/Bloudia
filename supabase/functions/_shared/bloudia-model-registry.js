@@ -32,7 +32,7 @@ export const BLOUDIA_EXTERNAL_MODELS = Object.freeze([
     id: "kimi/kimi-k3.1-pro",
     providerId: "kimi",
     providerName: "Kimi",
-    credentialName: "KIMI_API_KEY",
+    credentialName: "NVIDIA_API_KEY",
     endpoint: "https://integrate.api.nvidia.com/v1/chat/completions",
     upstreamModelId: "moonshotai/kimi-k3.1-pro",
     family: "Kimi K3.1",
