@@ -6627,3 +6627,17 @@ body { background: var(--bg) !important; color: var(--text) !important; }
   .settings-dialog { width: 100%; }
   .composer-card { border-radius: 14px !important; }
 }
+
+
+/* Explicit warning whenever the app is connected to the isolated staging project. */
+.environment-banner {
+  position: sticky;
+  top: 0;
+  z-index: 1200;
+  padding: 0.5rem 1rem;
+  background: #78350f;
+  color: #fff7ed;
+  text-align: center;
+  font: 700 0.75rem/1.4 Inter, sans-serif;
+  letter-spacing: 0.035em;
+}

@@ -98,45 +98,52 @@ test("provider header timeout aborts a stalled upstream request without exposing
   }
 });
 
-test("provider chat uses Nemotron first, applies NVIDIA's requested settings, and filters reasoning from its stream", async () => {
-  const nvidiaKey = "nvapi-test-key-server-only";
-  setSecrets({ NVIDIA_API_KEY: nvidiaKey, GROQ_API_KEY: "groq-test-key", GEMINI_API_KEY: "gemini-test-key" });
-  let callCount = 0;
+test("Kimi reads KIMI_API_KEY and uses the NVIDIA-hosted OpenAI-compatible endpoint", async () => {
+  const kimiKey = "nvidia-test-key-server-only";
+  setSecrets({ KIMI_API_KEY: kimiKey });
   const response = await invoke(async (url, init) => {
-    callCount += 1;
     assert.equal(String(url), "https://integrate.api.nvidia.com/v1/chat/completions");
-    assert.equal(new Headers(init.headers).get("authorization"), `Bearer ${nvidiaKey}`);
+    assert.equal(new Headers(init.headers).get("authorization"), `Bearer ${kimiKey}`);
     const payload = JSON.parse(init.body);
-    assert.equal(payload.model, "nvidia/nemotron-3-ultra-550b-a55b");
-    assert.equal(payload.temperature, 0.35);
-    assert.equal(payload.top_p, 0.95);
-    assert.equal(payload.max_tokens, 16_384);
-    assert.deepEqual(payload.chat_template_kwargs, { enable_thinking: true });
+    assert.equal(payload.model, "moonshotai/kimi-k3.1-pro");
     assert.equal(payload.stream, true);
-    assert.equal(payload.messages[0].role, "system");
-    assert.match(payload.messages[0].content, /português brasileiro/i);
-    assert.match(payload.messages[0].content, /planeje primeiro em etapas/);
-    assert.match(payload.messages[0].content, /cada arquivo completo e utilizável/);
-    assert.match(payload.messages[0].content, /revise sintaxe, imports\/nomes/);
-    assert.match(payload.messages[0].content, /Finalize com poucas linhas/);
-    assert.match(payload.messages[0].content, /Instrução do app/);
-    assert.deepEqual(payload.messages.slice(1), [{ role: "user", content: "Faça um exemplo." }]);
-    return stream("Resposta final.", "não deve aparecer no chat");
-  }, {
-    action: "provider-chat",
-    messages: [{ role: "user", content: "Faça um exemplo." }],
-    systemPrompt: "Instrução do app",
-    temperature: 0.35,
-  });
-
-  assert.equal(callCount, 1);
+    assert.equal(payload.temperature, 0.4);
+    assert.deepEqual(payload.messages.slice(1), [{ role: "user", content: "Teste Kimi." }]);
+    return stream("Resposta Kimi.");
+  }, { action: "provider-chat", prompt: "Teste Kimi.", temperature: 0.4 });
   assert.equal(response.status, 200);
-  assert.equal(response.headers.get("content-type"), "text/event-stream; charset=utf-8");
-  assert.equal(response.headers.get("x-bloudia-provider"), "nvidia");
+  assert.equal(response.headers.get("x-bloudia-provider"), "kimi");
   const body = await response.text();
-  assert.match(body, /Resposta final/);
-  assert.doesNotMatch(body, /reasoning_content|não deve aparecer no chat/);
-  assert.equal(body.includes(nvidiaKey), false);
+  assert.match(body, /Resposta Kimi/);
+  assert.equal(body.includes(kimiKey), false);
+});
+
+test("Claude uses the native Anthropic Messages API and normalizes text streaming", async () => {
+  const claudeKey = "anthropic-test-key-server-only";
+  setSecrets({ CLAUDE_API_KEY: claudeKey });
+  const response = await invoke(async (url, init) => {
+    assert.equal(String(url), "https://api.anthropic.com/v1/messages");
+    const headers = new Headers(init.headers);
+    assert.equal(headers.get("x-api-key"), claudeKey);
+    assert.equal(headers.get("anthropic-version"), "2026-10-21");
+    const payload = JSON.parse(init.body);
+    assert.equal(payload.model, "claude-sonnet-5-5");
+    assert.equal(payload.max_tokens, 4096);
+    assert.equal(payload.stream, true);
+    assert.match(payload.system, /português brasileiro/i);
+    assert.deepEqual(payload.messages, [{ role: "user", content: "Teste Claude." }]);
+    return new Response([
+      'event: message_start\ndata: {"type":"message_start","message":{"usage":{"input_tokens":7,"output_tokens":0}}}\n\n',
+      'event: content_block_start\ndata: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}\n\n',
+      'event: content_block_delta\ndata: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Resposta Claude."}}\n\n',
+      'event: message_stop\ndata: {"type":"message_stop"}\n\n',
+    ].join(""), { headers: { "Content-Type": "text/event-stream; charset=utf-8" } });
+  }, { action: "provider-chat", prompt: "Teste Claude." });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("x-bloudia-provider"), "claude");
+  const body = await response.text();
+  assert.match(body, /Resposta Claude/);
+  assert.doesNotMatch(body, /anthropic-test-key-server-only/);
 });
 
 test("missing providers are skipped and failures fall through from Groq to Gemini", async () => {
@@ -171,7 +178,6 @@ test("missing providers are skipped and failures fall through from Groq to Gemin
 
 test("all upstream failures return safe diagnostics without leaking credentials or provider details", async () => {
   const keys = {
-    NVIDIA_API_KEY: "nvidia-secret-for-test",
     GROQ_API_KEY: "groq-secret-for-test",
     GEMINI_API_KEY: "gemini-secret-for-test",
   };
@@ -179,17 +185,16 @@ test("all upstream failures return safe diagnostics without leaking credentials 
   const attempted = [];
   const response = await invoke(async (url) => {
     attempted.push(String(url));
-    return Response.json({ error: { message: `private upstream detail ${keys.NVIDIA_API_KEY}` } }, { status: 429 });
+    return Response.json({ error: { message: "private upstream detail" } }, { status: 429 });
   }, { action: "provider-chat", prompt: "Responda." });
   const payload = await response.json();
 
   assert.equal(response.status, 502);
   assert.deepEqual(attempted, [
-    "https://integrate.api.nvidia.com/v1/chat/completions",
     "https://api.groq.com/openai/v1/chat/completions",
     "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
   ]);
-  assert.deepEqual(payload.error.attemptedProviders, ["nvidia", "groq", "gemini"]);
+  assert.deepEqual(payload.error.attemptedProviders, ["groq", "gemini"]);
   assert.match(payload.error.message, /atingiram seus limites/i);
   for (const key of Object.values(keys)) assert.equal(JSON.stringify(payload).includes(key), false);
   assert.equal(JSON.stringify(payload).includes("private upstream detail"), false);
@@ -211,7 +216,7 @@ test("the status action reports only provider names and chat reports missing Sup
 });
 
 test("the provider route validates the user and messages before making external requests", async () => {
-  setSecrets({ NVIDIA_API_KEY: "nvidia-test-key" });
+  setSecrets({ GROQ_API_KEY: "groq-test-key" });
   let calls = 0;
   const invalidUser = await invoke(async () => { calls += 1; return Response.json({}); }, {
     action: "provider-chat",
@@ -372,10 +377,11 @@ test("provider completion finish reasons are forwarded only as private normalize
 });
 
 
-test("requested output token limits map to supported provider parameters", async () => {
-  setSecrets({ NVIDIA_API_KEY: "nvidia-output-limit-test-key" });
+test("Kimi receives the requested output token limit using max_tokens", async () => {
+  setSecrets({ KIMI_API_KEY: "nvidia-output-limit-test-key" });
   let requestPayload;
-  const response = await invoke(async (_url, init) => {
+  const response = await invoke(async (url, init) => {
+    assert.equal(String(url), "https://integrate.api.nvidia.com/v1/chat/completions");
     requestPayload = JSON.parse(init.body);
     return stream("Resposta limitada.");
   }, {

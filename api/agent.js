@@ -1,11 +1,10 @@
-import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "../services/supabaseClient.js";
+import { PRODUCTION_SUPABASE_CONFIG, STAGING_SUPABASE_CONFIG } from "../services/supabaseConfig.js";
 
 // This Vercel route is only an authenticated relay. Provider credentials stay in Supabase Edge Function secrets.
 const MAX_REQUEST_BYTES = 700_000;
-const SUPABASE_AI_PROXY_URL = `${SUPABASE_URL}/functions/v1/bloudia-ai-proxy`;
 const ALLOWED_PRODUCTION_ORIGINS = new Set(["https://bloudia.vercel.app"]);
 const ALLOWED_METHODS = "GET, POST, OPTIONS";
-const ALLOWED_HEADERS = "Authorization, Content-Type";
+const ALLOWED_HEADERS = "Authorization, Content-Type, X-Bloudia-Supabase-Environment";
 const FORWARDED_HEADERS = [
   "content-type",
   "cache-control",
@@ -248,7 +247,9 @@ async function writeUpstreamResponse(upstream, response, signal) {
   }
 }
 
-async function proxyToSupabase(request, response, action, input, authorization) {
+async function proxyToSupabase(request, response, action, input, authorization, environment) {
+  const supabaseConfig = environment === "staging" ? STAGING_SUPABASE_CONFIG : PRODUCTION_SUPABASE_CONFIG;
+  const supabaseAiProxyUrl = `${supabaseConfig.url}/functions/v1/bloudia-ai-proxy`;
   const requestId = makeRequestId();
   const upstreamStartedAt = Date.now();
   const connection = createRequestSignal(request, response);
@@ -259,12 +260,12 @@ async function proxyToSupabase(request, response, action, input, authorization) 
   const timeout = setTimeout(() => controller.abort(), 55_000);
   const signal = controller.signal;
   try {
-    const upstream = await fetch(SUPABASE_AI_PROXY_URL, {
+    const upstream = await fetch(supabaseAiProxyUrl, {
       method: "POST",
       headers: {
         Accept: action === "provider-chat" ? "text/event-stream, application/json" : "application/json",
         Authorization: authorization,
-        apikey: SUPABASE_PUBLISHABLE_KEY,
+        apikey: supabaseConfig.publishableKey,
         "Content-Type": "application/json",
         "X-Client-Info": `bloudia-vercel; request-id=${requestId}`,
       },
@@ -306,6 +307,14 @@ export default async function agentHandler(request, response) {
     sendEmpty(response, 204);
     return;
   }
+
+  const requestedEnvironment = headerValue(request, "x-bloudia-supabase-environment").trim().toLowerCase();
+  const environment = requestedEnvironment || "production";
+  if (environment !== "production" && environment !== "staging") {
+    sendJson(response, 400, { error: { code: "INVALID_SUPABASE_ENVIRONMENT", message: "Ambiente Supabase inválido." } });
+    return;
+  }
+
   if (request.method !== "GET" && request.method !== "POST") {
     setHeader(response, "Allow", ALLOWED_METHODS);
     sendJson(response, 405, { error: { code: "METHOD_NOT_ALLOWED", message: "Use GET, POST ou OPTIONS." } });
@@ -319,7 +328,7 @@ export default async function agentHandler(request, response) {
   }
 
   if (request.method === "GET") {
-    await proxyToSupabase(request, response, "provider-status", null, authorization);
+    await proxyToSupabase(request, response, "provider-status", null, authorization, environment);
     return;
   }
 
@@ -330,7 +339,7 @@ export default async function agentHandler(request, response) {
 
   try {
     const input = await readJsonBody(request);
-    await proxyToSupabase(request, response, "provider-chat", input, authorization);
+    await proxyToSupabase(request, response, "provider-chat", input, authorization, environment);
   } catch (error) {
     if (error instanceof ApiError) {
       sendJson(response, error.status, { error: { code: error.code, message: error.message } });

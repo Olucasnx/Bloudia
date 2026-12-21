@@ -28,7 +28,7 @@ const SYSTEM_INSTRUCTION = [
   "Finalize com poucas linhas explicando o que mudou e quais verificações foram feitas ou ficaram impossibilitadas.",
 ].join("\n\n");
 
-type ProviderId = "nvidia" | "groq" | "gemini";
+type ProviderId = "groq" | "gemini" | "kimi" | "claude";
 type ProviderConfig = {
   id: string;
   providerId: ProviderId;
@@ -182,18 +182,27 @@ function configuredCredentials(): { providers: ProviderCredential[]; invalidProv
 }
 
 function providerRequestBody(provider: ProviderConfig, messages: Array<{ role: string; content: string }>, temperature: number, captureUsage = false, maxOutputTokens: number | null = null) {
+  if (provider.providerId === "claude") {
+    const system = messages.find((message) => message.role === "system")?.content ?? "";
+    const conversation = messages.filter((message) => message.role !== "system");
+    return {
+      model: provider.upstreamModelId,
+      max_tokens: maxOutputTokens ?? 4096,
+      system,
+      messages: conversation,
+      stream: true,
+    };
+  }
   const body: Record<string, unknown> = { model: provider.upstreamModelId, messages, stream: true };
   if (captureUsage) body.stream_options = { include_usage: true };
   // Gemini 3.5 Flash-Lite deprecates sampling controls; leave the provider's default intact.
   if (provider.providerId !== "gemini") body.temperature = temperature;
   // Gemini's OpenAI-compatible Developer API docs do not specify an output-token-cap field;
   // do not assume Vertex's max_tokens/max_completion_tokens aliases apply here.
-  if (provider.providerId === "nvidia") {
-    body.top_p = 0.95;
-    body.max_tokens = maxOutputTokens ?? 16_384;
-    body.chat_template_kwargs = { enable_thinking: true };
-  } else if (provider.providerId === "groq" && maxOutputTokens !== null) {
+  if (provider.providerId === "groq" && maxOutputTokens !== null) {
     body.max_completion_tokens = maxOutputTokens;
+  } else if (provider.providerId === "kimi" && maxOutputTokens !== null) {
+    body.max_tokens = maxOutputTokens;
   }
   return body;
 }
@@ -217,11 +226,18 @@ export async function fetchProviderHeaders(
   try {
     const send = (includeUsage: boolean) => fetch(provider.endpoint, {
       method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-        Accept: "text/event-stream, application/json",
-      },
+      headers: provider.providerId === "claude"
+        ? {
+            "x-api-key": apiKey,
+            "anthropic-version": "2026-10-21",
+            "Content-Type": "application/json",
+            Accept: "text/event-stream, application/json",
+          }
+        : {
+            Authorization: `Bearer ${apiKey}`,
+            "Content-Type": "application/json",
+            Accept: "text/event-stream, application/json",
+          },
       body: JSON.stringify(providerRequestBody(provider, messages, temperature, includeUsage, maxOutputTokens)),
       signal: controller.signal,
     });
@@ -247,7 +263,17 @@ export async function fetchProviderHeaders(
 
 function extractReply(payload: unknown): string {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) return "";
-  const choices = (payload as Record<string, unknown>).choices;
+  const record = payload as Record<string, unknown>;
+  if (Array.isArray(record.content)) {
+    return record.content
+      .filter((part): part is Record<string, unknown> => !!part && typeof part === "object" && !Array.isArray(part))
+      .filter((part) => part.type === "text" && typeof part.text === "string")
+      .map((part) => part.text as string)
+      .join("")
+      .trim()
+      .slice(0, MAX_REPLY_CHARS);
+  }
+  const choices = record.choices;
   const choice = Array.isArray(choices) ? choices[0] as Record<string, unknown> | undefined : undefined;
   const message = choice?.message && typeof choice.message === "object" ? choice.message as Record<string, unknown> : {};
   const content = message.content;
@@ -322,13 +348,40 @@ export function filterProviderStream(
     if (!payload || typeof payload !== "object" || Array.isArray(payload)) return false;
     const record = payload as Record<string, unknown>;
     if (captureUsage) {
-      const usage = normalizeProviderUsage(record.usage);
+      const rawUsage = record.type === "message_start" && record.message && typeof record.message === "object"
+        ? (record.message as Record<string, unknown>).usage
+        : record.usage;
+      const usageRecord = rawUsage && typeof rawUsage === "object" ? rawUsage as Record<string, unknown> : null;
+      const usage = normalizeProviderUsage(usageRecord && ("input_tokens" in usageRecord || "output_tokens" in usageRecord)
+        ? { prompt_tokens: usageRecord.input_tokens ?? 0, completion_tokens: usageRecord.output_tokens ?? 0 }
+        : rawUsage);
       if (usage) enqueue(`event: bloudia-usage\ndata: ${JSON.stringify({ usage })}\n\n`);
     }
     if (currentEvent === "error" || record.error || record.type === "error") {
       enqueue(`event: error\ndata: ${JSON.stringify({ error: true })}\n\n`);
       close(true);
       return true;
+    }
+    if (record.type === "message_stop") {
+      enqueue("data: [DONE]\n\n");
+      close();
+      return true;
+    }
+    if (record.type === "content_block_delta") {
+      const delta = record.delta && typeof record.delta === "object" ? record.delta as Record<string, unknown> : {};
+      if (delta.type === "text_delta" && typeof delta.text === "string") {
+        const limitedText = delta.text.slice(0, Math.max(0, MAX_REPLY_CHARS - replyChars));
+        if (limitedText) {
+          replyChars += limitedText.length;
+          enqueue(`data: ${JSON.stringify({ choices: [{ delta: { content: limitedText } }] })}\n\n`);
+        }
+        if (replyChars >= MAX_REPLY_CHARS) {
+          enqueue("data: [DONE]\n\n");
+          close(true);
+          return true;
+        }
+        return false;
+      }
     }
     const choices = record.choices;
     const choice = Array.isArray(choices) ? choices[0] as Record<string, unknown> | undefined : undefined;
@@ -458,7 +511,7 @@ async function providerChatResponse(request: Request, requestId: string, input: 
       invalid ? "ASSISTANT_CONFIGURATION_ERROR" : "ASSISTANT_UNAVAILABLE",
       invalid
         ? "Uma chave de provedor está malformada nas secrets do Supabase. Corrija a configuração e tente novamente."
-        : "O assistente ainda não está configurado. Cadastre NVIDIA_API_KEY, GROQ_API_KEY ou GEMINI_API_KEY nas secrets das Edge Functions do Supabase.",
+        : "O assistente ainda não está configurado. Cadastre GROQ_API_KEY, GEMINI_API_KEY, KIMI_API_KEY (credencial NVIDIA NIM usada pelo modelo Kimi) ou CLAUDE_API_KEY nas secrets das Edge Functions do Supabase.",
       503,
       requestId,
       { providers: [] },

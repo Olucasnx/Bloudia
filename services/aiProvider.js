@@ -190,7 +190,7 @@ async function readEventStream(response, onDelta, signal) {
   }
 }
 
-const API_PROVIDER_IDS = new Set(["nvidia", "groq", "gemini"]);
+const API_PROVIDER_IDS = new Set(["groq", "gemini", "kimi", "claude"]);
 
 function apiResponseError(payload, status) {
   const rawError = payload?.error;
@@ -204,7 +204,7 @@ function apiResponseError(payload, status) {
   }
   if (status === 401 || status === 403) return new Error("Sua sessão do Bloudia expirou. Entre novamente para continuar.");
   if (status === 404) return new Error("A rota de IA não foi encontrada. Verifique a publicação da Vercel e da Edge Function do Supabase.");
-  if (status === 503) return new Error("O assistente ainda não está configurado. Confira as secrets NVIDIA, Groq e Gemini nas Edge Functions do Supabase.");
+  if (status === 503) return new Error("O assistente ainda não está configurado. Confira as secrets Groq, Gemini, Kimi e Claude nas Edge Functions do Supabase.");
   if (status === 502) return new Error("Os provedores de IA estão indisponíveis ou atingiram seus limites. Tente novamente em alguns instantes.");
   return new Error("Não foi possível gerar uma resposta. Tente novamente.");
 }
@@ -244,6 +244,7 @@ export async function requestApiChat({
         Accept: "text/event-stream, application/json",
         Authorization: `Bearer ${accessToken}`,
         "Content-Type": "application/json",
+        "X-Bloudia-Supabase-Environment": supabaseClient?.environment === "staging" ? "staging" : "production",
       },
       body: JSON.stringify({
         ...(normalized.length ? { messages: normalized } : { prompt }),

@@ -117,6 +117,8 @@ export class BloudiaApp {
     this.chats = loadChats();
     this.staticProjects = loadStaticProjects();
     this.supabaseClient = new SupabaseClient();
+    const environmentBanner = document.getElementById("environment-banner");
+    if (environmentBanner) environmentBanner.hidden = this.supabaseClient.environment !== "staging";
     this.authSession = null;
     this.assistantStatus = null;
     this.generations = new Map();

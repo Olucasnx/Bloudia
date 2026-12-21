@@ -16,7 +16,7 @@ async function withFetch(mock, callback) {
   }
 }
 
-function streamResponse(events, provider = "nvidia") {
+function streamResponse(events, provider = "kimi") {
   return new Response(events, {
     headers: {
       "Content-Type": "text/event-stream; charset=utf-8",
@@ -42,6 +42,7 @@ test("the browser client sends the signed-in chat to /api/agent and streams only
     assert.equal(init.headers["Content-Type"], "application/json");
     assert.match(init.headers.Accept, /text\/event-stream/);
     assert.equal(init.headers.Authorization, "Bearer test-user-token");
+    assert.equal(init.headers["X-Bloudia-Supabase-Environment"], "production");
     assert.equal(init.signal, controller.signal);
     const payload = JSON.parse(init.body);
     assert.deepEqual(payload.messages, [
@@ -67,9 +68,29 @@ test("the browser client sends the signed-in chat to /api/agent and streams only
       onDelta: (text) => deltas.push(text),
     });
 
-    assert.deepEqual(result, { reply: answer, providerUsed: "nvidia" });
+    assert.deepEqual(result, { reply: answer, providerUsed: "kimi" });
     assert.deepEqual(deltas, ["## Exemplo\n\n", "```js\nconsole.log('olá');\n```"]);
     assert.equal(deltas.join("").includes("private chain of thought"), false);
+  });
+});
+
+test("staging AI requests are marked as staging and never silently use the production proxy", async () => {
+  await withFetch(async (_url, init) => {
+    assert.equal(init.headers["X-Bloudia-Supabase-Environment"], "staging");
+    return Response.json({
+      error: {
+        code: "STAGING_AI_NOT_CONFIGURED",
+        message: "O ambiente Staging ainda não tem a Edge Function de IA configurada.",
+      },
+    }, { status: 503 });
+  }, async () => {
+    await assert.rejects(
+      requestApiChat({
+        supabaseClient: { ...makeSupabaseClient(), environment: "staging" },
+        prompt: "Teste isolado",
+      }),
+      /Staging ainda não tem a Edge Function/i,
+    );
   });
 });
 
@@ -90,7 +111,7 @@ test("the client accepts a single prompt and safely displays structured provider
   });
 
   await withFetch(async () => Response.json({
-    error: { message: "Falha privada NVIDIA_API_KEY=nvapi-n-123456789012345678901234567890" },
+    error: { message: "Falha privada KIMI_API_KEY=nvapi-n-123456789012345678901234567890" },
   }, { status: 500 }), async () => {
     await assert.rejects(
       requestApiChat({ supabaseClient: makeSupabaseClient(), prompt: "Olá" }),

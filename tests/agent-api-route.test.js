@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import agentHandler from "../api/agent.js";
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "../services/supabaseClient.js";
+import { STAGING_SUPABASE_CONFIG } from "../services/supabaseConfig.js";
 
 const SUPABASE_PROXY_URL = `${SUPABASE_URL}/functions/v1/bloudia-ai-proxy`;
 
@@ -86,7 +87,7 @@ test("the Vercel route forwards chat to the Supabase proxy and relays the provid
         "Content-Type": "text/event-stream; charset=utf-8",
         "Cache-Control": "no-store",
         "X-Request-Id": "req-provider-1",
-        "X-Bloudia-Provider": "nvidia",
+        "X-Bloudia-Provider": "kimi",
         "X-Bloudia-Handler": "bloudia-provider-chat",
       },
     });
@@ -94,7 +95,7 @@ test("the Vercel route forwards chat to the Supabase proxy and relays the provid
     const response = await invoke(makeRequest({ body: requestBody }));
     assert.equal(response.statusCode, 200);
     assert.equal(response.headers.get("content-type"), "text/event-stream; charset=utf-8");
-    assert.equal(response.headers.get("x-bloudia-provider"), "nvidia");
+    assert.equal(response.headers.get("x-bloudia-provider"), "kimi");
     assert.equal(response.headers.get("x-request-id"), "req-provider-1");
     assert.equal(response.body, upstreamStream);
   });
@@ -110,7 +111,7 @@ test("the Vercel route forwards chat to the Supabase proxy and relays the provid
     temperature: requestBody.temperature,
   });
   assert.equal("_route" in forwardedBody, false);
-  assert.equal(JSON.stringify(forwardedBody).includes("NVIDIA_API_KEY"), false);
+  assert.equal(JSON.stringify(forwardedBody).includes("KIMI_API_KEY"), false);
 });
 
 test("the authenticated GET status request is resolved by Supabase without exposing secret values", async () => {
@@ -119,14 +120,14 @@ test("the authenticated GET status request is resolved by Supabase without expos
     assert.equal(String(url), SUPABASE_PROXY_URL);
     assert.equal(new Headers(init.headers).get("authorization"), "Bearer test-user-token");
     forwardedBody = JSON.parse(init.body);
-    return Response.json({ configured: true, providers: ["nvidia", "groq", "gemini"] }, {
+    return Response.json({ configured: true, providers: ["kimi", "groq", "gemini"] }, {
       headers: { "X-Request-Id": "req-status-1", "X-Bloudia-Handler": "bloudia-provider-chat" },
     });
   }, () => invoke(makeRequest({ method: "GET", body: undefined })));
 
   assert.deepEqual(forwardedBody, { action: "provider-status" });
   assert.equal(response.statusCode, 200);
-  assert.deepEqual(response.json(), { configured: true, providers: ["nvidia", "groq", "gemini"] });
+  assert.deepEqual(response.json(), { configured: true, providers: ["kimi", "groq", "gemini"] });
   assert.equal(response.headers.get("cache-control"), "no-store");
 });
 
@@ -137,7 +138,7 @@ test("preflight and invalid requests are handled before calling Supabase", async
     assert.equal(preflight.statusCode, 204);
     assert.equal(preflight.headers.get("access-control-allow-origin"), "https://bloudia.vercel.app");
     assert.equal(preflight.headers.get("access-control-allow-methods"), "GET, POST, OPTIONS");
-    assert.equal(preflight.headers.get("access-control-allow-headers"), "Authorization, Content-Type");
+    assert.equal(preflight.headers.get("access-control-allow-headers"), "Authorization, Content-Type, X-Bloudia-Supabase-Environment");
 
     const missingAuth = await invoke(makeRequest({ headers: { authorization: "" } }));
     assert.equal(missingAuth.statusCode, 401);
@@ -157,6 +158,39 @@ test("preflight and invalid requests are handled before calling Supabase", async
     assert.equal(invalidJson.statusCode, 400);
     assert.equal(calls, 0);
   });
+});
+
+test("the route sends staging sessions only to the staging Supabase project", async () => {
+  let requestedUrl = "";
+  let requestHeaders;
+  const response = await withFetch(async (url, init) => {
+    requestedUrl = String(url);
+    requestHeaders = new Headers(init.headers);
+    return Response.json({ configured: false, providers: [] });
+  }, () => invoke(makeRequest({
+    body: { prompt: "Teste isolado" },
+    headers: { "x-bloudia-supabase-environment": "staging" },
+  })));
+
+  assert.equal(requestedUrl, `${STAGING_SUPABASE_CONFIG.url}/functions/v1/bloudia-ai-proxy`);
+  assert.equal(requestHeaders.get("apikey"), STAGING_SUPABASE_CONFIG.publishableKey);
+  assert.equal(requestHeaders.get("authorization"), "Bearer test-user-token");
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(response.json(), { configured: false, providers: [] });
+});
+
+test("the route rejects unknown Supabase environments before making an upstream request", async () => {
+  let upstreamCalls = 0;
+  const response = await withFetch(async () => {
+    upstreamCalls += 1;
+    return Response.json({});
+  }, () => invoke(makeRequest({
+    body: { prompt: "Não deve ser encaminhado" },
+    headers: { "x-bloudia-supabase-environment": "preview" },
+  })));
+  assert.equal(response.statusCode, 400);
+  assert.equal(response.json().error.code, "INVALID_SUPABASE_ENVIRONMENT");
+  assert.equal(upstreamCalls, 0);
 });
 
 test("the route rejects unsupported methods and sanitizes Supabase connection failures", async () => {
