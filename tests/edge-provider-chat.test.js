@@ -100,7 +100,7 @@ test("provider header timeout aborts a stalled upstream request without exposing
 
 test("Kimi uses NVIDIA_API_KEY and the NVIDIA-hosted OpenAI-compatible endpoint", async () => {
   const kimiKey = "nvidia-test-key-server-only";
-  setSecrets({ NVIDIA_API_KEY: kimiKey });
+  setSecrets({ KIMI_API_KEY: kimiKey });
   const response = await invoke(async (url, init) => {
     assert.equal(String(url), "https://integrate.api.nvidia.com/v1/chat/completions");
     assert.equal(new Headers(init.headers).get("authorization"), `Bearer ${kimiKey}`);
@@ -378,7 +378,7 @@ test("provider completion finish reasons are forwarded only as private normalize
 
 
 test("Kimi receives the requested output token limit using max_tokens", async () => {
-  setSecrets({ NVIDIA_API_KEY: "nvidia-output-limit-test-key" });
+  setSecrets({ KIMI_API_KEY: "nvidia-output-limit-test-key" });
   let requestPayload;
   const response = await invoke(async (url, init) => {
     assert.equal(String(url), "https://integrate.api.nvidia.com/v1/chat/completions");
