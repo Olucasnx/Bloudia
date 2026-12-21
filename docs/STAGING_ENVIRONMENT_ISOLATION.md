@@ -69,14 +69,14 @@ Também é necessário configurar os provedores de Auth e os URLs de redirect pe
 - As 10 Edge Functions estão `ACTIVE`; `bloudia-provider-chat` está na versão 20.
 - A auditoria de permissões encontrou apenas uma função `SECURITY DEFINER` executável por `authenticated`: `bloudia_get_own_daily_chat_quota_status()`. Isso é intencional: a função não recebe ID de usuário do cliente, deriva o usuário de `auth.uid()`, usa `search_path` vazio e delega a função interna cuja execução é restrita a `service_role`. O alerta genérico do linter foi mantido documentado, sem enfraquecer o controle de acesso.
 - As 28 tabelas com RLS não possuem políticas de acesso direto e não concedem DML a `anon` ou `authenticated`; isso é intencional para as tabelas internas, operadas pelo backend.
-- O workflow `Bloudia Core tests` continua com falha no run #248, inclusive após a tentativa 2. A correção anterior adicionou `npm ci` antes de `npm test`, mas a repetição também falhou. O GitHub retornou o job sem etapas e o download dos logs retornou `BlobNotFound`; portanto, a causa da falha permanece indeterminada e não deve ser atribuída aos testes sem evidência.
+- O workflow `Bloudia Core tests` está bloqueado antes de iniciar o runner. A anotação visível no run #249 informa: `The job was not started because recent account payments have failed or your spending limit needs to be increased`. Portanto, a falha atual é de faturamento/limite de gastos do GitHub Actions, não uma falha comprovada dos testes ou do código. O run #248 também falhou antes de disponibilizar etapas/logs. A alteração anterior que adicionou `npm ci` permanece válida, mas ainda não pôde ser validada em CI.
 - A integração GitHub/Vercel criou automaticamente um Preview para o commit `4ee70cc1b0c1b85d81e392bac8cf08032e0c1966`. O deployment está `READY`; a página inicial respondeu HTTP 200 e uma chamada GET sem autenticação a `/api/agent` respondeu HTTP 401 `AUTH_REQUIRED`, confirmando que a rota está ativa e exige sessão. Isso não substitui smoke tests autenticados.
 - O deployment de Production consultado continua associado à branch `main`, commit `01669c3195f4b64310083686406bebba48ab39f0`; o Preview desta branch não foi promovido para Production.
 - Ainda faltam smoke tests autenticados de login, REST, Storage, chat com Kimi/Claude e API v1 com uma API key real. Nenhum tráfego real de inferência foi provocado nesta validação.
 
 ## Segurança e decisão
 
-**Staging provisionado e isolado; validação funcional parcial.**
+**Staging provisionado e isolado; validação funcional parcial. CI bloqueado por faturamento do GitHub Actions, aguardando revisão pelo titular da conta.**
 
 - Nenhuma migration, SQL de escrita, publicação de Edge Function ou alteração de secrets foi executada no projeto de produção.
 - Nenhum merge ou promoção para Production foi executado.
