@@ -35,7 +35,7 @@ As migrations foram aplicadas somente ao Staging. O projeto de produção `xzvui
 
 ## Edge Functions Staging
 
-As 10 funções abaixo foram publicadas no projeto Staging e confirmadas como `ACTIVE`. Após as integrações de Kimi e Claude, `bloudia-provider-chat` está `ACTIVE`, com `verify_jwt=true`. A versão 19 está ativa no Staging, com roteamento do Kimi para NVIDIA NIM e leitura da secret `Kimi`:
+As 10 funções abaixo foram publicadas no projeto Staging e confirmadas como `ACTIVE`. Após as integrações de Kimi e Claude, `bloudia-provider-chat` está `ACTIVE`, com `verify_jwt=true`. A versão 19 está ativa no Staging, com roteamento do Kimi para NVIDIA NIM e leitura da secret `KIMI_API_KEY`:
 
 - `bloudia-agent`
 - `bloudia-ai`
@@ -54,7 +54,7 @@ As opções `verify_jwt` foram definidas conforme `supabase/config.toml`. As fun
 
 As credenciais externas não foram copiadas de Production nem expostas. Para ativar todos os recursos, ainda precisam ser cadastradas como Edge Function Secrets no projeto Staging, conforme os recursos que serão testados:
 
-- Provedores de IA: `GROQ_API_KEY` (e variantes `GROQ_API_KEY_1` a `GROQ_API_KEY_10`, se utilizadas), `GEMINI_API_KEY`, `Kimi` (secret cadastrada com o nome Kimi, usada para autenticar na NVIDIA NIM somente para o modelo Kimi) e `CLAUDE_API_KEY`. Não há um provedor/modelo NVIDIA independente no catálogo.
+- Provedores de IA: `GROQ_API_KEY` (e variantes `GROQ_API_KEY_1` a `GROQ_API_KEY_10`, se utilizadas), `GEMINI_API_KEY`, `KIMI_API_KEY` (secret cadastrada com o nome Kimi, usada para autenticar na NVIDIA NIM somente para o modelo Kimi) e `CLAUDE_API_KEY`. Não há um provedor/modelo NVIDIA independente no catálogo.
 - Google OAuth: `GOOGLE_OAUTH_CLIENT_ID` e `GOOGLE_OAUTH_CLIENT_SECRET`.
 - GitHub App: `GITHUB_APP_SLUG`, `GITHUB_APP_ID` e `GITHUB_APP_PRIVATE_KEY`.
 - Administração do Registry: `BLOUDIA_MODEL_REGISTRY_ADMIN_USER_IDS` com os UUIDs autorizados especificamente no Staging.
@@ -69,7 +69,7 @@ Também é necessário configurar os provedores de Auth e os URLs de redirect pe
 - A publicação de uma função confirma o bundle implantado e o estado `ACTIVE`, mas não substitui smoke tests HTTP autenticados.
 - O GitHub Actions está executando o workflow `Bloudia Core tests` no commit mais recente. Três execuções recentes terminaram com `failure`, mas a API de logs retornou `BlobNotFound` nas tentativas de leitura; a causa exata ainda não foi identificada. Não há evidência suficiente para atribuir a falha ao faturamento ou ao código.
 - As migrations `add_kimi_provider_registry`, `add_claude_provider_registry`, `remove_nvidia_provider` e `rename_claude_provider` foram aplicadas somente ao Staging. O catálogo registra Kimi e Claude (com o nome de exibição `Claude`) e não registra NVIDIA como provedor/modelo independente. No banco, o registro Kimi ainda aponta para Moonshot; a migration `route_kimi_via_nvidia` da branch corrige o endpoint e o identificador upstream para NVIDIA NIM, mas ainda não foi aplicada ao Staging. Isso não comprova que as credenciais estejam configuradas nem que as APIs upstream estejam respondendo.
-- A versão 19 da Edge Function `bloudia-provider-chat` está `ACTIVE`, com `verify_jwt=true`, endpoint NVIDIA NIM e leitura do nome de secret `Kimi`. Ainda faltam smoke tests autenticados para comprovar a leitura dessa secret e de `CLAUDE_API_KEY`, além de respostas reais dos provedores.
+- A versão 19 da Edge Function `bloudia-provider-chat` está `ACTIVE`, com `verify_jwt=true`, endpoint NVIDIA NIM e leitura do nome de secret `KIMI_API_KEY`. Ainda faltam smoke tests autenticados para comprovar a leitura dessa secret e de `CLAUDE_API_KEY`, além de respostas reais dos provedores.
 - O app servido no domínio principal continua apontando para Production por padrão. A seleção Staging só estará disponível no app publicado depois que a mudança de código for integrada e implantada.
 - Nenhum merge ou deploy da aplicação Vercel foi realizado.
 
