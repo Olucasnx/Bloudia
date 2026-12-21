@@ -35,7 +35,7 @@ As migrations foram aplicadas somente ao Staging. O projeto de produção `xzvui
 
 ## Edge Functions Staging
 
-As 10 funções abaixo foram publicadas no projeto Staging e confirmadas como `ACTIVE`. Após as integrações de Kimi e Claude, `bloudia-provider-chat` está `ACTIVE`, com `verify_jwt=true`. A versão 16 ainda contém o registro antigo da API oficial da Kimi; a branch de trabalho já corrige o roteamento para NVIDIA NIM, mas essa correção ainda precisa ser publicada no Staging:
+As 10 funções abaixo foram publicadas no projeto Staging e confirmadas como `ACTIVE`. Após as integrações de Kimi e Claude, `bloudia-provider-chat` está `ACTIVE`, com `verify_jwt=true`. A versão 19 está ativa no Staging, com roteamento do Kimi para NVIDIA NIM e leitura da secret `Kimi`:
 
 - `bloudia-agent`
 - `bloudia-ai`
@@ -69,7 +69,7 @@ Também é necessário configurar os provedores de Auth e os URLs de redirect pe
 - A publicação de uma função confirma o bundle implantado e o estado `ACTIVE`, mas não substitui smoke tests HTTP autenticados.
 - O GitHub Actions está executando o workflow `Bloudia Core tests` no commit mais recente. Três execuções recentes terminaram com `failure`, mas a API de logs retornou `BlobNotFound` nas tentativas de leitura; a causa exata ainda não foi identificada. Não há evidência suficiente para atribuir a falha ao faturamento ou ao código.
 - As migrations `add_kimi_provider_registry`, `add_claude_provider_registry`, `remove_nvidia_provider` e `rename_claude_provider` foram aplicadas somente ao Staging. O catálogo registra Kimi e Claude (com o nome de exibição `Claude`) e não registra NVIDIA como provedor/modelo independente. No banco, o registro Kimi ainda aponta para Moonshot; a migration `route_kimi_via_nvidia` da branch corrige o endpoint e o identificador upstream para NVIDIA NIM, mas ainda não foi aplicada ao Staging. Isso não comprova que as credenciais estejam configuradas nem que as APIs upstream estejam respondendo.
-- A versão 16 da Edge Function `bloudia-provider-chat` está `ACTIVE`, mas seu bundle ainda usa o endpoint oficial Moonshot e não corresponde à correção Kimi-via-NVIDIA da branch. Após publicar a versão corrigida, ainda faltam smoke tests autenticados para comprovar a leitura da secret `Kimi` e de `CLAUDE_API_KEY` e respostas reais dos provedores.
+- A versão 19 da Edge Function `bloudia-provider-chat` está `ACTIVE`, com `verify_jwt=true`, endpoint NVIDIA NIM e leitura do nome de secret `Kimi`. Ainda faltam smoke tests autenticados para comprovar a leitura dessa secret e de `CLAUDE_API_KEY`, além de respostas reais dos provedores.
 - O app servido no domínio principal continua apontando para Production por padrão. A seleção Staging só estará disponível no app publicado depois que a mudança de código for integrada e implantada.
 - Nenhum merge ou deploy da aplicação Vercel foi realizado.
 
