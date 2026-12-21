@@ -16,7 +16,7 @@ async function withFetch(mock, callback) {
   }
 }
 
-function streamResponse(events, provider = "nvidia") {
+function streamResponse(events, provider = "kimi") {
   return new Response(events, {
     headers: {
       "Content-Type": "text/event-stream; charset=utf-8",
@@ -68,7 +68,7 @@ test("the browser client sends the signed-in chat to /api/agent and streams only
       onDelta: (text) => deltas.push(text),
     });
 
-    assert.deepEqual(result, { reply: answer, providerUsed: "nvidia" });
+    assert.deepEqual(result, { reply: answer, providerUsed: "kimi" });
     assert.deepEqual(deltas, ["## Exemplo\n\n", "```js\nconsole.log('olá');\n```"]);
     assert.equal(deltas.join("").includes("private chain of thought"), false);
   });
@@ -111,7 +111,7 @@ test("the client accepts a single prompt and safely displays structured provider
   });
 
   await withFetch(async () => Response.json({
-    error: { message: "Falha privada NVIDIA_API_KEY=nvapi-n-123456789012345678901234567890" },
+    error: { message: "Falha privada KIMI_API_KEY=nvapi-n-123456789012345678901234567890" },
   }, { status: 500 }), async () => {
     await assert.rejects(
       requestApiChat({ supabaseClient: makeSupabaseClient(), prompt: "Olá" }),
