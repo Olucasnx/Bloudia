@@ -4,38 +4,38 @@
 
 - Produção: projeto `Bloudia`, ref `xzvuihlchawfpskumukw`.
 - Staging: projeto `Bloudia Staging`, ref `dvfuyxgvjfnxvfdhvtrh`, região `sa-east-1`.
-- Staging foi confirmado como `ACTIVE_HEALTHY` antes das alterações.
-- A Publishable key usada no cliente foi confirmada pelo Supabase como pertencente ao projeto Staging.
-- Nenhum dado de usuário de produção foi copiado.
+- Staging foi confirmado como `ACTIVE_HEALTHY`.
+- As URLs e publishable keys públicas de cada ambiente estão centralizadas em `services/supabaseConfig.js`.
+- Nenhum dado de usuário de produção foi copiado para Staging.
 
 ## Isolamento no código
 
-- `services/supabaseConfig.js` centraliza URL e publishable key públicas de cada ambiente.
 - Produção continua sendo o padrão quando não há seleção explícita.
 - Staging pode ser selecionado com `?supabase_env=staging`; a escolha fica guardada apenas na sessão da aba para sobreviver ao retorno OAuth.
 - Para voltar explicitamente à produção, use `?supabase_env=production`.
 - Valores desconhecidos são rejeitados; não há fallback silencioso.
 - As sessões de autenticação de Production e Staging usam chaves de armazenamento distintas.
-- A interface exibe um aviso destacado de `AMBIENTE DE TESTES · STAGING` sempre que a sessão está conectada ao projeto Staging.
-- O cliente de IA identifica o ambiente em um cabeçalho próprio.
-- A rota Vercel `/api/agent` escolhe URL e publishable key pelo ambiente explícito informado pelo cliente. Chamadas marcadas como Staging são encaminhadas somente ao projeto Staging; valores inválidos são rejeitados. Production continua sendo o padrão.
+- A interface exibe o aviso `AMBIENTE DE TESTES · STAGING` quando o projeto Staging está ativo.
+- O cliente de IA envia o ambiente escolhido em `X-Bloudia-Supabase-Environment`.
+- A rota Vercel `/api/agent` escolhe URL e publishable key pelo ambiente informado. Chamadas marcadas como Staging são encaminhadas somente ao projeto Staging; valores inválidos são rejeitados. Production continua sendo o padrão.
 
 ## Banco de dados Staging
 
-Foram aplicadas, em ordem, as 30 migrations versionadas do repositório no projeto `dvfuyxgvjfnxvfdhvtrh`. A consulta posterior confirmou:
+A consulta direta ao histórico de migrations e ao catálogo PostgreSQL confirmou:
 
-- 30 entradas de migration registradas no histórico do projeto.
-- 28 tabelas `public.bloudia_*` criadas.
-- RLS habilitado nas 28 tabelas verificadas.
-- 22 funções SQL `public.bloudia_*` criadas.
-- Bucket `avatars` criado com as regras de acesso definidas pela migration.
-- As tabelas de aplicação estão sem dados de usuários após a preparação.
+- **32 migrations** registradas no projeto Staging.
+- **28 tabelas** `public.bloudia_*`.
+- **22 funções SQL** `public.bloudia_*`.
+- **28 tabelas com RLS habilitado**.
+- Nenhuma das 28 tabelas concede privilégios de SELECT/INSERT/UPDATE/DELETE diretamente a `anon` ou `authenticated`; o acesso às tabelas é feito por operações server-side autorizadas.
+- Bucket `avatars` presente.
+- As migrations `20261221025909` (`route_kimi_via_nvidia`) e `20261221030015` (`kimi_nvidia_secret_metadata`) estão registradas no histórico remoto.
 
-As migrations foram aplicadas somente ao Staging. O projeto de produção `xzvuihlchawfpskumukw` não foi alvo de nenhuma chamada de migration ou SQL de escrita nesta etapa.
+As migrations foram aplicadas somente ao Staging. O projeto de produção `xzvuihlchawfpskumukw` não foi alvo das consultas de escrita desta etapa.
 
 ## Edge Functions Staging
 
-As 10 funções abaixo foram publicadas no projeto Staging e confirmadas como `ACTIVE`. Após as integrações de Kimi e Claude, `bloudia-provider-chat` está `ACTIVE`, com `verify_jwt=true`. A versão 19 está ativa no Staging, com roteamento do Kimi para NVIDIA NIM e leitura da secret `KIMI_API_KEY`:
+As 10 funções abaixo foram listadas como `ACTIVE`:
 
 - `bloudia-agent`
 - `bloudia-ai`
@@ -48,35 +48,36 @@ As 10 funções abaixo foram publicadas no projeto Staging e confirmadas como `A
 - `bloudia-provider-chat`
 - `bloudia-speech`
 
-As opções `verify_jwt` foram definidas conforme `supabase/config.toml`. As funções foram implantadas a partir dos arquivos da branch de trabalho, incluindo dependências compartilhadas necessárias.
+A função `bloudia-provider-chat` está na **versão 20**, com `verify_jwt=true`. O bundle usa o provedor Kimi com endpoint NVIDIA NIM, modelo upstream `moonshotai/kimi-k3.1-pro` e nome de secret `KIMI_API_KEY`. A API disponível não permite inspecionar a presença ou o valor de secrets; o usuário informou que cadastrou `KIMI_API_KEY` no Staging. Nenhum valor secreto foi lido ou incluído no repositório.
 
 ## Configurações que ainda faltam no Staging
 
-As credenciais externas não foram copiadas de Production nem expostas. Para ativar todos os recursos, ainda precisam ser cadastradas como Edge Function Secrets no projeto Staging, conforme os recursos que serão testados:
+As credenciais externas não foram copiadas de Production nem expostas. Para habilitar todos os recursos, ainda é necessário confirmar/cadastrar no projeto Staging, conforme os recursos que serão testados:
 
-- Provedores de IA: `GROQ_API_KEY` (e variantes `GROQ_API_KEY_1` a `GROQ_API_KEY_10`, se utilizadas), `GEMINI_API_KEY`, `KIMI_API_KEY` (secret cadastrada com o nome Kimi, usada para autenticar na NVIDIA NIM somente para o modelo Kimi) e `CLAUDE_API_KEY`. Não há um provedor/modelo NVIDIA independente no catálogo.
+- Provedores de IA: `GROQ_API_KEY`, `GEMINI_API_KEY`, `KIMI_API_KEY` e `CLAUDE_API_KEY`. A presença de cada secret não pode ser confirmada pela API disponível.
 - Google OAuth: `GOOGLE_OAUTH_CLIENT_ID` e `GOOGLE_OAUTH_CLIENT_SECRET`.
 - GitHub App: `GITHUB_APP_SLUG`, `GITHUB_APP_ID` e `GITHUB_APP_PRIVATE_KEY`.
 - Administração do Registry: `BLOUDIA_MODEL_REGISTRY_ADMIN_USER_IDS` com os UUIDs autorizados especificamente no Staging.
 
-As variáveis internas `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` são fornecidas pelo runtime Supabase; nunca devem ser adicionadas ao código do navegador. A Secret key/service role não foi colocada no cliente.
+As variáveis internas `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` são fornecidas pelo runtime Supabase; nunca devem ser adicionadas ao código do navegador. A service role key não foi colocada no cliente.
 
 Também é necessário configurar os provedores de Auth e os URLs de redirect permitidos no painel de Staging antes de testar login Google/OAuth. As credenciais OAuth de produção não foram reutilizadas.
 
 ## Validação e limitações
 
-- A API do Supabase confirmou as migrations, tabelas, RLS, funções SQL, bucket e estado das Edge Functions.
-- A publicação de uma função confirma o bundle implantado e o estado `ACTIVE`, mas não substitui smoke tests HTTP autenticados.
-- O GitHub Actions está executando o workflow `Bloudia Core tests` no commit mais recente. Três execuções recentes terminaram com `failure`, mas a API de logs retornou `BlobNotFound` nas tentativas de leitura; a causa exata ainda não foi identificada. Não há evidência suficiente para atribuir a falha ao faturamento ou ao código.
-- As migrations `add_kimi_provider_registry`, `add_claude_provider_registry`, `remove_nvidia_provider` e `rename_claude_provider` foram aplicadas somente ao Staging. O catálogo registra Kimi e Claude (com o nome de exibição `Claude`) e não registra NVIDIA como provedor/modelo independente. No banco, o registro Kimi ainda aponta para Moonshot; a migration `route_kimi_via_nvidia` da branch corrige o endpoint e o identificador upstream para NVIDIA NIM, mas ainda não foi aplicada ao Staging. Isso não comprova que as credenciais estejam configuradas nem que as APIs upstream estejam respondendo.
-- A versão 19 da Edge Function `bloudia-provider-chat` está `ACTIVE`, com `verify_jwt=true`, endpoint NVIDIA NIM e leitura do nome de secret `KIMI_API_KEY`. Ainda faltam smoke tests autenticados para comprovar a leitura dessa secret e de `CLAUDE_API_KEY`, além de respostas reais dos provedores.
-- O app servido no domínio principal continua apontando para Production por padrão. A seleção Staging só estará disponível no app publicado depois que a mudança de código for integrada e implantada.
-- Nenhum merge ou deploy da aplicação Vercel foi realizado.
+- O projeto Staging está `ACTIVE_HEALTHY`; as 32 migrations, 28 tabelas, 22 funções e o bucket `avatars` foram confirmados.
+- As 10 Edge Functions estão `ACTIVE`; `bloudia-provider-chat` está na versão 20.
+- A auditoria de permissões encontrou apenas uma função `SECURITY DEFINER` executável por `authenticated`: `bloudia_get_own_daily_chat_quota_status()`. Isso é intencional: a função não recebe ID de usuário do cliente, deriva o usuário de `auth.uid()`, usa `search_path` vazio e delega a função interna cuja execução é restrita a `service_role`. O alerta genérico do linter foi mantido documentado, sem enfraquecer o controle de acesso.
+- As 28 tabelas com RLS não possuem políticas de acesso direto e não concedem DML a `anon` ou `authenticated`; isso é intencional para as tabelas internas, operadas pelo backend.
+- O workflow `Bloudia Core tests` continua com falha no run #248, inclusive após a tentativa 2. A correção anterior adicionou `npm ci` antes de `npm test`, mas a repetição também falhou. O GitHub retornou o job sem etapas e o download dos logs retornou `BlobNotFound`; portanto, a causa da falha permanece indeterminada e não deve ser atribuída aos testes sem evidência.
+- A integração GitHub/Vercel criou automaticamente um Preview para o commit `4ee70cc1b0c1b85d81e392bac8cf08032e0c1966`. O deployment está `READY`; a página inicial respondeu HTTP 200 e uma chamada GET sem autenticação a `/api/agent` respondeu HTTP 401 `AUTH_REQUIRED`, confirmando que a rota está ativa e exige sessão. Isso não substitui smoke tests autenticados.
+- O deployment de Production consultado continua associado à branch `main`, commit `01669c3195f4b64310083686406bebba48ab39f0`; o Preview desta branch não foi promovido para Production.
+- Ainda faltam smoke tests autenticados de login, REST, Storage, chat com Kimi/Claude e API v1 com uma API key real. Nenhum tráfego real de inferência foi provocado nesta validação.
 
 ## Segurança e decisão
 
-**Staging provisionado em banco e Edge Functions; validação funcional ainda pendente.**
+**Staging provisionado e isolado; validação funcional parcial.**
 
 - Nenhuma migration, SQL de escrita, publicação de Edge Function ou alteração de secrets foi executada no projeto de produção.
-- Nenhum deploy da aplicação Vercel, merge ou promoção foi executado.
-- O PR deve permanecer em draft até executar os testes automatizados, cadastrar as secrets necessárias e concluir smoke tests de Auth, REST, Storage, IA e Registry no projeto Staging.
+- Nenhum merge ou promoção para Production foi executado.
+- O PR deve permanecer em draft até corrigir/explicar a falha do CI e concluir smoke tests autenticados e a configuração de Auth/credenciais necessárias.
