@@ -511,7 +511,7 @@ async function providerChatResponse(request: Request, requestId: string, input: 
       invalid ? "ASSISTANT_CONFIGURATION_ERROR" : "ASSISTANT_UNAVAILABLE",
       invalid
         ? "Uma chave de provedor está malformada nas secrets do Supabase. Corrija a configuração e tente novamente."
-        : "O assistente ainda não está configurado. Cadastre GROQ_API_KEY, GEMINI_API_KEY, KIMI_API_KEY ou CLAUDE_API_KEY nas secrets das Edge Functions do Supabase.",
+        : "O assistente ainda não está configurado. Cadastre GROQ_API_KEY, GEMINI_API_KEY, NVIDIA_API_KEY (para Kimi via NVIDIA) ou CLAUDE_API_KEY nas secrets das Edge Functions do Supabase.",
       503,
       requestId,
       { providers: [] },
