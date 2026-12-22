@@ -1,4 +1,4 @@
-import { BLOUDIA_EXTERNAL_MODELS } from "../_shared/bloudia-model-registry.js";
+import { BLOUDIA_EXTERNAL_MODELS, BLOUDIA_EXTERNAL_PROVIDERS } from "../_shared/bloudia-model-registry.js";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -106,8 +106,9 @@ async function adminUserId(request: Request): Promise<string> {
   return userId;
 }
 async function publicRouterModel() {
-  const configuredProviders = new Set(BLOUDIA_EXTERNAL_MODELS
-    .filter((entry) => /^[\x21-\x7E]+$/.test(Deno.env.get(entry.credentialName)?.trim() ?? ""))
+  const configuredProviders = new Set([...BLOUDIA_EXTERNAL_MODELS, ...BLOUDIA_EXTERNAL_PROVIDERS]
+    .filter((entry) => (entry.providerId !== "claude" || Deno.env.get("CLAUDE_API_ENABLED")?.trim().toLowerCase() === "true")
+      && /^[\x21-\x7E]+$/.test(Deno.env.get(entry.credentialName)?.trim() ?? ""))
     .map((entry) => entry.providerId));
   if (!configuredProviders.size) return [];
   try {
@@ -165,7 +166,7 @@ function validateCreate(input: Record<string, unknown>): Record<string, unknown>
   const description = typeof input.description === "string" ? input.description : "";
   const inferenceConfig = input.inference_config === undefined ? {} : cleanInferenceConfig(input.inference_config);
   if (!/^[A-Za-z0-9][A-Za-z0-9._/-]{0,159}$/.test(id)
-    || !BLOUDIA_EXTERNAL_MODELS.some((model) => model.providerId === providerId)
+    || ![...BLOUDIA_EXTERNAL_MODELS, ...BLOUDIA_EXTERNAL_PROVIDERS].some((model) => model.providerId === providerId)
     || !displayName || displayName.length > 120
     || description.length > 1000
     || !family || family.length > 80

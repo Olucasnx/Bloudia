@@ -13,8 +13,11 @@ O registry separa identidade de modelo da implementação de cada provedor. A li
 | `nvidia/nemotron-3-ultra-550b-a55b` | Bloudia Connect | NVIDIA NIM | `nvidia/nemotron-3-ultra-550b-a55b` | registered | Chat Completions, streaming |
 | `groq/llama-3.3-70b-versatile` | Bloudia Connect | Groq | `llama-3.3-70b-versatile` | registered | Chat Completions, streaming |
 | `gemini/gemini-3.5-flash-lite` | Bloudia Connect | Google Gemini | `gemini-3.5-flash-lite` | registered | Chat Completions, streaming |
+| `anthropic/claude-sonnet-4-5` | Bloudia Connect | Anthropic Claude | `claude-sonnet-4-5` | registered | Messages API, streaming |
 
 Esses nomes correspondem a adapters existentes; não são modelos próprios da Bloudia. A lista de código não é checagem de disponibilidade upstream.
+
+O adapter Claude foi implementado para ler `CLAUDE_API_KEY` somente por `Deno.env`, enviar a chave pelo header Anthropic `x-api-key` e transformar eventos Messages API em SSE compatível com o gateway. **Chamadas estão bloqueadas por código:** ainda não há tokenizer compatível nem limite superior de input verificado; `CLAUDE_API_ENABLED=true`, uma chave ou uma policy não contornam esse bloqueio. O registro `registered` não valida o secret nem a conta Anthropic. Nunca configure essa chave na Vercel, em `.env`, no browser ou no Registry.
 
 ## Catálogo público e administração
 
@@ -39,6 +42,7 @@ As mudanças passam por RPCs restritas a `service_role`; o histórico guarda ato
 - `20261218120000_bloudia_model_registry.sql`: providers, modelos, versões, capacidades e seeds apenas `registered`.
 - `20261218130000_bloudia_mlops_metadata.sql`: metadados de datasets, benchmark runs/resultados, training runs, avaliações, deployments e eventos de evolução.
 - `20261218140000_bloudia_model_registry_operations.sql`: verificações, histórico e RPCs administrativos/gates.
+- `20261218160000_bloudia_claude_provider_registry.sql`: registro Claude apenas `registered`; pendente e não aplicado.
 
 RLS está habilitado; papéis de browser não recebem acesso direto. As migrations foram exercitadas em PostgreSQL descartável via PGlite, não aplicadas a projeto Supabase remoto. A validação PGlite com roles/schema `auth` simulados não comprova compatibilidade integral com o Supabase real. Nenhuma publicação ou migration remota foi feita.
 

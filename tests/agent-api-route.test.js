@@ -1,18 +1,20 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import agentHandler from "../api/agent.js";
-import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "../services/supabaseClient.js";
+import { installNodeSupabaseConfig, TEST_SUPABASE_PUBLISHABLE_KEY, TEST_SUPABASE_URL } from "./helpers/test-supabase-config.js";
 
-const SUPABASE_PROXY_URL = `${SUPABASE_URL}/functions/v1/bloudia-ai-proxy`;
+installNodeSupabaseConfig();
+const { default: agentHandler } = await import("../api/agent.js");
+const SUPABASE_PUBLISHABLE_KEY = TEST_SUPABASE_PUBLISHABLE_KEY;
+const SUPABASE_PROXY_URL = `${TEST_SUPABASE_URL}/functions/v1/bloudia-ai-proxy`;
 
 function makeRequest({ method = "POST", body, headers = {} } = {}) {
   return {
     method,
     body,
     headers: {
-      host: "bloudia.vercel.app",
+      host: "bloudia-git-test.vercel.app",
       "x-forwarded-proto": "https",
-      origin: "https://bloudia.vercel.app",
+      origin: "https://bloudia-git-test.vercel.app",
       "content-type": "application/json",
       authorization: "Bearer test-user-token",
       ...headers,
@@ -135,7 +137,7 @@ test("preflight and invalid requests are handled before calling Supabase", async
   await withFetch(async () => { calls += 1; return Response.json({}); }, async () => {
     const preflight = await invoke(makeRequest({ method: "OPTIONS", body: undefined }));
     assert.equal(preflight.statusCode, 204);
-    assert.equal(preflight.headers.get("access-control-allow-origin"), "https://bloudia.vercel.app");
+    assert.equal(preflight.headers.get("access-control-allow-origin"), "https://bloudia-git-test.vercel.app");
     assert.equal(preflight.headers.get("access-control-allow-methods"), "GET, POST, OPTIONS");
     assert.equal(preflight.headers.get("access-control-allow-headers"), "Authorization, Content-Type");
 
@@ -155,6 +157,28 @@ test("preflight and invalid requests are handled before calling Supabase", async
 
     const invalidJson = await invoke(makeRequest({ body: "not-json" }));
     assert.equal(invalidJson.statusCode, 400);
+    assert.equal(calls, 0);
+  });
+});
+
+test("the relay preserves only the normalized Retry-After header for upstream rate limits", async () => {
+  await withFetch(async () => Response.json({ error: { code: "PROVIDERS_RATE_LIMITED", message: "retry later" } }, {
+    status: 429,
+    headers: { "Retry-After": "30", "X-Private-Provider-Detail": "not forwarded" },
+  }), async () => {
+    const response = await invoke(makeRequest({ body: { prompt: "Rate limit" } }));
+    assert.equal(response.statusCode, 429);
+    assert.equal(response.headers.get("retry-after"), "30");
+    assert.equal(response.headers.has("x-private-provider-detail"), false);
+  });
+});
+
+test("the relay rejects a Preview runtime accessed through the Production host before any upstream call", async () => {
+  let calls = 0;
+  await withFetch(async () => { calls += 1; return Response.json({}); }, async () => {
+    const response = await invoke(makeRequest({ headers: { host: "bloudia.vercel.app", origin: "https://bloudia.vercel.app" } }));
+    assert.equal(response.statusCode, 503);
+    assert.equal(response.json().error.code, "SUPABASE_RUNTIME_CONFIGURATION_UNAVAILABLE");
     assert.equal(calls, 0);
   });
 });

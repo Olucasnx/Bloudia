@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { SupabaseClient } from "../services/supabaseClient.js";
+import { installRuntimeSupabaseConfig, TEST_SUPABASE_PUBLISHABLE_KEY, TEST_SUPABASE_URL } from "./helpers/test-supabase-config.js";
+
+installRuntimeSupabaseConfig();
+const { SupabaseClient } = await import("../services/supabaseClient.js");
 
 test("missing Supabase access token is identified as an expired session", async () => {
   const client = new SupabaseClient();
@@ -18,7 +21,7 @@ test("authenticated proxy transport adds a safe client request ID and preserves 
 
   try {
     globalThis.fetch = async (url, init) => {
-      assert.equal(String(url), "https://xzvuihlchawfpskumukw.supabase.co/functions/v1/bloudia-ai-proxy");
+      assert.equal(String(url), `${TEST_SUPABASE_URL}/functions/v1/bloudia-ai-proxy`);
       const clientInfo = new Headers(init.headers).get("X-Client-Info") ?? "";
       requestId = clientInfo.match(/request-id=([A-Za-z0-9_-]{1,80})/)?.[1] ?? "";
       assert.match(clientInfo, /^bloudia-web; request-id=[A-Za-z0-9_-]{1,80}$/);
@@ -29,7 +32,7 @@ test("authenticated proxy transport adds a safe client request ID and preserves 
     assert.match(requestId, /^[A-Za-z0-9_-]{1,80}$/);
 
     globalThis.fetch = async (url, init) => {
-      assert.equal(String(url), "https://xzvuihlchawfpskumukw.supabase.co/functions/v1/bloudia-ai-proxy");
+      assert.equal(String(url), `${TEST_SUPABASE_URL}/functions/v1/bloudia-ai-proxy`);
       const clientInfo = new Headers(init.headers).get("X-Client-Info") ?? "";
       requestId = clientInfo.match(/request-id=([A-Za-z0-9_-]{1,80})/)?.[1] ?? "";
       throw new TypeError("Failed to fetch");
@@ -53,7 +56,7 @@ test("Gemini speech uses the authenticated proxy and returns the WAV response", 
 
   try {
     globalThis.fetch = async (url, init) => {
-      assert.equal(String(url), "https://xzvuihlchawfpskumukw.supabase.co/functions/v1/bloudia-ai-proxy");
+      assert.equal(String(url), `${TEST_SUPABASE_URL}/functions/v1/bloudia-ai-proxy`);
       requestBody = JSON.parse(init.body);
       requestHeaders = new Headers(init.headers);
       return new Response(pcmWav, { status: 200, headers: { "content-type": "audio/wav" } });
@@ -62,7 +65,7 @@ test("Gemini speech uses the authenticated proxy and returns the WAV response", 
 
     assert.deepEqual(requestBody, { action: "speech", text: "Resposta limpa." });
     assert.equal(requestHeaders.get("authorization"), "Bearer test-access-token");
-    assert.equal(requestHeaders.get("apikey"), "sb_publishable_FLq1NnCUGebQpKCH4kylOQ_fwQGXF2v");
+    assert.equal(requestHeaders.get("apikey"), TEST_SUPABASE_PUBLISHABLE_KEY);
     assert.equal(audio.type, "audio/wav");
     assert.deepEqual(new Uint8Array(await audio.arrayBuffer()), pcmWav);
   } finally {
@@ -241,7 +244,7 @@ test("developer API key management uses the authenticated session and scoped que
     assert.equal(parsed.pathname, "/functions/v1/bloudia-api-keys");
     assert.equal(parsed.searchParams.get("view"), "usage");
     assert.equal(new Headers(calls[0].init.headers).get("authorization"), "Bearer api-dashboard-token");
-    assert.equal(new Headers(calls[0].init.headers).get("apikey"), "sb_publishable_FLq1NnCUGebQpKCH4kylOQ_fwQGXF2v");
+    assert.equal(new Headers(calls[0].init.headers).get("apikey"), TEST_SUPABASE_PUBLISHABLE_KEY);
 
     await client.manageApiKeys({ method: "POST", label: "Meu projeto" });
     assert.equal(calls[1].init.method, "POST");

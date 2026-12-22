@@ -258,7 +258,8 @@ export class BloudiaApp {
     this.renderAll();
     this.persist();
     this.registerServiceWorker();
-    this.landingPage.show();
+    this.landingPage.hide();
+    this.authScreen.show("signup");
     this.initializeAuthentication();
   }
 
@@ -414,7 +415,7 @@ export class BloudiaApp {
     this.setDailyQuota(null);
     this.sidebar.setAccount(null);
     this.renderAll();
-    this.landingPage.show();
+    this.authScreen.show("signin");
   }
 
   async signOut() {
@@ -428,7 +429,7 @@ export class BloudiaApp {
     this.setDailyQuota(null);
     this.sidebar.setAccount(null);
     this.renderAll();
-    this.landingPage.show();
+    this.authScreen.show("signin");
   }
 
   hasConfiguredAssistant() {
@@ -1803,7 +1804,15 @@ export class BloudiaApp {
   }
 }
 
-window.addEventListener("DOMContentLoaded", () => {
+function startBloudiaApp() {
   // Preserva interações estáveis em WebViews com teclado virtual que redimensiona o viewport.
   window.bloudia = new BloudiaApp();
-});
+}
+
+if (typeof document !== "undefined" && typeof window !== "undefined") {
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", startBloudiaApp, { once: true });
+  } else {
+    startBloudiaApp();
+  }
+}

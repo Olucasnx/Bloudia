@@ -29,7 +29,7 @@ test("dark and light palettes use the exact shared FreeBuff-inspired semantic co
 test("theme preference is resolved before paint and respects system color preference", () => {
   assert.ok(html.includes('localStorage.getItem("bloudia-theme-preference")'));
   assert.ok(html.includes('["light", "dark", "system"].includes(savedPreference)'));
-  assert.ok(html.includes("styles/freebuff.css?v=22"));
+  assert.ok(html.includes("styles/freebuff.css?v=23"));
   assert.ok(html.includes('matchMedia("(prefers-color-scheme: dark)").matches'));
   assert.ok(html.includes("document.documentElement.dataset.theme = theme"));
   assert.ok(html.includes('data-theme="dark"'));
@@ -73,13 +73,13 @@ test("composer focus stays on the outer field and the send action is visible in 
 });
 
 test("the site-wide 3D finish is restrained and mobile surfaces stay simple", () => {
-  assert.ok(html.includes("styles/freebuff.css?v=22"));
+  assert.ok(html.includes("styles/freebuff.css?v=23"));
   assert.match(css, /--depth-card:\s*inset 0 1px 0 var\(--depth-highlight\), 0 2px 0 var\(--depth-edge\)/);
   assert.match(css, /:root\[data-theme\] \.settings-dialog,[\s\S]*?box-shadow:\s*var\(--depth-panel\) !important/);
   assert.match(css, /:root\[data-theme\] \.landing-feature\s*\{[^}]*padding: 16px !important[^}]*border: 1px solid var\(--border\) !important[^}]*background: var\(--surface\) !important/s);
   assert.match(css, /:root\[data-theme\] \.settings-integration-row[\s\S]*?box-shadow: var\(--depth-card\) !important/);
   assert.match(css, /:root\[data-theme\] \.textarea-large,[\s\S]*?box-shadow: inset 0 1px 2px/);
-  const mobileFinish = css.slice(css.lastIndexOf("@media (max-width: 600px)"));
+  const mobileFinish = css.slice(css.indexOf("@media (max-width: 600px)", css.indexOf("Discreet 3D finish")));
   assert.match(mobileFinish, /--depth-card:\s*inset 0 1px 0 var\(--depth-highlight\), 0 1px 0 var\(--depth-edge\)/);
   assert.match(mobileFinish, /form\.composer-card\s*\{\s*border-width: 1px !important;\s*box-shadow: 0 2px 0/);
   assert.match(mobileFinish, /\.composer-submit:active:not\(:disabled\)\s*\{\s*transform: translateY\(1px\) !important/);
@@ -114,4 +114,16 @@ test("brand identity preserves the circular flow silhouette in accessible SVG an
 test("welcome screen no longer renders suggested prompt options", () => {
   assert.doesNotMatch(chat, /SUGGESTIONS|suggestion-grid|suggestion-card|data-action="suggestion"/);
   assert.match(chat, /welcome-copy/);
+});
+
+test("mobile entry matches the signup and demo screens, with a visible staging banner and one-row composer", () => {
+  assert.match(html, /id="environment-banner"[^>]*hidden/);
+  assert.match(app, /this\.landingPage\.hide\(\);\s*this\.authScreen\.show\("signup"\);/);
+  assert.match(app, /if \(document\.readyState === "loading"\)[\s\S]*?else \{\s*startBloudiaApp\(\);/);
+  assert.match(app, /this\.authScreen\.show\("signin"\);/);
+  assert.doesNotMatch(app, /this\.landingPage\.show\(\)/);
+  assert.match(css, /\.auth-hero\s*\{\s*display:\s*none !important/);
+  assert.match(css, /\.environment-banner[\s\S]*?background:\s*#71320f/);
+  assert.match(css, /\.composer-toolbar\s*\{[\s\S]*?flex-wrap:\s*nowrap !important/);
+  assert.match(css, /\.composer-submit\s*\{\s*flex:\s*0 0 44px !important/);
 });

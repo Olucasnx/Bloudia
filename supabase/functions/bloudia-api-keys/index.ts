@@ -83,7 +83,7 @@ async function getUsage(userId: string) {
   const query = new URLSearchParams({
     user_id: "eq." + userId,
     created_at: "gte." + since,
-    select: "api_key_id,request_id,status_code,input_tokens,output_tokens,total_tokens,latency_ms,created_at",
+    select: "api_key_id,request_id,endpoint,status_code,input_tokens,output_tokens,total_tokens,latency_ms,created_at",
     order: "created_at.desc",
     limit: "1000",
   });

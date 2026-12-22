@@ -109,7 +109,8 @@ test("the composer indicates automatic provider fallback without exposing a mode
   composer.siteMode = false;
   composer.demoMode = true;
   composer.updateModelLabel();
-  assert.equal(composer.modelLabel.textContent, "Demo");
+  assert.equal(composer.modelLabel.textContent, "Automático");
+  assert.match(composer.modelStatus.getAttribute?.("aria-label") ?? composer.modelStatus.attributes.get("aria-label"), /não chama um provedor conectado/i);
 });
 
 test("loading a daily quota preserves the composer without model-selection state", () => {

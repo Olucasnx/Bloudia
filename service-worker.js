@@ -1,4 +1,4 @@
-const CACHE_NAME = "bloudia-shell-v133";
+const CACHE_NAME = "bloudia-shell-v142";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -12,6 +12,8 @@ const APP_SHELL = [
   "./services/modelUsage.js",
   "./services/aiProvider.js",
   "./services/supabaseClient.js",
+  "./services/supabaseEnvironment.js",
+  "./services/supabaseBootstrap.js",
   "./services/deviceMode.js",
   "./services/voiceChat.js",
   "./components/AuthScreen.js",
@@ -60,7 +62,9 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
 
   const requestUrl = new URL(request.url);
-  if (requestUrl.origin !== self.location.origin || requestUrl.pathname.startsWith("/api/")) return;
+  if (requestUrl.origin !== self.location.origin
+    || requestUrl.pathname.startsWith("/api/")
+    || requestUrl.pathname.endsWith("/supabase-runtime-config.js")) return;
 
   event.respondWith(
     fetch(request)

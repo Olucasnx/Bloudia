@@ -342,7 +342,7 @@ export class Composer {
 
   updateModelLabel() {
     if (!this.modelLabel || !this.modelStatus) return;
-    const label = this.demoMode ? "Demo" : this.siteMode ? "Site" : this.agentMode ? "Agente" : "Auto";
+    const label = this.demoMode ? "Automático" : this.siteMode ? "Site" : this.agentMode ? "Agente" : "Auto";
     const description = this.demoMode
       ? "Demonstração local; não chama um provedor conectado."
       : this.siteMode

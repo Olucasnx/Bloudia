@@ -1233,3 +1233,84 @@ html:root[data-theme] body:not(.landing-active) #app-shell .app-main .chat-area.
   }
   :root[data-theme] .settings-list-row:last-child { border-bottom: 0 !important; }
 }
+
+/* Return the unauthenticated entry and demo to the screenshot's focused mobile UI. */
+:root[data-environment-banner="visible"] { --environment-banner-height: 54px; }
+.environment-banner[hidden] { display: none !important; }
+.environment-banner {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 120;
+  display: flex;
+  min-height: 54px;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 14px;
+  background: #71320f;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: .02em;
+  text-align: center;
+}
+:root[data-environment-banner="visible"] #app-shell {
+  position: fixed !important;
+  inset-block-start: var(--environment-banner-height) !important;
+  height: calc(var(--app-height, 100dvh) - var(--environment-banner-height)) !important;
+}
+:root[data-environment-banner="visible"] .landing-root,
+:root[data-environment-banner="visible"] .auth-overlay {
+  inset-block-start: var(--environment-banner-height) !important;
+}
+.auth-hero { display: none !important; }
+.auth-stage { gap: 0 !important; }
+.auth-card { border-radius: 20px !important; }
+.auth-title { margin-top: 26px !important; }
+.auth-form { gap: 13px !important; margin-top: 24px !important; }
+.auth-field input { height: 46px !important; font-size: 16px !important; }
+.auth-switch-row { margin-top: 20px !important; }
+.auth-divider { margin: 20px 0 16px !important; }
+.auth-google-button { min-height: 48px !important; }
+.auth-demo-button { min-height: 48px !important; margin-top: 10px !important; }
+.auth-demo-copy { margin-top: 10px !important; }
+.auth-security-note { margin-top: 12px !important; padding-block: 10px !important; }
+
+/* Keep the complete composer toolbar on one line on phones. */
+@media (max-width: 600px) {
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-toolbar {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    min-width: 0 !important;
+    gap: 2px !important;
+  }
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-toolbar-controls {
+    display: flex !important;
+    flex: 0 1 auto !important;
+    flex-wrap: nowrap !important;
+    width: auto !important;
+    min-width: 0 !important;
+    grid-column: auto !important;
+    gap: 1px !important;
+  }
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-model-status {
+    flex: 0 1 auto !important;
+    min-width: 0 !important;
+    max-width: 104px !important;
+    overflow: hidden !important;
+  }
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-voice-mode {
+    margin-left: auto !important;
+  }
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-submit {
+    flex: 0 0 44px !important;
+    margin-left: 0 !important;
+  }
+}
+@media (max-width: 360px) {
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-model-status {
+    display: none !important;
+  }
+}

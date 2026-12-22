@@ -31,12 +31,14 @@ test("service worker does not intercept or cache dynamic API routes", () => {
   };
   vm.runInNewContext(serviceWorkerSource, { self, caches: {}, fetch: async () => Response.json({ configured: true }), URL, Response });
 
-  let intercepted = false;
-  fetchHandler({
-    request: new Request("https://bloudia.test/api/agent"),
-    respondWith() { intercepted = true; },
-  });
-  assert.equal(intercepted, false);
+  for (const path of ["/api/agent", "/api/runtime-config"]) {
+    let intercepted = false;
+    fetchHandler({
+      request: new Request(`https://bloudia.test${path}`),
+      respondWith() { intercepted = true; },
+    });
+    assert.equal(intercepted, false, `${path} must stay network-only`);
+  }
 });
 
 test("service worker fallback finds cached app-shell files with versioned URLs", async () => {

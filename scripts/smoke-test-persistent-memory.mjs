@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { requireSupabaseEnvironment } from "../services/supabaseEnvironment.js";
 
+// Validation tool: refuse production even if a production URL and valid key are supplied.
+const supabaseConfig = requireSupabaseEnvironment(process.env, { allowProduction: false });
 const required = [
-  "SUPABASE_URL",
-  "SUPABASE_ANON_KEY",
   "BLOUDIA_TEST_USER_A_JWT",
   "BLOUDIA_TEST_USER_B_JWT",
 ];
@@ -12,8 +13,8 @@ if (missing.length) {
   throw new Error(`Variáveis ausentes: ${missing.join(", ")}`);
 }
 
-const baseUrl = process.env.SUPABASE_URL.replace(/\/+$/, "");
-const anonKey = process.env.SUPABASE_ANON_KEY;
+const baseUrl = supabaseConfig.url;
+const anonKey = supabaseConfig.publishableKey;
 const users = [
   { label: "A", token: process.env.BLOUDIA_TEST_USER_A_JWT },
   { label: "B", token: process.env.BLOUDIA_TEST_USER_B_JWT },

@@ -1,6 +1,11 @@
-export const SUPABASE_URL = "https://xzvuihlchawfpskumukw.supabase.co";
-// This publishable key is intentionally public; provider secrets remain server-side.
-export const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_FLq1NnCUGebQpKCH4kylOQ_fwQGXF2v";
+import { getRuntimeSupabaseEnvironment } from "./supabaseEnvironment.js";
+
+// This config contains only the public URL/key for the environment selected at build time.
+const supabaseEnvironment = getRuntimeSupabaseEnvironment();
+export const SUPABASE_URL = supabaseEnvironment.url;
+export const SUPABASE_PUBLISHABLE_KEY = supabaseEnvironment.publishableKey;
+export const SUPABASE_PROJECT_REF = supabaseEnvironment.projectRef;
+export const SUPABASE_ENVIRONMENT = supabaseEnvironment.environment;
 const EDGE_FUNCTION_NAME = "bloudia-ai-proxy";
 const SESSION_KEY = "bloudia:supabase-session:v1";
 const PKCE_VERIFIER_KEY = `${SESSION_KEY}:pkce-verifier`;

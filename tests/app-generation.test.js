@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DEFAULT_GROQ_MODEL_ID } from "../services/modelUsage.js";
+import { installRuntimeSupabaseConfig } from "./helpers/test-supabase-config.js";
 
+installRuntimeSupabaseConfig();
 globalThis.window = { addEventListener() {}, localStorage: { setItem() {} } };
 const { BloudiaApp } = await import("../app.js");
 

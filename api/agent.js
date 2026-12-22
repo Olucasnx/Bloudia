@@ -1,8 +1,7 @@
-import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "../services/supabaseClient.js";
+import { requireRequestSupabaseEnvironment } from "../services/supabaseEnvironment.js";
 
 // This Vercel route is only an authenticated relay. Provider credentials stay in Supabase Edge Function secrets.
 const MAX_REQUEST_BYTES = 700_000;
-const SUPABASE_AI_PROXY_URL = `${SUPABASE_URL}/functions/v1/bloudia-ai-proxy`;
 const ALLOWED_PRODUCTION_ORIGINS = new Set(["https://bloudia.vercel.app"]);
 const ALLOWED_METHODS = "GET, POST, OPTIONS";
 const ALLOWED_HEADERS = "Authorization, Content-Type";
@@ -14,6 +13,7 @@ const FORWARDED_HEADERS = [
   "x-bloudia-proxy",
   "x-bloudia-handler",
   "x-bloudia-provider",
+  "retry-after",
 ];
 
 class ApiError extends Error {
@@ -248,7 +248,7 @@ async function writeUpstreamResponse(upstream, response, signal) {
   }
 }
 
-async function proxyToSupabase(request, response, action, input, authorization) {
+async function proxyToSupabase(request, response, action, input, authorization, supabaseConfig) {
   const requestId = makeRequestId();
   const upstreamStartedAt = Date.now();
   const connection = createRequestSignal(request, response);
@@ -259,12 +259,12 @@ async function proxyToSupabase(request, response, action, input, authorization) 
   const timeout = setTimeout(() => controller.abort(), 55_000);
   const signal = controller.signal;
   try {
-    const upstream = await fetch(SUPABASE_AI_PROXY_URL, {
+    const upstream = await fetch(`${supabaseConfig.url}/functions/v1/bloudia-ai-proxy`, {
       method: "POST",
       headers: {
         Accept: action === "provider-chat" ? "text/event-stream, application/json" : "application/json",
         Authorization: authorization,
-        apikey: SUPABASE_PUBLISHABLE_KEY,
+        apikey: supabaseConfig.publishableKey,
         "Content-Type": "application/json",
         "X-Client-Info": `bloudia-vercel; request-id=${requestId}`,
       },
@@ -297,6 +297,19 @@ async function proxyToSupabase(request, response, action, input, authorization) 
 }
 
 export default async function agentHandler(request, response) {
+  let supabaseConfig;
+  try {
+    supabaseConfig = requireRequestSupabaseEnvironment(process.env, request);
+  } catch {
+    sendJson(response, 503, {
+      error: {
+        code: "SUPABASE_RUNTIME_CONFIGURATION_UNAVAILABLE",
+        message: "A configuração deste ambiente não está disponível.",
+      },
+    });
+    return;
+  }
+
   if (!configureCors(request, response)) {
     sendJson(response, 403, { error: { code: "ORIGIN_NOT_ALLOWED", message: "Esta origem não está autorizada a usar o assistente." } });
     return;
@@ -319,7 +332,7 @@ export default async function agentHandler(request, response) {
   }
 
   if (request.method === "GET") {
-    await proxyToSupabase(request, response, "provider-status", null, authorization);
+    await proxyToSupabase(request, response, "provider-status", null, authorization, supabaseConfig);
     return;
   }
 
@@ -330,7 +343,7 @@ export default async function agentHandler(request, response) {
 
   try {
     const input = await readJsonBody(request);
-    await proxyToSupabase(request, response, "provider-chat", input, authorization);
+    await proxyToSupabase(request, response, "provider-chat", input, authorization, supabaseConfig);
   } catch (error) {
     if (error instanceof ApiError) {
       sendJson(response, error.status, { error: { code: error.code, message: error.message } });

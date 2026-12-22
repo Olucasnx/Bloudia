@@ -1,4 +1,7 @@
 node_modules/
+/dist/
+/vercel-output/
+/.vercel-output.bloudia-build.lock
 /evaluation/output/
 .env
 .env.*
