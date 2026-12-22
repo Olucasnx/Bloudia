@@ -27,7 +27,7 @@ export class LandingPage {
     this.root.innerHTML = `
       <main class="landing-page">
         <header class="landing-header">
-          <a class="landing-brand" href="./" aria-label="Bloudia, início">
+          <a class="landing-brand" href="./">
             <span class="landing-brand-icon">${brandMarkMarkup({ className: "landing-brand-mark", decorative: true })}</span>
             <span>Bloudia</span>
           </a>

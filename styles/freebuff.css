@@ -31,12 +31,12 @@
   --chip-fill: transparent;
   --chip-line: var(--border);
   --accent-line: var(--accent);
-  --accent-text: var(--accent);
-  --action-bg: var(--accent);
-  --action-ink: #FFFFFF;
-  --action-hover: var(--accent-hover);
-  --accent-fill: var(--accent);
-  --accent-fill-hover: var(--accent-hover);
+  --accent-text: #3F86F7;
+  --action-bg: #3F86F7;
+  --action-ink: #0B1220;
+  --action-hover: #4A8DFF;
+  --accent-fill: #3F86F7;
+  --accent-fill-hover: #4A8DFF;
   --brand-ink: var(--accent);
   --live: var(--accent);
   --success: var(--accent);
@@ -66,9 +66,9 @@
   --bg: #FFFFFF;
   --surface: #F5F5F5;
   --border: #E0E0E0;
-  --icon: #6B7280;
+  --icon: #5F6774;
   --text: #121212;
-  --muted: #6B7280;
+  --muted: #5F6774;
   --accent: #2563EB;
   --accent-hover: #1D4ED8;
   --accent-soft: #EFF6FF;
@@ -1285,4 +1285,46 @@ html:root[data-theme] body:not(.landing-active) #app-shell .app-main .chat-area.
   html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-model-status {
     display: none !important;
   }
+}
+
+/* Touch devices: avoid input zoom and keep primary tap targets comfortable. */
+@media (hover: none) and (pointer: coarse) {
+  textarea.composer-textarea,
+  .settings-dialog input,
+  .settings-dialog textarea,
+  .settings-dialog select { font-size: 16px !important; }
+  .composer-mic-button,
+  .composer-voice-mode,
+  .topbar button { min-width: 44px; min-height: 44px; }
+  .composer-hint { display: none; }
+  button,
+  a { touch-action: manipulation; }
+}
+
+/* Ensure solid primary actions keep readable text in both palettes. */
+:root[data-theme="dark"] .auth-submit,
+:root[data-theme="dark"] .settings-footer .button-primary {
+  background: #3F86F7 !important;
+  border-color: #3F86F7 !important;
+  color: #0B1220 !important;
+}
+:root[data-theme="light"] .auth-submit,
+:root[data-theme="light"] .settings-footer .button-primary {
+  background: #2563EB !important;
+  border-color: #2563EB !important;
+  color: #FFFFFF !important;
+}
+:root[data-theme="dark"] .theme-option.is-selected,
+:root[data-theme="dark"] button[data-mode="auto"] {
+  color: #3F86F7 !important;
+}
+:root[data-theme="dark"] .theme-option.is-selected,
+:root[data-theme="dark"] button[data-mode="auto"] {
+  color: #4A8DFF !important;
+}
+:root[data-theme="light"] .welcome-copy,
+:root[data-theme="light"] .settings-section-copy,
+:root[data-theme="light"] .settings-list-value,
+:root[data-theme="light"] .theme-option:not(.is-selected) {
+  color: #5F6774 !important;
 }

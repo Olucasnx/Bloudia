@@ -136,3 +136,23 @@ test("the client respects cancellation, requires an access token, and reports an
     );
   });
 });
+
+test("NightRouter selection is sent as a dynamic model ID and provider metadata is retained", async () => {
+  await withFetch(async (_url, init) => {
+    assert.equal(JSON.parse(init.body).modelId, "anthropic/claude-fable-5");
+    return Response.json({ reply: "Resposta NightRouter.", providerUsed: "nightrouter" }, {
+      headers: { "X-Bloudia-Model": "anthropic/claude-fable-5" },
+    });
+  }, async () => {
+    const result = await requestApiChat({
+      supabaseClient: makeSupabaseClient(),
+      prompt: "Resuma em uma frase.",
+      modelId: "anthropic/claude-fable-5",
+    });
+    assert.deepEqual(result, {
+      reply: "Resposta NightRouter.",
+      providerUsed: "nightrouter",
+      modelId: "anthropic/claude-fable-5",
+    });
+  });
+});

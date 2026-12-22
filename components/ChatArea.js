@@ -4,7 +4,7 @@ import { normalizeSources } from "../utils/sourceLinks.js";
 import { getModelOption } from "../services/modelCatalog.js";
 import { brandMarkMarkup } from "./BrandMark.js";
 
-const CHAT_PROVIDER_LABELS = Object.freeze({ nvidia: "NVIDIA NIM", groq: "Groq", gemini: "Gemini", claude: "Anthropic" });
+const CHAT_PROVIDER_LABELS = Object.freeze({ nvidia: "NVIDIA NIM", groq: "Groq", gemini: "Gemini", claude: "Anthropic", nightrouter: "NightRouter" });
 const GENERATION_MARK = brandMarkMarkup({ className: "generation-brand-mark", decorative: true });
 
 export function formatGenerationElapsed(milliseconds) {

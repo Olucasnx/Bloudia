@@ -706,9 +706,11 @@ export class BloudiaApp {
     const selectedModelId = state.statusReady && !state.demoMode && !modelAvailable
       ? AUTO_MODEL_ID
       : preferredModelId;
-    const modelOptions = !state.statusReady && selectedModelId !== AUTO_MODEL_ID
-      ? [...this.availableModelOptions, getModelOption(selectedModelId)].filter(Boolean)
-      : this.availableModelOptions;
+    const modelOptions = state.demoMode
+      ? getAvailableModelOptions(["nvidia", "groq", "gemini", "claude"])
+      : !state.statusReady && selectedModelId !== AUTO_MODEL_ID
+        ? [...this.availableModelOptions, getModelOption(selectedModelId)].filter(Boolean)
+        : this.availableModelOptions;
     this.selectedModelId = selectedModelId;
     this.composer.setModelSelection({ options: modelOptions, selectedModelId });
 

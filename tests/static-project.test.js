@@ -52,6 +52,8 @@ test("preview HTML keeps self-contained imagery available behind a network-denyi
   assert.match(preview, /style-src 'unsafe-inline' data:/);
   assert.match(preview, /connect-src 'none'/);
   assert.match(preview, /frame-src 'none'/);
+  assert.match(preview, /form-action 'none'/);
+  assert.doesNotMatch(preview, /navigate-to/);
   assert.ok(preview.includes("/* <\\/style> */"));
   assert.ok(preview.includes('const closing = "<\\/script>";'));
   assert.match(preview, /<svg role="img" aria-label="Ilustração original"/);

@@ -12,7 +12,7 @@ function showConfigurationError() {
   document.body.replaceChildren(message);
 }
 
-export async function bootstrapBloudia({ fetchImpl = globalThis.fetch, importApplication = () => import("../app.js") } = {}) {
+export async function bootstrapBloudia({ fetchImpl = globalThis.fetch, importApplication = () => import("../app.js?v=1") } = {}) {
   let response;
   let config;
   try {

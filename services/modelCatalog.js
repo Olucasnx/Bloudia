@@ -39,9 +39,11 @@ export const AUTO_MODEL_OPTION = Object.freeze({
 });
 
 const MODELS_BY_ID = new Map(MODEL_OPTIONS.map((model) => [model.id, model]));
+const SAFE_MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,159}$/;
+const isSafeModelId = (modelId) => typeof modelId === "string" && SAFE_MODEL_ID.test(modelId) && !modelId.includes("://");
 
 export function isSelectableModelId(modelId) {
-  return modelId === AUTO_MODEL_ID || MODELS_BY_ID.has(modelId);
+  return modelId === AUTO_MODEL_ID || (typeof modelId === "string" && (MODELS_BY_ID.has(modelId) || isSafeModelId(modelId)));
 }
 
 export function normalizeModelId(modelId) {
@@ -49,7 +51,17 @@ export function normalizeModelId(modelId) {
 }
 
 export function getModelOption(modelId) {
-  return modelId === AUTO_MODEL_ID ? AUTO_MODEL_OPTION : MODELS_BY_ID.get(modelId) ?? null;
+  if (modelId === AUTO_MODEL_ID) return AUTO_MODEL_OPTION;
+  const registered = MODELS_BY_ID.get(modelId);
+  if (registered) return registered;
+  if (!isSelectableModelId(modelId)) return null;
+  return Object.freeze({
+    id: modelId,
+    providerId: "nightrouter",
+    label: modelId,
+    provider: "NightRouter",
+    description: "Modelo disponível pela API NightRouter",
+  });
 }
 
 export function modelIdForProvider(providerId) {
@@ -58,15 +70,29 @@ export function modelIdForProvider(providerId) {
 
 export function getAvailableModelOptions(providerData = []) {
   const providers = new Set();
+  const dynamicModels = new Map();
   if (Array.isArray(providerData)) {
     for (const entry of providerData) {
-      if (typeof entry === "string") providers.add(entry);
-      else if (entry && typeof entry === "object") {
-        const model = typeof entry.id === "string" ? MODELS_BY_ID.get(entry.id) : null;
-        const providerId = typeof entry.providerId === "string" ? entry.providerId : model?.providerId;
-        if (providerId) providers.add(providerId);
+      if (typeof entry === "string") {
+        providers.add(entry);
+        continue;
+      }
+      if (!entry || typeof entry !== "object") continue;
+      const id = typeof entry.id === "string" ? entry.id : "";
+      const registeredModel = MODELS_BY_ID.get(id);
+      const providerId = typeof entry.providerId === "string" ? entry.providerId : registeredModel?.providerId;
+      if (registeredModel && providerId === registeredModel.providerId) providers.add(providerId);
+      if (providerId !== "nightrouter" || !isSafeModelId(id) || MODELS_BY_ID.has(id)) continue;
+      if (!dynamicModels.has(id)) {
+        dynamicModels.set(id, Object.freeze({
+          id,
+          providerId,
+          label: typeof entry.displayName === "string" && entry.displayName.trim() ? entry.displayName.trim().slice(0, 160) : id,
+          provider: typeof entry.providerName === "string" && entry.providerName.trim() ? entry.providerName.trim().slice(0, 96) : "NightRouter",
+          description: typeof entry.description === "string" && entry.description.trim() ? entry.description.trim().slice(0, 180) : "Modelo disponível pela API NightRouter",
+        }));
       }
     }
   }
-  return [AUTO_MODEL_OPTION, ...MODEL_OPTIONS.filter((model) => providers.has(model.providerId))];
+  return [AUTO_MODEL_OPTION, ...MODEL_OPTIONS.filter((model) => providers.has(model.providerId)), ...dynamicModels.values()];
 }

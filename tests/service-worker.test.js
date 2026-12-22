@@ -9,6 +9,8 @@ test("the shell cache uses the current files without retired provider assets", (
   assert.doesNotMatch(serviceWorkerSource, /deepseek/i);
   assert.match(serviceWorkerSource, /bloudia-shell-v\d+/);
   assert.match(serviceWorkerSource, /\.\/services\/modelUsage\.js/);
+  assert.match(serviceWorkerSource, /\.\/styles\/model-picker\.css/);
+  assert.match(serviceWorkerSource, /\.\/styles\/product-tone\.css/);
   assert.doesNotMatch(serviceWorkerSource, /provider-logos\//);
   assert.match(serviceWorkerSource, /\.\/services\/voiceChat\.js/);
   assert.match(serviceWorkerSource, /\.\/components\/VoiceConversation\.js/);

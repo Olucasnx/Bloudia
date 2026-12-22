@@ -193,3 +193,92 @@ test("Arena-only generic chat reports a sanitized normalized error when Arena is
     assert.doesNotMatch(body, /private/);
   } finally { globalThis.fetch = originalFetch; }
 });
+
+test("NightRouter provider status returns its live catalogue without exposing the shared key", async () => {
+  const originalFetch = globalThis.fetch;
+  const apiKey = "nightrouter-status-key-secret";
+  secrets.set("BLOUDIA_API_KEY", apiKey);
+  globalThis.fetch = async (url, init) => {
+    assert.equal(String(url), "https://api.nightrouter.ai/v1/models");
+    assert.equal(init.headers.Authorization, `Bearer ${apiKey}`);
+    return Response.json({ data: [
+      { id: "anthropic/claude-fable-5", name: "Claude Fable 5", owned_by: "Anthropic" },
+      { id: "gpt-next-mini", name: "GPT Next Mini", owned_by: "OpenAI" },
+    ] });
+  };
+  try {
+    const response = await handler(request({ action: "provider-status" }));
+    const text = await response.text();
+    const payload = JSON.parse(text);
+    assert.equal(response.status, 200);
+    assert.ok(payload.providers.includes("nightrouter"));
+    assert.deepEqual(payload.availableModels.filter((model) => model.providerId === "nightrouter").map((model) => model.id), [
+      "anthropic/claude-fable-5",
+      "gpt-next-mini",
+    ]);
+    assert.doesNotMatch(text, new RegExp(apiKey));
+  } finally {
+    secrets.delete("BLOUDIA_API_KEY");
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("NightRouter-selected model routes through the shared backend key and returns a safe stream", async () => {
+  const originalFetch = globalThis.fetch;
+  const apiKey = "nightrouter-chat-key-secret";
+  const calls = [];
+  secrets.set("BLOUDIA_API_KEY", apiKey);
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url: String(url), init });
+    if (String(url).endsWith("/models")) {
+      return Response.json({ data: [{ id: "anthropic/claude-fable-5", name: "Claude Fable 5" }] });
+    }
+    return completionResponse();
+  };
+  try {
+    const response = await handler(request({
+      action: "provider-chat",
+      modelId: "anthropic/claude-fable-5",
+      messages: [{ role: "user", content: "mock prompt" }],
+    }));
+    const body = await response.text();
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("X-Bloudia-Provider"), "nightrouter");
+    assert.equal(response.headers.get("X-Bloudia-Model"), "anthropic/claude-fable-5");
+    assert.match(body, /mock Arena reply/);
+    assert.equal(calls[0].url, "https://api.nightrouter.ai/v1/models");
+    assert.equal(calls[1].url, "https://api.nightrouter.ai/v1/chat/completions");
+    assert.equal(calls[1].init.headers.Authorization, `Bearer ${apiKey}`);
+    assert.equal(JSON.parse(calls[1].init.body).model, "anthropic/claude-fable-5");
+    assert.doesNotMatch(body, new RegExp(apiKey));
+  } finally {
+    secrets.delete("BLOUDIA_API_KEY");
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("NightRouter is the automatic fallback when it is the only configured model gateway", async () => {
+  const originalFetch = globalThis.fetch;
+  const apiKey = "nightrouter-auto-key-secret";
+  const calls = [];
+  secrets.set("BLOUDIA_API_KEY", apiKey);
+  secrets.delete("ARENA_API_KEY");
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url: String(url), init });
+    if (String(url).endsWith("/models")) return Response.json({ data: [{ id: "gpt-next-mini" }] });
+    return completionResponse();
+  };
+  try {
+    const status = await (await handler(request({ action: "provider-status" }))).json();
+    assert.deepEqual(status.genericChatSelection, { mode: "nightrouter-model", model: "gpt-next-mini" });
+    const response = await handler(request({ action: "provider-chat", messages: [{ role: "user", content: "mock" }] }));
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("X-Bloudia-Provider"), "nightrouter");
+    assert.equal(response.headers.get("X-Bloudia-Model"), "gpt-next-mini");
+    assert.equal(JSON.parse(calls.find((call) => call.url.endsWith("/chat/completions")).init.body).model, "gpt-next-mini");
+  } finally {
+    secrets.set("ARENA_API_KEY", key);
+    secrets.delete("BLOUDIA_API_KEY");
+    globalThis.fetch = originalFetch;
+  }
+});

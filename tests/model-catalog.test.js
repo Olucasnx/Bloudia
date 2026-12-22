@@ -24,11 +24,26 @@ test("only models advertised by the configured providers are selectable", () => 
   ]).map(({ id }) => id), [AUTO_MODEL_ID, "gemini/gemini-3.5-flash-lite"]);
 });
 
-test("registered ids are safe to persist and unknown or retired ids fall back to automatic", () => {
-  assert.equal(isSelectableModelId("claude/sonnet"), false);
+test("static and dynamic model IDs are preserved while malformed values fall back to automatic", () => {
+  assert.equal(isSelectableModelId("claude/sonnet"), true);
   assert.equal(isSelectableModelId("gemini/gemini-3.5-flash-lite"), true);
-  assert.equal(normalizeModelId("glm-5.3-flash"), AUTO_MODEL_ID);
-  assert.equal(normalizeModelId("openai/gpt-oss-20b"), AUTO_MODEL_ID);
+  assert.equal(normalizeModelId("glm-5.3-flash"), "glm-5.3-flash");
+  assert.equal(normalizeModelId("openai/gpt-oss-20b"), "openai/gpt-oss-20b");
+  assert.equal(normalizeModelId("bad model id"), AUTO_MODEL_ID);
   assert.equal(getModelOption("auto").label, "Automático");
   assert.equal(modelIdForProvider("groq"), "groq/llama-3.3-70b-versatile");
+});
+
+test("NightRouter model discovery exposes sanitized dynamic models without trusting other providers", () => {
+  const options = getAvailableModelOptions([
+    { id: "anthropic/claude-fable-5", displayName: "Claude Fable 5", providerId: "nightrouter", providerName: "NightRouter · Anthropic" },
+    { id: "gpt-next-mini", displayName: "GPT Next Mini", providerId: "nightrouter", providerName: "NightRouter" },
+    { id: "bad model", displayName: "Bad", providerId: "nightrouter" },
+    { id: "other/model", displayName: "Not trusted", providerId: "unknown" },
+  ]);
+  assert.deepEqual(options.map(({ id }) => id), ["auto", "anthropic/claude-fable-5", "gpt-next-mini"]);
+  assert.equal(options[1].label, "Claude Fable 5");
+  assert.equal(options[1].provider, "NightRouter · Anthropic");
+  assert.equal(normalizeModelId("anthropic/claude-fable-5"), "anthropic/claude-fable-5");
+  assert.equal(getModelOption("gpt-next-mini").provider, "NightRouter");
 });

@@ -1,6 +1,7 @@
 import { loadPersistentMemoryContext } from "../_shared/bloudia-memory.ts";
 import { BLOUDIA_EXTERNAL_MODELS, BLOUDIA_EXTERNAL_PROVIDERS, discoverExternalModels, getRegisteredModel } from "../_shared/bloudia-model-registry.js";
 import { ARENA_ROUTER_MODEL_ID, ArenaApiError, fetchArenaChatCompletion } from "../_shared/arena-adapter.js";
+import { fetchNightRouterChatCompletion, fetchNightRouterModels, NightRouterApiError } from "../_shared/nightrouter-adapter.js";
 import { estimateInputTokenUpperBound, loadClaudeUsagePolicy, reserveClaudeUsage, settleClaudeUsage, TRUSTED_CLAUDE_TOKEN_ESTIMATOR_AVAILABLE } from "../_shared/claude-usage.ts";
 
 const CORS_HEADERS = {
@@ -8,7 +9,7 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-client-request-id",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Max-Age": "86400",
-  "Access-Control-Expose-Headers": "X-Request-Id, X-Bloudia-Handler, X-Bloudia-Provider, X-Arena-Routing-Mode, Retry-After",
+  "Access-Control-Expose-Headers": "X-Request-Id, X-Bloudia-Handler, X-Bloudia-Provider, X-Bloudia-Model, X-Arena-Routing-Mode, Retry-After",
 };
 
 const MAX_REQUEST_BYTES = 700_000;
@@ -693,32 +694,49 @@ async function providerChatResponse(request: Request, requestId: string, input: 
   const { providers, invalidProviderIds } = configuredCredentials(Boolean(claudePolicy));
   const arenaApiKey = Deno.env.get("ARENA_API_KEY")?.trim() ?? "";
   const arenaConfigured = /^[\x21-\x7E]+$/.test(arenaApiKey);
+  // BLOUDIA_API_KEY is the shared, server-only NightRouter credential for the app.
+  const nightRouterApiKey = Deno.env.get("BLOUDIA_API_KEY")?.trim() ?? "";
+  const nightRouterConfigured = /^[\x21-\x7E]{1,4096}$/.test(nightRouterApiKey);
+  let nightRouterModels: Awaited<ReturnType<typeof fetchNightRouterModels>> = [];
+  const modelIdInput = typeof input.modelId === "string" ? input.modelId : "";
+  const needsNightRouterCatalog = input.action === "provider-status"
+    || (modelIdInput !== "" && modelIdInput !== "auto" && !getRegisteredModel(modelIdInput))
+    || (providers.length === 0 && !arenaConfigured && nightRouterConfigured);
+  if (nightRouterConfigured && needsNightRouterCatalog) {
+    try { nightRouterModels = await fetchNightRouterModels(nightRouterApiKey); }
+    catch { nightRouterModels = []; }
+  }
   if (input.action === "provider-status") {
     const genericChatSelection = providers.length > 0
       ? { mode: "provider-fallback", providers: providers.map(({ config }) => config.providerId) }
       : arenaConfigured
         ? { mode: "arena-router", model: ARENA_ROUTER_MODEL_ID }
-        : { mode: "unavailable", providers: [] };
+        : nightRouterModels.length > 0
+          ? { mode: "nightrouter-model", model: nightRouterModels[0].id }
+          : { mode: "unavailable", providers: [] };
     return jsonResponse({
-      configured: providers.length > 0 || arenaConfigured,
-      providers: [...providers.map(({ config }) => config.providerId), ...(arenaConfigured ? ["arena"] : [])],
-      availableModels: providers.map(({ config }) => ({
-        id: config.id,
-        displayName: config.displayName,
-        providerId: config.providerId,
-        providerName: config.providerName,
-      })),
+      configured: providers.length > 0 || arenaConfigured || nightRouterModels.length > 0,
+      providers: [...providers.map(({ config }) => config.providerId), ...(arenaConfigured ? ["arena"] : []), ...(nightRouterModels.length > 0 ? ["nightrouter"] : [])],
+      availableModels: [
+        ...providers.map(({ config }) => ({
+          id: config.id,
+          displayName: config.displayName,
+          providerId: config.providerId,
+          providerName: config.providerName,
+        })),
+        ...nightRouterModels,
+      ],
       invalidProviders: invalidProviderIds,
       genericChatSelection,
     }, 200, requestId);
   }
-  if (providers.length === 0 && !arenaConfigured) {
+  if (providers.length === 0 && !arenaConfigured && nightRouterModels.length === 0) {
     const invalid = invalidProviderIds.length > 0;
     return errorResponse(
       invalid ? "ASSISTANT_CONFIGURATION_ERROR" : "ASSISTANT_UNAVAILABLE",
       invalid
         ? "Uma chave de provedor está malformada nas secrets do Supabase. Corrija a configuração e tente novamente."
-        : "O assistente ainda não está configurado. Cadastre as chaves de provedores aprovados nas secrets das Edge Functions do Supabase.",
+        : "O assistente ainda não está configurado. Cadastre as chaves de provedores nas secrets das Edge Functions do Supabase.",
       503,
       requestId,
       { providers: [] },
@@ -726,20 +744,74 @@ async function providerChatResponse(request: Request, requestId: string, input: 
   }
 
   let requestedProviderId: ProviderId | null = null;
+  let requestedNightRouterModel: (typeof nightRouterModels)[number] | null = null;
   if (input.modelId !== undefined && input.modelId !== "auto") {
     if (typeof input.modelId !== "string" || input.modelId.length > 160) {
       return errorResponse("INVALID_MODEL", "O modelo solicitado é inválido.", 400, requestId);
     }
     const requestedModel = getRegisteredModel(input.modelId);
-    if (!requestedModel) return errorResponse("INVALID_MODEL", "O modelo solicitado não está disponível.", 400, requestId);
-    requestedProviderId = requestedModel.providerId as ProviderId;
-    if (!providers.some(({ config }) => config.id === requestedModel.id)) {
-      return errorResponse("MODEL_UNAVAILABLE", "Este modelo não está configurado no momento. Escolha outro ou use Automático.", 503, requestId);
+    if (requestedModel) {
+      requestedProviderId = requestedModel.providerId as ProviderId;
+      if (!providers.some(({ config }) => config.id === requestedModel.id)) {
+        return errorResponse("MODEL_UNAVAILABLE", "Este modelo não está configurado no momento. Escolha outro ou use Automático.", 503, requestId);
+      }
+    } else {
+      requestedNightRouterModel = nightRouterModels.find((model) => model.id === input.modelId) ?? null;
+      if (!requestedNightRouterModel) {
+        return errorResponse(nightRouterConfigured ? "MODEL_UNAVAILABLE" : "INVALID_MODEL", "O modelo solicitado não está disponível.", nightRouterConfigured ? 404 : 400, requestId);
+      }
     }
   }
 
   const normalized = validateMessages(input);
   if (!normalized) return errorResponse("INVALID_MESSAGES", "Envie mensagens válidas e uma instrução com até 10.000 caracteres.", 400, requestId);
+
+  const nightRouterModelToUse = requestedNightRouterModel
+    ?? (providers.length === 0 && !arenaConfigured ? nightRouterModels[0] ?? null : null);
+  if (nightRouterModelToUse) {
+    try {
+      const completion = await fetchNightRouterChatCompletion({
+        apiKey: nightRouterApiKey,
+        model: nightRouterModelToUse.id,
+        messages: normalized.messages,
+        temperature: normalized.temperature,
+        maxOutputTokens: normalized.maxOutputTokens ?? undefined,
+        signal: request.signal,
+      });
+      const headers = new Headers(CORS_HEADERS);
+      headers.set("Cache-Control", "no-store");
+      headers.set("X-Request-Id", requestId);
+      headers.set("X-Bloudia-Handler", "bloudia-provider-chat");
+      headers.set("X-Bloudia-Provider", "nightrouter");
+      headers.set("X-Bloudia-Model", nightRouterModelToUse.id);
+      if (completion.jsonPayload) {
+        const reply = extractReply(completion.jsonPayload);
+        if (!reply) return errorResponse("NIGHTROUTER_INVALID_RESPONSE", "O provedor retornou uma resposta inválida.", 502, requestId);
+        const usage = input.captureUsage === true ? normalizeProviderUsage(completion.jsonPayload.usage) : null;
+        const response = jsonResponse({ reply, providerUsed: "nightrouter", ...(input.captureUsage === true ? { usage } : {}) }, 200, requestId);
+        for (const [name, value] of headers) response.headers.set(name, value);
+        return response;
+      }
+      headers.set("Content-Type", "text/event-stream; charset=utf-8");
+      return new Response(filterProviderStream(completion.response.body!, request.signal, input.captureUsage === true), { status: 200, headers });
+    } catch (error) {
+      if (request.signal.aborted) throw error;
+      const apiError = error instanceof NightRouterApiError ? error : null;
+      const status = apiError?.status === 429 ? 429 : apiError?.status === 504 ? 504 : apiError?.status === 404 ? 404 : apiError?.status === 400 ? 400 : apiError?.status === 402 ? 402 : apiError?.status === 503 ? 503 : 502;
+      const response = errorResponse(
+        apiError?.code ?? "nightrouter_upstream_unavailable",
+        status === 429 ? "O NightRouter atingiu temporariamente o limite de solicitações. Tente novamente mais tarde."
+          : status === 402 ? "A conta do NightRouter não tem saldo ou acesso para este modelo."
+            : status === 404 ? "Este modelo não está mais disponível no NightRouter. Atualize a lista e escolha outro."
+              : "Não foi possível concluir a solicitação pelo NightRouter.",
+        status,
+        requestId,
+      );
+      if (apiError?.retryAfter) response.headers.set("Retry-After", apiError.retryAfter);
+      return response;
+    }
+  }
+
   // Generic chat uses Arena's router only when Arena is the sole configured provider.
   // With NVIDIA, Groq, or Gemini available, keep the established provider fallback path.
   if (input.arenaModel === undefined && providers.length === 0 && arenaConfigured) {

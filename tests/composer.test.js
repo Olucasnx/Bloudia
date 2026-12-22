@@ -126,9 +126,50 @@ test("the composer offers only configured models and clearly marks the active ch
   assert.equal(composer.modelLabel.textContent, "Site");
   composer.siteMode = false;
   composer.demoMode = true;
+  composer.setModelSelection({
+    options: getAvailableModelOptions(["nvidia", "groq", "gemini", "claude"]),
+    selectedModelId: AUTO_MODEL_ID,
+  });
   composer.updateModelLabel();
-  assert.equal(composer.modelLabel.textContent, "Demonstração");
-  assert.equal(composer.modelTrigger.disabled, true);
+  assert.equal(composer.modelLabel.textContent, "Modelos");
+  assert.equal(composer.modelTrigger.disabled, false);
+  composer.renderModelMenu();
+  assert.match(composer.modelMenu.innerHTML, /Prévia dos modelos/);
+  assert.match(composer.modelMenu.innerHTML, /Nemotron 3 Ultra/);
+  assert.match(composer.modelMenu.innerHTML, /Claude Sonnet 4\.5/);
+  assert.match(composer.modelMenu.innerHTML, /aria-disabled="true" disabled/);
+});
+
+test("demo exposes the mode menu as a preview without enabling mode actions", () => {
+  const composer = makeComposer();
+  const active = { chat: true, agent: false, site: false };
+  const makeButton = (mode) => ({
+    disabled: false,
+    classList: { toggle: (_name, value) => { active[mode] = value; } },
+    setAttribute() {},
+  });
+  composer.demoMode = true;
+  composer.canAttemptChat = true;
+  composer.isGenerating = false;
+  composer.voiceConversationActive = false;
+  composer.modeTrigger = { disabled: true, setAttribute() {}, title: "" };
+  composer.modeCurrent = { textContent: "" };
+  composer.updateAssistantStatus = () => {};
+  composer.updateModelLabel = () => {};
+  composer.renderDailyQuotaStatus = () => {};
+  composer.updateSubmitButton = () => {};
+  composer.chatModeButton = makeButton("chat");
+  composer.agentModeButton = makeButton("agent");
+  composer.siteModeButton = makeButton("site");
+  composer.textarea = { placeholder: "" };
+
+  composer.updateAgentModeButton();
+
+  assert.equal(composer.modeTrigger.disabled, false);
+  assert.match(composer.modeTrigger.title, /Prévia dos modos/);
+  assert.equal(composer.modeCurrent.textContent, "Chat");
+  assert.deepEqual([composer.chatModeButton.disabled, composer.agentModeButton.disabled, composer.siteModeButton.disabled], [true, true, true]);
+  assert.equal(composer.setConversationMode("agent"), "chat");
 });
 
 test("loading a daily quota preserves the composer without model-selection state", () => {

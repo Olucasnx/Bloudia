@@ -46,17 +46,33 @@
   content: "✓"; order: 2; flex: 0 0 auto; margin-left: -6px; color: var(--accent); font-size: 12px; font-weight: 700;
 }
 .composer-model-option[aria-checked="true"] .composer-model-provider { margin-left: auto; }
+.composer-model-option:disabled { cursor: not-allowed; opacity: .86; }
 @keyframes model-menu-in {
   from { opacity: 0; transform: translateY(5px) scale(.985); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 @media (max-width: 520px) {
   .composer-toolbar-controls { gap: 4px; }
+  .composer-model-picker { position: static; }
   .composer-model-trigger { max-width: min(158px, 40vw); min-height: 34px; padding-inline: 7px; }
   .composer-model-label { font-size: 11px; }
-  .composer-model-menu { width: min(286px, calc(100vw - 24px)); }
+  .composer-model-menu {
+    position: fixed;
+    right: max(12px, var(--safe-right, 0px));
+    bottom: calc(var(--safe-bottom, 0px) + 66px);
+    width: min(286px, calc(100vw - 24px));
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .composer-model-menu { animation: none; }
   .composer-model-trigger, .composer-model-option { transition: none; }
+}
+.composer-model-menu {
+  max-height: min(62vh, 520px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+@media (max-width: 520px) {
+  .composer-model-menu { max-height: min(68dvh, calc(100dvh - 104px)); }
 }

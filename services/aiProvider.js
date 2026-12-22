@@ -1,4 +1,4 @@
-import { AUTO_MODEL_ID, modelIdForProvider, normalizeModelId } from "./modelCatalog.js";
+import { AUTO_MODEL_ID, isSelectableModelId, modelIdForProvider, normalizeModelId } from "./modelCatalog.js";
 
 function createAbortError() {
   if (typeof DOMException !== "undefined") return new DOMException("A geração foi interrompida.", "AbortError");
@@ -192,7 +192,7 @@ async function readEventStream(response, onDelta, signal) {
   }
 }
 
-const API_PROVIDER_IDS = new Set(["nvidia", "groq", "gemini", "claude"]);
+const API_PROVIDER_IDS = new Set(["nvidia", "groq", "gemini", "claude", "nightrouter"]);
 
 function apiResponseError(payload, status) {
   const rawError = payload?.error;
@@ -206,7 +206,7 @@ function apiResponseError(payload, status) {
   }
   if (status === 401 || status === 403) return new Error("Sua sessão do Bloudia expirou. Entre novamente para continuar.");
   if (status === 404) return new Error("A rota de IA não foi encontrada. Verifique a publicação da Vercel e da Edge Function do Supabase.");
-  if (status === 503) return new Error("O assistente ainda não está configurado. Confira as secrets NVIDIA, Groq e Gemini nas Edge Functions do Supabase.");
+  if (status === 503) return new Error("O assistente ainda não está configurado. Confira as secrets dos provedores nas Edge Functions do Supabase.");
   if (status === 502) return new Error("Os provedores de IA estão indisponíveis ou atingiram seus limites. Tente novamente em alguns instantes.");
   return new Error("Não foi possível gerar uma resposta. Tente novamente.");
 }
@@ -295,9 +295,14 @@ export async function requestApiChat({
       ? payloadProvider
       : "";
   const selectedModelId = normalizeModelId(modelId);
+  const responseModelId = response.headers.get("X-Bloudia-Model") ?? "";
   return {
     reply: reply.trim(),
     providerUsed,
-    modelId: selectedModelId !== AUTO_MODEL_ID ? selectedModelId : modelIdForProvider(providerUsed),
+    modelId: selectedModelId !== AUTO_MODEL_ID
+      ? selectedModelId
+      : isSelectableModelId(responseModelId)
+        ? responseModelId
+        : modelIdForProvider(providerUsed),
   };
 }

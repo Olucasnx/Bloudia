@@ -21,7 +21,7 @@ function withLocalStorage(initialEntries, callback) {
   }
 }
 
-test("legacy preferences migrate to the minimal settings and discard obsolete model selections", () => {
+test("legacy preferences migrate to the minimal settings and preserve safe dynamic model IDs until status refresh", () => {
   withLocalStorage({
     "bloudia:settings:v1": {
       theme: "light",
@@ -41,26 +41,26 @@ test("legacy preferences migrate to the minimal settings and discard obsolete mo
       temperature: 1.3,
       deviceMode: "auto",
       voiceMode: false,
-      modelId: "auto",
+      modelId: "glm-5.3-flash",
     });
     const persisted = entries.get("bloudia:settings:v1");
     assert.equal(persisted.includes("old-profile"), false);
     assert.equal(persisted.includes("old-secret-value"), false);
     assert.equal(persisted.includes("routeId"), false);
     assert.equal(persisted.includes("maxTokens"), false);
-    assert.equal(persisted.includes('"modelId":"auto"'), true);
+    assert.equal(persisted.includes('"modelId":"glm-5.3-flash"'), true);
     assert.equal(entries.has("bloudia:model-selection-migration"), false);
   });
 });
 
-test("saved preferences clamp creativity and discard model or credential fields", () => {
+test("saved preferences clamp creativity and reject malformed model or credential fields", () => {
   withLocalStorage({}, (entries) => {
     const settings = saveSettings({
       theme: "dark",
       systemPrompt: "x".repeat(10020),
       temperature: 9,
       routeId: "untrusted-route",
-      modelId: "untrusted-model",
+      modelId: "untrusted model",
       apiKey: "never-store-this",
     });
     assert.equal(settings.temperature, 2);
@@ -70,26 +70,26 @@ test("saved preferences clamp creativity and discard model or credential fields"
     const persisted = entries.get("bloudia:settings:v1");
     assert.equal(persisted.includes("never-store-this"), false);
     assert.equal(persisted.includes("untrusted-route"), false);
-    assert.equal(persisted.includes("untrusted-model"), false);
+    assert.equal(persisted.includes("untrusted model"), false);
     assert.equal(persisted.includes('"modelId":"auto"'), true);
   });
 });
 
-test("previous model choices are removed from local storage without affecting other preferences", () => {
+test("safe model IDs remain stored until the live provider catalog confirms availability", () => {
   withLocalStorage({
     "bloudia:settings:v1": { theme: "light", modelId: "gemini-2.5-flash" },
     "bloudia:model-selection-migration": "previous-version",
   }, (entries) => {
     const settings = loadSettings();
     assert.equal(settings.theme, "light");
-    assert.equal(settings.modelId, "auto");
+    assert.equal(settings.modelId, "gemini-2.5-flash");
     assert.equal(JSON.parse(entries.get("bloudia:settings:v1")).theme, "light");
-    assert.equal(JSON.parse(entries.get("bloudia:settings:v1")).modelId, "auto");
+    assert.equal(JSON.parse(entries.get("bloudia:settings:v1")).modelId, "gemini-2.5-flash");
     assert.equal(entries.has("bloudia:model-selection-migration"), false);
   });
 });
 
-test("only registered model choices can be persisted; credentials and arbitrary routes are rejected", () => {
+test("static and dynamic safe model IDs can be persisted; credentials and malformed routes are rejected", () => {
   withLocalStorage({}, (entries) => {
     const settings = saveSettings({ modelId: "gemini/gemini-3.5-flash-lite", routeId: "custom", apiKey: "do-not-store" });
     assert.equal(settings.modelId, "gemini/gemini-3.5-flash-lite");
@@ -97,13 +97,16 @@ test("only registered model choices can be persisted; credentials and arbitrary 
     assert.equal(entries.get("bloudia:settings:v1").includes("do-not-store"), false);
     assert.equal(entries.get("bloudia:settings:v1").includes("custom"), false);
 
-    for (const modelId of ["glm-5.3-flash", "openai/gpt-oss-20b", "gemini-3.5-flash-lite", "untrusted-model"]) {
+    for (const modelId of ["glm-5.3-flash", "openai/gpt-oss-20b", "night/model-id"]) {
+      assert.equal(saveSettings({ modelId }).modelId, modelId);
+    }
+    for (const modelId of ["bad model id", "https://evil.example/model"]) {
       assert.equal(saveSettings({ modelId }).modelId, "auto");
     }
   });
 });
 
-test("unknown legacy preferences are discarded when settings load", () => {
+test("legacy settings are normalized without discarding safe dynamic model IDs", () => {
   withLocalStorage({
     "bloudia:settings:v1": { modelId: "glm-5.3-flash", obsoleteOption: "unused" },
     "bloudia:model-selection-migration": "previous-version",
@@ -111,9 +114,9 @@ test("unknown legacy preferences are discarded when settings load", () => {
     const settings = loadSettings();
     const persisted = JSON.parse(entries.get("bloudia:settings:v1"));
     assert.equal(Object.hasOwn(settings, "obsoleteOption"), false);
-    assert.equal(settings.modelId, "auto");
+    assert.equal(settings.modelId, "glm-5.3-flash");
     assert.equal(Object.hasOwn(persisted, "obsoleteOption"), false);
-    assert.equal(persisted.modelId, "auto");
+    assert.equal(persisted.modelId, "glm-5.3-flash");
   });
 });
 

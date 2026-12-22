@@ -6,6 +6,8 @@ import { brandMarkMarkup } from "../components/BrandMark.js";
 const css = await readFile(new URL("../styles/freebuff.css", import.meta.url), "utf8");
 const landingCss = await readFile(new URL("../styles/product-tone.css", import.meta.url), "utf8");
 const app = await readFile(new URL("../app.js", import.meta.url), "utf8");
+const composer = await readFile(new URL("../components/Composer.js", import.meta.url), "utf8");
+const serviceWorker = await readFile(new URL("../service-worker.js", import.meta.url), "utf8");
 const chat = await readFile(new URL("../components/ChatArea.js", import.meta.url), "utf8");
 const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
 const appIcon = await readFile(new URL("../assets/app-icon.svg", import.meta.url), "utf8");
@@ -22,7 +24,7 @@ test("dark and light palettes use the exact shared FreeBuff-inspired semantic co
   assert.match(css, /:root\[data-theme="light"\][\s\S]*?--bg:\s*#FFFFFF/);
   assert.match(css, /:root\[data-theme="light"\][\s\S]*?--surface:\s*#F5F5F5/);
   assert.match(css, /:root\[data-theme="light"\][\s\S]*?--border:\s*#E0E0E0/);
-  assert.match(css, /:root\[data-theme="light"\][\s\S]*?--icon:\s*#6B7280/);
+  assert.match(css, /:root\[data-theme="light"\][\s\S]*?--icon:\s*#5F6774/);
   assert.match(css, /:root\[data-theme="light"\][\s\S]*?--text:\s*#121212/);
   assert.match(css, /:root\[data-theme="light"\][\s\S]*?--accent-soft:\s*#EFF6FF/);
 });
@@ -30,11 +32,23 @@ test("dark and light palettes use the exact shared FreeBuff-inspired semantic co
 test("theme preference is resolved before paint and respects system color preference", () => {
   assert.ok(html.includes('localStorage.getItem("bloudia-theme-preference")'));
   assert.ok(html.includes('["light", "dark", "system"].includes(savedPreference)'));
-  assert.ok(html.includes("styles/freebuff.css?v=24"));
+  assert.ok(html.includes("styles/freebuff.css?v=26"));
   assert.ok(html.includes('matchMedia("(prefers-color-scheme: dark)").matches'));
   assert.ok(html.includes("document.documentElement.dataset.theme = theme"));
   assert.ok(html.includes('data-theme="dark"'));
   assert.ok(css.includes("background: var(--bg) !important"));
+});
+
+test("touch entry preserves Enter for newlines, adds the slash shortcut, and refreshes cached assets", () => {
+  assert.match(composer, /enterkeyhint="enter"/);
+  assert.match(composer, /event\.key === "Enter"[\s\S]*?!isTouch/);
+  assert.match(composer, /event\.key !== "\/"[\s\S]*?this\.textarea\.focus\(\)/);
+  assert.match(css, /@media \(hover: none\) and \(pointer: coarse\)[\s\S]*?font-size: 16px !important;[\s\S]*?min-width: 44px; min-height: 44px/);
+  assert.ok(html.includes("styles/main.css?v=86"));
+  assert.ok(html.includes("styles/freebuff.css?v=26"));
+  assert.ok(html.includes("styles/model-picker.css?v=3"));
+  assert.ok(html.includes("supabaseBootstrap.js?v=2"));
+  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v145"/);
 });
 
 test("landing overlay spans the viewport so signed-out pages cannot reveal the chat behind its edges", () => {
@@ -82,7 +96,7 @@ test("composer focus stays on the outer field and the send action is visible in 
 });
 
 test("the site-wide 3D finish is restrained and mobile surfaces stay simple", () => {
-  assert.ok(html.includes("styles/freebuff.css?v=24"));
+  assert.ok(html.includes("styles/freebuff.css?v=26"));
   assert.match(css, /--depth-card:\s*inset 0 1px 0 var\(--depth-highlight\), 0 2px 0 var\(--depth-edge\)/);
   assert.match(css, /:root\[data-theme\] \.settings-dialog,[\s\S]*?box-shadow:\s*var\(--depth-panel\) !important/);
   assert.match(css, /:root\[data-theme\] \.landing-feature\s*\{[^}]*padding: 16px !important[^}]*border: 1px solid var\(--border\) !important[^}]*background: var\(--surface\) !important/s);

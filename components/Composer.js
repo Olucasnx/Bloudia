@@ -52,9 +52,9 @@ export class Composer {
           <form class="composer-card" id="composer-form" autocomplete="off">
             <div class="composer-attachments" id="composer-attachments" hidden></div>
             <label class="visually-hidden" for="message-input">Sua mensagem</label>
-            <textarea class="composer-textarea" id="message-input" rows="1" maxlength="30000" placeholder="Escreva uma pergunta ou descreva sua ideia..." enterkeyhint="send" autocapitalize="sentences" spellcheck="true"></textarea>
+            <textarea class="composer-textarea" id="message-input" rows="1" maxlength="30000" placeholder="Escreva uma pergunta ou descreva sua ideia..." enterkeyhint="enter" autocapitalize="sentences" spellcheck="true"></textarea>
             <div class="composer-toolbar">
-              <input class="file-input-hidden" id="context-file-input" type="file" accept=".txt,.md,.markdown,.csv,.json,.log,.xml,.yaml,.yml,.ini,.js,.ts,.css,.html,.py,.java,.sql,.jpg,.jpeg,.png,.webp,text/*,application/json,image/jpeg,image/png,image/webp" multiple />
+              <input class="file-input-hidden" id="context-file-input" type="file" accept=".txt,.md,.markdown,.csv,.json,.log,.xml,.yaml,.yml,.ini,.js,.ts,.css,.html,.py,.java,.sql,.jpg,.jpeg,.png,.webp,text/*,application/json,image/jpeg,image/png,image/webp" aria-label="Anexar arquivos ou imagens de referência" multiple />
               <div class="composer-toolbar-primary">
                 <button class="composer-tool-button" type="button" data-action="attach-file" aria-label="Anexar texto ou referência visual" title="Anexar arquivo ou imagem de referência">${icon("plus", 20)}<span class="attach-label">Anexar</span></button>
               </div>
@@ -67,6 +67,7 @@ export class Composer {
                     <button type="button" role="menuitemradio" aria-checked="true" data-action="set-conversation-mode" data-mode="chat" id="composer-chat-mode"><span>Chat</span><small>Converse com o modelo escolhido</small></button>
                     <button type="button" role="menuitemradio" aria-checked="false" data-action="set-conversation-mode" data-mode="agent" id="composer-agent-mode"><span>Agente</span><small>Pesquisa e ferramentas</small></button>
                     <button type="button" role="menuitemradio" aria-checked="false" data-action="set-conversation-mode" data-mode="site" id="composer-site-mode"><span>Site</span><small>Criar e revisar sites</small></button>
+                    <div class="composer-picker-preview-note" id="composer-mode-preview-note" role="presentation" hidden>Prévia dos modos · entre para usar Agente ou Site.</div>
                   </div>
                 </div>
                 <div class="composer-model-picker" id="composer-model-picker">
@@ -109,6 +110,7 @@ export class Composer {
     this.modeTrigger = this.root.querySelector("#composer-mode-trigger");
     this.modeCurrent = this.root.querySelector("#composer-mode-current");
     this.modeMenu = this.root.querySelector("#composer-mode-menu");
+    this.modePreviewNote = this.root.querySelector("#composer-mode-preview-note");
     this.voiceInputButton = this.root.querySelector("#composer-voice-input");
     this.modelLabel = this.root.querySelector("#composer-model-label");
     this.quotaStatusRoot = this.root.querySelector("#composer-quota-status");
@@ -124,10 +126,18 @@ export class Composer {
       this.updateSubmitButton();
     });
     this.textarea.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+      const isTouch = globalThis.matchMedia?.("(hover: none) and (pointer: coarse)").matches;
+      if (event.key === "Enter" && !event.shiftKey && !event.isComposing && !isTouch) {
         event.preventDefault();
         this.submit();
       }
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+      if (event.target?.closest?.("input, textarea, select, [contenteditable], [role=dialog]")) return;
+      if (document.querySelector("[aria-modal=true]:not([hidden])")) return;
+      event.preventDefault();
+      this.textarea.focus();
     });
     this.fileInput.addEventListener("change", () => this.handleFiles(this.fileInput.files));
     this.root.addEventListener("click", (event) => this.handleClick(event));
@@ -203,19 +213,23 @@ export class Composer {
   }
 
   updateAgentModeButton() {
-    const modeDisabled = this.demoMode || !this.canAttemptChat || this.isGenerating || this.voiceConversationActive;
+    const modeUnavailable = !this.canAttemptChat || this.isGenerating || this.voiceConversationActive;
     const currentMode = this.siteMode ? "site" : this.agentMode ? "agent" : "chat";
     const modeLabel = currentMode === "site" ? "Site" : currentMode === "agent" ? "Agente" : "Chat";
     if (this.modeTrigger) {
-      this.modeTrigger.disabled = modeDisabled;
-      this.modeTrigger.title = modeDisabled ? "O seletor de modo não está disponível agora." : "Escolher modo de conversa";
+      this.modeTrigger.disabled = modeUnavailable;
+      this.modeTrigger.title = modeUnavailable
+        ? "O seletor de modo não está disponível agora."
+        : this.demoMode
+          ? "Prévia dos modos; entre para usar Agente ou Site."
+          : "Escolher modo de conversa";
       this.modeTrigger.setAttribute("aria-label", `Modo atual: ${modeLabel}. Escolher outro modo`);
     }
     if (this.modeCurrent) this.modeCurrent.textContent = modeLabel;
     for (const [button, mode] of [[this.chatModeButton, "chat"], [this.agentModeButton, "agent"], [this.siteModeButton, "site"]]) {
       if (!button) continue;
       const active = currentMode === mode;
-      button.disabled = modeDisabled;
+      button.disabled = modeUnavailable || this.demoMode;
       button.setAttribute("aria-checked", String(active));
       button.classList.toggle("is-active", active);
     }
@@ -239,14 +253,14 @@ export class Composer {
 
   renderModelMenu() {
     if (!this.modelMenu) return;
-    this.modelMenu.innerHTML = this.modelOptions.map((option) => `
-      <button type="button" role="menuitemradio" aria-checked="${option.id === this.selectedModelId}"
+    this.modelMenu.innerHTML = `${this.demoMode ? '<div class="composer-picker-preview-note" role="presentation">Prévia dos modelos · entre para selecionar.</div>' : ""}${this.modelOptions.map((option) => `
+      <button type="button" role="menuitemradio" aria-checked="${option.id === this.selectedModelId}"${this.demoMode ? ' aria-disabled="true" disabled' : ""}
         class="composer-model-option${option.id === this.selectedModelId ? " is-active" : ""}"
         data-action="select-chat-model" data-model-id="${escapeHtml(option.id)}">
         <span class="composer-model-option-copy"><strong>${escapeHtml(option.label)}</strong><small>${escapeHtml(option.description)}</small></span>
         <span class="composer-model-provider">${escapeHtml(option.provider)}</span>
       </button>
-    `).join("");
+    `).join("")}`;
   }
 
   closeModeMenu({ restoreFocus = false } = {}) {
@@ -267,6 +281,8 @@ export class Composer {
     this.canAttemptChat = Boolean(canAttemptChat || demoMode);
     this.canChat = this.canAttemptChat;
     this.demoMode = Boolean(demoMode);
+    if (this.modePreviewNote) this.modePreviewNote.hidden = !this.demoMode;
+    this.renderModelMenu();
     if (!this.canAttemptChat || this.demoMode) {
       this.agentMode = false;
       this.siteMode = false;
@@ -402,16 +418,17 @@ export class Composer {
     if (!this.modelLabel || !this.modelStatus) return;
     const selected = this.modelOptions.find((option) => option.id === this.selectedModelId)
       ?? getModelOption(AUTO_MODEL_ID);
-    const label = this.demoMode ? "Demonstração" : this.siteMode ? "Site" : this.agentMode ? "Agente" : selected.label;
+    const label = this.demoMode ? "Modelos" : this.siteMode ? "Site" : this.agentMode ? "Agente" : selected.label;
     const description = this.demoMode
-      ? "A demonstração local usa respostas de exemplo."
+      ? "Prévia da lista de modelos; entre para selecionar e usar um modelo."
       : this.siteMode
         ? "O modo Site usa o agente integrado; a escolha de modelo se aplica ao Chat."
         : this.agentMode
           ? "O modo Agente usa o modelo integrado; a escolha de modelo se aplica ao Chat."
           : selected.description;
-    const disabled = this.demoMode || !this.canAttemptChat || !this.statusReady
-      || this.isGenerating || this.agentMode || this.siteMode || this.modelOptions.length <= 1;
+    const disabled = this.demoMode
+      ? this.modelOptions.length <= 1 || this.isGenerating
+      : !this.canAttemptChat || !this.statusReady || this.isGenerating || this.agentMode || this.siteMode || this.modelOptions.length <= 1;
     this.modelLabel.textContent = label;
     this.modelStatus.setAttribute("aria-label", `Modelo: ${label}. ${description}`);
     this.modelStatus.title = disabled && !this.demoMode && !this.agentMode && !this.siteMode
@@ -599,7 +616,7 @@ export class Composer {
       return;
     }
     if (target.dataset.action === "select-chat-model") {
-      if (this.modelTrigger?.disabled) return;
+      if (target.disabled || this.modelTrigger?.disabled) return;
       const modelId = normalizeModelId(target.dataset.modelId);
       if (!this.modelOptions.some((option) => option.id === modelId)) return;
       this.selectedModelId = modelId;
