@@ -65,7 +65,10 @@ export class Composer {
                     <button type="button" role="menuitemradio" aria-checked="false" data-action="set-conversation-mode" data-mode="site" id="composer-site-mode"><span>Site</span><small>Criar e revisar sites</small></button>
                   </div>
                 </div>
-                <span class="composer-model-status" id="composer-model-status" aria-label="Chat normal: alternância automática entre NVIDIA NIM, Groq e Gemini" title="O chat alterna automaticamente entre NVIDIA NIM, Groq e Gemini">
+                <select class="composer-model-select" id="composer-model-select" aria-label="Escolher modelo de IA" title="Escolher o modelo usado no chat" disabled>
+                  <option value="">Automático</option>
+                </select>
+                <span class="composer-model-status" id="composer-model-status" aria-label="Modelo de IA selecionado" title="Modelo de IA selecionado">
                   <span class="composer-model-label" id="composer-model-label">Auto</span>
                 </span>
               </div>
@@ -102,6 +105,9 @@ export class Composer {
     this.modeMenu = this.root.querySelector("#composer-mode-menu");
     this.voiceInputButton = this.root.querySelector("#composer-voice-input");
     this.modelLabel = this.root.querySelector("#composer-model-label");
+    this.modelSelect = this.root.querySelector("#composer-model-select");
+    this.nightRouterModels = [];
+    this.selectedModelId = "";
     this.quotaStatusRoot = this.root.querySelector("#composer-quota-status");
     this.quotaStatusMessage = this.root.querySelector("#composer-quota-message");
     this.quotaRetryButton = this.root.querySelector("#composer-quota-retry");
@@ -121,6 +127,10 @@ export class Composer {
       }
     });
     this.fileInput.addEventListener("change", () => this.handleFiles(this.fileInput.files));
+    this.modelSelect?.addEventListener("change", () => {
+      this.selectedModelId = this.modelSelect.value;
+      this.updateModelLabel();
+    });
     this.root.addEventListener("click", (event) => this.handleClick(event));
     document.addEventListener("click", (event) => {
       if (!this.root.contains(event.target) && this.modeMenu && !this.modeMenu.hidden) {
@@ -167,7 +177,7 @@ export class Composer {
               ? "Você já pode enviar enquanto verificamos a disponibilidade."
               : !this.assistantConfigured
                 ? "Não foi possível confirmar agora. Você ainda pode tentar enviar."
-                : "Chat normal · fallback automático NVIDIA NIM → Groq → Gemini · Enter envia";
+                : "Chat normal · escolha um modelo no seletor ou use a alternância automática · Enter envia";
     hint.textContent = this.voiceConversationActive
       ? "Conversa por voz ativa · fale naturalmente; as falas ficam no chat."
       : this.voiceListening
@@ -191,6 +201,7 @@ export class Composer {
       this.modeTrigger.setAttribute("aria-label", `Modo atual: ${modeLabel}. Escolher outro modo`);
     }
     if (this.modeCurrent) this.modeCurrent.textContent = modeLabel;
+    if (this.modelSelect) this.modelSelect.disabled = modeDisabled || this.nightRouterModels.length === 0 || this.agentMode || this.siteMode;
     for (const [button, mode] of [[this.chatModeButton, "chat"], [this.agentModeButton, "agent"], [this.siteModeButton, "site"]]) {
       if (!button) continue;
       const active = currentMode === mode;
@@ -340,16 +351,42 @@ export class Composer {
     }
   }
 
+  setNightRouterModels(models = []) {
+    const selected = this.selectedModelId;
+    this.nightRouterModels = Array.isArray(models) ? models.filter((model) => typeof model?.id === "string" && typeof model?.name === "string") : [];
+    if (this.modelSelect) {
+      this.modelSelect.replaceChildren(new Option("Automático", ""));
+      const groups = new Map();
+      for (const model of this.nightRouterModels) {
+        const groupName = model.provider || "NightRouter";
+        if (!groups.has(groupName)) {
+          const group = document.createElement("optgroup");
+          group.label = groupName;
+          groups.set(groupName, group);
+          this.modelSelect.append(group);
+        }
+        const option = new Option(model.name, model.id);
+        option.title = model.id;
+        groups.get(groupName).append(option);
+      }
+      this.selectedModelId = this.nightRouterModels.some((model) => model.id === selected) ? selected : "";
+      this.modelSelect.value = this.selectedModelId;
+    }
+    this.updateAgentModeButton();
+    this.updateModelLabel();
+  }
+
   updateModelLabel() {
     if (!this.modelLabel || !this.modelStatus) return;
-    const label = this.demoMode ? "Demo" : this.siteMode ? "Site" : this.agentMode ? "Agente" : "Auto";
+    const selected = this.nightRouterModels.find((model) => model.id === this.selectedModelId);
+    const label = this.demoMode ? "Demo" : this.siteMode ? "Site" : this.agentMode ? "Agente" : selected ? "Manual" : "Auto";
     const description = this.demoMode
       ? "Demonstração local; não chama um provedor conectado."
       : this.siteMode
         ? "O modo Site usa o agente integrado para criar os arquivos."
         : this.agentMode
           ? "O Agente usa o modelo integrado e a cota diária compartilhada."
-          : "O chat alterna automaticamente entre NVIDIA NIM, Groq e Gemini.";
+          : selected ? "NightRouter · " + selected.name : "O chat alterna automaticamente entre os provedores configurados.";
     this.modelLabel.textContent = label;
     this.modelStatus.setAttribute("aria-label", description);
     this.modelStatus.title = description;
@@ -492,7 +529,7 @@ export class Composer {
     const text = this.textarea.value.trim();
     if (!text && this.attachments.length === 0) return;
     const mode = this.siteMode ? "site" : this.agentMode ? "agent" : "chat";
-    const accepted = this.handlers.onSubmit?.(text, [...this.attachments], mode);
+    const accepted = this.handlers.onSubmit?.(text, [...this.attachments], mode, mode === "chat" ? this.selectedModelId : "");
     if (accepted === false) return;
     this.textarea.value = "";
     this.attachments = [];

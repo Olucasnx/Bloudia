@@ -8,7 +8,7 @@ import { SettingsModal } from "./components/SettingsModal.js";
 import { ConnectorsModal } from "./components/ConnectorsModal.js";
 import { ProfileModal } from "./components/ProfileModal.js";
 import { StaticProjectWorkspace } from "./components/StaticProjectWorkspace.js";
-import { requestApiChat, streamDemoChat } from "./services/aiProvider.js";
+import { requestApiChat, requestNightRouterModels, streamDemoChat } from "./services/aiProvider.js";
 import { VoiceChat } from "./services/voiceChat.js";
 import { SupabaseClient } from "./services/supabaseClient.js";
 import { canAttemptChat, isAssistantConfigured, normalizeDailyQuota } from "./services/assistantStatus.js";
@@ -191,7 +191,7 @@ export class BloudiaApp {
     this.staticProjectWorkspace.setProjects(this.staticProjects);
 
     this.composer = new Composer(document.getElementById("composer-root"), {
-      onSubmit: (text, attachments, mode) => this.submitMessage(text, attachments, mode),
+      onSubmit: (text, attachments, mode, modelId) => this.submitMessage(text, attachments, mode, modelId),
       onStop: () => this.stopGeneration(this.activeChatId),
       onFileError: (message) => this.showToast(message, "error"),
       onRefreshQuota: () => this.refreshDailyQuota(),
@@ -313,6 +313,7 @@ export class BloudiaApp {
     }
     if (!session?.demo) {
       void this.refreshAssistantStatus();
+      void this.refreshNightRouterModels();
       void this.refreshDailyQuota().catch(() => {});
       void this.refreshPendingAgentActionStatuses(this.activeChatId);
     }
@@ -327,7 +328,7 @@ export class BloudiaApp {
       if (this.authSession !== authenticatedSession) return;
       const response = await fetch("/api/agent", {
         method: "GET",
-        headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
+        headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}`, "X-Bloudia-Supabase-Environment": this.supabaseClient?.environment === "staging" ? "staging" : "production" },
       });
       const payload = response.ok ? await response.json() : null;
       if (this.authSession !== authenticatedSession) return;
@@ -347,6 +348,21 @@ export class BloudiaApp {
     }
 
     if (this.authSession === authenticatedSession) this.renderAll();
+  }
+
+  async refreshNightRouterModels() {
+    const authenticatedSession = this.authSession;
+    if (!authenticatedSession || authenticatedSession.demo) {
+      this.composer?.setNightRouterModels([]);
+      return;
+    }
+    try {
+      const models = await requestNightRouterModels({ supabaseClient: this.supabaseClient });
+      if (this.authSession === authenticatedSession) this.composer?.setNightRouterModels(models);
+    } catch (error) {
+      if (this.authSession === authenticatedSession) this.composer?.setNightRouterModels([]);
+      console.warn("[Bloudia] Não foi possível carregar o catálogo NightRouter.", { message: error?.message ?? "catalog_unavailable" });
+    }
   }
 
   async refreshDailyQuota() {
@@ -903,7 +919,7 @@ export class BloudiaApp {
     this.showToast("Histórico apagado.");
   }
 
-  submitMessage(text, attachments = [], mode = "chat") {
+  submitMessage(text, attachments = [], mode = "chat", modelId = "") {
     if (!canAttemptChat(this.authSession)) {
       this.authScreen.show("signin");
       return false;
@@ -976,7 +992,7 @@ export class BloudiaApp {
     chat.updatedAt = Date.now();
 
     if (prepared.omitted) this.showToast("Para continuar, usei apenas as mensagens recentes desta conversa.");
-    return this.beginGeneration(chat, prepared.messages, { forceScrollToBottom: true, mode: selectedMode });
+    return this.beginGeneration(chat, prepared.messages, { forceScrollToBottom: true, mode: selectedMode, modelId: selectedMode === "chat" ? modelId : "" });
   }
 
   makeConversationTitle(text) {
@@ -985,7 +1001,7 @@ export class BloudiaApp {
     return title.length > 43 ? `${title.slice(0, 40).trimEnd()}…` : title;
   }
 
-  beginGeneration(chat, history, { forceScrollToBottom = false, mode = "chat" } = {}) {
+  beginGeneration(chat, history, { forceScrollToBottom = false, mode = "chat", modelId = "" } = {}) {
     if (this.generations.has(chat.id)) return false;
     if (!canAttemptChat(this.authSession)) {
       this.authScreen.show("signin");
@@ -1011,11 +1027,11 @@ export class BloudiaApp {
     this.generations.set(chat.id, { controller, messageId: assistantMessage.id, startedAt, timerId });
     this.persist();
     this.renderAll({ forceScrollToBottom });
-    this.runGeneration(chat, history, assistantMessage, controller, mode === "agent" || mode === "site" ? mode : "chat");
+    this.runGeneration(chat, history, assistantMessage, controller, mode === "agent" || mode === "site" ? mode : "chat", modelId);
     return true;
   }
 
-  async runGeneration(chat, history, assistantMessage, controller, mode = "chat") {
+  async runGeneration(chat, history, assistantMessage, controller, mode = "chat", modelId = "") {
     const voiceTurnActive = this.isVoiceConversationActiveFor(chat.id);
     const buildSystemPrompt = () => {
       const responseStyleInstructions = [
@@ -1109,6 +1125,7 @@ export class BloudiaApp {
           temperature: this.settings.temperature,
           signal: controller.signal,
           onDelta,
+          modelId,
         });
         result = apiResult.reply;
         if (apiResult.providerUsed) assistantMessage.providerUsed = apiResult.providerUsed;
@@ -1780,11 +1797,20 @@ export class BloudiaApp {
     this.updateViewportHeight();
     window.visualViewport?.addEventListener("resize", () => this.updateViewportHeight(), { passive: true });
     window.visualViewport?.addEventListener("scroll", () => this.updateViewportHeight(), { passive: true });
+    window.addEventListener("resize", () => this.updateViewportHeight(), { passive: true });
+    const banner = document.getElementById("environment-banner");
+    if (banner && typeof ResizeObserver !== "undefined") {
+      this.environmentBannerObserver = new ResizeObserver(() => this.updateViewportHeight());
+      this.environmentBannerObserver.observe(banner);
+    }
   }
 
   updateViewportHeight() {
     const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
-    if (viewportHeight > 0) document.documentElement.style.setProperty("--app-height", `${Math.round(viewportHeight)}px`);
+    const banner = document.getElementById("environment-banner");
+    const bannerHeight = banner && !banner.hidden ? banner.getBoundingClientRect().height : 0;
+    const availableHeight = Math.max(0, viewportHeight - bannerHeight);
+    if (availableHeight > 0) document.documentElement.style.setProperty("--app-height", `${Math.round(availableHeight)}px`);
   }
 
   registerServiceWorker() {

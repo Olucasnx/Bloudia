@@ -1426,8 +1426,8 @@ a:active svg {
 
 .composer-toolbar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto auto;
-  grid-template-areas: "primary controls status submit";
+  grid-template-columns: minmax(0, 1fr) auto auto auto auto auto;
+  grid-template-areas: "primary controls voice mic status submit";
   align-items: center;
   gap: 4px;
   width: 100%;
@@ -1445,6 +1445,8 @@ a:active svg {
 
 .composer-toolbar-primary { grid-area: primary; }
 .composer-toolbar-controls { grid-area: controls; }
+.composer-voice-mode { grid-area: voice; }
+.composer-mic-button { grid-area: mic; }
 
 .composer-tool-button {
   display: inline-flex;
@@ -1495,6 +1497,22 @@ a:active svg {
 .composer-mode-option:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 1px; }
 
 .attach-label { display: none; }
+
+.composer-model-select {
+  width: auto;
+  max-width: min(42vw, 220px);
+  min-width: 0;
+  height: 30px;
+  padding: 0 24px 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-1);
+  color: var(--text-soft);
+  font: 550 11px/1 "Inter", sans-serif;
+  text-overflow: ellipsis;
+}
+.composer-model-select:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }
+.composer-model-select:disabled { opacity: .45; cursor: not-allowed; }
 
 .composer-model-status {
   display: inline-flex;
@@ -6640,4 +6658,68 @@ body { background: var(--bg) !important; color: var(--text) !important; }
   text-align: center;
   font: 700 0.75rem/1.4 Inter, sans-serif;
   letter-spacing: 0.035em;
+}
+
+
+/* Composer mobile: preserve every control without relying on grid
+   because legacy mobile skins render this toolbar as flex. */
+@media (max-width: 600px) {
+  .composer-toolbar {
+    display: flex !important;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+  }
+  .composer-toolbar-primary { order: 0; flex: 0 0 auto; }
+  .composer-toolbar-controls {
+    order: 1;
+    display: flex;
+    flex: 1 1 132px;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 3px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .composer-mode-picker { flex: 0 0 auto; }
+  .composer-model-select {
+    flex: 1 1 88px;
+    width: auto;
+    min-width: 0;
+    max-width: min(38vw, 150px);
+    padding-right: 18px;
+    font-size: 10px;
+  }
+  .composer-model-status,
+  .composer-assistant-status { display: none !important; }
+  .composer-voice-mode,
+  .composer-mic-button {
+    order: 2;
+    flex: 0 0 32px;
+    width: 32px;
+    min-width: 32px;
+    height: 32px;
+    padding: 0;
+    justify-content: center;
+  }
+  .composer-submit {
+    order: 3;
+    flex: 0 0 36px;
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+    margin: 0 0 0 auto;
+  }
+}
+@media (max-width: 380px) {
+  .composer-toolbar { gap: 3px; }
+  .composer-toolbar-controls { flex-basis: 112px; gap: 2px; }
+  .composer-mode-trigger { padding-inline: 5px; }
+  .composer-model-select { max-width: 34vw; }
+  .composer-voice-mode, .composer-mic-button {
+    flex-basis: 29px;
+    width: 29px;
+    min-width: 29px;
+  }
 }

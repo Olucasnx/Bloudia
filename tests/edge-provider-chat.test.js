@@ -422,3 +422,68 @@ test("Groq receives the requested output cap using its completion-token paramete
   assert.equal(requestPayload.max_completion_tokens, 384);
   assert.equal(Object.hasOwn(requestPayload, "max_tokens"), false);
 });
+
+
+test("NightRouter catalog and explicit model routing use BLOUDIA_API_KEY without fallback", async () => {
+  const nightRouterKey = "night-router-test-key-server-only";
+  const calls = [];
+  setSecrets({ BLOUDIA_API_KEY: nightRouterKey });
+
+  const catalogResponse = await invoke(async (url, init) => {
+    calls.push({ url: String(url), method: init.method ?? "GET" });
+    assert.equal(String(url), "https://api.nightrouter.ai/v1/models");
+    assert.equal(new Headers(init.headers).get("authorization"), "Bearer " + nightRouterKey);
+    return Response.json({
+      object: "list",
+      data: [
+        { id: "claude-sonnet-5", name: "Claude Sonnet 5", owned_by: "Anthropic", api: "OpenAI Chat" },
+        { id: "gpt-5-mini", name: "GPT-5 mini", owned_by: "OpenAI", api: "OpenAI Chat" },
+        { id: "happyhorse-video", name: "Video model", type: "video", owned_by: "Other" },
+      ],
+    });
+  }, { action: "provider-models" });
+
+  assert.equal(catalogResponse.status, 200);
+  const catalog = await catalogResponse.json();
+  assert.deepEqual(catalog.models.map((model) => model.id), ["claude-sonnet-5", "gpt-5-mini"]);
+
+  const chatResponse = await invoke(async (url, init) => {
+    calls.push({ url: String(url), method: init.method ?? "GET" });
+    assert.equal(String(url), "https://api.nightrouter.ai/v1/chat/completions");
+    assert.equal(new Headers(init.headers).get("authorization"), "Bearer " + nightRouterKey);
+    const payload = JSON.parse(init.body);
+    assert.equal(payload.model, "claude-sonnet-5");
+    assert.equal(payload.stream, true);
+    assert.deepEqual(payload.messages.slice(1), [{ role: "user", content: "Responda pelo modelo escolhido." }]);
+    return stream("Resposta NightRouter.");
+  }, {
+    action: "provider-chat",
+    model: "claude-sonnet-5",
+    prompt: "Responda pelo modelo escolhido.",
+  });
+
+  assert.equal(chatResponse.status, 200);
+  assert.equal(chatResponse.headers.get("x-bloudia-provider"), "nightrouter");
+  assert.match(await chatResponse.text(), /Resposta NightRouter/);
+  assert.deepEqual(calls, [
+    { url: "https://api.nightrouter.ai/v1/models", method: "GET" },
+    { url: "https://api.nightrouter.ai/v1/chat/completions", method: "POST" },
+  ]);
+  assert.equal(JSON.stringify(catalog).includes(nightRouterKey), false);
+});
+
+test("NightRouter rejects unlisted model IDs and does not silently fall back", async () => {
+  setSecrets({ BLOUDIA_API_KEY: "night-router-test-key-server-only" });
+  let chatCalls = 0;
+  const response = await invoke(async () => {
+    chatCalls += 1;
+    return Response.json({ data: [{ id: "gpt-5-mini", name: "GPT-5 mini", api: "OpenAI Chat" }] });
+  }, {
+    action: "provider-chat",
+    model: "not-in-catalog",
+    prompt: "Não deve ser enviado.",
+  });
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).error.code, "MODEL_NOT_AVAILABLE");
+  assert.equal(chatCalls, 0);
+});
