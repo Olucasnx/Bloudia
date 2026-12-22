@@ -1496,6 +1496,22 @@ a:active svg {
 
 .attach-label { display: none; }
 
+.composer-model-select {
+  width: auto;
+  max-width: min(42vw, 220px);
+  min-width: 0;
+  height: 30px;
+  padding: 0 24px 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-1);
+  color: var(--text-soft);
+  font: 550 11px/1 "Inter", sans-serif;
+  text-overflow: ellipsis;
+}
+.composer-model-select:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }
+.composer-model-select:disabled { opacity: .45; cursor: not-allowed; }
+
 .composer-model-status {
   display: inline-flex;
   align-items: center;
