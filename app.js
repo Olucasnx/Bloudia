@@ -328,7 +328,7 @@ export class BloudiaApp {
       if (this.authSession !== authenticatedSession) return;
       const response = await fetch("/api/agent", {
         method: "GET",
-        headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
+        headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}`, "X-Bloudia-Supabase-Environment": this.supabaseClient?.environment === "staging" ? "staging" : "production" },
       });
       const payload = response.ok ? await response.json() : null;
       if (this.authSession !== authenticatedSession) return;
