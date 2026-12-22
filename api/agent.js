@@ -193,8 +193,8 @@ function createRequestSignal(request, response) {
   };
 }
 
-function makeSupabasePayload(input, isStatusRequest) {
-  if (isStatusRequest) return { action: "provider-status" };
+function makeSupabasePayload(input, action) {
+  if (action === "provider-status" || action === "provider-models") return { action };
   if (!input || typeof input !== "object" || Array.isArray(input)) {
     throw new ApiError(400, "Envie um corpo JSON com `messages` ou `prompt`.", "INVALID_REQUEST");
   }
@@ -203,6 +203,8 @@ function makeSupabasePayload(input, isStatusRequest) {
   if (Object.hasOwn(input, "prompt")) payload.prompt = input.prompt;
   if (Object.hasOwn(input, "systemPrompt")) payload.systemPrompt = input.systemPrompt;
   if (Object.hasOwn(input, "temperature")) payload.temperature = input.temperature;
+  if (Object.hasOwn(input, "model")) payload.model = input.model;
+  if (Object.hasOwn(input, "maxOutputTokens")) payload.maxOutputTokens = input.maxOutputTokens;
   return payload;
 }
 
@@ -269,7 +271,7 @@ async function proxyToSupabase(request, response, action, input, authorization, 
         "Content-Type": "application/json",
         "X-Client-Info": `bloudia-vercel; request-id=${requestId}`,
       },
-      body: JSON.stringify(makeSupabasePayload(input, action === "provider-status")),
+      body: JSON.stringify(makeSupabasePayload(input, action)),
       signal,
     });
     await writeUpstreamResponse(upstream, response, signal);
@@ -328,7 +330,9 @@ export default async function agentHandler(request, response) {
   }
 
   if (request.method === "GET") {
-    await proxyToSupabase(request, response, "provider-status", null, authorization, environment);
+    let wantsModels = false;
+    try { wantsModels = new URL(request.url, "https://bloudia.invalid").searchParams.get("models") === "nightrouter"; } catch { /* mantém status padrão */ }
+    await proxyToSupabase(request, response, wantsModels ? "provider-models" : "provider-status", null, authorization, environment);
     return;
   }
 
