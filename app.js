@@ -1797,11 +1797,20 @@ export class BloudiaApp {
     this.updateViewportHeight();
     window.visualViewport?.addEventListener("resize", () => this.updateViewportHeight(), { passive: true });
     window.visualViewport?.addEventListener("scroll", () => this.updateViewportHeight(), { passive: true });
+    window.addEventListener("resize", () => this.updateViewportHeight(), { passive: true });
+    const banner = document.getElementById("environment-banner");
+    if (banner && typeof ResizeObserver !== "undefined") {
+      this.environmentBannerObserver = new ResizeObserver(() => this.updateViewportHeight());
+      this.environmentBannerObserver.observe(banner);
+    }
   }
 
   updateViewportHeight() {
     const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
-    if (viewportHeight > 0) document.documentElement.style.setProperty("--app-height", `${Math.round(viewportHeight)}px`);
+    const banner = document.getElementById("environment-banner");
+    const bannerHeight = banner && !banner.hidden ? banner.getBoundingClientRect().height : 0;
+    const availableHeight = Math.max(0, viewportHeight - bannerHeight);
+    if (availableHeight > 0) document.documentElement.style.setProperty("--app-height", `${Math.round(availableHeight)}px`);
   }
 
   registerServiceWorker() {
