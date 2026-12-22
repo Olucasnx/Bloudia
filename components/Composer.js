@@ -177,7 +177,7 @@ export class Composer {
               ? "Você já pode enviar enquanto verificamos a disponibilidade."
               : !this.assistantConfigured
                 ? "Não foi possível confirmar agora. Você ainda pode tentar enviar."
-                : "Chat normal · fallback automático NVIDIA NIM → Groq → Gemini · Enter envia";
+                : "Chat normal · escolha um modelo no seletor ou use a alternância automática · Enter envia";
     hint.textContent = this.voiceConversationActive
       ? "Conversa por voz ativa · fale naturalmente; as falas ficam no chat."
       : this.voiceListening
