@@ -192,7 +192,7 @@ async function fetchNightRouterCatalog(apiKey: string, signal?: AbortSignal): Pr
       const apiHints = [model.api, model.api_type, model.api_type_name, ...(Array.isArray(model.apis) ? model.apis : []), ...(Array.isArray(model.supported_apis) ? model.supported_apis : [])]
         .filter((value): value is string => typeof value === "string").join(" ").toLowerCase();
       const kind = [model.type, model.model_type, model.modality].filter((value): value is string => typeof value === "string").join(" ").toLowerCase();
-      if (kind && /image|video|audio|embedding|rerank|speech/.test(kind)) return [];
+      if ((kind || id) && /image|video|audio|embedding|rerank|speech|text-to-video|image-to-video/i.test(kind + " " + id)) return [];
       if (apiHints && !/(openai.?chat|chat.?completion|chat_completions|openai)/.test(apiHints)) return [];
       const name = typeof model.name === "string" && model.name.trim() ? model.name.trim().slice(0, 120) : id;
       const provider = typeof model.owned_by === "string" && model.owned_by.trim()
@@ -565,7 +565,7 @@ async function providerChatResponse(request: Request, requestId: string, input: 
       return errorResponse("NIGHTROUTER_CATALOG_UNAVAILABLE", "Não foi possível carregar os modelos da NightRouter. Tente novamente.", 502, requestId);
     }
   }
-  if (providers.length === 0) {
+  if (providers.length === 0 && !nightRouterConfigured) {
     const invalid = invalidProviderIds.length > 0;
     return errorResponse(
       invalid ? "ASSISTANT_CONFIGURATION_ERROR" : "ASSISTANT_UNAVAILABLE",
@@ -581,6 +581,7 @@ async function providerChatResponse(request: Request, requestId: string, input: 
   const normalized = validateMessages(input);
   if (!normalized) return errorResponse("INVALID_MESSAGES", "Envie mensagens válidas e uma instrução com até 10.000 caracteres.", 400, requestId);
   const selectedModelId = typeof input.model === "string" ? input.model.trim() : "";
+  if (!selectedModelId && providers.length === 0) return errorResponse("MODEL_SELECTION_REQUIRED", "Escolha um modelo NightRouter no seletor antes de enviar a mensagem.", 409, requestId);
   if (selectedModelId) {
     if (!nightRouterConfigured) return errorResponse("NIGHTROUTER_UNAVAILABLE", "A integração NightRouter não está configurada no servidor.", 503, requestId);
     if (!/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,159}$/.test(selectedModelId)) return errorResponse("INVALID_MODEL", "O modelo selecionado não é válido.", 400, requestId);
