@@ -286,7 +286,6 @@ export class SettingsModal {
               <h3 class="settings-section-title">API do Bloudia</h3>
               <p class="settings-section-copy">Use o Bloudia Core em seus próprios projetos com uma interface compatível com o formato da API da OpenAI. O modelo público é sempre identificado como <strong>bloudia</strong>; os provedores internos ficam ocultos.</p>
             </div>
-            <div class="settings-api-notice"><strong>Prévia para desenvolvedores</strong><span>A API ainda está em preparação. Chaves e uso só funcionarão quando os serviços desta versão forem publicados.</span></div>
             ${!this.hasAccount ? '<p class="connectors-login-notice">Entre na sua conta para gerenciar chaves da API.</p>' : ""}
           </section>
           <section class="settings-section">

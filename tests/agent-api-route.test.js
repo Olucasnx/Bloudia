@@ -70,6 +70,7 @@ test("the Vercel route forwards chat to the Supabase proxy and relays the provid
     ],
     systemPrompt: "Explique como executar.",
     temperature: 0.4,
+    modelId: "gemini/gemini-3.5-flash-lite",
     action: "speech",
     _route: "agent",
   };
@@ -110,6 +111,7 @@ test("the Vercel route forwards chat to the Supabase proxy and relays the provid
     messages: requestBody.messages,
     systemPrompt: requestBody.systemPrompt,
     temperature: requestBody.temperature,
+    modelId: requestBody.modelId,
   });
   assert.equal("_route" in forwardedBody, false);
   assert.equal(JSON.stringify(forwardedBody).includes("NVIDIA_API_KEY"), false);

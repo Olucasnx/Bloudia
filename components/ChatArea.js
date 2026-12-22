@@ -1,9 +1,11 @@
 import { escapeHtml, icon } from "../utils/dom.js";
 import { renderMarkdown } from "../utils/markdown.js";
 import { normalizeSources } from "../utils/sourceLinks.js";
+import { getModelOption } from "../services/modelCatalog.js";
 import { brandMarkMarkup } from "./BrandMark.js";
 
-const CHAT_PROVIDER_LABELS = Object.freeze({ nvidia: "NVIDIA NIM", groq: "Groq", gemini: "Gemini" });
+const CHAT_PROVIDER_LABELS = Object.freeze({ nvidia: "NVIDIA NIM", groq: "Groq", gemini: "Gemini", claude: "Anthropic" });
+const GENERATION_MARK = brandMarkMarkup({ className: "generation-brand-mark", decorative: true });
 
 export function formatGenerationElapsed(milliseconds) {
   const totalSeconds = Math.max(0, Math.floor((Number(milliseconds) || 0) / 1000));
@@ -135,26 +137,28 @@ function renderAssistantMessage(message, chatId, searchSuggestionsHtml = "") {
   const isStreaming = message.status === "streaming";
   const body = message.content
     ? renderMarkdown(message.content)
-    : (isStreaming ? `<div class="typing-indicator" role="status"><span class="generation-indicator" aria-hidden="true">${icon("spark", 17)}</span><span>Pensando</span><span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>` : "");
+    : (isStreaming ? `<div class="typing-indicator" role="status"><span class="generation-indicator" aria-hidden="true">${GENERATION_MARK}</span><span>Preparando resposta</span><span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>` : "");
   const error = message.error ? `<div class="message-error">${escapeHtml(message.error)}</div>` : "";
   const streamingIndicator = isStreaming && message.content
-    ? `<div class="typing-indicator" role="status"><span class="generation-indicator" aria-hidden="true">${icon("spark", 17)}</span><span>Gerando resposta</span><span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>`
+    ? `<div class="typing-indicator" role="status"><span class="generation-indicator" aria-hidden="true">${GENERATION_MARK}</span><span>Preparando resposta</span><span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>`
     : "";
   const actions = isStreaming
-    ? `<button class="message-action" type="button" data-action="stop-generation" data-chat-id="${escapeHtml(chatId)}">${icon("stop", 15)}<span>Parar geração</span></button>`
+    ? `<button class="message-action" type="button" data-action="stop-generation" data-chat-id="${escapeHtml(chatId)}">${icon("stop", 15)}<span>Parar resposta</span></button>`
     : `<button class="message-action" type="button" data-action="copy-message" data-id="${escapeHtml(message.id)}" aria-label="Copiar resposta">${icon("copy", 15)}<span>Copiar</span></button>
-       ${message.agentMode ? "" : `<button class="message-action" type="button" data-action="regenerate-message" data-id="${escapeHtml(message.id)}" data-chat-id="${escapeHtml(chatId)}">${icon("refresh", 15)}<span>Regenerar</span></button>`}`;
-  const providerLabel = !message.agentMode && !message.siteMode && Object.hasOwn(CHAT_PROVIDER_LABELS, message.providerUsed)
-    ? CHAT_PROVIDER_LABELS[message.providerUsed]
+       ${message.agentMode ? "" : `<button class="message-action" type="button" data-action="regenerate-message" data-id="${escapeHtml(message.id)}" data-chat-id="${escapeHtml(chatId)}">${icon("refresh", 15)}<span>Tentar outra resposta</span></button>`}`;
+  const selectedModel = getModelOption(message.modelId);
+  const modelLabel = selectedModel && selectedModel.id !== "auto" ? selectedModel.label : "";
+  const providerLabel = !message.agentMode && !message.siteMode
+    ? modelLabel || (Object.hasOwn(CHAT_PROVIDER_LABELS, message.providerUsed) ? CHAT_PROVIDER_LABELS[message.providerUsed] : "")
     : "";
   const providerBadge = providerLabel
-    ? `<span class="message-provider" title="Provedor que gerou a resposta">via ${escapeHtml(providerLabel)}</span>`
+    ? `<span class="message-provider" title="Modelo que gerou a resposta">${modelLabel ? "Modelo" : "via"} ${escapeHtml(providerLabel)}</span>`
     : "";
 
   return `
     <article class="message message-assistant" data-message-id="${escapeHtml(message.id)}">
       <div class="message-head">
-        <span class="message-avatar">${icon(message.siteMode ? "file" : message.agentMode ? "bot" : "chat", 13)}</span><span>${message.siteMode ? "Bloudia · criador de sites" : message.agentMode ? "Bloudia · agente" : "Bloudia"}</span>${providerBadge}${formatStatus(message)}
+        <span class="message-avatar">${icon(message.siteMode ? "file" : message.agentMode ? "search" : "chat", 13)}</span><span>${message.siteMode ? "Bloudia · criador de sites" : message.agentMode ? "Bloudia · agente" : "Bloudia"}</span>${providerBadge}${formatStatus(message)}
       </div>
       <div class="assistant-message-body">${body}${streamingIndicator}${error}</div>
       ${(Array.isArray(message.pendingActions) ? message.pendingActions : []).map((action) => renderPendingAgentAction(action, chatId, message.id)).join("")}
@@ -179,9 +183,9 @@ function renderWelcome(assistantConfigured, statusReady, canAttemptChat, demoMod
   return `
     <section class="welcome-panel" aria-label="Boas-vindas">
       ${brandMarkMarkup({ className: "welcome-mark", decorative: true })}
-      <h1 class="welcome-title">O que posso ajudar você a criar?</h1>
+      <h1 class="welcome-title">O que você está tentando resolver?</h1>
       ${notice}
-      <p class="welcome-copy">Converse, explore ideias e transforme planos em projetos.</p>
+      <p class="welcome-copy">Comece com uma pergunta, um rascunho ou uma ideia. Organize o próximo passo no seu ritmo.</p>
     </section>
   `;
 }
@@ -273,8 +277,8 @@ export class ChatArea {
     if (!body) return;
     const scroll = this.chatRoot.querySelector(".message-scroll");
     const wasNearBottom = !scroll || scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 150;
-    const typing = `<div class="typing-indicator" role="status"><span class="generation-indicator" aria-hidden="true">${icon("spark", 17)}</span><span>Gerando resposta</span><span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>`;
-    body.innerHTML = content ? `${renderMarkdown(content)}${typing}` : `<div class="typing-indicator" role="status">Pensando<span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>`;
+    const typing = `<div class="typing-indicator" role="status"><span class="generation-indicator" aria-hidden="true">${GENERATION_MARK}</span><span>Preparando resposta</span><span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>`;
+    body.innerHTML = content ? `${renderMarkdown(content)}${typing}` : `<div class="typing-indicator" role="status">Preparando resposta<span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>`;
     const existingSources = article.querySelector(".message-sources");
     const nextSources = normalizeSources(sources);
     if (nextSources.length) {

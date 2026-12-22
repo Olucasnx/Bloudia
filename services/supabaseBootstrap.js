@@ -1,15 +1,5 @@
 import { getRuntimeSupabaseEnvironment } from "./supabaseEnvironment.js";
 
-function showEnvironmentBanner(config) {
-  if (typeof document === "undefined" || config.environment === "production") return;
-  const banner = document.getElementById("environment-banner");
-  if (!banner) return;
-  const environmentLabel = config.environment === "preview" ? "STAGING" : "DESENVOLVIMENTO";
-  banner.textContent = `AMBIENTE DE TESTES · ${environmentLabel} — dados separados da produção`;
-  banner.hidden = false;
-  document.documentElement.dataset.environmentBanner = "visible";
-}
-
 function showConfigurationError() {
   const message = document.createElement("main");
   message.setAttribute("role", "alert");
@@ -40,7 +30,6 @@ export async function bootstrapBloudia({ fetchImpl = globalThis.fetch, importApp
   }
 
   globalThis.__BLOUDIA_SUPABASE_CONFIG__ = config;
-  showEnvironmentBanner(config);
   await importApplication();
   return true;
 }

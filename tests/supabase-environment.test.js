@@ -184,14 +184,10 @@ test("local .env loader supports documented values without overwriting process e
   } finally { await rm(temp, { recursive: true, force: true }); }
 });
 
-test("browser bootstrap shows a staging banner only after validating isolated runtime config", async () => {
+test("browser bootstrap keeps the isolated staging config without showing a staging notice", async () => {
   let imported = false;
   const previousDocument = globalThis.document;
-  const banner = { hidden: true, textContent: "" };
-  globalThis.document = {
-    getElementById(id) { return id === "environment-banner" ? banner : null; },
-    documentElement: { dataset: {} },
-  };
+  globalThis.document = { documentElement: { dataset: {} } };
   try {
     const started = await bootstrapBloudia({
       fetchImpl: async (_url, options) => {
@@ -203,13 +199,10 @@ test("browser bootstrap shows a staging banner only after validating isolated ru
     });
     assert.equal(started, true);
     assert.equal(imported, true);
+    assert.equal(globalThis.__BLOUDIA_SUPABASE_CONFIG__.environment, "preview");
     assert.equal(globalThis.__BLOUDIA_SUPABASE_CONFIG__.projectRef, TEST_SUPABASE_PROJECT_REF);
-    assert.equal(banner.hidden, false);
-    assert.equal(banner.textContent, "AMBIENTE DE TESTES · STAGING — dados separados da produção");
-    assert.equal(globalThis.document.documentElement.dataset.environmentBanner, "visible");
+    assert.equal(globalThis.document.documentElement.dataset.environmentBanner, undefined);
 
-    banner.hidden = true;
-    globalThis.document.documentElement.dataset = {};
     await bootstrapBloudia({
       fetchImpl: async () => Response.json(valid("production", {
         projectRef: MAIN_SUPABASE_PROJECT_REF,
@@ -217,7 +210,7 @@ test("browser bootstrap shows a staging banner only after validating isolated ru
       })),
       importApplication: async () => {},
     });
-    assert.equal(banner.hidden, true, "Production must not display a test-environment banner");
+    assert.equal(globalThis.__BLOUDIA_SUPABASE_CONFIG__.environment, "production");
     assert.equal(globalThis.document.documentElement.dataset.environmentBanner, undefined);
   } finally {
     if (previousDocument === undefined) delete globalThis.document;

@@ -1234,35 +1234,7 @@ html:root[data-theme] body:not(.landing-active) #app-shell .app-main .chat-area.
   :root[data-theme] .settings-list-row:last-child { border-bottom: 0 !important; }
 }
 
-/* Return the unauthenticated entry and demo to the screenshot's focused mobile UI. */
-:root[data-environment-banner="visible"] { --environment-banner-height: 54px; }
-.environment-banner[hidden] { display: none !important; }
-.environment-banner {
-  position: fixed;
-  inset: 0 0 auto;
-  z-index: 120;
-  display: flex;
-  min-height: 54px;
-  align-items: center;
-  justify-content: center;
-  padding: 7px 14px;
-  background: #71320f;
-  color: #fff;
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1.35;
-  letter-spacing: .02em;
-  text-align: center;
-}
-:root[data-environment-banner="visible"] #app-shell {
-  position: fixed !important;
-  inset-block-start: var(--environment-banner-height) !important;
-  height: calc(var(--app-height, 100dvh) - var(--environment-banner-height)) !important;
-}
-:root[data-environment-banner="visible"] .landing-root,
-:root[data-environment-banner="visible"] .auth-overlay {
-  inset-block-start: var(--environment-banner-height) !important;
-}
+/* Keep the entry and demo aligned to the viewport without a debug banner. */
 .auth-hero { display: none !important; }
 .auth-stage { gap: 0 !important; }
 .auth-card { border-radius: 20px !important; }

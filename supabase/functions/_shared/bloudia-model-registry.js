@@ -21,6 +21,7 @@ export const BLOUDIA_EXTERNAL_MODELS = Object.freeze([
   Object.freeze({
     id: "nvidia/nemotron-3-ultra-550b-a55b",
     providerId: "nvidia",
+    displayName: "Nemotron 3 Ultra",
     providerName: "NVIDIA NIM",
     credentialName: "NVIDIA_API_KEY",
     endpoint: "https://integrate.api.nvidia.com/v1/chat/completions",
@@ -33,6 +34,7 @@ export const BLOUDIA_EXTERNAL_MODELS = Object.freeze([
   Object.freeze({
     id: "groq/llama-3.3-70b-versatile",
     providerId: "groq",
+    displayName: "Llama 3.3 70B",
     providerName: "Groq",
     credentialName: "GROQ_API_KEY",
     endpoint: "https://api.groq.com/openai/v1/chat/completions",
@@ -45,6 +47,7 @@ export const BLOUDIA_EXTERNAL_MODELS = Object.freeze([
   Object.freeze({
     id: "gemini/gemini-3.5-flash-lite",
     providerId: "gemini",
+    displayName: "Gemini 3.5 Flash-Lite",
     providerName: "Google Gemini",
     credentialName: "GEMINI_API_KEY",
     endpoint: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
@@ -57,6 +60,7 @@ export const BLOUDIA_EXTERNAL_MODELS = Object.freeze([
   Object.freeze({
     id: "anthropic/claude-sonnet-4-5",
     providerId: "claude",
+    displayName: "Claude Sonnet 4.5",
     providerName: "Anthropic Claude",
     credentialName: "CLAUDE_API_KEY",
     endpoint: "https://api.anthropic.com/v1/messages",

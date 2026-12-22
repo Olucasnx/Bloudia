@@ -460,6 +460,48 @@ test("missing providers are skipped and failures fall through from Groq to Gemin
   assert.deepEqual(await response.json(), { reply: "Resposta do Gemini.", providerUsed: "gemini" });
 });
 
+test("an explicitly selected model routes only to its registered provider", async () => {
+  setSecrets({ GROQ_API_KEY: "groq-selection-test-key", GEMINI_API_KEY: "gemini-selection-test-key" });
+  const calls = [];
+  const response = await invoke(async (url, init) => {
+    calls.push(String(url));
+    assert.equal(String(url), "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions");
+    const payload = JSON.parse(init.body);
+    assert.equal(payload.model, "gemini-3.5-flash-lite");
+    return Response.json({ choices: [{ message: { content: "Resposta pelo modelo escolhido." } }] });
+  }, {
+    action: "provider-chat",
+    prompt: "Olá",
+    modelId: "gemini/gemini-3.5-flash-lite",
+  });
+
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("x-bloudia-provider"), "gemini");
+  assert.deepEqual(calls, ["https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"]);
+  assert.deepEqual(await response.json(), { reply: "Resposta pelo modelo escolhido.", providerUsed: "gemini" });
+});
+
+test("an unavailable or unknown model is rejected without falling back to another provider", async () => {
+  setSecrets({ GROQ_API_KEY: "groq-selection-test-key" });
+  let calls = 0;
+  const unavailable = await invoke(async () => { calls += 1; return Response.json({}); }, {
+    action: "provider-chat",
+    prompt: "Olá",
+    modelId: "gemini/gemini-3.5-flash-lite",
+  });
+  assert.equal(unavailable.status, 503);
+  assert.equal((await unavailable.json()).error.code, "MODEL_UNAVAILABLE");
+
+  const unknown = await invoke(async () => { calls += 1; return Response.json({}); }, {
+    action: "provider-chat",
+    prompt: "Olá",
+    modelId: "custom/unknown-model",
+  });
+  assert.equal(unknown.status, 400);
+  assert.equal((await unknown.json()).error.code, "INVALID_MODEL");
+  assert.equal(calls, 0);
+});
+
 test("all upstream failures return safe diagnostics without leaking credentials or provider details", async () => {
   const keys = {
     NVIDIA_API_KEY: "nvidia-secret-for-test",
@@ -494,7 +536,7 @@ test("the status action reports only provider names and chat reports missing Sup
 
   const status = await invoke(noNetwork, { action: "provider-status" });
   assert.equal(status.status, 200);
-  assert.deepEqual(await status.json(), { configured: false, providers: [], invalidProviders: [], genericChatSelection: { mode: "unavailable", providers: [] } });
+  assert.deepEqual(await status.json(), { configured: false, providers: [], availableModels: [], invalidProviders: [], genericChatSelection: { mode: "unavailable", providers: [] } });
 
   const missing = await invoke(noNetwork, { action: "provider-chat", prompt: "Oi" });
   assert.equal(missing.status, 503);
@@ -569,7 +611,7 @@ test("internal API context requires a valid short-lived HMAC signature", async (
     requestId: "req-internal-hmac-valid",
   }));
   assert.equal(valid.status, 200);
-  assert.deepEqual(await valid.json(), { configured: false, providers: [], invalidProviders: [], genericChatSelection: { mode: "unavailable", providers: [] } });
+  assert.deepEqual(await valid.json(), { configured: false, providers: [], availableModels: [], invalidProviders: [], genericChatSelection: { mode: "unavailable", providers: [] } });
 });
 
 test("regular Chat receives only the authenticated user's opt-in persistent memory", async () => {

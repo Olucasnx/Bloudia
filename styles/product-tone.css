@@ -1,0 +1,145 @@
+/* Landing: concrete product language and a believable, quiet conversation preview. */
+.landing-kicker,
+.landing-section-heading > span,
+.landing-section-kicker {
+  letter-spacing: .045em !important;
+  font-weight: 600 !important;
+}
+.landing-hero h1 {
+  font-weight: 560 !important;
+  line-height: 1.06 !important;
+  letter-spacing: -.055em !important;
+}
+.landing-hero h1 em {
+  color: var(--text) !important;
+}
+.landing-hero-copy > p {
+  max-width: 420px !important;
+  font-size: 15px !important;
+  line-height: 1.7 !important;
+}
+.landing-primary-cta,
+.landing-header-cta {
+  border-radius: 8px !important;
+  box-shadow: none !important;
+}
+.landing-preview {
+  background: var(--surface-1) !important;
+  border-color: var(--line) !important;
+  border-radius: 12px !important;
+  box-shadow: none !important;
+}
+.landing-preview-top {
+  display: flex !important;
+  justify-content: flex-start !important;
+  gap: 14px !important;
+  height: 44px !important;
+  padding-inline: 16px !important;
+  border-color: var(--line) !important;
+  color: var(--muted) !important;
+}
+.landing-preview-app-name {
+  color: var(--text) !important;
+  font-size: 11px;
+  font-weight: 650;
+}
+.landing-preview-title {
+  color: var(--muted) !important;
+  font-size: 11px;
+}
+.landing-preview-chat {
+  padding: 27px 24px 24px !important;
+}
+.landing-preview-label {
+  color: var(--muted) !important;
+  font-size: 9px !important;
+  font-weight: 550 !important;
+  letter-spacing: .035em !important;
+}
+.landing-preview-chat h2 {
+  margin-top: 11px !important;
+  font-size: 21px !important;
+  font-weight: 580 !important;
+  letter-spacing: -.035em !important;
+}
+.landing-preview-chat > p {
+  font-size: 12px !important;
+  line-height: 1.6 !important;
+}
+.landing-example-question {
+  width: fit-content;
+  max-width: min(88%, 310px);
+  margin: 22px 0 0 auto;
+  padding: 11px 13px;
+  border: 1px solid var(--line) !important;
+  border-radius: 12px 12px 4px 12px;
+  background: var(--surface-3) !important;
+  color: var(--text) !important;
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.landing-example-reply {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 16px;
+}
+.landing-example-mark {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  place-items: center;
+  color: var(--accent) !important;
+}
+.landing-example-brand-mark,
+.landing-example-brand-mark .app-mark-glyph {
+  width: 19px !important;
+  height: 19px !important;
+  color: var(--accent) !important;
+}
+.landing-example-reply p {
+  max-width: 325px;
+  margin: 0;
+  color: var(--text) !important;
+  font-size: 12px !important;
+  line-height: 1.65 !important;
+}
+.landing-feature h3 {
+  font-weight: 600 !important;
+  letter-spacing: -.015em !important;
+}
+.landing-feature p,
+.landing-how > p {
+  line-height: 1.7 !important;
+}
+.landing-float { display: none !important; }
+
+@media (max-width: 760px) {
+  .landing-hero h1 { font-weight: 560 !important; }
+  .landing-preview-chat { padding: 22px 16px 18px !important; }
+  .landing-example-question { max-width: 94%; margin-top: 18px; }
+  .landing-example-reply { gap: 8px; margin-top: 14px; }
+}
+
+/* Use the Bloudia mark for progress instead of a generic sparkle/bot symbol. */
+.generation-indicator .generation-brand-mark {
+  --mark-size: 18px !important;
+  display: block !important;
+  width: 18px !important;
+  height: 18px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--accent) !important;
+  filter: none !important;
+  box-shadow: none !important;
+  animation: none !important;
+}
+.generation-brand-mark .app-mark-glyph {
+  width: 100% !important;
+  height: 100% !important;
+}

@@ -4,6 +4,7 @@ import test from "node:test";
 import { brandMarkMarkup } from "../components/BrandMark.js";
 
 const css = await readFile(new URL("../styles/freebuff.css", import.meta.url), "utf8");
+const landingCss = await readFile(new URL("../styles/product-tone.css", import.meta.url), "utf8");
 const app = await readFile(new URL("../app.js", import.meta.url), "utf8");
 const chat = await readFile(new URL("../components/ChatArea.js", import.meta.url), "utf8");
 const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
@@ -29,7 +30,7 @@ test("dark and light palettes use the exact shared FreeBuff-inspired semantic co
 test("theme preference is resolved before paint and respects system color preference", () => {
   assert.ok(html.includes('localStorage.getItem("bloudia-theme-preference")'));
   assert.ok(html.includes('["light", "dark", "system"].includes(savedPreference)'));
-  assert.ok(html.includes("styles/freebuff.css?v=23"));
+  assert.ok(html.includes("styles/freebuff.css?v=24"));
   assert.ok(html.includes('matchMedia("(prefers-color-scheme: dark)").matches'));
   assert.ok(html.includes("document.documentElement.dataset.theme = theme"));
   assert.ok(html.includes('data-theme="dark"'));
@@ -39,6 +40,14 @@ test("theme preference is resolved before paint and respects system color prefer
 test("landing overlay spans the viewport so signed-out pages cannot reveal the chat behind its edges", () => {
   assert.match(css, /\.landing-root\s*\{[^}]*position:\s*fixed !important[^}]*inset:\s*0 !important[^}]*z-index:\s*70 !important[^}]*width:\s*100% !important[^}]*margin:\s*0 !important/s);
   assert.match(css, /\.landing-page\s*\{[^}]*width:\s*min\(calc\(100% - 32px\), 1080px\) !important/s);
+});
+
+test("landing uses a restrained product preview rather than decorative AI-style badges", () => {
+  assert.ok(html.includes("styles/product-tone.css?v=1"));
+  assert.match(landingCss, /\.landing-example-question\s*\{/);
+  assert.match(landingCss, /\.landing-example-reply\s*\{/);
+  assert.match(landingCss, /\.landing-float\s*\{\s*display:\s*none !important/s);
+  assert.match(landingCss, /\.landing-preview\s*\{[^}]*box-shadow:\s*none !important/s);
 });
 
 test("the tactile styling stays on main surfaces without boxing tiny sidebar controls", () => {
@@ -73,7 +82,7 @@ test("composer focus stays on the outer field and the send action is visible in 
 });
 
 test("the site-wide 3D finish is restrained and mobile surfaces stay simple", () => {
-  assert.ok(html.includes("styles/freebuff.css?v=23"));
+  assert.ok(html.includes("styles/freebuff.css?v=24"));
   assert.match(css, /--depth-card:\s*inset 0 1px 0 var\(--depth-highlight\), 0 2px 0 var\(--depth-edge\)/);
   assert.match(css, /:root\[data-theme\] \.settings-dialog,[\s\S]*?box-shadow:\s*var\(--depth-panel\) !important/);
   assert.match(css, /:root\[data-theme\] \.landing-feature\s*\{[^}]*padding: 16px !important[^}]*border: 1px solid var\(--border\) !important[^}]*background: var\(--surface\) !important/s);
@@ -116,14 +125,14 @@ test("welcome screen no longer renders suggested prompt options", () => {
   assert.match(chat, /welcome-copy/);
 });
 
-test("mobile entry matches the signup and demo screens, with a visible staging banner and one-row composer", () => {
-  assert.match(html, /id="environment-banner"[^>]*hidden/);
+test("mobile entry stays focused on signup and demo without a staging notice", () => {
+  assert.doesNotMatch(html, /environment-banner|AMBIENTE DE TESTES/);
   assert.match(app, /this\.landingPage\.hide\(\);\s*this\.authScreen\.show\("signup"\);/);
   assert.match(app, /if \(document\.readyState === "loading"\)[\s\S]*?else \{\s*startBloudiaApp\(\);/);
   assert.match(app, /this\.authScreen\.show\("signin"\);/);
   assert.doesNotMatch(app, /this\.landingPage\.show\(\)/);
   assert.match(css, /\.auth-hero\s*\{\s*display:\s*none !important/);
-  assert.match(css, /\.environment-banner[\s\S]*?background:\s*#71320f/);
+  assert.doesNotMatch(css, /\.environment-banner/);
   assert.match(css, /\.composer-toolbar\s*\{[\s\S]*?flex-wrap:\s*nowrap !important/);
   assert.match(css, /\.composer-submit\s*\{\s*flex:\s*0 0 44px !important/);
 });

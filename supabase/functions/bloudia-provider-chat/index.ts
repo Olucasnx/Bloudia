@@ -1,5 +1,5 @@
 import { loadPersistentMemoryContext } from "../_shared/bloudia-memory.ts";
-import { BLOUDIA_EXTERNAL_MODELS, BLOUDIA_EXTERNAL_PROVIDERS, discoverExternalModels } from "../_shared/bloudia-model-registry.js";
+import { BLOUDIA_EXTERNAL_MODELS, BLOUDIA_EXTERNAL_PROVIDERS, discoverExternalModels, getRegisteredModel } from "../_shared/bloudia-model-registry.js";
 import { ARENA_ROUTER_MODEL_ID, ArenaApiError, fetchArenaChatCompletion } from "../_shared/arena-adapter.js";
 import { estimateInputTokenUpperBound, loadClaudeUsagePolicy, reserveClaudeUsage, settleClaudeUsage, TRUSTED_CLAUDE_TOKEN_ESTIMATOR_AVAILABLE } from "../_shared/claude-usage.ts";
 
@@ -39,6 +39,7 @@ type ProviderId = "nvidia" | "groq" | "gemini" | "claude" | "arena";
 type ProviderConfig = {
   id: string;
   providerId: ProviderId;
+  displayName: string;
   providerName: string;
   credentialName: string;
   endpoint: string;
@@ -701,6 +702,12 @@ async function providerChatResponse(request: Request, requestId: string, input: 
     return jsonResponse({
       configured: providers.length > 0 || arenaConfigured,
       providers: [...providers.map(({ config }) => config.providerId), ...(arenaConfigured ? ["arena"] : [])],
+      availableModels: providers.map(({ config }) => ({
+        id: config.id,
+        displayName: config.displayName,
+        providerId: config.providerId,
+        providerName: config.providerName,
+      })),
       invalidProviders: invalidProviderIds,
       genericChatSelection,
     }, 200, requestId);
@@ -716,6 +723,19 @@ async function providerChatResponse(request: Request, requestId: string, input: 
       requestId,
       { providers: [] },
     );
+  }
+
+  let requestedProviderId: ProviderId | null = null;
+  if (input.modelId !== undefined && input.modelId !== "auto") {
+    if (typeof input.modelId !== "string" || input.modelId.length > 160) {
+      return errorResponse("INVALID_MODEL", "O modelo solicitado é inválido.", 400, requestId);
+    }
+    const requestedModel = getRegisteredModel(input.modelId);
+    if (!requestedModel) return errorResponse("INVALID_MODEL", "O modelo solicitado não está disponível.", 400, requestId);
+    requestedProviderId = requestedModel.providerId as ProviderId;
+    if (!providers.some(({ config }) => config.id === requestedModel.id)) {
+      return errorResponse("MODEL_UNAVAILABLE", "Este modelo não está configurado no momento. Escolha outro ou use Automático.", 503, requestId);
+    }
   }
 
   const normalized = validateMessages(input);
@@ -804,7 +824,10 @@ async function providerChatResponse(request: Request, requestId: string, input: 
   let retryAfter = "";
   const captureUsage = input.captureUsage === true;
   const maxOutputTokens = normalized.maxOutputTokens;
-  const eligibleProviders = maxOutputTokens === null ? providers : providers.filter(({ config }) => config.providerId !== "gemini");
+  const eligibleProviders = providers.filter(({ config }) => (
+    (requestedProviderId === null || config.providerId === requestedProviderId)
+    && (maxOutputTokens === null || config.providerId !== "gemini")
+  ));
   if (maxOutputTokens !== null && eligibleProviders.length === 0) {
     return errorResponse("OUTPUT_LIMIT_UNAVAILABLE", "O limite de saída solicitado não é compatível com os provedores configurados.", 503, requestId, { providers: [] });
   }

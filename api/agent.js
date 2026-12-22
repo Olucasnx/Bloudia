@@ -204,6 +204,7 @@ function makeSupabasePayload(input, isStatusRequest) {
   if (Object.hasOwn(input, "prompt")) payload.prompt = input.prompt;
   if (Object.hasOwn(input, "systemPrompt")) payload.systemPrompt = input.systemPrompt;
   if (Object.hasOwn(input, "temperature")) payload.temperature = input.temperature;
+  if (typeof input.modelId === "string" && input.modelId.length <= 160) payload.modelId = input.modelId;
   return payload;
 }
 

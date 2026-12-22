@@ -13,6 +13,7 @@ import { VoiceChat } from "./services/voiceChat.js";
 import { SupabaseClient } from "./services/supabaseClient.js";
 import { canAttemptChat, isAssistantConfigured, normalizeDailyQuota } from "./services/assistantStatus.js";
 import { DEFAULT_GROQ_MODEL_ID } from "./services/modelUsage.js";
+import { AUTO_MODEL_ID, getAvailableModelOptions, getModelOption, normalizeModelId } from "./services/modelCatalog.js";
 import { normalizeDeviceMode, resolveDeviceLayout } from "./services/deviceMode.js";
 import {
   clearLegacyRegistry,
@@ -114,6 +115,8 @@ export class BloudiaApp {
   constructor() {
     clearLegacyRegistry();
     this.settings = loadSettings();
+    this.selectedModelId = normalizeModelId(this.settings.modelId);
+    this.availableModelOptions = getAvailableModelOptions([]);
     this.chats = loadChats();
     this.staticProjects = loadStaticProjects();
     this.supabaseClient = new SupabaseClient();
@@ -195,6 +198,7 @@ export class BloudiaApp {
       onRefreshQuota: () => this.refreshDailyQuota(),
       onToggleVoiceMode: () => this.toggleVoiceMode(),
       onVoiceInput: () => this.toggleVoiceInput(),
+      onSelectModel: (modelId) => this.selectModel(modelId),
     });
     this.composer.setVoiceCapabilities({
       recognition: this.voiceChat.supportsInput,
@@ -286,6 +290,7 @@ export class BloudiaApp {
     this.authSession = session;
     this.landingPage?.hide();
     this.assistantStatus = { configured: false, checked: false, dailyQuota: null };
+    this.availableModelOptions = getAvailableModelOptions([]);
     this.setDailyQuota(null);
     this.sidebar.setAccount(session);
     this.authScreen.hide();
@@ -331,6 +336,7 @@ export class BloudiaApp {
       const payload = response.ok ? await response.json() : null;
       if (this.authSession !== authenticatedSession) return;
 
+      this.availableModelOptions = getAvailableModelOptions(response.ok ? (payload?.availableModels ?? payload?.providers) : []);
       this.assistantStatus = {
         configured: Boolean(response.ok && payload?.configured === true),
         checked: true,
@@ -338,6 +344,7 @@ export class BloudiaApp {
       };
     } catch {
       if (this.authSession !== authenticatedSession) return;
+      this.availableModelOptions = getAvailableModelOptions([]);
       this.assistantStatus = {
         configured: false,
         checked: true,
@@ -412,6 +419,7 @@ export class BloudiaApp {
     }
     this.authSession = null;
     this.assistantStatus = null;
+    this.availableModelOptions = getAvailableModelOptions([]);
     this.setDailyQuota(null);
     this.sidebar.setAccount(null);
     this.renderAll();
@@ -426,6 +434,7 @@ export class BloudiaApp {
     await this.supabaseClient.signOut();
     this.authSession = null;
     this.assistantStatus = null;
+    this.availableModelOptions = getAvailableModelOptions([]);
     this.setDailyQuota(null);
     this.sidebar.setAccount(null);
     this.renderAll();
@@ -652,6 +661,21 @@ export class BloudiaApp {
     this.showToast(message, "error");
   }
 
+  selectModel(modelId) {
+    const normalized = normalizeModelId(modelId);
+    if (!this.availableModelOptions.some((option) => option.id === normalized)) return false;
+    this.selectedModelId = normalized;
+    this.settings = saveSettings({ ...this.settings, modelId: normalized });
+    const chat = this.getActiveChat();
+    if (chat && !this.generations.has(chat.id)) {
+      chat.modelId = normalized;
+      chat.updatedAt = Date.now();
+    }
+    this.persist();
+    this.renderAll();
+    return true;
+  }
+
   setDailyQuota(value) {
     const dailyQuota = normalizeDailyQuota(value);
     this.composer.setDailyQuota(dailyQuota);
@@ -677,6 +701,16 @@ export class BloudiaApp {
       canAttemptChat: canAttemptChat(this.authSession),
       demoMode: Boolean(this.authSession?.demo),
     };
+    const preferredModelId = state.demoMode ? AUTO_MODEL_ID : normalizeModelId(chat?.modelId ?? this.settings.modelId);
+    const modelAvailable = this.availableModelOptions.some((option) => option.id === preferredModelId);
+    const selectedModelId = state.statusReady && !state.demoMode && !modelAvailable
+      ? AUTO_MODEL_ID
+      : preferredModelId;
+    const modelOptions = !state.statusReady && selectedModelId !== AUTO_MODEL_ID
+      ? [...this.availableModelOptions, getModelOption(selectedModelId)].filter(Boolean)
+      : this.availableModelOptions;
+    this.selectedModelId = selectedModelId;
+    this.composer.setModelSelection({ options: modelOptions, selectedModelId });
 
     this.sidebar.setOpen(this.drawerOpen);
     this.sidebar.renderChats(this.chats, this.activeChatId);
@@ -821,6 +855,7 @@ export class BloudiaApp {
       createdAt: Date.now(),
       updatedAt: Date.now(),
       pinned: false,
+      modelId: normalizeModelId(this.selectedModelId ?? this.settings?.modelId),
       messages: [],
     };
     this.chats.unshift(chat);
@@ -999,6 +1034,9 @@ export class BloudiaApp {
       createdAt: startedAt,
       startedAt,
       status: "streaming",
+      ...(mode === "chat" && normalizeModelId(this.selectedModelId ?? this.settings?.modelId) !== AUTO_MODEL_ID
+        ? { modelId: normalizeModelId(this.selectedModelId ?? this.settings?.modelId) }
+        : {}),
       ...(mode === "agent" || mode === "site" ? { agentMode: true } : {}),
       ...(mode === "site" ? { siteMode: true } : {}),
     };
@@ -1106,11 +1144,13 @@ export class BloudiaApp {
           messages: history,
           systemPrompt: buildSystemPrompt(),
           temperature: this.settings.temperature,
+          modelId: assistantMessage.modelId ?? AUTO_MODEL_ID,
           signal: controller.signal,
           onDelta,
         });
         result = apiResult.reply;
         if (apiResult.providerUsed) assistantMessage.providerUsed = apiResult.providerUsed;
+        if (apiResult.modelId) assistantMessage.modelId = apiResult.modelId;
       }
       if (!assistantMessage.content && result) assistantMessage.content = result;
       if (!assistantMessage.content) {
@@ -1621,7 +1661,7 @@ export class BloudiaApp {
   }
 
   saveConfiguration(settings) {
-    this.settings = saveSettings(settings);
+    this.settings = saveSettings({ ...this.settings, ...settings, modelId: this.selectedModelId });
     this.applyTheme(this.settings.theme);
     this.applyDeviceMode(this.settings.deviceMode);
     this.persist();

@@ -41,13 +41,14 @@ test("legacy preferences migrate to the minimal settings and discard obsolete mo
       temperature: 1.3,
       deviceMode: "auto",
       voiceMode: false,
+      modelId: "auto",
     });
     const persisted = entries.get("bloudia:settings:v1");
     assert.equal(persisted.includes("old-profile"), false);
     assert.equal(persisted.includes("old-secret-value"), false);
     assert.equal(persisted.includes("routeId"), false);
     assert.equal(persisted.includes("maxTokens"), false);
-    assert.equal(persisted.includes("modelId"), false);
+    assert.equal(persisted.includes('"modelId":"auto"'), true);
     assert.equal(entries.has("bloudia:model-selection-migration"), false);
   });
 });
@@ -64,13 +65,13 @@ test("saved preferences clamp creativity and discard model or credential fields"
     });
     assert.equal(settings.temperature, 2);
     assert.equal(settings.systemPrompt.length, 10000);
-    assert.equal(Object.hasOwn(settings, "modelId"), false);
-    assert.deepEqual(Object.keys(settings).sort(), ["deviceMode", "systemPrompt", "temperature", "theme", "voiceMode"]);
+    assert.equal(settings.modelId, "auto");
+    assert.deepEqual(Object.keys(settings).sort(), ["deviceMode", "modelId", "systemPrompt", "temperature", "theme", "voiceMode"]);
     const persisted = entries.get("bloudia:settings:v1");
     assert.equal(persisted.includes("never-store-this"), false);
     assert.equal(persisted.includes("untrusted-route"), false);
     assert.equal(persisted.includes("untrusted-model"), false);
-    assert.equal(persisted.includes("modelId"), false);
+    assert.equal(persisted.includes('"modelId":"auto"'), true);
   });
 });
 
@@ -81,19 +82,23 @@ test("previous model choices are removed from local storage without affecting ot
   }, (entries) => {
     const settings = loadSettings();
     assert.equal(settings.theme, "light");
-    assert.equal(Object.hasOwn(settings, "modelId"), false);
+    assert.equal(settings.modelId, "auto");
     assert.equal(JSON.parse(entries.get("bloudia:settings:v1")).theme, "light");
-    assert.equal(Object.hasOwn(JSON.parse(entries.get("bloudia:settings:v1")), "modelId"), false);
+    assert.equal(JSON.parse(entries.get("bloudia:settings:v1")).modelId, "auto");
     assert.equal(entries.has("bloudia:model-selection-migration"), false);
   });
 });
 
-test("model IDs cannot be persisted as a chat preference", () => {
+test("only registered model choices can be persisted; credentials and arbitrary routes are rejected", () => {
   withLocalStorage({}, (entries) => {
+    const settings = saveSettings({ modelId: "gemini/gemini-3.5-flash-lite", routeId: "custom", apiKey: "do-not-store" });
+    assert.equal(settings.modelId, "gemini/gemini-3.5-flash-lite");
+    assert.equal(JSON.parse(entries.get("bloudia:settings:v1")).modelId, "gemini/gemini-3.5-flash-lite");
+    assert.equal(entries.get("bloudia:settings:v1").includes("do-not-store"), false);
+    assert.equal(entries.get("bloudia:settings:v1").includes("custom"), false);
+
     for (const modelId of ["glm-5.3-flash", "openai/gpt-oss-20b", "gemini-3.5-flash-lite", "untrusted-model"]) {
-      const settings = saveSettings({ modelId });
-      assert.equal(Object.hasOwn(settings, "modelId"), false);
-      assert.equal(Object.hasOwn(JSON.parse(entries.get("bloudia:settings:v1")), "modelId"), false);
+      assert.equal(saveSettings({ modelId }).modelId, "auto");
     }
   });
 });
@@ -106,9 +111,9 @@ test("unknown legacy preferences are discarded when settings load", () => {
     const settings = loadSettings();
     const persisted = JSON.parse(entries.get("bloudia:settings:v1"));
     assert.equal(Object.hasOwn(settings, "obsoleteOption"), false);
-    assert.equal(Object.hasOwn(settings, "modelId"), false);
+    assert.equal(settings.modelId, "auto");
     assert.equal(Object.hasOwn(persisted, "obsoleteOption"), false);
-    assert.equal(Object.hasOwn(persisted, "modelId"), false);
+    assert.equal(persisted.modelId, "auto");
   });
 });
 
@@ -128,6 +133,28 @@ test("voice mode is off by default and persists only as a boolean preference", (
     assert.equal(JSON.parse(entries.get("bloudia:settings:v1")).voiceMode, true);
     assert.equal(saveSettings({ voiceMode: "true" }).voiceMode, false);
     assert.equal(saveSettings({ voiceMode: 0 }).voiceMode, false);
+  });
+});
+
+test("chat-specific model choices and the actual response model survive local persistence", () => {
+  withLocalStorage({}, () => {
+    saveChats([{
+      id: "chat-model-choice",
+      title: "Conversa",
+      modelId: "gemini/gemini-3.5-flash-lite",
+      messages: [{
+        id: "assistant-model-choice",
+        role: "assistant",
+        content: "Resposta",
+        providerUsed: "gemini",
+        modelId: "gemini/gemini-3.5-flash-lite",
+      }],
+    }]);
+    const [chat] = loadChats();
+    assert.equal(chat.modelId, "gemini/gemini-3.5-flash-lite");
+    assert.equal(chat.messages[0].modelId, "gemini/gemini-3.5-flash-lite");
+    saveChats([{ id: "chat-auto-choice", title: "Auto", modelId: "auto", messages: [] }]);
+    assert.equal(loadChats()[0].modelId, "auto");
   });
 });
 

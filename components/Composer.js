@@ -6,6 +6,7 @@ import {
   MAX_SITE_IMAGE_REFERENCE_CHARS,
   prepareSiteImageReference,
 } from "../utils/siteImageReference.js";
+import { AUTO_MODEL_ID, AUTO_MODEL_OPTION, getModelOption, normalizeModelId } from "../services/modelCatalog.js";
 
 const MAX_FILE_BYTES = 80 * 1024;
 const TEXT_FILE_EXTENSIONS = new Set(["txt", "md", "markdown", "csv", "json", "log", "xml", "yaml", "yml", "ini", "js", "ts", "css", "html", "py", "java", "sql"]);
@@ -23,9 +24,12 @@ export class Composer {
     onRefreshQuota,
     onToggleVoiceMode,
     onVoiceInput,
+    onSelectModel,
   }) {
     this.root = root;
-    this.handlers = { onSubmit, onStop, onFileError, onRefreshQuota, onToggleVoiceMode, onVoiceInput };
+    this.handlers = { onSubmit, onStop, onFileError, onRefreshQuota, onToggleVoiceMode, onVoiceInput, onSelectModel };
+    this.modelOptions = [AUTO_MODEL_OPTION];
+    this.selectedModelId = AUTO_MODEL_ID;
     this.voiceMode = false;
     this.agentMode = false;
     this.siteMode = false;
@@ -48,7 +52,7 @@ export class Composer {
           <form class="composer-card" id="composer-form" autocomplete="off">
             <div class="composer-attachments" id="composer-attachments" hidden></div>
             <label class="visually-hidden" for="message-input">Sua mensagem</label>
-            <textarea class="composer-textarea" id="message-input" rows="1" maxlength="30000" placeholder="Escreva sua mensagem..." enterkeyhint="send" autocapitalize="sentences" spellcheck="true"></textarea>
+            <textarea class="composer-textarea" id="message-input" rows="1" maxlength="30000" placeholder="Escreva uma pergunta ou descreva sua ideia..." enterkeyhint="send" autocapitalize="sentences" spellcheck="true"></textarea>
             <div class="composer-toolbar">
               <input class="file-input-hidden" id="context-file-input" type="file" accept=".txt,.md,.markdown,.csv,.json,.log,.xml,.yaml,.yml,.ini,.js,.ts,.css,.html,.py,.java,.sql,.jpg,.jpeg,.png,.webp,text/*,application/json,image/jpeg,image/png,image/webp" multiple />
               <div class="composer-toolbar-primary">
@@ -60,14 +64,17 @@ export class Composer {
                     <span id="composer-mode-current">Chat</span>${icon("chevron", 14)}
                   </button>
                   <div class="composer-mode-menu" id="composer-mode-menu" role="menu" aria-label="Escolher modo" hidden>
-                    <button type="button" role="menuitemradio" aria-checked="true" data-action="set-conversation-mode" data-mode="chat" id="composer-chat-mode"><span>Chat</span><small>Conversa normal</small></button>
+                    <button type="button" role="menuitemradio" aria-checked="true" data-action="set-conversation-mode" data-mode="chat" id="composer-chat-mode"><span>Chat</span><small>Converse com o modelo escolhido</small></button>
                     <button type="button" role="menuitemradio" aria-checked="false" data-action="set-conversation-mode" data-mode="agent" id="composer-agent-mode"><span>Agente</span><small>Pesquisa e ferramentas</small></button>
                     <button type="button" role="menuitemradio" aria-checked="false" data-action="set-conversation-mode" data-mode="site" id="composer-site-mode"><span>Site</span><small>Criar e revisar sites</small></button>
                   </div>
                 </div>
-                <span class="composer-model-status" id="composer-model-status" aria-label="Chat normal: alternância automática entre NVIDIA NIM, Groq e Gemini" title="O chat alterna automaticamente entre NVIDIA NIM, Groq e Gemini">
-                  <span class="composer-model-label" id="composer-model-label">Auto</span>
-                </span>
+                <div class="composer-model-picker" id="composer-model-picker">
+                  <button class="composer-model-trigger" type="button" id="composer-model-trigger" data-action="toggle-model-menu" aria-haspopup="menu" aria-expanded="false" aria-controls="composer-model-menu" aria-label="Escolher modelo">
+                    ${icon("settings", 15)}<span class="composer-model-label" id="composer-model-label">Automático</span>${icon("chevron", 13)}
+                  </button>
+                  <div class="composer-model-menu" id="composer-model-menu" role="menu" aria-label="Escolher modelo" hidden></div>
+                </div>
               </div>
               <button class="composer-voice-mode" type="button" data-action="toggle-voice-mode" id="composer-voice-mode" aria-label="Ativar respostas faladas" aria-pressed="false" title="Ativar respostas faladas">
                 ${icon("volumeOff", 17)}<span class="voice-mode-label">Voz</span>
@@ -92,7 +99,9 @@ export class Composer {
     this.fileInput = this.root.querySelector("#context-file-input");
     this.attachmentsRoot = this.root.querySelector("#composer-attachments");
     this.assistantStatus = this.root.querySelector("#composer-assistant-status");
-    this.modelStatus = this.root.querySelector("#composer-model-status");
+    this.modelStatus = this.root.querySelector("#composer-model-picker");
+    this.modelTrigger = this.root.querySelector("#composer-model-trigger");
+    this.modelMenu = this.root.querySelector("#composer-model-menu");
     this.voiceModeButton = this.root.querySelector("#composer-voice-mode");
     this.chatModeButton = this.root.querySelector("#composer-chat-mode");
     this.agentModeButton = this.root.querySelector("#composer-agent-mode");
@@ -123,17 +132,29 @@ export class Composer {
     this.fileInput.addEventListener("change", () => this.handleFiles(this.fileInput.files));
     this.root.addEventListener("click", (event) => this.handleClick(event));
     document.addEventListener("click", (event) => {
-      if (!this.root.contains(event.target) && this.modeMenu && !this.modeMenu.hidden) {
-        this.modeMenu.hidden = true;
-        this.modeTrigger?.setAttribute("aria-expanded", "false");
+      if (!this.root.contains(event.target)) {
+        this.closeModeMenu();
+        this.closeModelMenu();
       }
     });
     this.root.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && this.modeMenu && !this.modeMenu.hidden) {
-        this.modeMenu.hidden = true;
-        this.modeTrigger?.setAttribute("aria-expanded", "false");
-        this.modeTrigger?.focus({ preventScroll: true });
+      if (event.key === "Escape") {
+        if (this.modelMenu && !this.modelMenu.hidden) {
+          this.closeModelMenu({ restoreFocus: true });
+        } else if (this.modeMenu && !this.modeMenu.hidden) {
+          this.closeModeMenu({ restoreFocus: true });
+        }
+        return;
       }
+      if (!this.modelMenu || this.modelMenu.hidden || !["ArrowDown", "ArrowUp"].includes(event.key)) return;
+      const options = [...this.modelMenu.querySelectorAll("[data-action=select-chat-model]")];
+      if (!options.length) return;
+      event.preventDefault();
+      const focusedIndex = options.indexOf(document.activeElement);
+      const nextIndex = event.key === "ArrowDown"
+        ? focusedIndex < 0 ? 0 : (focusedIndex + 1) % options.length
+        : focusedIndex < 0 ? options.length - 1 : (focusedIndex - 1 + options.length) % options.length;
+      options[nextIndex].focus({ preventScroll: true });
     });
     this.updateModelLabel();
     this.updateSubmitButton();
@@ -202,7 +223,44 @@ export class Composer {
       ? "Peça ao agente para pesquisar na web ou consultar apps conectados…"
       : this.siteMode
         ? "Descreva o site, o público e o estilo visual desejado…"
-        : "Escreva sua mensagem...";
+        : "Escreva uma pergunta ou descreva sua ideia...";
+  }
+
+  setModelSelection({ options = this.modelOptions, selectedModelId = this.selectedModelId } = {}) {
+    const nextOptions = Array.isArray(options) ? options.filter((option) => option && typeof option.id === "string") : [];
+    this.modelOptions = nextOptions.some((option) => option.id === AUTO_MODEL_ID)
+      ? nextOptions
+      : [AUTO_MODEL_OPTION, ...nextOptions];
+    const normalized = normalizeModelId(selectedModelId);
+    this.selectedModelId = this.modelOptions.some((option) => option.id === normalized) ? normalized : AUTO_MODEL_ID;
+    this.renderModelMenu();
+    this.updateModelLabel();
+  }
+
+  renderModelMenu() {
+    if (!this.modelMenu) return;
+    this.modelMenu.innerHTML = this.modelOptions.map((option) => `
+      <button type="button" role="menuitemradio" aria-checked="${option.id === this.selectedModelId}"
+        class="composer-model-option${option.id === this.selectedModelId ? " is-active" : ""}"
+        data-action="select-chat-model" data-model-id="${escapeHtml(option.id)}">
+        <span class="composer-model-option-copy"><strong>${escapeHtml(option.label)}</strong><small>${escapeHtml(option.description)}</small></span>
+        <span class="composer-model-provider">${escapeHtml(option.provider)}</span>
+      </button>
+    `).join("");
+  }
+
+  closeModeMenu({ restoreFocus = false } = {}) {
+    if (!this.modeMenu || this.modeMenu.hidden) return;
+    this.modeMenu.hidden = true;
+    this.modeTrigger?.setAttribute("aria-expanded", "false");
+    if (restoreFocus) this.modeTrigger?.focus({ preventScroll: true });
+  }
+
+  closeModelMenu({ restoreFocus = false } = {}) {
+    if (!this.modelMenu || this.modelMenu.hidden) return;
+    this.modelMenu.hidden = true;
+    this.modelTrigger?.setAttribute("aria-expanded", "false");
+    if (restoreFocus) this.modelTrigger?.focus({ preventScroll: true });
   }
 
   setAssistantStatus({ assistantConfigured = false, statusReady = false, canAttemptChat = false, demoMode = false } = {}) {
@@ -342,17 +400,27 @@ export class Composer {
 
   updateModelLabel() {
     if (!this.modelLabel || !this.modelStatus) return;
-    const label = this.demoMode ? "Automático" : this.siteMode ? "Site" : this.agentMode ? "Agente" : "Auto";
+    const selected = this.modelOptions.find((option) => option.id === this.selectedModelId)
+      ?? getModelOption(AUTO_MODEL_ID);
+    const label = this.demoMode ? "Demonstração" : this.siteMode ? "Site" : this.agentMode ? "Agente" : selected.label;
     const description = this.demoMode
-      ? "Demonstração local; não chama um provedor conectado."
+      ? "A demonstração local usa respostas de exemplo."
       : this.siteMode
-        ? "O modo Site usa o agente integrado para criar os arquivos."
+        ? "O modo Site usa o agente integrado; a escolha de modelo se aplica ao Chat."
         : this.agentMode
-          ? "O Agente usa o modelo integrado e a cota diária compartilhada."
-          : "O chat alterna automaticamente entre NVIDIA NIM, Groq e Gemini.";
+          ? "O modo Agente usa o modelo integrado; a escolha de modelo se aplica ao Chat."
+          : selected.description;
+    const disabled = this.demoMode || !this.canAttemptChat || !this.statusReady
+      || this.isGenerating || this.agentMode || this.siteMode || this.modelOptions.length <= 1;
     this.modelLabel.textContent = label;
-    this.modelStatus.setAttribute("aria-label", description);
-    this.modelStatus.title = description;
+    this.modelStatus.setAttribute("aria-label", `Modelo: ${label}. ${description}`);
+    this.modelStatus.title = disabled && !this.demoMode && !this.agentMode && !this.siteMode
+      ? "Entre e aguarde a disponibilidade dos modelos para escolher."
+      : description;
+    this.modelTrigger.disabled = disabled;
+    this.modelTrigger.setAttribute("aria-label", `Modelo: ${label}`);
+    this.modelTrigger.setAttribute("title", this.modelStatus.title);
+    if (disabled) this.closeModelMenu();
   }
 
   setGenerating(isGenerating) {
@@ -470,8 +538,8 @@ export class Composer {
     if (this.isGenerating) {
       this.submitButton.disabled = false;
       this.submitButton.classList.add("is-stop");
-      this.submitButton.setAttribute("aria-label", "Parar geração");
-      this.submitButton.setAttribute("title", "Parar geração");
+      this.submitButton.setAttribute("aria-label", "Parar resposta");
+      this.submitButton.setAttribute("title", "Parar resposta");
       this.submitButton.innerHTML = icon("stop", 18);
       return;
     }
@@ -510,6 +578,7 @@ export class Composer {
     }
     if (target.dataset.action === "toggle-mode-menu") {
       if (target.disabled || !this.modeMenu) return;
+      this.closeModelMenu();
       const opening = this.modeMenu.hidden;
       this.modeMenu.hidden = !opening;
       this.modeTrigger?.setAttribute("aria-expanded", String(opening));
@@ -518,8 +587,26 @@ export class Composer {
     if (target.dataset.action === "set-conversation-mode") {
       if (target.disabled) return;
       this.setConversationMode(target.dataset.mode);
-      if (this.modeMenu) this.modeMenu.hidden = true;
-      this.modeTrigger?.setAttribute("aria-expanded", "false");
+      this.closeModeMenu();
+      return;
+    }
+    if (target.dataset.action === "toggle-model-menu") {
+      if (target.disabled || !this.modelMenu) return;
+      this.closeModeMenu();
+      const opening = this.modelMenu.hidden;
+      this.modelMenu.hidden = !opening;
+      this.modelTrigger?.setAttribute("aria-expanded", String(opening));
+      return;
+    }
+    if (target.dataset.action === "select-chat-model") {
+      if (this.modelTrigger?.disabled) return;
+      const modelId = normalizeModelId(target.dataset.modelId);
+      if (!this.modelOptions.some((option) => option.id === modelId)) return;
+      this.selectedModelId = modelId;
+      this.renderModelMenu();
+      this.updateModelLabel();
+      this.closeModelMenu();
+      this.handlers.onSelectModel?.(modelId);
       return;
     }
     if (target.dataset.action === "toggle-voice-mode") {
