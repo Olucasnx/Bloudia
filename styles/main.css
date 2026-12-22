@@ -1426,8 +1426,8 @@ a:active svg {
 
 .composer-toolbar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto auto;
-  grid-template-areas: "primary controls status submit";
+  grid-template-columns: minmax(0, 1fr) auto auto auto auto auto;
+  grid-template-areas: "primary controls voice mic status submit";
   align-items: center;
   gap: 4px;
   width: 100%;
@@ -1445,6 +1445,8 @@ a:active svg {
 
 .composer-toolbar-primary { grid-area: primary; }
 .composer-toolbar-controls { grid-area: controls; }
+.composer-voice-mode { grid-area: voice; }
+.composer-mic-button { grid-area: mic; }
 
 .composer-tool-button {
   display: inline-flex;
@@ -6659,6 +6661,23 @@ body { background: var(--bg) !important; color: var(--text) !important; }
 }
 
 
-@media (max-width: 520px) {
-  .composer-model-select { max-width: 34vw; padding-right: 18px; font-size: 10px; }
+/* Keep the composer controls fully visible on narrow screens. */
+@media (max-width: 600px) {
+  .composer-toolbar {
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    grid-template-areas:
+      "primary voice mic submit"
+      "controls controls controls status";
+    row-gap: 2px;
+  }
+  .composer-toolbar-controls {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .composer-model-select {
+    max-width: min(32vw, 150px);
+    padding-right: 18px;
+    font-size: 10px;
+  }
+  .composer-model-status { display: none; }
 }
