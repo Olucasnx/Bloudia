@@ -6657,3 +6657,8 @@ body { background: var(--bg) !important; color: var(--text) !important; }
   font: 700 0.75rem/1.4 Inter, sans-serif;
   letter-spacing: 0.035em;
 }
+
+
+@media (max-width: 520px) {
+  .composer-model-select { max-width: 34vw; padding-right: 18px; font-size: 10px; }
+}
