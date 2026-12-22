@@ -190,7 +190,7 @@ async function readEventStream(response, onDelta, signal) {
   }
 }
 
-const API_PROVIDER_IDS = new Set(["groq", "gemini", "kimi", "claude"]);
+const API_PROVIDER_IDS = new Set(["groq", "gemini", "kimi", "claude", "nightrouter"]);
 
 function apiResponseError(payload, status) {
   const rawError = payload?.error;
@@ -209,6 +209,35 @@ function apiResponseError(payload, status) {
   return new Error("Não foi possível gerar uma resposta. Tente novamente.");
 }
 
+export async function requestNightRouterModels({ supabaseClient, signal } = {}) {
+  assertNotAborted(signal);
+  let accessToken;
+  try { accessToken = await supabaseClient?.getAccessToken?.(); }
+  catch { throw new Error("Sua sessão expirou. Entre novamente no Bloudia para carregar os modelos."); }
+  assertNotAborted(signal);
+  if (typeof accessToken !== "string" || !accessToken.trim()) throw new Error("Entre na sua conta do Bloudia para carregar os modelos.");
+  let response;
+  try {
+    response = await fetch("/api/agent?models=nightrouter", {
+      method: "GET",
+      headers: { Accept: "application/json", Authorization: "Bearer " + accessToken, "X-Bloudia-Supabase-Environment": supabaseClient?.environment === "staging" ? "staging" : "production" },
+      signal,
+    });
+  } catch (error) {
+    if (signal?.aborted || error?.name === "AbortError") throw createAbortError();
+    throw new Error("Não foi possível carregar o catálogo NightRouter.");
+  }
+  if (!response.ok) {
+    let payload = null;
+    try { payload = await response.json(); } catch { /* resposta sem JSON */ }
+    throw new Error(typeof payload?.error?.message === "string" ? payload.error.message : "Não foi possível carregar os modelos NightRouter.");
+  }
+  const payload = await response.json();
+  assertNotAborted(signal);
+  return (Array.isArray(payload?.models) ? payload.models : [])
+    .filter((model) => typeof model?.id === "string" && /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,159}$/.test(model.id))
+    .map((model) => ({ id: model.id, name: typeof model.name === "string" && model.name.trim() ? model.name.trim().slice(0, 120) : model.id, provider: typeof model.provider === "string" && model.provider.trim() ? model.provider.trim().slice(0, 80) : "NightRouter" }));
+}
 export async function requestApiChat({
   supabaseClient,
   messages,
@@ -217,6 +246,7 @@ export async function requestApiChat({
   temperature = 0.7,
   signal,
   onDelta = () => {},
+  modelId = "",
 } = {}) {
   assertNotAborted(signal);
   const normalized = normalizedMessages(messages);
@@ -250,6 +280,7 @@ export async function requestApiChat({
         ...(normalized.length ? { messages: normalized } : { prompt }),
         systemPrompt: String(systemPrompt ?? "").slice(0, 10_000),
         temperature: Number.isFinite(Number(temperature)) ? Math.min(2, Math.max(0, Number(temperature))) : 0.7,
+        ...(typeof modelId === "string" && modelId.trim() ? { model: modelId.trim() } : {}),
       }),
       signal,
     });
