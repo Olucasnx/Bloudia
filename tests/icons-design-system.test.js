@@ -38,18 +38,20 @@ test("every registered icon alias resolves to an included sprite symbol", () => 
   assert.match(icon("search", 400), /width="128" height="128"/);
 });
 
-test("the design system is globally loaded after legacy skin layers and refreshed offline", () => {
+test("shared icon styling preserves the existing Bloudia palette and page layout", () => {
   const productTonePosition = html.indexOf("styles/product-tone.css?v=1");
-  const designPosition = html.indexOf("styles/design-system.css?v=1");
+  const designPosition = html.indexOf("styles/design-system.css?v=2");
   assert.ok(productTonePosition >= 0 && designPosition > productTonePosition);
-  assert.match(cache, /CACHE_NAME = "bloudia-shell-v146"/);
+  assert.match(cache, /CACHE_NAME = "bloudia-shell-v147"/);
   assert.match(cache, /\.\/styles\/design-system\.css/);
   assert.match(cache, /\.\/assets\/icons\/sprite\.svg/);
-  assert.match(designSystem, /:root\[data-theme="light"\]/);
-  assert.match(designSystem, /:root\[data-theme="dark"\]/);
-  assert.match(designSystem, /\.landing-preview,[\s\S]*?\.settings-dialog,[\s\S]*?\.composer-card/);
-  assert.match(designSystem, /\.button-primary,[\s\S]*?\.landing-primary-cta,[\s\S]*?\.auth-primary-button/);
-  assert.match(designSystem, /prefers-reduced-motion:\s*reduce/);
+  assert.match(designSystem, /\.bloudia-icon\s*\{/);
+  assert.match(designSystem, /stroke:\s*currentColor/);
+  assert.match(designSystem, /\.bloudia-icon-brand/);
+  assert.doesNotMatch(designSystem, /--(?:bg|surface|text|accent)\s*:/);
+  assert.doesNotMatch(designSystem, /\.landing-(?:root|page|hero|feature|preview)|\.settings-dialog|\.composer-card/);
+  assert.ok(html.includes("styles/freebuff.css?v=26"));
+  assert.ok(html.includes("styles/product-tone.css?v=1"));
   assert.match(attribution, /Lucide Static 1\.94\.0[\s\S]*?ISC/);
   assert.match(attribution, /Simple Icons 16\.41\.0[\s\S]*?CC0-1\.0/);
 });
