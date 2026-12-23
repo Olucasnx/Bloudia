@@ -190,7 +190,7 @@ export class SettingsModal {
               <p class="settings-section-copy">Conecte serviços para o Bloudia trabalhar com suas ferramentas.</p>
             </div>
             <div class="settings-integration-list">
-              ${integrationRow("gmail", "Gmail", "mail")}
+              ${integrationRow("gmail", "Gmail", "gmail")}
               ${integrationRow("github", "GitHub", "github")}
             </div>
             ${this.integrationsError ? `<p class="integration-error" role="alert">${escapeHtml(this.integrationsError)}</p>` : ""}
