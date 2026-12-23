@@ -1,0 +1,123 @@
+/* Bloudia mobile polish: keep the full composer toolbar visible without wrapping controls off-screen. */
+@media (max-width: 600px) {
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-toolbar {
+    display: grid !important;
+    grid-template-columns: 36px minmax(0, 1fr) 36px 36px 44px !important;
+    grid-template-areas: "attach controls voice mic submit" !important;
+    align-items: center !important;
+    column-gap: 4px !important;
+    row-gap: 0 !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    overflow: visible !important;
+  }
+
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-toolbar-primary {
+    grid-area: attach !important;
+    min-width: 0 !important;
+    width: 36px !important;
+  }
+
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-toolbar-controls {
+    grid-area: controls !important;
+    display: flex !important;
+    flex: 1 1 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    flex-wrap: nowrap !important;
+    gap: 3px !important;
+    overflow: hidden !important;
+  }
+
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-mode-picker,
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-model-picker {
+    flex: 0 1 auto !important;
+    min-width: 0 !important;
+  }
+
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-mode-trigger {
+    max-width: 76px !important;
+    min-width: 0 !important;
+    padding-inline: 5px !important;
+    white-space: nowrap !important;
+  }
+
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-model-trigger {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    justify-content: flex-start !important;
+    gap: 4px !important;
+    padding-inline: 6px !important;
+    overflow: hidden !important;
+  }
+
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-model-label {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-voice-mode {
+    grid-area: voice !important;
+    margin: 0 !important;
+    width: 36px !important;
+    min-width: 36px !important;
+    height: 36px !important;
+    min-height: 36px !important;
+  }
+
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-mic-button {
+    grid-area: mic !important;
+    width: 36px !important;
+    min-width: 36px !important;
+    height: 36px !important;
+    min-height: 36px !important;
+  }
+
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-assistant-status {
+    display: none !important;
+  }
+
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-submit {
+    grid-area: submit !important;
+    justify-self: end !important;
+    align-self: center !important;
+    width: 44px !important;
+    min-width: 44px !important;
+    height: 44px !important;
+    min-height: 44px !important;
+    margin: 0 !important;
+  }
+}
+
+@media (max-width: 359px) {
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-toolbar {
+    grid-template-columns: 32px minmax(0, 1fr) 32px 32px 40px !important;
+    column-gap: 2px !important;
+  }
+
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-toolbar-primary,
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-voice-mode,
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-mic-button {
+    width: 32px !important;
+    min-width: 32px !important;
+  }
+
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-submit {
+    width: 40px !important;
+    min-width: 40px !important;
+    height: 40px !important;
+    min-height: 40px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .composer-model-trigger,
+  .composer-model-option {
+    transition: none !important;
+  }
+}
