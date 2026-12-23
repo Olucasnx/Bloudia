@@ -1,15 +1,15 @@
 /* Bloudia concept: modular editorial grid, technical linework and a restrained game-lab accent. */
 html[data-theme] .landing-root {
-  --lc-bg: #090b0d;
-  --lc-panel: #0e1113;
-  --lc-panel-2: #131719;
-  --lc-line: rgb(220 232 233 / 15%);
-  --lc-line-soft: rgb(220 232 233 / 9%);
-  --lc-text: #f1f4f2;
-  --lc-muted: #9aa5a4;
-  --lc-dim: #64706e;
-  --lc-accent: #c9ff51;
-  --lc-cyan: #7ce8e4;
+  --lc-bg: #090d12;
+  --lc-panel: #0f151c;
+  --lc-panel-2: #151d24;
+  --lc-line: rgb(194 215 226 / 16%);
+  --lc-line-soft: rgb(194 215 226 / 10%);
+  --lc-text: #f0f5f7;
+  --lc-muted: #a2b0bb;
+  --lc-dim: #71818c;
+  --lc-accent: #83efd2;
+  --lc-cyan: #81b8ff;
   --lc-mono: "Space Mono", "Courier New", monospace;
   --lc-pixel: "Silkscreen", "Courier New", monospace;
   position: fixed !important;
@@ -58,9 +58,9 @@ html[data-theme] .landing-brand-icon {
   width: 34px !important;
   height: 34px !important;
   place-items: center !important;
-  border: 1px solid rgb(201 255 81 / 55%) !important;
+  border: 1px solid rgb(131 239 210 / 48%) !important;
   border-radius: 2px !important;
-  background: rgb(201 255 81 / 7%) !important;
+  background: rgb(131 239 210 / 6%) !important;
   color: var(--lc-accent) !important;
 }
 html[data-theme] .landing-brand-icon .brand-mark,
@@ -151,19 +151,20 @@ html[data-theme] .landing-kicker {
   gap: 9px !important;
   color: var(--lc-muted) !important;
 }
-html[data-theme] .landing-kicker-dot { width: 6px !important; height: 6px !important; border-radius: 0 !important; background: var(--lc-accent) !important; box-shadow: 0 0 15px rgb(201 255 81 / 55%) !important; }
+html[data-theme] .landing-kicker-dot { width: 6px !important; height: 6px !important; border-radius: 0 !important; background: var(--lc-accent) !important; box-shadow: 0 0 15px rgb(131 239 210 / 48%) !important; }
 html[data-theme] .landing-kicker-divider { color: var(--lc-dim) !important; }
 html[data-theme] .landing-hero h1 {
   margin: 27px 0 21px !important;
   color: var(--lc-text) !important;
-  font: 700 clamp(48px, 6.2vw, 82px)/1.22 var(--lc-pixel) !important;
-  letter-spacing: -.065em !important;
+  font: 700 clamp(62px, 8vw, 104px)/.92 "Barlow Condensed", Impact, sans-serif !important;
+  letter-spacing: -.045em !important;
+  text-transform: uppercase;
   text-wrap: balance;
 }
 html[data-theme] .landing-hero h1 em {
   color: var(--lc-accent) !important;
   font-style: normal !important;
-  text-shadow: 0 0 28px rgb(201 255 81 / 12%);
+  text-shadow: 0 0 28px rgb(131 239 210 / 12%);
 }
 html[data-theme] .landing-hero-copy > p {
   max-width: 440px !important;
@@ -226,7 +227,7 @@ html[data-theme] .landing-visual-meta { padding: 0 0 13px !important; border-bot
 html[data-theme] .landing-visual-meta b { margin-left: 12px; color: var(--lc-text); font-weight: 400; }
 html[data-theme] .landing-visual-live { display: inline-flex; align-items: center; gap: 7px; color: var(--lc-muted); }
 html[data-theme] .landing-visual-live i { width: 5px; height: 5px; border-radius: 50%; background: var(--lc-accent); box-shadow: 0 0 10px var(--lc-accent); }
-html[data-theme] .landing-visual-frame { position: relative; min-height: 390px; overflow: hidden; border-right: 1px solid var(--lc-line-soft); border-bottom: 1px solid var(--lc-line-soft); border-left: 1px solid var(--lc-line-soft); background: radial-gradient(ellipse at 51% 50%, rgb(124 232 228 / 5%), transparent 55%); }
+html[data-theme] .landing-visual-frame { position: relative; min-height: 390px; overflow: hidden; border-right: 1px solid var(--lc-line-soft); border-bottom: 1px solid var(--lc-line-soft); border-left: 1px solid var(--lc-line-soft); background: radial-gradient(ellipse at 51% 50%, rgb(129 184 255 / 7%), transparent 55%); }
 html[data-theme] .landing-visual-frame::after { position: absolute; inset: 0; border: 1px solid rgb(255 255 255 / 2%); content: ""; pointer-events: none; }
 html[data-theme] .landing-wireframe-art { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--lc-cyan); }
 html[data-theme] .landing-art-orbit { fill: none; stroke: currentColor; stroke-opacity: .28; stroke-width: .7; stroke-dasharray: 2 6; transform-origin: center; animation: landing-orbit-breathe 16s ease-in-out infinite alternate; }
@@ -265,8 +266,8 @@ html[data-theme] .landing-showcase-heading h2,
 html[data-theme] .landing-how-copy h2 {
   margin: 15px 0 14px !important;
   color: var(--lc-text) !important;
-  font: 700 clamp(27px, 3vw, 38px)/1.25 var(--lc-pixel) !important;
-  letter-spacing: -.07em !important;
+  font: 700 clamp(38px, 4.6vw, 58px)/1 "Barlow Condensed", Impact, sans-serif !important;
+  letter-spacing: -.035em !important;
 }
 html[data-theme] .landing-showcase-heading > p,
 html[data-theme] .landing-how-copy > p { max-width: 380px; margin: 0; color: var(--lc-muted) !important; font-size: 13px !important; line-height: 1.8 !important; }
@@ -329,7 +330,7 @@ html[data-theme] .landing-network-art rect { fill: var(--lc-panel); stroke: var(
 html[data-theme] .landing-how-art-label { position: absolute; bottom: 16px; left: 16px; color: var(--lc-text); }
 html[data-theme] .landing-how-art-label span { color: var(--lc-accent); }
 html[data-theme] .landing-how-art-coord { position: absolute; top: 15px; right: 15px; color: var(--lc-dim); }
-html[data-theme] .landing-how-copy h2 { margin-top: 17px !important; font-size: clamp(26px, 3.3vw, 40px) !important; }
+html[data-theme] .landing-how-copy h2 { margin-top: 17px !important; font-size: clamp(38px, 4.5vw, 56px) !important; }
 html[data-theme] .landing-how-copy h2 em { color: var(--lc-accent); font-style: normal; }
 html[data-theme] .landing-how-copy > p { max-width: 480px; }
 html[data-theme] .landing-how-steps { display: flex; flex-wrap: wrap; gap: 9px 18px; margin-top: 24px; }
@@ -347,7 +348,7 @@ html[data-theme] .landing-metric-intro { padding-right: 20px; }
 html[data-theme] .landing-metric-intro > span { color: var(--lc-dim); font-size: 8px !important; }
 html[data-theme] .landing-metric-intro p { margin: 8px 0 0; color: var(--lc-muted); font-size: 11px; line-height: 1.6; }
 html[data-theme] .landing-metric { min-height: 66px; padding: 0 22px; border-left: 1px solid var(--lc-line); }
-html[data-theme] .landing-metric strong { display: block; color: var(--lc-text); font: 700 clamp(24px, 3.1vw, 38px)/1 var(--lc-pixel); letter-spacing: -.08em; }
+html[data-theme] .landing-metric strong { display: block; color: var(--lc-text); font: 700 clamp(22px, 2.4vw, 30px)/1 var(--lc-pixel); letter-spacing: -.035em; }
 html[data-theme] .landing-metric:nth-child(3) strong { color: var(--lc-accent); }
 html[data-theme] .landing-metric > span { display: block; margin-top: 10px; color: var(--lc-dim); font-size: 8px !important; }
 html[data-theme] .landing-footer {
@@ -369,7 +370,7 @@ html[data-theme] .landing-footer-links button:hover { color: var(--lc-accent) !i
 @media (max-width: 900px) {
   html[data-theme] .landing-page { width: min(calc(100% - 44px), 720px) !important; }
   html[data-theme] .landing-hero { min-height: 0 !important; grid-template-columns: minmax(0, .86fr) minmax(320px, 1.14fr) !important; gap: 18px !important; padding: 54px 0 57px !important; }
-  html[data-theme] .landing-hero h1 { font-size: clamp(43px, 6.2vw, 62px) !important; }
+  html[data-theme] .landing-hero h1 { font-size: clamp(52px, 7.4vw, 78px) !important; }
   html[data-theme] .landing-visual { min-height: 380px !important; }
   html[data-theme] .landing-visual-frame { min-height: 330px; }
   html[data-theme] .landing-showcase-content { grid-template-columns: minmax(220px, .86fr) minmax(300px, 1.14fr) !important; gap: 28px !important; }
@@ -388,7 +389,7 @@ html[data-theme] .landing-footer-links button:hover { color: var(--lc-accent) !i
   html[data-theme] .landing-header-cta { min-height: 36px !important; gap: 7px !important; padding: 0 9px !important; font-size: 10px !important; }
   html[data-theme] .landing-hero { grid-template-columns: minmax(0, 1fr) !important; gap: 29px !important; padding: 49px 0 40px !important; }
   html[data-theme] .landing-kicker { flex-wrap: wrap; font-size: 8px !important; }
-  html[data-theme] .landing-hero h1 { margin: 21px 0 15px !important; font-size: clamp(38px, 10vw, 56px) !important; line-height: 1.28 !important; }
+  html[data-theme] .landing-hero h1 { margin: 21px 0 15px !important; font-size: clamp(50px, 14vw, 74px) !important; line-height: .98 !important; }
   html[data-theme] .landing-hero-copy > p { max-width: 430px !important; font-size: 13px !important; }
   html[data-theme] .landing-hero-actions { gap: 14px !important; margin-top: 23px !important; }
   html[data-theme] .landing-primary-cta { min-height: 44px !important; padding-inline: 13px !important; font-size: 11px !important; }
@@ -408,7 +409,7 @@ html[data-theme] .landing-footer-links button:hover { color: var(--lc-accent) !i
   html[data-theme] .landing-showcase-content { grid-template-columns: minmax(0, 1fr) !important; gap: 26px !important; }
   html[data-theme] .landing-section-eyebrow { font-size: 8px !important; }
   html[data-theme] .landing-showcase-heading h2,
-  html[data-theme] .landing-how-copy h2 { margin: 12px 0 !important; font-size: clamp(22px, 6vw, 30px) !important; line-height: 1.35 !important; }
+  html[data-theme] .landing-how-copy h2 { margin: 12px 0 !important; font-size: clamp(31px, 9vw, 42px) !important; line-height: 1.02 !important; }
   html[data-theme] .landing-showcase-heading > p,
   html[data-theme] .landing-how-copy > p { font-size: 12px !important; }
   html[data-theme] .landing-spec-list { margin-top: 19px; }
@@ -429,7 +430,7 @@ html[data-theme] .landing-footer-links button:hover { color: var(--lc-accent) !i
   html[data-theme] .landing-metric-intro { grid-column: 1 / -1; padding: 0; }
   html[data-theme] .landing-metric-intro p br { display: none; }
   html[data-theme] .landing-metric { min-height: 56px; padding: 0 8px; }
-  html[data-theme] .landing-metric strong { font-size: clamp(20px, 7vw, 29px) !important; }
+  html[data-theme] .landing-metric strong { font-size: clamp(27px, 9vw, 36px) !important; }
   html[data-theme] .landing-metric > span { font-size: 7px !important; line-height: 1.5 !important; }
   html[data-theme] .landing-footer { flex-wrap: wrap !important; gap: 12px !important; padding: 16px 0 !important; }
   html[data-theme] .landing-footer-brand { font-size: 11px !important; }

@@ -89,17 +89,17 @@ export class LandingPage {
 
         <section class="landing-hero" aria-labelledby="landing-title">
           <div class="landing-hero-copy">
-            <div class="landing-kicker"><span class="landing-kicker-dot"></span> INTELIGÊNCIA PRÓPRIA <span class="landing-kicker-divider">/</span> FEITA PARA FAZER</div>
-            <h1 id="landing-title">PENSAR.<br>TESTAR.<br><em>CRIAR.</em></h1>
-            <p>Uma IA para tirar ideias do modo rascunho — com conversa, pesquisa e criação no mesmo fluxo.</p>
+            <div class="landing-kicker"><span class="landing-kicker-dot"></span> BLOUDIA / SUA IA PRÓPRIA <span class="landing-kicker-divider">·</span> SOLO OU SQUAD</div>
+            <h1 id="landing-title">IDEIAS EM<br><em>MODO PLAY.</em></h1>
+            <p>Converse, pesquise e tire projetos do rascunho sem perder o ritmo. Uma IA própria para transformar curiosidade em próximo passo.</p>
             <div class="landing-hero-actions">
               <button class="landing-primary-cta" type="button" data-landing-start="signup">Abrir meu espaço ${icon("arrow-up-right", 17)}</button>
               <a class="landing-secondary-cta" href="#landing-modules">Ver o que dá para fazer <span>${icon("arrow-down-right", 15)}</span></a>
             </div>
-            <div class="landing-proof"><span class="landing-proof-mark">${icon("sparkles", 14)}</span> Comece com uma pergunta. Evolua no seu ritmo.</div>
+            <div class="landing-proof"><span class="landing-proof-mark">${icon("sparkles", 14)}</span> Uma boa ideia fica melhor em boa companhia.</div>
           </div>
           <div class="landing-visual" aria-label="Visualização abstrata do sistema Bloudia">
-            <div class="landing-visual-meta"><span>MAPA DE IDEIAS <b>01 / 03</b></span><span class="landing-visual-live"><i></i> SISTEMA PRONTO</span></div>
+            <div class="landing-visual-meta"><span>MAPA DE IDEIAS <b>01 / 03</b></span><span class="landing-visual-live"><i></i> IDEIA EM MOVIMENTO</span></div>
             <div class="landing-visual-frame">
               <div class="landing-art-caption landing-art-caption-top"><span>BLD—CORE</span><span>COORD. 04.27</span></div>
               ${systemArtwork}
@@ -108,7 +108,7 @@ export class LandingPage {
               <div class="landing-art-tag landing-art-tag-c"><span>03</span> PRÓXIMO PASSO</div>
               <div class="landing-art-caption landing-art-caption-bottom"><span>ENTRADA / CONVERSA</span><span>SAÍDA / POSSIBILIDADES</span></div>
             </div>
-            <div class="landing-visual-index"><span>FIG. 01</span><span>UM SISTEMA. VÁRIOS CAMINHOS.</span></div>
+            <div class="landing-visual-index"><span>FIG. 01</span><span>SOLO OU SQUAD. SEM PERDER O FIO.</span></div>
           </div>
         </section>
 
@@ -117,12 +117,12 @@ export class LandingPage {
           <div class="landing-showcase-content">
             <div class="landing-showcase-heading">
               <div class="landing-section-eyebrow">NÚCLEO DE IDEIAS <span>·</span> SESSÃO DEMO</div>
-              <h2 id="landing-showcase-title">Da pergunta<br>ao próximo passo.</h2>
-              <p>Comece pelo que você tem. A Bloudia ajuda a organizar o contexto e a encontrar por onde seguir.</p>
+              <h2 id="landing-showcase-title">Sua próxima<br>missão começa aqui.</h2>
+              <p>De uma ideia solta a um plano que dá para colocar em prática. Escolha um caminho, mude de rota, continue a conversa.</p>
               <div class="landing-spec-list">
-                <div><span class="landing-spec-index">A</span><span><b>CONVERSA</b><small>Ideias e contexto em continuidade</small></span><span class="landing-spec-mark">${icon("arrow-up-right", 14)}</span></div>
-                <div><span class="landing-spec-index">B</span><span><b>PESQUISA</b><small>Explore assuntos sem perder o fio</small></span><span class="landing-spec-mark">${icon("arrow-up-right", 14)}</span></div>
-                <div><span class="landing-spec-index">C</span><span><b>CRIAÇÃO</b><small>Transforme rascunhos em projetos</small></span><span class="landing-spec-mark">${icon("arrow-up-right", 14)}</span></div>
+                <div><span class="landing-spec-index">01</span><span><b>CONVERSAR</b><small>Construa contexto sem começar do zero</small></span><span class="landing-spec-mark">${icon("arrow-up-right", 14)}</span></div>
+                <div><span class="landing-spec-index">02</span><span><b>EXPLORAR</b><small>Pesquise e compare caminhos possíveis</small></span><span class="landing-spec-mark">${icon("arrow-up-right", 14)}</span></div>
+                <div><span class="landing-spec-index">03</span><span><b>CONSTRUIR</b><small>Transforme um plano em projeto</small></span><span class="landing-spec-mark">${icon("arrow-up-right", 14)}</span></div>
               </div>
               <button class="landing-text-link" type="button" data-landing-start="signup">Experimentar a Bloudia ${icon("arrow-up-right", 15)}</button>
             </div>
@@ -134,8 +134,8 @@ export class LandingPage {
                   <div class="landing-demo-overline">UMA CONVERSA, UM PRIMEIRO PASSO</div>
                   <h3>Vamos por partes.</h3>
                   <p class="landing-demo-lead">Não precisa ter tudo resolvido para começar.</p>
-                  <div class="landing-demo-question"><span>VOCÊ</span><p>Quero abrir uma cafeteria pequena no meu bairro. Por onde começo?</p></div>
-                  <div class="landing-demo-answer"><span class="landing-demo-answer-mark">${brandMarkMarkup({ className: "landing-demo-answer-brand", decorative: true })}</span><div><span>BLOUDIA</span><p>Podemos começar pelo público, pelos custos e por um teste simples de demanda. Qual dessas partes você já conhece?</p></div></div>
+                  <div class="landing-demo-question"><span>VOCÊ / SQUAD</span><p>A galera quer organizar uma noite de jogos. Como a gente transforma isso num evento legal?</p></div>
+                  <div class="landing-demo-answer"><span class="landing-demo-answer-mark">${brandMarkMarkup({ className: "landing-demo-answer-brand", decorative: true })}</span><div><span>BLOUDIA</span><p>Vamos fechar jogo, formato e horário primeiro. Depois montamos uma chamada simples e um jeito fácil de confirmar quem vem.</p></div></div>
                   <div class="landing-demo-compose"><span>Continue a ideia...</span><span>${icon("arrow-up", 14)}</span></div>
                 </div>
               </div>
@@ -160,17 +160,17 @@ export class LandingPage {
           </div>
           <div class="landing-how-copy">
             <div class="landing-section-eyebrow">POR QUE E COMO <span>·</span> SEM COMPLICAÇÃO</div>
-            <h2 id="landing-how-title">Menos resposta solta.<br><em>Mais caminho aberto.</em></h2>
-            <p>A Bloudia transforma uma conversa em um ponto de partida. Você traz a ideia; a IA ajuda a entender, explorar e dar forma ao próximo passo — sem exigir que tudo esteja pronto.</p>
+            <h2 id="landing-how-title">Puxe o fio.<br><em>Veja até onde vai.</em></h2>
+            <p>Traga uma curiosidade, um desafio do seu squad ou um projeto pela metade. A Bloudia ajuda a entender o que importa, explorar opções e avançar — sem exigir que tudo esteja pronto.</p>
             <div class="landing-how-steps"><span><b>01</b> Pense junto</span><span><b>02</b> Explore opções</span><span><b>03</b> Construa no seu ritmo</span></div>
           </div>
         </section>
 
         <section class="landing-metrics" aria-label="O que move a Bloudia">
-          <div class="landing-metric-intro"><span>UMA BASE, MUITOS CAMINHOS</span><p>Feita para avançar<br>uma ideia de cada vez.</p></div>
-          <div class="landing-metric"><strong>01</strong><span>IA para pensar junto</span></div>
-          <div class="landing-metric"><strong>03</strong><span>frentes para explorar</span></div>
-          <div class="landing-metric"><strong>∞</strong><span>jeitos de seguir em frente</span></div>
+          <div class="landing-metric-intro"><span>SEU PRÓXIMO NÍVEL, NO SEU RITMO</span><p>Uma ideia de cada vez.<br>Sem tela de game over.</p></div>
+          <div class="landing-metric"><strong>01</strong><span>IA própria</span></div>
+          <div class="landing-metric"><strong>03</strong><span>modos: conversar, explorar, criar</span></div>
+          <div class="landing-metric"><strong>∞</strong><span>próximas fases para inventar</span></div>
         </section>
 
         <footer class="landing-footer">
