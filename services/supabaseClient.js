@@ -400,8 +400,9 @@ export class SupabaseClient {
     return this.session.access_token;
   }
 
-  async loadBlouState() {
+  async loadBlouState(expectedUserId = "") {
     const accessToken = await this.getAccessToken();
+    if (expectedUserId && this.session?.user?.id !== expectedUserId) throw sessionExpiredError();
     const response = await fetch(`${SUPABASE_URL}/rest/v1/blou_states?select=state,revision,updated_at&limit=1`, {
       headers: {
         apikey: SUPABASE_PUBLISHABLE_KEY,
@@ -420,10 +421,10 @@ export class SupabaseClient {
     return Array.isArray(rows) ? rows[0] ?? null : null;
   }
 
-  async saveBlouState(state) {
+  async saveBlouState(state, expectedUserId = "") {
     const accessToken = await this.getAccessToken();
     const userId = this.session?.user?.id;
-    if (typeof userId !== "string" || !userId) throw sessionExpiredError();
+    if (typeof userId !== "string" || !userId || (expectedUserId && userId !== expectedUserId)) throw sessionExpiredError();
     const serialized = JSON.stringify(state ?? {});
     if (serialized.length > 200_000) {
       const error = new Error("A memória do Blou ultrapassou o limite permitido.");
