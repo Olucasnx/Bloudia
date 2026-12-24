@@ -11,34 +11,34 @@ function createLanding() {
     addEventListener: (name, handler) => { handlers[name] = handler; },
   };
   const starts = [];
-  new LandingPage(root, { onStart: (mode) => starts.push(mode) });
-  return { root, handlers, starts };
+  const landing = new LandingPage(root, { onStart: (mode) => starts.push(mode) });
+  return { root, handlers, starts, landing };
 }
 
-test("landing introduces Bloudia with its original tech-editorial concept and real workflows", () => {
+test("landing presents Bloudia IA as an original premium AI product", () => {
   const { root } = createLanding();
 
-  assert.match(root.innerHTML, /BLOUDIA<span class="landing-brand-signal">\.<\/span>/);
-  assert.match(root.innerHTML, /IDEIAS EM<br><em>MODO PLAY\.<\/em>/);
-  assert.match(root.innerHTML, /SOLO OU SQUAD/);
-  assert.match(root.innerHTML, /Converse, pesquise e tire projetos do rascunho/);
-  assert.match(root.innerHTML, /landing-wireframe-art/);
-  assert.match(root.innerHTML, /landing-showcase/);
-  assert.match(root.innerHTML, /landing-vertical-label/);
-  assert.match(root.innerHTML, /Sua próxima<br>missão começa aqui\./);
-  assert.match(root.innerHTML, /EXPLORAR/);
-  assert.match(root.innerHTML, /CONSTRUIR/);
-  assert.match(root.innerHTML, /landing-how-steps/);
-  assert.match(root.innerHTML, /landing-metrics/);
-  assert.match(root.innerHTML, /Uma boa ideia fica melhor em boa companhia/);
+  assert.match(root.innerHTML, /BLOUDIA <i>IA<\/i>/);
+  assert.match(root.innerHTML, /PENSE<br>EM OUTRA<br><em>DIMENSÃO\.<\/em>/);
+  assert.match(root.innerHTML, /Uma IA para dar forma ao que você imagina/);
+  assert.match(root.innerHTML, /landing-core-art/);
+  assert.match(root.innerHTML, /landing-capabilities/);
+  assert.match(root.innerHTML, /landing-conversation/);
+  assert.match(root.innerHTML, /landing-approach/);
+  assert.match(root.innerHTML, /landing-final-cta/);
+  assert.match(root.innerHTML, /Pense com clareza/);
+  assert.match(root.innerHTML, /Explore sem se perder/);
+  assert.match(root.innerHTML, /Transforme em projeto/);
 });
 
-test("landing keeps a concrete demo conversation and its response readable", () => {
+test("landing keeps a concrete Bloudia conversation preview and useful CTAs", () => {
   const { root } = createLanding();
 
-  assert.match(root.innerHTML, /A galera quer organizar uma noite de jogos/);
-  assert.match(root.innerHTML, /Vamos fechar jogo, formato e horário primeiro/);
-  assert.match(root.innerHTML, /landing-demo-compose/);
+  assert.match(root.innerHTML, /Quero criar algo novo, mas ainda estou juntando as ideias/);
+  assert.match(root.innerHTML, /O que você gostaria que essa ideia mudasse ou tornasse possível\?/);
+  assert.match(root.innerHTML, /landing-message-compose/);
+  assert.match(root.innerHTML, /data-landing-start="signup"/);
+  assert.match(root.innerHTML, /data-landing-start="signin"/);
 });
 
 test("landing account actions still route to sign-in and sign-up", () => {
@@ -52,20 +52,31 @@ test("landing account actions still route to sign-in and sign-up", () => {
   assert.deepEqual(starts, ["signin", "signup"]);
 });
 
-test("the landing concept is isolated, responsive, keyboard-friendly, and cached offline", async () => {
+test("landing motion is pointer- and scroll-responsive, but respects reduced motion", async () => {
+  const source = await readFile(new URL("../components/LandingPage.js", import.meta.url), "utf8");
+  const css = await readFile(new URL("../styles/landing-concept.css", import.meta.url), "utf8");
+
+  assert.match(source, /pointermove/);
+  assert.match(source, /IntersectionObserver/);
+  assert.match(source, /updateScrollMotion/);
+  assert.match(css, /preserve-3d/);
+  assert.match(css, /landing-object-drift/);
+  assert.match(css, /landing-orbit-spin/);
+  assert.match(css, /prefers-reduced-motion: reduce/);
+});
+
+test("landing sections alternate dark and light, stay responsive, and refresh the offline cache", async () => {
   const css = await readFile(new URL("../styles/landing-concept.css", import.meta.url), "utf8");
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   const worker = await readFile(new URL("../service-worker.js", import.meta.url), "utf8");
 
-  assert.match(css, /--lc-bg:\s*#090d12/);
-  assert.match(css, /--lc-accent:\s*#83efd2/);
-  assert.match(css, /--lc-pixel:\s*"Silkscreen"/);
-  assert.match(css, /"Barlow Condensed", Impact, sans-serif/);
-  assert.match(css, /@media \(max-width: 680px\)/);
-  assert.match(css, /prefers-reduced-motion: reduce/);
-  assert.match(css, /\.landing-root/);
-  assert.ok(html.includes("family=Silkscreen"));
-  assert.ok(html.includes("styles/landing-concept.css?v=2"));
-  assert.ok(worker.includes('CACHE_NAME = "bloudia-shell-v149"'));
+  assert.match(css, /--bl-bg:\s*#080b10/);
+  assert.match(css, /--bl-paper:\s*#f2f1eb/);
+  assert.match(css, /--bl-mint:\s*#9cebd8/);
+  assert.match(css, /landing-capability-grid[\s\S]*?perspective/);
+  assert.match(css, /@media \(max-width: 740px\)/);
+  assert.ok(html.includes("family=DM+Serif+Display"));
+  assert.ok(html.includes("styles/landing-concept.css?v=4"));
+  assert.ok(worker.includes('CACHE_NAME = "bloudia-shell-v151"'));
   assert.ok(worker.includes("./styles/landing-concept.css"));
 });

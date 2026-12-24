@@ -42,7 +42,7 @@ test("shared icon styling preserves the existing Bloudia palette and page layout
   const productTonePosition = html.indexOf("styles/product-tone.css?v=1");
   const designPosition = html.indexOf("styles/design-system.css?v=2");
   assert.ok(productTonePosition >= 0 && designPosition > productTonePosition);
-  assert.match(cache, /CACHE_NAME = "bloudia-shell-v149"/);
+  assert.match(cache, /CACHE_NAME = "bloudia-shell-v151"/);
   assert.match(cache, /\.\/styles\/design-system\.css/);
   assert.match(cache, /\.\/assets\/icons\/sprite\.svg/);
   assert.match(designSystem, /\.bloudia-icon\s*\{/);
