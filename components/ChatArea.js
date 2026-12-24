@@ -133,7 +133,7 @@ function renderStaticProjectCard(project, chatId, messageId) {
   `;
 }
 
-function renderAssistantMessage(message, chatId, searchSuggestionsHtml = "") {
+function renderAssistantMessage(message, chatId, searchSuggestionsHtml = "", blouMode = false) {
   const isStreaming = message.status === "streaming";
   const body = message.content
     ? renderMarkdown(message.content)
@@ -158,7 +158,7 @@ function renderAssistantMessage(message, chatId, searchSuggestionsHtml = "") {
   return `
     <article class="message message-assistant" data-message-id="${escapeHtml(message.id)}">
       <div class="message-head">
-        <span class="message-avatar">${icon(message.siteMode ? "file" : message.agentMode ? "search" : "chat", 13)}</span><span>${message.siteMode ? "Bloudia · criador de sites" : message.agentMode ? "Bloudia · agente" : "Bloudia"}</span>${providerBadge}${formatStatus(message)}
+        <span class="message-avatar">${icon(blouMode ? "sparkles" : message.siteMode ? "file" : message.agentMode ? "search" : "chat", 13)}</span><span>${blouMode ? "Blou" : message.siteMode ? "Bloudia · criador de sites" : message.agentMode ? "Bloudia · agente" : "Bloudia"}</span>${providerBadge}${formatStatus(message)}
       </div>
       <div class="assistant-message-body">${body}${streamingIndicator}${error}</div>
       ${(Array.isArray(message.pendingActions) ? message.pendingActions : []).map((action) => renderPendingAgentAction(action, chatId, message.id)).join("")}
@@ -167,6 +167,31 @@ function renderAssistantMessage(message, chatId, searchSuggestionsHtml = "") {
       ${renderStaticProjectCard(message.staticProject, chatId, message.id)}
       <div class="message-actions">${actions}</div>
     </article>
+  `;
+}
+
+function renderBlouEyesMarkup(extraClass = "") {
+  const shape = ["0011100", "0111110", "1111111", "1111111", "0111110", "0011100", "0001000"];
+  const eye = `
+    <span class="blou-eye-particle">
+      <span class="blou-eye-dots">${shape.map((row) => [...row].map((bit) => `<i class="${bit === "1" ? "is-lit" : ""}"></i>`).join("")).join("")}</span>
+      <span class="blou-eye-pupil">${Array.from({ length: 9 }, () => "<i></i>").join("")}</span>
+    </span>`;
+  return `<button class="blou-eyes-control ${extraClass}" type="button" data-action="blou-blink" aria-label="Fazer o Blou piscar">${eye}${eye}</button>`;
+}
+
+function renderBlouWelcome(canAttemptChat, demoMode) {
+  const notice = canAttemptChat
+    ? ""
+    : `<div class="blou-welcome-notice" role="status">Entre na sua conta para começar a conversar comigo.</div>`;
+  return `
+    <section class="blou-welcome-panel" aria-label="Conversa com Blou">
+      ${renderBlouEyesMarkup("blou-hero-eyes")}
+      <span class="blou-eyebrow">SEU ESPAÇO COM O BLOU</span>
+      <h1>Oi, eu sou o Blou.</h1>
+      <p> pode falar comigo normalmente. Estou aqui para conversar, explorar ideias e ajudar no que você estiver pensando.</p>
+      ${notice}
+    </section>
   `;
 }
 
@@ -216,12 +241,12 @@ export class ChatArea {
     }
   }
 
-  renderHeader({ demoMode }) {
+  renderHeader({ demoMode, blouMode = false }) {
     const plan = demoMode ? "Demonstração" : "Plano gratuito";
     this.headerRoot.innerHTML = `
-      <div class="topbar">
+      <div class="topbar ${blouMode ? "blou-topbar" : ""}">
         <button class="icon-button topbar-menu" type="button" id="topbar-menu-button" data-action="toggle-drawer" aria-label="Abrir conversas">${icon("menu", 20)}</button>
-        <span class="topbar-plan">${escapeHtml(plan)}</span>
+        ${blouMode ? `<div class="blou-topbar-brand">${renderBlouEyesMarkup("blou-mini-eyes")}<strong>Blou</strong></div>` : `<span class="topbar-plan">${escapeHtml(plan)}</span>`}
         <span class="topbar-spacer"></span>
         <button class="icon-button topbar-new-chat" type="button" data-action="new-chat" aria-label="Iniciar novo chat" title="Novo chat">${icon("edit", 18)}</button>
         <button class="icon-button topbar-projects" type="button" data-action="open-static-projects" aria-label="Sites salvos" title="Abrir sites salvos">${icon("folder", 18)}</button>
@@ -238,17 +263,20 @@ export class ChatArea {
     demoMode = false,
     forceScrollToBottom = false,
     searchSuggestionsByMessage = new Map(),
+    blouMode = false,
   }) {
     const scroll = this.chatRoot.querySelector(".message-scroll");
     const wasNearBottom = !scroll || scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 150;
     const messages = chat?.messages ?? [];
     const isWelcome = messages.length === 0;
     this.chatRoot.classList.toggle("is-welcome", isWelcome);
+    this.chatRoot.classList.toggle("is-blou-mode", blouMode);
+    document.getElementById("chat")?.classList.toggle("is-blou-mode", blouMode);
     const body = isWelcome
-      ? renderWelcome(assistantConfigured, statusReady, canAttemptChat, demoMode)
+      ? (blouMode ? renderBlouWelcome(canAttemptChat, demoMode) : renderWelcome(assistantConfigured, statusReady, canAttemptChat, demoMode))
       : messages.map((message) => message.role === "user"
         ? renderUserMessage(message)
-        : renderAssistantMessage(message, chat.id, searchSuggestionsByMessage.get(message.id))).join("");
+        : renderAssistantMessage(message, chat.id, searchSuggestionsByMessage.get(message.id), blouMode)).join("");
 
     this.chatRoot.innerHTML = `
       <div class="message-scroll" id="message-scroll" role="log" aria-label="Mensagens da conversa" aria-live="off">
@@ -328,6 +356,15 @@ export class ChatArea {
   }
 
   handleChatClick(event) {
+    const blinkButton = event.target.closest('[data-action="blou-blink"]');
+    if (blinkButton) {
+      const eyes = blinkButton;
+      eyes.classList.remove("is-blinking");
+      void eyes.offsetWidth;
+      eyes.classList.add("is-blinking");
+      window.setTimeout(() => eyes.classList.remove("is-blinking"), 520);
+      return;
+    }
     const codeButton = event.target.closest('[data-action="copy-code"]');
     if (codeButton) {
       const code = codeButton.closest(".code-block")?.querySelector("pre code")?.textContent ?? "";
