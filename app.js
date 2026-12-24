@@ -248,13 +248,19 @@ export class BloudiaApp {
     });
 
     this.landingPage = new LandingPage(document.getElementById("landing-root"), {
-      onStart: (mode) => this.authScreen.show(mode),
+      onStart: (mode) => this.openAuthentication(mode),
     });
     this.authScreen = new AuthScreen(document.getElementById("auth-root"), {
       onAuthenticate: (request) => this.authenticate(request),
       onAuthenticated: (session) => this.onAuthenticated(session),
       onGoogleSignIn: () => this.supabaseClient.signInWithGoogle(),
+      onBack: () => this.returnToLanding(),
+      onModeChange: (mode) => this.setScreenRoute(mode === "signup" ? "cadastro" : "entrar"),
     });
+
+    this.handleScreenRoute = () => this.syncScreenRoute();
+    window.addEventListener("hashchange", this.handleScreenRoute);
+    window.addEventListener("popstate", this.handleScreenRoute);
 
     this.bindGestures();
     this.bindViewport();
@@ -262,9 +268,58 @@ export class BloudiaApp {
     this.renderAll();
     this.persist();
     this.registerServiceWorker();
-    this.landingPage.hide();
-    this.authScreen.show("signup");
+    this.landingPage.show();
+    this.syncScreenRoute();
     this.initializeAuthentication();
+  }
+
+  setScreenRoute(screen, { replace = false } = {}) {
+    const browser = globalThis.window;
+    if (!browser?.location || !browser?.history) return;
+    const safeScreen = ["entrar", "cadastro", "auth", "chat"].includes(screen) ? screen : "";
+    const current = `${browser.location.pathname}${browser.location.search}${safeScreen ? `#${safeScreen}` : ""}`;
+    const method = replace ? "replaceState" : "pushState";
+    browser.history[method]?.(browser.history.state, "", current);
+  }
+
+  openAuthentication(mode = "signin") {
+    const signup = mode === "signup";
+    this.setScreenRoute(signup ? "cadastro" : "entrar");
+    this.landingPage.hide();
+    this.authScreen.show(signup ? "signup" : "signin");
+  }
+
+  returnToLanding() {
+    this.setScreenRoute("", { replace: true });
+    this.authScreen.hide();
+    this.landingPage.show();
+  }
+
+  syncScreenRoute() {
+    const route = String(window.location.hash ?? "").slice(1);
+    if (["entrar", "cadastro", "auth"].includes(route)) {
+      this.landingPage.hide();
+      this.authScreen.show(route === "cadastro" ? "signup" : "signin");
+      return;
+    }
+    if (route === "chat") {
+      if (!this.authSession) {
+        this.setScreenRoute("entrar", { replace: true });
+        this.landingPage.hide();
+        this.authScreen.show("signin");
+        return;
+      }
+      this.landingPage.hide();
+      this.authScreen.hide();
+      return;
+    }
+    if (this.authSession) {
+      this.landingPage.hide();
+      this.authScreen.hide();
+    } else {
+      this.authScreen.hide();
+      this.landingPage.show();
+    }
   }
 
   getActiveChat() {
@@ -288,6 +343,7 @@ export class BloudiaApp {
 
   onAuthenticated(session) {
     this.authSession = session;
+    this.setScreenRoute("chat", { replace: true });
     this.landingPage?.hide();
     this.assistantStatus = { configured: false, checked: false, dailyQuota: null };
     this.availableModelOptions = getAvailableModelOptions([]);
@@ -423,7 +479,9 @@ export class BloudiaApp {
     this.setDailyQuota(null);
     this.sidebar.setAccount(null);
     this.renderAll();
-    this.authScreen.show("signin");
+    this.setScreenRoute("", { replace: true });
+    this.authScreen.hide();
+    this.landingPage.show();
   }
 
   async signOut() {
@@ -438,7 +496,9 @@ export class BloudiaApp {
     this.setDailyQuota(null);
     this.sidebar.setAccount(null);
     this.renderAll();
-    this.authScreen.show("signin");
+    this.setScreenRoute("", { replace: true });
+    this.authScreen.hide();
+    this.landingPage.show();
   }
 
   hasConfiguredAssistant() {
@@ -469,7 +529,7 @@ export class BloudiaApp {
   toggleVoiceInput() {
     if (this.voiceConversation?.active) return this.endVoiceConversation();
     if (!canAttemptChat(this.authSession)) {
-      this.authScreen.show("signin");
+      this.openAuthentication("signin");
       return false;
     }
     if (!this.voiceChat?.supportsInput) {
@@ -486,7 +546,7 @@ export class BloudiaApp {
   startVoiceConversation() {
     if (this.voiceConversation?.active) return false;
     if (!canAttemptChat(this.authSession)) {
-      this.authScreen.show("signin");
+      this.openAuthentication("signin");
       return false;
     }
     if (!this.voiceChat?.supportsInput || !this.voiceChat?.supportsOutput) return false;
@@ -941,7 +1001,7 @@ export class BloudiaApp {
 
   submitMessage(text, attachments = [], mode = "chat") {
     if (!canAttemptChat(this.authSession)) {
-      this.authScreen.show("signin");
+      this.openAuthentication("signin");
       return false;
     }
     let chat = this.getActiveChat();
@@ -1024,7 +1084,7 @@ export class BloudiaApp {
   beginGeneration(chat, history, { forceScrollToBottom = false, mode = "chat" } = {}) {
     if (this.generations.has(chat.id)) return false;
     if (!canAttemptChat(this.authSession)) {
-      this.authScreen.show("signin");
+      this.openAuthentication("signin");
       return false;
     }
     const controller = new AbortController();

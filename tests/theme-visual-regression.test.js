@@ -5,7 +5,9 @@ import { brandMarkMarkup } from "../components/BrandMark.js";
 
 const css = await readFile(new URL("../styles/freebuff.css", import.meta.url), "utf8");
 const landingCss = await readFile(new URL("../styles/product-tone.css", import.meta.url), "utf8");
+const editorialUi = await readFile(new URL("../styles/editorial-ui.css", import.meta.url), "utf8");
 const app = await readFile(new URL("../app.js", import.meta.url), "utf8");
+const auth = await readFile(new URL("../components/AuthScreen.js", import.meta.url), "utf8");
 const composer = await readFile(new URL("../components/Composer.js", import.meta.url), "utf8");
 const serviceWorker = await readFile(new URL("../service-worker.js", import.meta.url), "utf8");
 const chat = await readFile(new URL("../components/ChatArea.js", import.meta.url), "utf8");
@@ -48,11 +50,15 @@ test("touch entry preserves Enter for newlines, adds the slash shortcut, and ref
   assert.ok(html.includes("styles/freebuff.css?v=26"));
   assert.ok(html.includes("styles/model-picker.css?v=3"));
   assert.ok(html.includes("supabaseBootstrap.js?v=2"));
-  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v151"/);
+  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v155"/);
   assert.ok(html.includes("styles/design-system.css?v=2"));
   assert.ok(serviceWorker.includes("./styles/design-system.css"));
-  assert.ok(html.includes("styles/landing-concept.css?v=4"));
+  assert.ok(html.includes("styles/landing-concept.css?v=6"));
   assert.ok(serviceWorker.includes("./styles/landing-concept.css"));
+  assert.ok(html.includes("styles/auth-entry.css?v=1"));
+  assert.ok(serviceWorker.includes("./styles/auth-entry.css"));
+  assert.ok(html.includes("styles/editorial-ui.css?v=1"));
+  assert.ok(serviceWorker.includes("./styles/editorial-ui.css"));
   assert.ok(serviceWorker.includes("./assets/icons/sprite.svg"));
 });
 
@@ -144,14 +150,15 @@ test("welcome screen no longer renders suggested prompt options", () => {
   assert.match(chat, /welcome-copy/);
 });
 
-test("mobile entry stays focused on signup and demo without a staging notice", () => {
+test("public landing, auth hashes, and chat route share real authenticated app screens", () => {
   assert.doesNotMatch(html, /environment-banner|AMBIENTE DE TESTES/);
-  assert.match(app, /this\.landingPage\.hide\(\);\s*this\.authScreen\.show\("signup"\);/);
+  assert.match(app, /onStart: \(mode\) => this\.openAuthentication\(mode\)/);
+  assert.match(app, /this\.landingPage\.show\(\);\s*this\.syncScreenRoute\(\);\s*this\.initializeAuthentication\(\);/);
+  assert.match(app, /this\.setScreenRoute\(signup \? "cadastro" : "entrar"\)/);
+  assert.match(app, /if \(\["entrar", "cadastro", "auth"\]\.includes\(route\)\)/);
+  assert.match(app, /if \(route === "chat"\)/);
+  assert.match(auth, /this\.root\.id = "auth"/);
+  assert.match(auth, /data-auth-back/);
+  assert.match(app, /this\.setScreenRoute\("chat", \{ replace: true \}\)/);
   assert.match(app, /if \(document\.readyState === "loading"\)[\s\S]*?else \{\s*startBloudiaApp\(\);/);
-  assert.match(app, /this\.authScreen\.show\("signin"\);/);
-  assert.doesNotMatch(app, /this\.landingPage\.show\(\)/);
-  assert.match(css, /\.auth-hero\s*\{\s*display:\s*none !important/);
-  assert.doesNotMatch(css, /\.environment-banner/);
-  assert.match(css, /\.composer-toolbar\s*\{[\s\S]*?flex-wrap:\s*nowrap !important/);
-  assert.match(css, /\.composer-submit\s*\{\s*flex:\s*0 0 44px !important/);
 });

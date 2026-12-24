@@ -1,0 +1,17 @@
+html[data-theme] .auth-root .auth-back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 22px;
+  padding: 7px 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: 500 11px/1.4 Inter, Arial, sans-serif;
+  cursor: pointer;
+  transition: color .18s ease, transform .18s ease;
+}
+html[data-theme] .auth-root .auth-back-button:hover {
+  color: var(--accent);
+  transform: translateX(-2px);
+}

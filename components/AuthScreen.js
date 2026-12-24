@@ -2,10 +2,11 @@ import { escapeHtml, icon } from "../utils/dom.js";
 import { brandMarkMarkup } from "./BrandMark.js";
 
 export class AuthScreen {
-  constructor(root, { onAuthenticate, onAuthenticated, onGoogleSignIn }) {
+  constructor(root, { onAuthenticate, onAuthenticated, onGoogleSignIn, onBack, onModeChange }) {
     this.root = root;
+    this.root.id = "auth";
     this.root.className = "auth-root";
-    this.handlers = { onAuthenticate, onAuthenticated, onGoogleSignIn };
+    this.handlers = { onAuthenticate, onAuthenticated, onGoogleSignIn, onBack, onModeChange };
     this.pending = false;
     this.mode = "signin";
     this.error = "";
@@ -13,12 +14,20 @@ export class AuthScreen {
 
     this.root.addEventListener("submit", (event) => this.handleSubmit(event));
     this.root.addEventListener("click", (event) => {
+      const backButton = event.target.closest("[data-auth-back]");
+      if (backButton && !this.pending) {
+        this.hide();
+        this.handlers.onBack?.();
+        return;
+      }
+
       const modeButton = event.target.closest("[data-auth-mode]");
       if (modeButton && !this.pending) {
         this.mode = modeButton.dataset.authMode === "signup" ? "signup" : "signin";
         this.error = "";
         this.success = "";
         this.render();
+        this.handlers.onModeChange?.(this.mode);
         this.root.querySelector("input[name='email']")?.focus({ preventScroll: true });
         return;
       }
@@ -83,6 +92,7 @@ export class AuthScreen {
         <div class="auth-stage">
           <div class="auth-hero">${brandMarkMarkup({ className: "auth-mark", decorative: true })}</div>
           <div class="auth-card">
+          ${this.handlers.onBack ? `<button class="auth-back-button" type="button" data-auth-back>← Voltar à página inicial</button>` : ""}
           <div class="auth-brand">${brandMarkMarkup({ className: "auth-brand-mark", decorative: true })}<span class="auth-brand-copy"><strong>Bloudia</strong><small>agente de ideias</small></span></div>
           <p class="auth-eyebrow">Acesso ao seu espaço</p>
           <h1 class="auth-title">${isSignup ? "Crie sua conta" : "Entre no Bloudia"}</h1>
@@ -131,6 +141,7 @@ export class AuthScreen {
         this.mode = "signin";
         this.success = "Conta criada. Confira o e-mail para confirmar o cadastro e depois entre no Bloudia.";
         this.render();
+        this.handlers.onModeChange?.(this.mode);
         this.root.querySelector("input[name='email']")?.focus({ preventScroll: true });
         return;
       }
