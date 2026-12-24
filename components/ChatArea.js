@@ -158,7 +158,7 @@ function renderAssistantMessage(message, chatId, searchSuggestionsHtml = "", blo
   return `
     <article class="message message-assistant" data-message-id="${escapeHtml(message.id)}">
       <div class="message-head">
-        <span class="message-avatar">${icon(blouMode ? "sparkles" : message.siteMode ? "file" : message.agentMode ? "search" : "chat", 13)}</span><span>${blouMode ? "Blou" : message.siteMode ? "Bloudia · criador de sites" : message.agentMode ? "Bloudia · agente" : "Bloudia"}</span>${providerBadge}${formatStatus(message)}
+        <span class="message-avatar">${icon(blouMode ? "sparkles" : message.siteMode ? "file" : message.agentMode ? "search" : "chat", 13)}</span><span>${blouMode ? "Bloud" : message.siteMode ? "Bloudia · criador de sites" : message.agentMode ? "Bloudia · agente" : "Bloudia"}</span>${providerBadge}${formatStatus(message)}
       </div>
       <div class="assistant-message-body">${body}${streamingIndicator}${error}</div>
       ${(Array.isArray(message.pendingActions) ? message.pendingActions : []).map((action) => renderPendingAgentAction(action, chatId, message.id)).join("")}
@@ -188,9 +188,9 @@ function renderBlouFaceMarkup(extraClass = "") {
 
 function renderBlouPresence(isSpeaking = false) {
   return `
-    <section class="blou-presence ${isSpeaking ? "is-speaking" : ""}" aria-label="Blou">
+    <section class="blou-presence ${isSpeaking ? "is-speaking" : ""}" aria-label="Bloud">
       ${renderBlouFaceMarkup("blou-presence-face")}
-      <div class="blou-presence-caption"><strong>Blou</strong><span>${isSpeaking ? "Estou falando com você" : "Estou aqui com você"}</span></div>
+      <div class="blou-presence-caption"><strong>Bloud</strong><span>${isSpeaking ? "Estou falando com você" : "Estou aqui com você"}</span></div>
     </section>
   `;
 }
@@ -203,7 +203,7 @@ function renderBlouWelcome(canAttemptChat, demoMode) {
     <section class="blou-welcome-panel" aria-label="Conversa com Blou">
       ${renderBlouFaceMarkup("blou-hero-face")}
       <span class="blou-eyebrow">UM ESPAÇO SÓ NOSSO</span>
-      <h1>Oi, eu sou o Blou.</h1>
+      <h1>Oi, eu sou o Bloud.</h1>
       <p>Pode falar comigo normalmente. Estou aqui para conversar, ouvir suas ideias e ajudar no que você estiver pensando.</p>
       ${notice}
     </section>
@@ -261,7 +261,7 @@ export class ChatArea {
     this.headerRoot.innerHTML = `
       <div class="topbar ${blouMode ? "blou-topbar" : ""}">
         <button class="icon-button topbar-menu" type="button" id="topbar-menu-button" data-action="toggle-drawer" aria-label="Abrir conversas">${icon("menu", 20)}</button>
-        ${blouMode ? `<div class="blou-topbar-brand">${renderBlouFaceMarkup("blou-mini-face")}<strong>Blou</strong></div>` : `<span class="topbar-plan">${escapeHtml(plan)}</span>`}
+        ${blouMode ? `<div class="blou-topbar-brand">${renderBlouFaceMarkup("blou-mini-face")}<strong>Bloud</strong></div>` : `<span class="topbar-plan">${escapeHtml(plan)}</span>`}
         <span class="topbar-spacer"></span>
         <button class="icon-button topbar-new-chat" type="button" data-action="new-chat" aria-label="Iniciar novo chat" title="Novo chat">${icon("edit", 18)}</button>
         <button class="icon-button topbar-projects" type="button" data-action="open-static-projects" aria-label="Sites salvos" title="Abrir sites salvos">${icon("folder", 18)}</button>
