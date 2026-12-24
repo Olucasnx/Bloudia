@@ -90,7 +90,7 @@ export class AuthScreen {
     this.root.innerHTML = `
       <section class="auth-overlay" hidden aria-label="Acesso ao Bloudia">
         <div class="auth-stage">
-          <div class="auth-hero">${brandMarkMarkup({ className: "auth-mark", decorative: true })}</div>
+          <div class="auth-hero"><canvas class="auth-points" aria-hidden="true"></canvas></div>
           <div class="auth-card">
           ${this.handlers.onBack ? `<button class="auth-back-button" type="button" data-auth-back>← Voltar à página inicial</button>` : ""}
           <div class="auth-brand">${brandMarkMarkup({ className: "auth-brand-mark", decorative: true })}<span class="auth-brand-copy"><strong>Bloudia</strong><small>agente de ideias</small></span></div>
@@ -115,6 +115,33 @@ export class AuthScreen {
     `;
     const overlay = this.root.querySelector(".auth-overlay");
     if (overlay) overlay.hidden = false;
+    this.setupPoints();
+  }
+
+  setupPoints() {
+    const canvas = this.root.querySelector(".auth-points");
+    const context = canvas?.getContext?.("2d");
+    if (!canvas || !context || typeof Path2D !== "function") return;
+    const width = Math.max(1, canvas.clientWidth || 340);
+    const height = 170;
+    const ratio = Math.min(globalThis.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    context.clearRect(0, 0, width, height);
+    const mark = new Path2D("M24 5C13.5 5 5 13.5 5 24s8.5 19 19 19 19-8.5 19-19H31.5c0 4.2-3.3 7.5-7.5 7.5s-7.5-3.3-7.5-7.5 3.3-7.5 7.5-7.5V5Z M24 17.5 29.3 6.5h13L31.3 17.5H24Zm0 12.5 7.4-12h10.8L30.5 30H24Z");
+    const scale = Math.min(width * .72, height * .82) / 48;
+    const offsetX = (width - 48 * scale) / 2;
+    const offsetY = (height - 48 * scale) / 2;
+    context.fillStyle = "#fff";
+    for (let y = 2; y < 46; y += 1.7) {
+      for (let x = 2; x < 46; x += 1.7) {
+        if (!context.isPointInPath(mark, x, y)) continue;
+        context.beginPath();
+        context.arc(offsetX + x * scale, offsetY + y * scale, Math.max(1, scale * .16), 0, Math.PI * 2);
+        context.fill();
+      }
+    }
   }
 
   async handleSubmit(event) {
