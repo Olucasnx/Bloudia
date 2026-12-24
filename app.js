@@ -798,6 +798,7 @@ export class BloudiaApp {
       statusReady: this.assistantStatus?.checked === true,
       canAttemptChat: canAttemptChat(this.authSession),
       demoMode: Boolean(this.authSession?.demo),
+      blouMode: Boolean(chat && chat.id === this.blouChatId),
     };
     const preferredModelId = state.demoMode ? AUTO_MODEL_ID : normalizeModelId(chat?.modelId ?? this.settings.modelId);
     const modelAvailable = this.availableModelOptions.some((option) => option.id === preferredModelId);
@@ -1038,11 +1039,11 @@ export class BloudiaApp {
   }
 
   openBlouChat() {
-    if (!canAttemptChat(this.authSession) || !this.authSession?.user?.id) {
-      this.openAuthentication("signin");
-      return;
-    }
-    const accountChatKey = "bloudia:blou-chat-id:" + this.authSession.user.id;
+    // Abrir o modo Blou não depende do login. O envio continua protegido pelo fluxo de autenticação.
+    const accountId = this.authSession?.user?.id ?? null;
+    const accountChatKey = accountId
+      ? "bloudia:blou-chat-id:" + accountId
+      : "bloudia:blou-chat-id:guest";
     let chatId = this.blouChatId;
     if (!chatId || !this.chats.some((chat) => chat.id === chatId)) {
       try {
@@ -1062,6 +1063,7 @@ export class BloudiaApp {
     }
     this.closeDrawerOnMobile();
     this.renderAll();
+    requestAnimationFrame(() => this.composer?.textarea?.focus({ preventScroll: true }));
   }
 
   sendBlouMessage(text, personaPrompt = "") {
