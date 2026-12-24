@@ -223,6 +223,10 @@ export class BloudiaApp {
     // antes do login. A memória sincronizada continua limitada a contas autenticadas.
     this.blouPet.setVisible(true);
     this.blouChatId = null;
+    window.addEventListener("popstate", () => {
+      if (window.location.hash === "#bloud") this.openBlouChat({ updateHistory: false });
+      else if (this.activeChatId === this.blouChatId) this.leaveBlouRoute();
+    });
 
     this.settingsModal = new SettingsModal(document.getElementById("settings-root"), {
       onSave: ({ settings }) => this.saveConfiguration(settings),
@@ -1038,8 +1042,13 @@ export class BloudiaApp {
     this.showToast("Histórico apagado.");
   }
 
-  openBlouChat() {
-    // Abrir o modo Blou não depende do login. O envio continua protegido pelo fluxo de autenticação.
+  openBlouChat({ updateHistory = true } = {}) {
+    // O Bloud tem uma rota própria dentro do Bloudia, mantendo a conversa isolada.
+    if (this.activeChatId && this.activeChatId !== this.blouChatId) this.lastNonBlouChatId = this.activeChatId;
+    if (updateHistory && window.location.hash !== "#bloud") {
+      window.history.pushState({ bloudiaRoute: "bloud" }, "", "#bloud");
+    }
+    document.getElementById("chat")?.setAttribute("data-route", "bloud");
     const accountId = this.authSession?.user?.id ?? null;
     const accountChatKey = accountId
       ? "bloudia:blou-chat-id:" + accountId
@@ -1064,6 +1073,17 @@ export class BloudiaApp {
     this.closeDrawerOnMobile();
     this.renderAll();
     requestAnimationFrame(() => this.composer?.textarea?.focus({ preventScroll: true }));
+  }
+
+  leaveBlouRoute() {
+    if (window.location.hash === "#bloud") window.history.replaceState({ bloudiaRoute: "chat" }, "", window.location.pathname + window.location.search);
+    document.getElementById("chat")?.setAttribute("data-route", "chat");
+    if (this.activeChatId === this.blouChatId) {
+      const fallback = this.chats.find((chat) => chat.id === this.lastNonBlouChatId)
+        ?? this.chats.find((chat) => chat.id !== this.blouChatId);
+      this.activeChatId = fallback?.id ?? null;
+    }
+    this.renderAll();
   }
 
   sendBlouMessage(text, personaPrompt = "") {
