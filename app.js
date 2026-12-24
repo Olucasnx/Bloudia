@@ -1,4 +1,5 @@
 import { AuthScreen } from "./components/AuthScreen.js";
+import { BlouPet } from "./components/BlouPet.js";
 import { LandingPage } from "./components/LandingPage.js";
 import { Sidebar } from "./components/Sidebar.js";
 import { ChatArea } from "./components/ChatArea.js";
@@ -212,6 +213,15 @@ export class BloudiaApp {
       onEnd: () => this.endVoiceConversation(),
       onRetry: () => this.retryVoiceConversation(),
     });
+    this.blouPet = new BlouPet(document.getElementById("blou-root"), {
+      supabaseClient: this.supabaseClient,
+      onSendMessage: (text, personaPrompt) => this.sendBlouMessage(text, personaPrompt),
+      onToast: (message, type) => this.showToast(message, type),
+    });
+    try {
+      const savedBlouChatId = window.localStorage.getItem("bloudia:blou-chat-id");
+      this.blouChatId = this.chats.some((chat) => chat.id === savedBlouChatId) ? savedBlouChatId : null;
+    } catch { this.blouChatId = null; }
 
     this.settingsModal = new SettingsModal(document.getElementById("settings-root"), {
       onSave: ({ settings }) => this.saveConfiguration(settings),
@@ -355,6 +365,8 @@ export class BloudiaApp {
 
   onAuthenticated(session) {
     this.authSession = session;
+    this.blouPet?.setVisible(!session?.demo);
+    void this.blouPet?.setAccount(session?.demo ? null : session?.user?.id);
     this.setScreenRoute("chat", { replace: true });
     this.setChatScreenVisible(true);
     this.landingPage?.hide();
@@ -487,6 +499,8 @@ export class BloudiaApp {
       return;
     }
     this.authSession = null;
+    this.blouPet?.setVisible(false);
+    void this.blouPet?.setAccount(null);
     this.assistantStatus = null;
     this.availableModelOptions = getAvailableModelOptions([]);
     this.setDailyQuota(null);
@@ -504,6 +518,8 @@ export class BloudiaApp {
     this.voiceChat?.dispose();
     await this.supabaseClient.signOut();
     this.authSession = null;
+    this.blouPet?.setVisible(false);
+    void this.blouPet?.setAccount(null);
     this.assistantStatus = null;
     this.availableModelOptions = getAvailableModelOptions([]);
     this.setDailyQuota(null);
@@ -1012,7 +1028,22 @@ export class BloudiaApp {
     this.showToast("Histórico apagado.");
   }
 
-  submitMessage(text, attachments = [], mode = "chat") {
+  sendBlouMessage(text, personaPrompt = "") {
+    if (!canAttemptChat(this.authSession)) {
+      this.openAuthentication("signin");
+      return false;
+    }
+    if (!this.blouChatId || !this.chats.some((chat) => chat.id === this.blouChatId)) {
+      const chat = this.createChat();
+      this.blouChatId = chat.id;
+      try { window.localStorage.setItem("bloudia:blou-chat-id", chat.id); } catch { /* armazenamento opcional */ }
+    } else if (this.activeChatId !== this.blouChatId) {
+      this.selectChat(this.blouChatId);
+    }
+    return this.submitMessage(text, [], "chat", { personaPrompt });
+  }
+
+  submitMessage(text, attachments = [], mode = "chat", options = {}) {
     if (!canAttemptChat(this.authSession)) {
       this.openAuthentication("signin");
       return false;
@@ -1085,7 +1116,11 @@ export class BloudiaApp {
     chat.updatedAt = Date.now();
 
     if (prepared.omitted) this.showToast("Para continuar, usei apenas as mensagens recentes desta conversa.");
-    return this.beginGeneration(chat, prepared.messages, { forceScrollToBottom: true, mode: selectedMode });
+    return this.beginGeneration(chat, prepared.messages, {
+      forceScrollToBottom: true,
+      mode: selectedMode,
+      personaPrompt: typeof options?.personaPrompt === "string" ? options.personaPrompt.slice(0, 2200) : "",
+    });
   }
 
   makeConversationTitle(text) {
@@ -1094,7 +1129,7 @@ export class BloudiaApp {
     return title.length > 43 ? `${title.slice(0, 40).trimEnd()}…` : title;
   }
 
-  beginGeneration(chat, history, { forceScrollToBottom = false, mode = "chat" } = {}) {
+  beginGeneration(chat, history, { forceScrollToBottom = false, mode = "chat", personaPrompt = "" } = {}) {
     if (this.generations.has(chat.id)) return false;
     if (!canAttemptChat(this.authSession)) {
       this.openAuthentication("signin");
@@ -1123,11 +1158,11 @@ export class BloudiaApp {
     this.generations.set(chat.id, { controller, messageId: assistantMessage.id, startedAt, timerId });
     this.persist();
     this.renderAll({ forceScrollToBottom });
-    this.runGeneration(chat, history, assistantMessage, controller, mode === "agent" || mode === "site" ? mode : "chat");
+    this.runGeneration(chat, history, assistantMessage, controller, mode === "agent" || mode === "site" ? mode : "chat", personaPrompt);
     return true;
   }
 
-  async runGeneration(chat, history, assistantMessage, controller, mode = "chat") {
+  async runGeneration(chat, history, assistantMessage, controller, mode = "chat", personaPrompt = "") {
     const voiceTurnActive = this.isVoiceConversationActiveFor(chat.id);
     const buildSystemPrompt = () => {
       const responseStyleInstructions = [
@@ -1138,7 +1173,7 @@ export class BloudiaApp {
       const promptSeparatorLength = this.settings.systemPrompt.trim() ? 2 : 0;
       const availablePromptLength = Math.max(0, 10_000 - additionalSystemPrompt.length - promptSeparatorLength);
       const configuredSystemPrompt = this.settings.systemPrompt.trim().slice(0, availablePromptLength);
-      return [configuredSystemPrompt, ...responseStyleInstructions].filter(Boolean).join("\n\n");
+      return [configuredSystemPrompt, ...responseStyleInstructions, personaPrompt].filter(Boolean).join("\n\n").slice(0, 10000);
     };
     let lastPersistAt = Date.now();
     const onDelta = (delta) => {
@@ -1259,6 +1294,7 @@ export class BloudiaApp {
       const activeVoiceConversation = this.isVoiceConversationActiveFor(chat.id);
       const shouldSpeak = assistantMessage.status === "complete"
         && this.activeChatId === chat.id
+        && !personaPrompt
         && (this.settings.voiceMode || activeVoiceConversation);
       if (shouldSpeak && activeVoiceConversation) {
         this.setVoiceConversationState("preparing-audio", { error: "" });
@@ -1272,6 +1308,9 @@ export class BloudiaApp {
         }
       } else if (shouldSpeak) {
         void this.voiceChat?.speak(assistantMessage.content);
+      }
+      if (assistantMessage.status === "complete" && personaPrompt && this.blouPet?.voiceEnabled) {
+        this.blouPet.speak(assistantMessage.content);
       }
       if (this.isVoiceConversationActiveFor(chat.id) && this.voiceConversation.state !== "error") {
         this.scheduleVoiceConversationListening(420);
