@@ -32,3 +32,21 @@ create policy "Users can delete their own Blou state"
 
 grant select, insert, update, delete on public.blou_states to authenticated;
 revoke all on public.blou_states from anon;
+
+create or replace function public.blou_touch_state()
+returns trigger
+language plpgsql
+set search_path = pg_catalog, public
+as $$
+begin
+  new.revision := old.revision + 1;
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+revoke all on function public.blou_touch_state() from public, anon, authenticated;
+
+create trigger blou_states_touch_updated_at
+  before update on public.blou_states
+  for each row execute function public.blou_touch_state();
