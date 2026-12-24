@@ -400,6 +400,75 @@ export class SupabaseClient {
     return this.session.access_token;
   }
 
+  async loadBlouState() {
+    const accessToken = await this.getAccessToken();
+    const response = await fetch(`${SUPABASE_URL}/rest/v1/blou_states?select=state,revision,updated_at&limit=1`, {
+      headers: {
+        apikey: SUPABASE_PUBLISHABLE_KEY,
+        Authorization: `Bearer ${accessToken}`,
+        Accept: "application/json",
+      },
+    });
+    if (!response.ok) {
+      const error = new Error(response.status === 404
+        ? "A sincronização do Blou ainda não foi habilitada neste ambiente."
+        : "Não foi possível carregar a memória sincronizada do Blou.");
+      error.code = response.status === 404 ? "BLOU_SCHEMA_MISSING" : "BLOU_SYNC_LOAD_FAILED";
+      throw error;
+    }
+    const rows = await response.json();
+    return Array.isArray(rows) ? rows[0] ?? null : null;
+  }
+
+  async saveBlouState(state) {
+    const accessToken = await this.getAccessToken();
+    const userId = this.session?.user?.id;
+    if (typeof userId !== "string" || !userId) throw sessionExpiredError();
+    const serialized = JSON.stringify(state ?? {});
+    if (serialized.length > 200_000) {
+      const error = new Error("A memória do Blou ultrapassou o limite permitido.");
+      error.code = "BLOU_STATE_TOO_LARGE";
+      throw error;
+    }
+    const response = await fetch(`${SUPABASE_URL}/rest/v1/blou_states?on_conflict=user_id`, {
+      method: "POST",
+      headers: {
+        apikey: SUPABASE_PUBLISHABLE_KEY,
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+        Prefer: "resolution=merge-duplicates,return=representation",
+      },
+      body: JSON.stringify({
+        user_id: userId,
+        state,
+        revision: Math.max(1, Math.floor(Number(state?.revision) || 1)),
+        updated_at: new Date().toISOString(),
+      }),
+    });
+    if (!response.ok) {
+      const error = new Error("Não foi possível sincronizar a memória do Blou.");
+      error.code = response.status === 404 ? "BLOU_SCHEMA_MISSING" : "BLOU_SYNC_SAVE_FAILED";
+      throw error;
+    }
+    const rows = await response.json();
+    return Array.isArray(rows) ? rows[0] ?? null : null;
+  }
+
+  async deleteBlouState() {
+    const accessToken = await this.getAccessToken();
+    const userId = this.session?.user?.id;
+    if (typeof userId !== "string" || !userId) throw sessionExpiredError();
+    const response = await fetch(`${SUPABASE_URL}/rest/v1/blou_states?user_id=eq.${encodeURIComponent(userId)}`, {
+      method: "DELETE",
+      headers: {
+        apikey: SUPABASE_PUBLISHABLE_KEY,
+        Authorization: `Bearer ${accessToken}`,
+      },
+    });
+    if (!response.ok) throw new Error("Não foi possível apagar a memória sincronizada do Blou.");
+    return true;
+  }
+
   async signOut() {
     const session = this.session ?? this.readStoredSession();
     if (session?.access_token) {
