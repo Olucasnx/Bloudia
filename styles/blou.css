@@ -166,3 +166,26 @@
 @media(prefers-reduced-motion:reduce) {
   #chat.is-blou-mode .blou-particle-eye,#chat.is-blou-mode .blou-eye-pupil,#chat.is-blou-mode .blou-particle-mouth { animation:none!important; }
 }
+
+/* Bloud: símbolo próprio em matriz de pontos, no item da navegação lateral. */
+.sidebar-blou-eyes{width:34px;height:24px;gap:5px}
+.sidebar-blou-eyes i{
+  width:12px;height:12px;border-radius:0;
+  background-image:radial-gradient(circle,#d9f7ff 1.35px,transparent 1.6px);
+  background-size:4px 4px;background-position:center;
+  filter:drop-shadow(0 0 3px #55c9ff88);
+  animation:bloud-dot-eye 4s ease-in-out infinite;
+}
+.sidebar-blou-eyes i:after{
+  left:4px;top:4px;width:4px;height:4px;border-radius:1px;
+  background:#173c69;box-shadow:0 0 4px #55c9ff66;
+}
+.sidebar-blou-eyes i:nth-child(2),.sidebar-blou-eyes i:nth-child(2):after{animation-delay:.12s}
+@keyframes bloud-dot-eye{
+  0%,14%,100%{transform:translateY(0) scaleY(1)}
+  6%{transform:translateY(1px) scaleY(.72)}
+  48%{transform:translateY(-1px)}
+  54%{transform:translateY(0) scaleY(.78)}
+  60%{transform:translateY(0) scaleY(1)}
+}
+@media(prefers-reduced-motion:reduce){.sidebar-blou-eyes i{animation:none!important}}
