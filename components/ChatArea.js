@@ -189,7 +189,7 @@ function renderBlouWelcome(canAttemptChat, demoMode) {
       ${renderBlouEyesMarkup("blou-hero-eyes")}
       <span class="blou-eyebrow">SEU ESPAÇO COM O BLOU</span>
       <h1>Oi, eu sou o Blou.</h1>
-      <p> pode falar comigo normalmente. Estou aqui para conversar, explorar ideias e ajudar no que você estiver pensando.</p>
+      <p>Pode falar comigo normalmente. Estou aqui para conversar, explorar ideias e ajudar no que você estiver pensando.</p>
       ${notice}
     </section>
   `;
@@ -349,6 +349,13 @@ export class ChatArea {
   handleHeaderClick(event) {
     const target = event.target.closest("[data-action]");
     if (!target) return;
+    if (target.dataset.action === "blou-blink") {
+      target.classList.remove("is-blinking");
+      void target.offsetWidth;
+      target.classList.add("is-blinking");
+      window.setTimeout(() => target.classList.remove("is-blinking"), 520);
+      return;
+    }
     if (target.dataset.action === "toggle-drawer") this.handlers.onToggleDrawer?.();
     if (target.dataset.action === "new-chat") this.handlers.onNewChat?.();
     if (target.dataset.action === "open-static-projects") this.handlers.onOpenStaticProjects?.();
