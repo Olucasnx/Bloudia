@@ -1,7 +1,7 @@
 import { BlouNeuralCore } from "../services/blouNeuralCore.js";
 
 const LOCAL_STATE_KEY = "bloudia:blou-state:v1";
-const PERSONA_PROMPT = "Você é Blou, o mascote virtual do Bloudia. Converse em português brasileiro de forma cordial, leve e objetiva. Você é um companheiro digital, não uma pessoa; não alegue consciência, sentimentos humanos ou acesso ao dispositivo. Use somente o contexto que o usuário compartilhar nesta conversa. Não afirme que aprendeu algo permanente sem que a aprendizagem esteja ativada. Preserve limites e privacidade.";
+const PERSONA_PROMPT = "Você é Bloud, o mascote virtual do Bloudia. Converse em português brasileiro de forma cordial, leve e objetiva. Você é um companheiro digital, não uma pessoa; não alegue consciência, sentimentos humanos ou acesso ao dispositivo. Use somente o contexto que o usuário compartilhar nesta conversa. Não afirme que aprendeu algo permanente sem que a aprendizagem esteja ativada. Preserve limites e privacidade.";
 
 function safeParse(value) {
   try { return JSON.parse(value); } catch { return null; }
@@ -69,7 +69,7 @@ export class BlouPet {
     this.state.updatedAt = Date.now();
     this.state.revision = Math.max(1, Number(this.state.revision) || 1) + 1;
     try { window.localStorage.setItem(this.storageKey, JSON.stringify(this.state)); } catch {
-      this.onToast("Não foi possível salvar a memória local do Blou.", "error");
+      this.onToast("Não foi possível salvar a memória local do Bloud.", "error");
     }
     if (this.accountId) this.scheduleSync();
   }
@@ -130,7 +130,7 @@ export class BlouPet {
       this.render();
       if (!this.syncWarningShown) {
         this.syncWarningShown = true;
-        console.info("A memória do Blou permanece local até a tabela de sincronização estar disponível.", error);
+        console.info("A memória do Bloud permanece local até a tabela de sincronização estar disponível.", error);
       }
     }
   }
@@ -161,7 +161,7 @@ export class BlouPet {
       this.render();
       if (!this.syncWarningShown) {
         this.syncWarningShown = true;
-        console.info("A sincronização do Blou ainda não está disponível neste ambiente.", error);
+        console.info("A sincronização do Bloud ainda não está disponível neste ambiente.", error);
       }
       return false;
     }
@@ -247,7 +247,7 @@ export class BlouPet {
       const updated = this.neural.recordFeedback(action === "positive" ? "positive" : "negative");
       if (updated) {
         this.persist();
-        this.onToast("Feedback aplicado à aprendizagem do Blou.");
+        this.onToast("Feedback aplicado à aprendizagem do Bloud.");
         this.render();
       }
     } else if (action === "reset") {
