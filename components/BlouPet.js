@@ -117,6 +117,7 @@ export class BlouPet {
           this.state.revision = remoteRevision;
           this.state.neural = this.neural.exportState();
           try { window.localStorage.setItem(this.storageKey, JSON.stringify(this.state)); } catch { /* cache local opcional */ }
+          this.syncStatus = "synced";
           this.render();
           return;
         }
