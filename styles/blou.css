@@ -35,3 +35,6 @@
 @keyframes blou-bounce{0%,100%{translate:0 0}50%{translate:0 -5px}80%{rotate:5deg}}
 @media(max-width:600px){.blou-widget{right:12px;bottom:calc(88px + env(safe-area-inset-bottom))}.blou-launcher{min-height:48px;padding-right:11px}.blou-avatar-large{width:38px;height:38px}.blou-panel{width:min(340px,calc(100vw - 24px))}}
 @media(prefers-reduced-motion:reduce){.blou-avatar-large,.blou-behavior-playful,.blou-behavior-calm{animation:none!important}.blou-launcher{transition:none!important}}
+
+.blou-sync-status{margin-top:6px;font-size:10px;color:var(--muted,#a0a0a0)}
+.blou-setting-button:disabled{opacity:.55;cursor:not-allowed}
