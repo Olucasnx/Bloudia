@@ -22,7 +22,7 @@ function normalizeState(candidate = {}) {
     weights: matrix(BEHAVIORS.length, EVENTS.length, source.weights),
     eligibility: matrix(BEHAVIORS.length, EVENTS.length, source.eligibility),
     lastPostAt: Array.from({ length: BEHAVIORS.length }, (_, index) => (
-      Number.isFinite(Number(source.lastPostAt?.[index])) ? Number(source.lastPostAt[index]) : null
+      source.lastPostAt?.[index] !== null && source.lastPostAt?.[index] !== undefined && Number.isFinite(Number(source.lastPostAt[index])) ? Number(source.lastPostAt[index]) : null
     )),
     lastInput: Number.isInteger(source.lastInput) && source.lastInput >= 0 && source.lastInput < EVENTS.length
       ? source.lastInput : null,
