@@ -163,7 +163,9 @@ body { font-family: "DM Sans", system-ui, sans-serif; }
   padding-top: env(safe-area-inset-top, 0px);
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
-#chat:target { display: flex; }
+#chat:target,
+#chat.is-active { display: flex; }
+#chat[aria-hidden="true"] { display: none !important; }
 :root[data-theme="light"] #chat { --bg: #f8f8f6; --box: #fff; --soft: #eeede9; --ink: #222220; --mut: #77766f; }
 #chat button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 #chat svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
@@ -332,11 +334,20 @@ body { font-family: "DM Sans", system-ui, sans-serif; }
   font: 400 15px/1.55 "DM Sans", sans-serif !important;
 }
 #auth-root .auth-overlay[hidden] { display: none !important; }
-#auth-root .auth-stage { display: flex; width: 100%; max-width: 380px; min-height: 100%; flex-direction: column; margin: auto auto 0; gap: 0; }
+#auth-root .auth-stage { display: flex; width: 100%; max-width: 380px; min-height: 100%; flex-direction: column; justify-content: flex-end; margin: auto; gap: 0; }
 #auth-root .auth-hero { display: grid; flex: 1 0 170px; min-height: 170px; place-items: end center; padding-bottom: 18px; }
 #auth-root .auth-points { display: block; width: 100%; height: 170px; }
 #auth-root .auth-hero + .auth-card { margin-top: 0; }
-#auth-root .auth-card { width: 100%; max-width: 380px; margin: 0 auto auto; padding: 0 0 12px; border: 0; border-radius: 0; background: transparent; box-shadow: none; text-align: center; }
+#auth-root .auth-card { display: flex; width: 100%; max-width: 380px; flex-direction: column; margin: 0 auto; padding: 0 0 max(12px, env(safe-area-inset-bottom, 0px)); border: 0; border-radius: 0; background: transparent; box-shadow: none; text-align: center; }
+#auth-root .auth-visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+#auth-root .auth-field input { width: 100%; min-height: 52px; padding: 14px 20px; border: 0; border-radius: 99px; background: #262628; color: #fff; font: inherit; }
+#auth-root .auth-field input::placeholder { color: #999; opacity: 1; }
+#auth-root .auth-switch-row { display: flex; justify-content: center; flex-wrap: wrap; gap: 5px; margin: 14px 0 4px; color: #999; font-size: 13px; }
+#auth-root .auth-switch-row button { padding: 0; background: none; border: 0; color: #fff; font: inherit; cursor: pointer; }
+#auth-root .auth-google-button, #auth-root .auth-demo-button { width: 100%; min-height: 50px; border: 0; border-radius: 99px; background: #262628; color: #fff; font: inherit; }
+#auth-root .auth-demo-button { margin-top: 2px; background: transparent; color: #ddd; text-decoration: underline; }
+#auth-root .auth-demo-copy, #auth-root .auth-security-note { margin: 3px 0 0; color: #888; font-size: 12px; }
+#auth-root .auth-back-button { order: initial; align-self: center; margin: 12px 0 0; padding: 8px 14px; border: 0; border-radius: 99px; background: transparent; color: #999; font: inherit; }
 #auth-root .auth-back-button { align-self: center; order: 9; margin: 10px 0 0; border: 0; border-radius: 99px; background: none; color: #999; }
 #auth-root .auth-brand { justify-content: center; margin-bottom: 18px; }
 #auth-root .auth-brand-copy small, #auth-root .auth-eyebrow { color: #999; }
