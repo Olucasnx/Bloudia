@@ -180,11 +180,7 @@
 }
 @media(prefers-reduced-motion:reduce){.sidebar-blou-eyes i{animation:none!important}}
 
-
-/* Atalho do Bloud: marca neutra de circuito, sem olhos decorativos. */
-.sidebar-blou-mark{display:grid;place-items:center;width:32px;height:24px;color:var(--muted,#9ca3af);flex:none}
-.sidebar-blou-link:hover .sidebar-blou-mark{color:var(--text,#fff)}
-
+\n
 /* Expressões do Bloud: piscada natural e movimento da boca durante a fala. */
 #chat.is-blou-mode .blou-face-control .blou-particle-eye{animation:bloud-natural-blink 6.2s ease-in-out infinite}
 #chat.is-blou-mode .blou-face-control .blou-particle-eye:nth-child(2){animation-delay:.12s}
