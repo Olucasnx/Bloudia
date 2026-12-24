@@ -36,6 +36,7 @@ export class BlouPet {
     this.panelOpen = false;
     this.syncTimer = null;
     this.syncWarningShown = false;
+    this.syncStatus = "local";
     this.currentBehavior = "curious";
     this.state = this.readLocalState();
     this.neural = new BlouNeuralCore(this.state.neural);
@@ -86,6 +87,7 @@ export class BlouPet {
     if (this.syncTimer) clearTimeout(this.syncTimer);
     this.syncTimer = null;
     this.syncWarningShown = false;
+    this.syncStatus = "local";
     this.accountId = nextAccountId;
     this.storageKey = this.accountId ? LOCAL_STATE_KEY + ":" + this.accountId : LOCAL_STATE_KEY;
     this.state = this.readLocalState();
@@ -98,6 +100,8 @@ export class BlouPet {
   async syncFromCloud() {
     if (!this.accountId || !this.supabaseClient) return;
     const accountId = this.accountId;
+    this.syncStatus = "syncing";
+    this.render();
     try {
       const remote = await this.supabaseClient.loadBlouState(accountId);
       if (this.accountId !== accountId) return;
@@ -117,8 +121,12 @@ export class BlouPet {
           return;
         }
       }
-      await this.syncNow();
+      const synced = await this.syncNow();
+      if (synced) this.syncStatus = "synced";
+      this.render();
     } catch (error) {
+      this.syncStatus = "unavailable";
+      this.render();
       if (!this.syncWarningShown) {
         this.syncWarningShown = true;
         console.info("A memória do Blou permanece local até a tabela de sincronização estar disponível.", error);
@@ -137,14 +145,19 @@ export class BlouPet {
   async syncNow() {
     if (!this.accountId || !this.supabaseClient) return false;
     const accountId = this.accountId;
+    this.syncStatus = "syncing";
     try {
       this.state.neural = this.neural.exportState();
       const saved = await this.supabaseClient.saveBlouState(this.state, accountId);
       if (this.accountId !== accountId) return false;
       if (saved?.revision) this.state.revision = Math.max(this.state.revision, Number(saved.revision) || 1);
       try { window.localStorage.setItem(this.storageKey, JSON.stringify(this.state)); } catch { /* cache local opcional */ }
+      this.syncStatus = "synced";
+      this.render();
       return true;
     } catch (error) {
+      this.syncStatus = "unavailable";
+      this.render();
       if (!this.syncWarningShown) {
         this.syncWarningShown = true;
         console.info("A sincronização do Blou ainda não está disponível neste ambiente.", error);
@@ -266,7 +279,9 @@ export class BlouPet {
     if (!this.root) return;
     const stats = this.neural.getStats();
     const learningLabel = this.state.learningEnabled ? "Aprendizagem ativa" : "Aprendizagem desligada";
-    const voiceLabel = this.state.voiceEnabled ? "Voz ligada" : "Voz desligada";
+    const voiceSupported = "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
+    const voiceLabel = !voiceSupported ? "Voz indisponível" : this.state.voiceEnabled ? "Voz ligada" : "Voz desligada";
+    const syncLabel = !this.accountId ? "Memória local" : this.syncStatus === "synced" ? "Memória sincronizada" : this.syncStatus === "unavailable" ? "Memória local · sincronização pendente" : this.syncStatus === "syncing" ? "Sincronizando memória..." : "Memória local";
     this.root.innerHTML = `
       <div class="blou-widget">
         ${this.panelOpen ? `
@@ -284,9 +299,9 @@ export class BlouPet {
             </form>
             <div class="blou-controls">
               <button type="button" data-blou-action="learning" class="blou-setting-button">${this.state.learningEnabled ? "Pausar aprendizagem" : "Ativar aprendizagem"}</button>
-              <button type="button" data-blou-action="voice" class="blou-setting-button">${voiceLabel}</button>
+              <button type="button" data-blou-action="voice" class="blou-setting-button" ${voiceSupported ? "" : "disabled"}>${voiceLabel}</button>
             </div>
-            <div class="blou-status"><span>${learningLabel}</span><span>${stats.eventCount} eventos · ${stats.learnedConnections} conexões</span></div>
+            <div class="blou-status"><span>${learningLabel}</span><span>${stats.eventCount} eventos · ${stats.learnedConnections} conexões</span></div><div class="blou-sync-status">${syncLabel}</div>
             <div class="blou-feedback"><span>Como foi essa reação?</span><button type="button" data-blou-action="positive" aria-label="Gostei">👍</button><button type="button" data-blou-action="negative" aria-label="Não gostei">👎</button><button type="button" data-blou-action="reset" title="Reiniciar aprendizagem">Reiniciar</button></div>
           </section>
         ` : ""}
