@@ -332,8 +332,10 @@ body { font-family: "DM Sans", system-ui, sans-serif; }
   font: 400 15px/1.55 "DM Sans", sans-serif !important;
 }
 #auth-root .auth-overlay[hidden] { display: none !important; }
-#auth-root .auth-stage { width: 100%; max-width: 380px; margin: auto auto 0; gap: 0; }
-#auth-root .auth-hero { display: none; }
+#auth-root .auth-stage { display: flex; width: 100%; max-width: 380px; min-height: 100%; flex-direction: column; margin: auto auto 0; gap: 0; }
+#auth-root .auth-hero { display: grid; flex: 1 0 170px; min-height: 170px; place-items: end center; padding-bottom: 18px; }
+#auth-root .auth-points { display: block; width: 100%; height: 170px; }
+#auth-root .auth-hero + .auth-card { margin-top: 0; }
 #auth-root .auth-card { width: 100%; max-width: 380px; margin: 0 auto auto; padding: 0 0 12px; border: 0; border-radius: 0; background: transparent; box-shadow: none; text-align: center; }
 #auth-root .auth-back-button { align-self: center; order: 9; margin: 10px 0 0; border: 0; border-radius: 99px; background: none; color: #999; }
 #auth-root .auth-brand { justify-content: center; margin-bottom: 18px; }
@@ -352,6 +354,17 @@ body { font-family: "DM Sans", system-ui, sans-serif; }
 #auth-root .auth-demo-button { background: none !important; color: #aaa !important; text-decoration: underline; }
 #auth-root .auth-demo-copy, #auth-root .auth-security-note { color: #888; font-size: 12px; }
 #auth-root :focus-visible { outline: 3px solid #7ea2ff; outline-offset: 2px; }
+
+
+#auth-root .auth-card { padding-bottom: max(12px, env(safe-area-inset-bottom, 0px)); }
+#auth-root .auth-brand { display: none; }
+#auth-root .auth-eyebrow { margin: 0 0 8px; }
+#auth-root .auth-divider { display: flex; align-items: center; gap: 12px; margin: 8px 0; }
+#auth-root .auth-divider::before, #auth-root .auth-divider::after { height: 1px; flex: 1; background: #262628; content: ""; }
+#auth-root .auth-google-button { background: #262628 !important; color: #fff !important; }
+#auth-root .auth-feedback { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: #262628; text-align: left; }
+#auth-root .auth-feedback.is-error { color: #ffb4ab; }
+#auth-root .auth-feedback.is-success { color: #b8e6c5; }
 
 /* Existing settings, connectors, profile, site review and voice screens styled as sheets/panels, not mocks. */
 .settings-overlay, .connectors-overlay {
