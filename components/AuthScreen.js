@@ -3,7 +3,7 @@ import { escapeHtml, icon } from "../utils/dom.js";
 export class AuthScreen {
   constructor(root, { onAuthenticate, onAuthenticated, onGoogleSignIn, onBack, onModeChange }) {
     this.root = root;
-    this.root.id = "auth";
+    this.root.id = "auth-root";
     this.root.className = "auth-root";
     this.handlers = { onAuthenticate, onAuthenticated, onGoogleSignIn, onBack, onModeChange };
     this.pending = false;
