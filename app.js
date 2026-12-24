@@ -157,6 +157,7 @@ export class BloudiaApp {
     this.applyDeviceMode(this.settings.deviceMode, { syncDrawer: false });
     this.sidebar = new Sidebar(document.getElementById("drawer-root"), {
       onNewChat: () => this.createNewChat(),
+      onOpenBlou: () => this.openBlouChat(),
       onSelectChat: (id) => this.selectChat(id),
       onOpenSettings: () => this.openSettings(),
       onOpenConnectors: () => this.openConnectors(),
@@ -1034,6 +1035,33 @@ export class BloudiaApp {
     this.persist();
     this.renderAll();
     this.showToast("Histórico apagado.");
+  }
+
+  openBlouChat() {
+    if (!canAttemptChat(this.authSession) || !this.authSession?.user?.id) {
+      this.openAuthentication("signin");
+      return;
+    }
+    const accountChatKey = "bloudia:blou-chat-id:" + this.authSession.user.id;
+    let chatId = this.blouChatId;
+    if (!chatId || !this.chats.some((chat) => chat.id === chatId)) {
+      try {
+        const savedId = window.localStorage.getItem(accountChatKey);
+        chatId = this.chats.some((chat) => chat.id === savedId) ? savedId : null;
+      } catch { chatId = null; }
+    }
+    if (!chatId || !this.chats.some((chat) => chat.id === chatId)) {
+      const chat = this.createChat();
+      chat.title = "Blou";
+      chatId = chat.id;
+      this.blouChatId = chatId;
+      try { window.localStorage.setItem(accountChatKey, chatId); } catch { /* armazenamento opcional */ }
+    } else {
+      this.blouChatId = chatId;
+      this.selectChat(chatId);
+    }
+    this.closeDrawerOnMobile();
+    this.renderAll();
   }
 
   sendBlouMessage(text, personaPrompt = "") {
