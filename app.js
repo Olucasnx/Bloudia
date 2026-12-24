@@ -1053,7 +1053,7 @@ export class BloudiaApp {
     }
     if (!chatId || !this.chats.some((chat) => chat.id === chatId)) {
       const chat = this.createChat();
-      chat.title = "Blou";
+      chat.title = "Bloud";
       chatId = chat.id;
       this.blouChatId = chatId;
       try { window.localStorage.setItem(accountChatKey, chatId); } catch { /* armazenamento opcional */ }
