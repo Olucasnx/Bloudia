@@ -316,6 +316,7 @@ export class ChatArea {
   }
 
   updateStreamingMessage(messageId, content, sources, searchSuggestionsHtml = "") {
+    this.chatRoot.querySelector(".blou-presence")?.classList.add("is-speaking");
     const article = [...this.chatRoot.querySelectorAll("[data-message-id]")]
       .find((item) => item.dataset.messageId === messageId);
     const body = article?.querySelector(".assistant-message-body");
