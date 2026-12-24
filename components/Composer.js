@@ -229,7 +229,7 @@ export class Composer {
     for (const [button, mode] of [[this.chatModeButton, "chat"], [this.agentModeButton, "agent"], [this.siteModeButton, "site"]]) {
       if (!button) continue;
       const active = currentMode === mode;
-      button.disabled = modeUnavailable || this.demoMode;
+      button.disabled = modeUnavailable || (this.demoMode && mode !== "chat");
       button.setAttribute("aria-checked", String(active));
       button.classList.toggle("is-active", active);
     }
@@ -254,7 +254,7 @@ export class Composer {
   renderModelMenu() {
     if (!this.modelMenu) return;
     this.modelMenu.innerHTML = `${this.demoMode ? '<div class="composer-picker-preview-note" role="presentation">Prévia dos modelos · entre para selecionar.</div>' : ""}${this.modelOptions.map((option) => `
-      <button type="button" role="menuitemradio" aria-checked="${option.id === this.selectedModelId}"${this.demoMode ? ' aria-disabled="true" disabled' : ""}
+      <button type="button" role="menuitemradio" aria-checked="${option.id === this.selectedModelId}"
         class="composer-model-option${option.id === this.selectedModelId ? " is-active" : ""}"
         data-action="select-chat-model" data-model-id="${escapeHtml(option.id)}">
         <span class="composer-model-option-copy"><strong>${escapeHtml(option.label)}</strong><small>${escapeHtml(option.description)}</small></span>
@@ -420,7 +420,7 @@ export class Composer {
       ?? getModelOption(AUTO_MODEL_ID);
     const label = this.demoMode ? "Modelos" : this.siteMode ? "Site" : this.agentMode ? "Agente" : selected.label;
     const description = this.demoMode
-      ? "Prévia da lista de modelos; entre para selecionar e usar um modelo."
+      ? "Prévia local: você pode selecionar um modelo para visualizar a escolha; entre para usá-lo."
       : this.siteMode
         ? "O modo Site usa o agente integrado; a escolha de modelo se aplica ao Chat."
         : this.agentMode
@@ -623,7 +623,7 @@ export class Composer {
       this.renderModelMenu();
       this.updateModelLabel();
       this.closeModelMenu();
-      this.handlers.onSelectModel?.(modelId);
+      if (!this.demoMode) this.handlers.onSelectModel?.(modelId);
       return;
     }
     if (target.dataset.action === "toggle-voice-mode") {
