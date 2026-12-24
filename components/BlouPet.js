@@ -19,6 +19,7 @@ function defaultState() {
     learningEnabled: false,
     voiceEnabled: false,
     neural: null,
+    revision: 1,
     updatedAt: Date.now(),
   };
 }
@@ -30,6 +31,7 @@ export class BlouPet {
     this.onSendMessage = onSendMessage;
     this.onToast = onToast;
     this.accountId = null;
+    this.storageKey = LOCAL_STATE_KEY;
     this.visible = false;
     this.panelOpen = false;
     this.syncTimer = null;
@@ -46,13 +48,14 @@ export class BlouPet {
 
   readLocalState() {
     try {
-      const stored = safeParse(window.localStorage.getItem(LOCAL_STATE_KEY));
+      const stored = safeParse(window.localStorage.getItem(this.storageKey ?? LOCAL_STATE_KEY));
       if (!stored || typeof stored !== "object") return defaultState();
       return {
         ...defaultState(),
         learningEnabled: stored.learningEnabled === true,
         voiceEnabled: stored.voiceEnabled === true,
         neural: stored.neural && typeof stored.neural === "object" ? stored.neural : null,
+        revision: Math.max(1, Math.floor(Number(stored.revision) || 1)),
         updatedAt: Number(stored.updatedAt) || Date.now(),
       };
     } catch {
@@ -63,7 +66,8 @@ export class BlouPet {
   persist() {
     this.state.neural = this.neural.exportState();
     this.state.updatedAt = Date.now();
-    try { window.localStorage.setItem(LOCAL_STATE_KEY, JSON.stringify(this.state)); } catch {
+    this.state.revision = Math.max(1, Number(this.state.revision) || 1) + 1;
+    try { window.localStorage.setItem(this.storageKey, JSON.stringify(this.state)); } catch {
       this.onToast("Não foi possível salvar a memória local do Blou.", "error");
     }
     if (this.state.learningEnabled && this.accountId) this.scheduleSync();
@@ -77,7 +81,14 @@ export class BlouPet {
   }
 
   async setAccount(accountId) {
-    this.accountId = typeof accountId === "string" && accountId ? accountId : null;
+    const nextAccountId = typeof accountId === "string" && accountId ? accountId : null;
+    if (nextAccountId === this.accountId) return;
+    this.accountId = nextAccountId;
+    this.storageKey = this.accountId ? LOCAL_STATE_KEY + ":" + this.accountId : LOCAL_STATE_KEY;
+    this.state = this.readLocalState();
+    this.neural = new BlouNeuralCore(this.state.neural);
+    this.neural.setEnabled(this.state.learningEnabled);
+    this.render();
     if (this.accountId && this.state.learningEnabled) await this.syncFromCloud();
   }
 
@@ -87,13 +98,15 @@ export class BlouPet {
       const remote = await this.supabaseClient.loadBlouState();
       if (remote?.state && typeof remote.state === "object") {
         const remoteUpdatedAt = Number(remote.state.updatedAt) || 0;
-        if (remoteUpdatedAt > this.state.updatedAt) {
+        const remoteRevision = Math.max(1, Math.floor(Number(remote.revision ?? remote.state.revision) || 1));
+        if (remoteRevision > this.state.revision || (remoteRevision === this.state.revision && remoteUpdatedAt > this.state.updatedAt)) {
           this.state.learningEnabled = remote.state.learningEnabled === true;
           this.state.voiceEnabled = remote.state.voiceEnabled === true;
           this.neural.importState(remote.state.neural);
           this.neural.setEnabled(this.state.learningEnabled);
           this.state.updatedAt = remoteUpdatedAt;
-          this.persist();
+          this.state.revision = remoteRevision;
+          try { window.localStorage.setItem(this.storageKey, JSON.stringify({ ...this.state, neural: this.neural.exportState() })); } catch { /* cache local opcional */ }
           this.render();
           return;
         }
@@ -119,7 +132,9 @@ export class BlouPet {
     if (!this.accountId || !this.state.learningEnabled || !this.supabaseClient) return false;
     try {
       this.state.neural = this.neural.exportState();
-      await this.supabaseClient.saveBlouState(this.state);
+      const saved = await this.supabaseClient.saveBlouState(this.state);
+      if (saved?.revision) this.state.revision = Math.max(this.state.revision, Number(saved.revision) || 1);
+      try { window.localStorage.setItem(this.storageKey, JSON.stringify(this.state)); } catch { /* cache local opcional */ }
       return true;
     } catch (error) {
       if (!this.syncWarningShown) {
@@ -137,6 +152,8 @@ export class BlouPet {
     this.persist();
     this.render();
   }
+
+  get voiceEnabled() { return this.state.voiceEnabled === true; }
 
   getPersonaPrompt() {
     const behavior = this.currentBehavior;
