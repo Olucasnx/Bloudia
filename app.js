@@ -1153,16 +1153,17 @@ export class BloudiaApp {
       })),
       createdAt: Date.now(),
     };
+    const isBlouConversation = chat.id === this.blouChatId;
     const isFirstMessage = chat.messages.length === 0;
     chat.messages.push(userMessage);
-    if (isFirstMessage) chat.title = this.makeConversationTitle(cleanText || safeAttachments[0].name);
+    if (isFirstMessage) chat.title = isBlouConversation ? "Blou" : this.makeConversationTitle(cleanText || safeAttachments[0].name);
     chat.updatedAt = Date.now();
 
     if (prepared.omitted) this.showToast("Para continuar, usei apenas as mensagens recentes desta conversa.");
     return this.beginGeneration(chat, prepared.messages, {
       forceScrollToBottom: true,
       mode: selectedMode,
-      personaPrompt: typeof options?.personaPrompt === "string" ? options.personaPrompt.slice(0, 2200) : "",
+      personaPrompt: typeof options?.personaPrompt === "string" ? options.personaPrompt.slice(0, 2200) : (isBlouConversation ? this.blouPet?.getPersonaPrompt?.() ?? "" : ""),
     });
   }
 
