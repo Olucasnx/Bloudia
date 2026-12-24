@@ -360,13 +360,22 @@ body { font-family: "DM Sans", system-ui, sans-serif; }
   margin: 0 auto;
   gap: 0;
 }
-#auth-root .auth-points {
-  display: block;
+#auth-root .auth-brand {
+  display: flex;
   width: 100%;
-  height: 170px;
   min-height: 170px;
+  align-items: center;
+  justify-content: center;
   margin-top: auto;
   margin-bottom: 0;
+}
+#auth-root .auth-brand-word {
+  display: inline-block;
+  color: #fff;
+  font: 800 clamp(48px, 14vw, 66px)/1 "Schibsted Grotesk", sans-serif;
+  letter-spacing: -.075em;
+  text-transform: none;
+  user-select: none;
 }
 #auth-root .auth-title {
   margin: 0;
@@ -471,7 +480,7 @@ body { font-family: "DM Sans", system-ui, sans-serif; }
 #auth-root .auth-feedback.is-success { color: #b8e6c5; }
 #auth-root :focus-visible { outline: 3px solid #7ea2ff; outline-offset: 2px; }
 @media (max-height: 700px) {
-  #auth-root .auth-points { height: 120px; min-height: 120px; }
+  #auth-root .auth-brand { min-height: 120px; }
   #auth-root .auth-copy { margin-bottom: 14px; }
 }
 /* Existing settings, connectors, profile, site review and voice screens styled as sheets/panels, not mocks. */
