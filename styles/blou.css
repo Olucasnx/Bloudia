@@ -1,0 +1,37 @@
+.blou-widget{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:calc(94px + env(safe-area-inset-bottom));z-index:1200;display:flex;flex-direction:column;align-items:flex-end;gap:12px;font-family:Inter,ui-sans-serif,system-ui,sans-serif;color:var(--text,#fff)}
+.blou-widget *{box-sizing:border-box}
+.blou-launcher{display:flex;align-items:center;gap:9px;min-height:54px;padding:6px 14px 6px 7px;border:1px solid var(--border,#3f3f3f);border-radius:999px;background:var(--surface,#1c1c1c);color:var(--text,#fff);cursor:pointer;box-shadow:0 8px 30px #0002}
+.blou-launcher:hover{border-color:var(--accent,#3b82f6);transform:translateY(-1px)}
+.blou-launcher-label{font-size:13px;font-weight:650}
+.blou-avatar{position:relative;display:inline-block;flex:none;overflow:hidden;border-radius:44% 48% 45% 50%;background:radial-gradient(circle at 35% 25%,#b6f7ff 0 5%,#64d8f3 20%,#3189d6 58%,#16458d 100%);box-shadow:inset -7px -8px 14px #071e5866,inset 4px 4px 10px #d7ffff99,0 0 20px #35baf044}
+.blou-avatar-large{width:42px;height:42px;animation:blou-float 3.6s ease-in-out infinite}
+.blou-avatar-small{width:34px;height:34px}
+.blou-avatar i{position:absolute;top:39%;width:5px;height:8px;border-radius:50%;background:#082b58;box-shadow:0 0 0 2px #d8fbff66}
+.blou-avatar i:first-child{left:29%}
+.blou-avatar i:nth-child(2){right:29%}
+.blou-avatar b{position:absolute;left:42%;top:62%;width:16%;height:5px;border-bottom:2px solid #082b58;border-radius:50%}
+.blou-behavior-playful{border-radius:52% 40% 50% 42%;animation:blou-bounce 1.2s ease-in-out infinite}
+.blou-behavior-attentive{transform:scale(1.04)}
+.blou-behavior-calm{animation:blou-float 5s ease-in-out infinite}
+.blou-panel{width:min(350px,calc(100vw - 28px));padding:14px;border:1px solid var(--border,#3f3f3f);border-radius:18px;background:var(--surface,#1c1c1c);box-shadow:0 18px 55px #0005}
+.blou-panel-header{display:flex;align-items:center;gap:10px}
+.blou-panel-title{display:grid;gap:2px;flex:1;min-width:0}
+.blou-panel-title strong{font-size:15px}
+.blou-panel-title span,.blou-status{font-size:11px;color:var(--muted,#a0a0a0)}
+.blou-icon-button{display:grid;place-items:center;width:34px;height:34px;border:0;border-radius:9px;background:transparent;color:var(--muted,#a0a0a0);font-size:21px;cursor:pointer}
+.blou-icon-button:hover{background:var(--surface-2,#262626);color:var(--text,#fff)}
+.blou-greeting{margin:14px 0;font-size:13px;line-height:1.5;color:var(--text,#fff)}
+.blou-compose{display:flex;align-items:center;gap:5px;padding:5px;border:1px solid var(--border,#3f3f3f);border-radius:12px;background:var(--bg,#121212)}
+.blou-compose input{width:100%;min-width:0;height:38px;padding:0 7px;border:0;outline:0;background:transparent;color:var(--text,#fff);font:inherit;font-size:13px}
+.blou-send{height:34px;padding:0 11px;border:0;border-radius:9px;background:var(--accent,#3b82f6);color:#fff;font-size:12px;font-weight:650;cursor:pointer}
+.blou-controls{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.blou-setting-button{min-height:32px;padding:0 9px;border:1px solid var(--border,#3f3f3f);border-radius:9px;background:transparent;color:var(--text,#fff);font-size:11px;cursor:pointer}
+.blou-setting-button:hover{border-color:var(--accent,#3b82f6)}
+.blou-status{display:flex;justify-content:space-between;gap:8px;margin-top:11px}
+.blou-feedback{display:flex;align-items:center;gap:7px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border,#3f3f3f);font-size:11px;color:var(--muted,#a0a0a0)}
+.blou-feedback button{border:0;border-radius:7px;padding:4px 6px;background:transparent;color:var(--text,#fff);font-size:11px;cursor:pointer}
+.blou-feedback button:hover{background:var(--surface-2,#262626)}
+@keyframes blou-float{0%,100%{translate:0 0}50%{translate:0 -4px}}
+@keyframes blou-bounce{0%,100%{translate:0 0}50%{translate:0 -5px}80%{rotate:5deg}}
+@media(max-width:600px){.blou-widget{right:12px;bottom:calc(88px + env(safe-area-inset-bottom))}.blou-launcher{min-height:48px;padding-right:11px}.blou-avatar-large{width:38px;height:38px}.blou-panel{width:min(340px,calc(100vw - 24px))}}
+@media(prefers-reduced-motion:reduce){.blou-avatar-large,.blou-behavior-playful,.blou-behavior-calm{animation:none!important}.blou-launcher{transition:none!important}}
