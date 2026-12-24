@@ -1034,7 +1034,7 @@ export class BloudiaApp {
   }
 
   sendBlouMessage(text, personaPrompt = "") {
-    if (!canAttemptChat(this.authSession)) {
+    if (!canAttemptChat(this.authSession) || !this.authSession?.user?.id) {
       this.openAuthentication("signin");
       return false;
     }
