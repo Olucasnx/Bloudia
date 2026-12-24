@@ -1,4 +1,4 @@
-const CACHE_NAME = "bloudia-shell-v156";
+const CACHE_NAME = "bloudia-shell-v157";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -12,8 +12,10 @@ const APP_SHELL = [
   "./styles/landing-concept.css",
   "./styles/auth-entry.css",
   "./styles/editorial-ui.css",
+  "./styles/blou.css",
   "./assets/icons/sprite.svg",
   "./services/storage.js",
+  "./services/blouNeuralCore.js",
   "./services/assistantStatus.js",
   "./services/integrationStatus.js",
   "./services/modelUsage.js",
@@ -24,6 +26,7 @@ const APP_SHELL = [
   "./services/deviceMode.js",
   "./services/voiceChat.js",
   "./components/AuthScreen.js",
+  "./components/BlouPet.js",
   "./components/LandingPage.js",
   "./components/ProfileModal.js",
   "./components/Sidebar.js",
