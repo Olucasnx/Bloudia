@@ -70,7 +70,7 @@ export class BlouPet {
     try { window.localStorage.setItem(this.storageKey, JSON.stringify(this.state)); } catch {
       this.onToast("Não foi possível salvar a memória local do Blou.", "error");
     }
-    if (this.state.learningEnabled && this.accountId) this.scheduleSync();
+    if (this.accountId) this.scheduleSync();
   }
 
   setVisible(visible) {
@@ -83,19 +83,24 @@ export class BlouPet {
   async setAccount(accountId) {
     const nextAccountId = typeof accountId === "string" && accountId ? accountId : null;
     if (nextAccountId === this.accountId) return;
+    if (this.syncTimer) clearTimeout(this.syncTimer);
+    this.syncTimer = null;
+    this.syncWarningShown = false;
     this.accountId = nextAccountId;
     this.storageKey = this.accountId ? LOCAL_STATE_KEY + ":" + this.accountId : LOCAL_STATE_KEY;
     this.state = this.readLocalState();
     this.neural = new BlouNeuralCore(this.state.neural);
     this.neural.setEnabled(this.state.learningEnabled);
     this.render();
-    if (this.accountId && this.state.learningEnabled) await this.syncFromCloud();
+    if (this.accountId) await this.syncFromCloud();
   }
 
   async syncFromCloud() {
-    if (!this.accountId || !this.state.learningEnabled || !this.supabaseClient) return;
+    if (!this.accountId || !this.supabaseClient) return;
+    const accountId = this.accountId;
     try {
-      const remote = await this.supabaseClient.loadBlouState();
+      const remote = await this.supabaseClient.loadBlouState(accountId);
+      if (this.accountId !== accountId) return;
       if (remote?.state && typeof remote.state === "object") {
         const remoteUpdatedAt = Number(remote.state.updatedAt) || 0;
         const remoteRevision = Math.max(1, Math.floor(Number(remote.revision ?? remote.state.revision) || 1));
@@ -106,7 +111,8 @@ export class BlouPet {
           this.neural.setEnabled(this.state.learningEnabled);
           this.state.updatedAt = remoteUpdatedAt;
           this.state.revision = remoteRevision;
-          try { window.localStorage.setItem(this.storageKey, JSON.stringify({ ...this.state, neural: this.neural.exportState() })); } catch { /* cache local opcional */ }
+          this.state.neural = this.neural.exportState();
+          try { window.localStorage.setItem(this.storageKey, JSON.stringify(this.state)); } catch { /* cache local opcional */ }
           this.render();
           return;
         }
@@ -129,10 +135,12 @@ export class BlouPet {
   }
 
   async syncNow() {
-    if (!this.accountId || !this.state.learningEnabled || !this.supabaseClient) return false;
+    if (!this.accountId || !this.supabaseClient) return false;
+    const accountId = this.accountId;
     try {
       this.state.neural = this.neural.exportState();
-      const saved = await this.supabaseClient.saveBlouState(this.state);
+      const saved = await this.supabaseClient.saveBlouState(this.state, accountId);
+      if (this.accountId !== accountId) return false;
       if (saved?.revision) this.state.revision = Math.max(this.state.revision, Number(saved.revision) || 1);
       try { window.localStorage.setItem(this.storageKey, JSON.stringify(this.state)); } catch { /* cache local opcional */ }
       return true;
