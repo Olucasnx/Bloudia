@@ -278,6 +278,10 @@ export class BlouPet {
 
   render() {
     if (!this.root) return;
+    // O acesso visual ao Blou acontece pelo item do menu lateral.
+    this.root.hidden = true;
+    this.root.innerHTML = "";
+    return;
     const stats = this.neural.getStats();
     const learningLabel = this.state.learningEnabled ? "Aprendizagem ativa" : "Aprendizagem desligada";
     const voiceSupported = "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
