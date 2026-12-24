@@ -170,14 +170,29 @@ function renderAssistantMessage(message, chatId, searchSuggestionsHtml = "", blo
   `;
 }
 
-function renderBlouEyesMarkup(extraClass = "") {
-  const shape = ["0011100", "0111110", "1111111", "1111111", "0111110", "0011100", "0001000"];
-  const eye = `
-    <span class="blou-eye-particle">
-      <span class="blou-eye-dots">${shape.map((row) => [...row].map((bit) => `<i class="${bit === "1" ? "is-lit" : ""}"></i>`).join("")).join("")}</span>
+function renderBlouFaceMarkup(extraClass = "") {
+  const eyeShape = ["0011100", "0111110", "1111111", "1111111", "0111110", "0011100", "0001000"];
+  const mouthShape = ["10000000001", "01000000010", "00100000100", "00011111000"];
+  const renderEye = () => `
+    <span class="blou-particle-eye">
+      <span class="blou-eye-dot-grid">${eyeShape.map((row) => [...row].map((bit) => `<i class="${bit === "1" ? "is-lit" : ""}"></i>`).join("")).join("")}</span>
       <span class="blou-eye-pupil">${Array.from({ length: 9 }, () => "<i></i>").join("")}</span>
     </span>`;
-  return `<button class="blou-eyes-control ${extraClass}" type="button" data-action="blou-blink" aria-label="Fazer o Blou piscar">${eye}${eye}</button>`;
+  const mouth = `<span class="blou-particle-mouth" aria-hidden="true">${mouthShape.map((row) => [...row].map((bit) => `<i class="${bit === "1" ? "is-lit" : ""}"></i>`).join("")).join("")}</span>`;
+  return `
+    <button class="blou-face-control ${extraClass}" type="button" data-action="blou-blink" aria-label="Fazer o Blou piscar">
+      <span class="blou-face-eyes">${renderEye()}${renderEye()}</span>
+      ${mouth}
+    </button>`;
+}
+
+function renderBlouPresence(isSpeaking = false) {
+  return `
+    <section class="blou-presence ${isSpeaking ? "is-speaking" : ""}" aria-label="Blou">
+      ${renderBlouFaceMarkup("blou-presence-face")}
+      <div class="blou-presence-caption"><strong>Blou</strong><span>${isSpeaking ? "Estou falando com você" : "Estou aqui com você"}</span></div>
+    </section>
+  `;
 }
 
 function renderBlouWelcome(canAttemptChat, demoMode) {
@@ -186,10 +201,10 @@ function renderBlouWelcome(canAttemptChat, demoMode) {
     : `<div class="blou-welcome-notice" role="status">Entre na sua conta para começar a conversar comigo.</div>`;
   return `
     <section class="blou-welcome-panel" aria-label="Conversa com Blou">
-      ${renderBlouEyesMarkup("blou-hero-eyes")}
-      <span class="blou-eyebrow">SEU ESPAÇO COM O BLOU</span>
+      ${renderBlouFaceMarkup("blou-hero-face")}
+      <span class="blou-eyebrow">UM ESPAÇO SÓ NOSSO</span>
       <h1>Oi, eu sou o Blou.</h1>
-      <p>Pode falar comigo normalmente. Estou aqui para conversar, explorar ideias e ajudar no que você estiver pensando.</p>
+      <p>Pode falar comigo normalmente. Estou aqui para conversar, ouvir suas ideias e ajudar no que você estiver pensando.</p>
       ${notice}
     </section>
   `;
@@ -246,7 +261,7 @@ export class ChatArea {
     this.headerRoot.innerHTML = `
       <div class="topbar ${blouMode ? "blou-topbar" : ""}">
         <button class="icon-button topbar-menu" type="button" id="topbar-menu-button" data-action="toggle-drawer" aria-label="Abrir conversas">${icon("menu", 20)}</button>
-        ${blouMode ? `<div class="blou-topbar-brand">${renderBlouEyesMarkup("blou-mini-eyes")}<strong>Blou</strong></div>` : `<span class="topbar-plan">${escapeHtml(plan)}</span>`}
+        ${blouMode ? `<div class="blou-topbar-brand">${renderBlouFaceMarkup("blou-mini-face")}<strong>Blou</strong></div>` : `<span class="topbar-plan">${escapeHtml(plan)}</span>`}
         <span class="topbar-spacer"></span>
         <button class="icon-button topbar-new-chat" type="button" data-action="new-chat" aria-label="Iniciar novo chat" title="Novo chat">${icon("edit", 18)}</button>
         <button class="icon-button topbar-projects" type="button" data-action="open-static-projects" aria-label="Sites salvos" title="Abrir sites salvos">${icon("folder", 18)}</button>
@@ -271,12 +286,14 @@ export class ChatArea {
     const isWelcome = messages.length === 0;
     this.chatRoot.classList.toggle("is-welcome", isWelcome);
     this.chatRoot.classList.toggle("is-blou-mode", blouMode);
+    this.chatRoot.dataset.blouMode = blouMode ? "true" : "false";
     document.getElementById("chat")?.classList.toggle("is-blou-mode", blouMode);
+    const blouIsSpeaking = Boolean(blouMode && messages.some((message) => message.role === "assistant" && message.status === "streaming"));
     const body = isWelcome
       ? (blouMode ? renderBlouWelcome(canAttemptChat, demoMode) : renderWelcome(assistantConfigured, statusReady, canAttemptChat, demoMode))
-      : messages.map((message) => message.role === "user"
+      : `${blouMode ? renderBlouPresence(blouIsSpeaking) : ""}${messages.map((message) => message.role === "user"
         ? renderUserMessage(message)
-        : renderAssistantMessage(message, chat.id, searchSuggestionsByMessage.get(message.id), blouMode)).join("");
+        : renderAssistantMessage(message, chat.id, searchSuggestionsByMessage.get(message.id), blouMode)).join("")}`;
 
     this.chatRoot.innerHTML = `
       <div class="message-scroll" id="message-scroll" role="log" aria-label="Mensagens da conversa" aria-live="off">
@@ -353,7 +370,7 @@ export class ChatArea {
       target.classList.remove("is-blinking");
       void target.offsetWidth;
       target.classList.add("is-blinking");
-      window.setTimeout(() => target.classList.remove("is-blinking"), 520);
+      window.setTimeout(() => target.classList.remove("is-blinking"), 620);
       return;
     }
     if (target.dataset.action === "toggle-drawer") this.handlers.onToggleDrawer?.();
@@ -369,7 +386,7 @@ export class ChatArea {
       eyes.classList.remove("is-blinking");
       void eyes.offsetWidth;
       eyes.classList.add("is-blinking");
-      window.setTimeout(() => eyes.classList.remove("is-blinking"), 520);
+      window.setTimeout(() => eyes.classList.remove("is-blinking"), 620);
       return;
     }
     const codeButton = event.target.closest('[data-action="copy-code"]');
