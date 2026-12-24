@@ -85,7 +85,7 @@ export class Sidebar {
         <div class="sidebar-primary">
           <button class="button button-primary" type="button" data-action="new-chat">${icon("plus", 18)}<span>Novo chat</span></button>
           <button class="sidebar-blou-link" type="button" data-action="open-blou" aria-label="Abrir Bloud">
-            <span class="sidebar-blou-eyes" aria-hidden="true"><i></i><i></i></span><span>Bloud</span>
+            <span class="sidebar-blou-mark" aria-hidden="true">${icon("cpu", 18)}</span><span>Bloud</span>
           </button>
         </div>
         <label class="sidebar-search">
