@@ -1,5 +1,4 @@
 import { escapeHtml, icon } from "../utils/dom.js";
-import { brandMarkMarkup } from "./BrandMark.js";
 
 export class AuthScreen {
   constructor(root, { onAuthenticate, onAuthenticated, onGoogleSignIn, onBack, onModeChange }) {
@@ -93,22 +92,21 @@ export class AuthScreen {
           <div class="auth-hero"><canvas class="auth-points" aria-hidden="true"></canvas></div>
           <div class="auth-card">
           ${this.handlers.onBack ? `<button class="auth-back-button" type="button" data-auth-back>← Voltar à página inicial</button>` : ""}
-          <div class="auth-brand">${brandMarkMarkup({ className: "auth-brand-mark", decorative: true })}<span class="auth-brand-copy"><strong>Bloudia</strong><small>agente de ideias</small></span></div>
-          <p class="auth-eyebrow">Acesso ao seu espaço</p>
-          <h1 class="auth-title">${isSignup ? "Crie sua conta" : "Entre no Bloudia"}</h1>
-          <p class="auth-copy">${isSignup ? "Crie sua conta e comece." : "Acesse seu espaço de ideias. A sessão fica neste navegador até você sair."}</p>
+          <h1 class="auth-title">${isSignup ? "Criar conta" : "Bem-vindo"}</h1>
+          <p class="auth-copy">Suas ideias começam aqui.</p>
           ${feedback}
           <form class="auth-form" data-auth-form>
-            <label class="auth-field"><span>E-mail</span><input name="email" type="email" autocomplete="email" inputmode="email" required maxlength="254" placeholder="voce@exemplo.com" /></label>
-            <label class="auth-field"><span>Senha</span><input name="password" type="password" autocomplete="${isSignup ? "new-password" : "current-password"}" required minlength="6" maxlength="128" placeholder="${isSignup ? "Senha com ao menos 6 caracteres" : "Sua senha"}" /></label>
-            <button class="button button-primary auth-submit" type="submit"${this.pending ? " disabled" : ""}>${this.pending ? "Aguarde…" : isSignup ? "Criar conta" : "Entrar"}</button>
+            <label class="auth-field"><span class="auth-visually-hidden">E-mail</span><input name="email" type="email" autocomplete="email" inputmode="email" required maxlength="254" placeholder="E-mail" aria-label="E-mail" /></label>
+            <label class="auth-field"><span class="auth-visually-hidden">Senha</span><input name="password" type="password" autocomplete="${isSignup ? "new-password" : "current-password"}" required minlength="6" maxlength="128" placeholder="Senha" aria-label="Senha" /></label>
+            <button class="button button-primary auth-submit" type="submit"${this.pending ? " disabled" : ""}>${this.pending ? "Aguarde…" : isSignup ? "Cadastrar" : "Entrar"}</button>
           </form>
-          <div class="auth-switch-row"><span>${isSignup ? "Já tem uma conta?" : "Primeira vez aqui?"}</span><button type="button" data-auth-mode="${isSignup ? "signin" : "signup"}"${this.pending ? " disabled" : ""}>${isSignup ? "Entrar" : "Criar conta"}</button></div>
+          <div class="auth-switch-row"><span>${isSignup ? "Já tenho uma conta" : "Ainda não tem uma conta?"}</span><button type="button" data-auth-mode="${isSignup ? "signin" : "signup"}"${this.pending ? " disabled" : ""}>${isSignup ? "Entrar" : "Criar conta"}</button></div>
           <div class="auth-divider"><span>ou</span></div>
           <button class="button auth-google-button" type="button" data-auth-google${this.pending ? " disabled" : ""}><span class="auth-google-mark" aria-hidden="true">G</span>Continuar com Google</button>
           <button class="button auth-demo-button" type="button" data-auth-demo${this.pending ? " disabled" : ""}>Usar demonstração</button>
-          <p class="auth-demo-copy">Respostas de exemplo para conhecer o Bloudia.</p>
+          <p class="auth-demo-copy">Os exemplos desta página são ilustrativos.</p>
           ${isSignup ? `<p class="auth-security-note">Confirme seu e-mail para ativar a conta.</p>` : ""}
+          ${this.handlers.onBack ? `<button class="auth-back-button" type="button" data-auth-back>Voltar</button>` : ""}
           </div>
         </div>
       </section>
