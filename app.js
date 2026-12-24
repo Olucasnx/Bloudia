@@ -218,10 +218,7 @@ export class BloudiaApp {
       onSendMessage: (text, personaPrompt) => this.sendBlouMessage(text, personaPrompt),
       onToast: (message, type) => this.showToast(message, type),
     });
-    try {
-      const savedBlouChatId = window.localStorage.getItem("bloudia:blou-chat-id");
-      this.blouChatId = this.chats.some((chat) => chat.id === savedBlouChatId) ? savedBlouChatId : null;
-    } catch { this.blouChatId = null; }
+    this.blouChatId = null;
 
     this.settingsModal = new SettingsModal(document.getElementById("settings-root"), {
       onSave: ({ settings }) => this.saveConfiguration(settings),
@@ -367,6 +364,13 @@ export class BloudiaApp {
     this.authSession = session;
     this.blouPet?.setVisible(!session?.demo);
     void this.blouPet?.setAccount(session?.demo ? null : session?.user?.id);
+    this.blouChatId = null;
+    if (session?.user?.id) {
+      try {
+        const savedId = window.localStorage.getItem("bloudia:blou-chat-id:" + session.user.id);
+        this.blouChatId = this.chats.some((chat) => chat.id === savedId) ? savedId : null;
+      } catch { this.blouChatId = null; }
+    }
     this.setScreenRoute("chat", { replace: true });
     this.setChatScreenVisible(true);
     this.landingPage?.hide();
@@ -501,6 +505,7 @@ export class BloudiaApp {
     this.authSession = null;
     this.blouPet?.setVisible(false);
     void this.blouPet?.setAccount(null);
+    this.blouChatId = null;
     this.assistantStatus = null;
     this.availableModelOptions = getAvailableModelOptions([]);
     this.setDailyQuota(null);
@@ -1033,10 +1038,17 @@ export class BloudiaApp {
       this.openAuthentication("signin");
       return false;
     }
+    const accountChatKey = "bloudia:blou-chat-id:" + this.authSession.user.id;
+    if (!this.blouChatId) {
+      try {
+        const savedId = window.localStorage.getItem(accountChatKey);
+        this.blouChatId = this.chats.some((chat) => chat.id === savedId) ? savedId : null;
+      } catch { this.blouChatId = null; }
+    }
     if (!this.blouChatId || !this.chats.some((chat) => chat.id === this.blouChatId)) {
       const chat = this.createChat();
       this.blouChatId = chat.id;
-      try { window.localStorage.setItem("bloudia:blou-chat-id", chat.id); } catch { /* armazenamento opcional */ }
+      try { window.localStorage.setItem(accountChatKey, chat.id); } catch { /* armazenamento opcional */ }
     } else if (this.activeChatId !== this.blouChatId) {
       this.selectChat(this.blouChatId);
     }
