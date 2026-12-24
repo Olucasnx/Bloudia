@@ -295,28 +295,40 @@ export class BloudiaApp {
     this.landingPage.show();
   }
 
+  setChatScreenVisible(visible) {
+    const chatRoot = document.getElementById("chat");
+    if (!chatRoot) return;
+    chatRoot.classList.toggle("is-active", Boolean(visible));
+    chatRoot.setAttribute("aria-hidden", String(!visible));
+  }
+
   syncScreenRoute() {
     const route = String(window.location.hash ?? "").slice(1);
     if (["entrar", "cadastro", "auth"].includes(route)) {
+      this.setChatScreenVisible(false);
       this.landingPage.hide();
       this.authScreen.show(route === "cadastro" ? "signup" : "signin");
       return;
     }
     if (route === "chat") {
       if (!this.authSession) {
+        this.setChatScreenVisible(false);
         this.setScreenRoute("entrar", { replace: true });
         this.landingPage.hide();
         this.authScreen.show("signin");
         return;
       }
+      this.setChatScreenVisible(true);
       this.landingPage.hide();
       this.authScreen.hide();
       return;
     }
     if (this.authSession) {
+      this.setChatScreenVisible(true);
       this.landingPage.hide();
       this.authScreen.hide();
     } else {
+      this.setChatScreenVisible(false);
       this.authScreen.hide();
       this.landingPage.show();
     }
@@ -344,6 +356,7 @@ export class BloudiaApp {
   onAuthenticated(session) {
     this.authSession = session;
     this.setScreenRoute("chat", { replace: true });
+    this.setChatScreenVisible(true);
     this.landingPage?.hide();
     this.assistantStatus = { configured: false, checked: false, dailyQuota: null };
     this.availableModelOptions = getAvailableModelOptions([]);
