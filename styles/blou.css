@@ -157,7 +157,18 @@
   #chat.is-blou-mode .blou-particle-eye,#chat.is-blou-mode .blou-eye-pupil,#chat.is-blou-mode .blou-particle-mouth { animation:none!important; }
 }
 
-/* Bloud: símbolo próprio em matriz de pontos, no item da navegação lateral. */
+/* Atalho do Bloud na barra lateral: dois olhos em pontos, alinhados ao nome. */
+.sidebar-blou-link{
+  display:flex;align-items:center;justify-content:flex-start;gap:11px;
+  width:100%;min-height:48px;padding:0 2px;margin-top:2px;
+  border:0;border-radius:8px;background:transparent;color:var(--text);
+  font:inherit;font-size:15px;font-weight:500;text-align:left;cursor:pointer;
+}
+.sidebar-blou-link:hover{background:var(--surface-hover,rgba(128,128,128,.09))}
+.sidebar-blou-eyes{display:inline-flex;align-items:center;justify-content:center;flex:none;width:30px;height:22px;gap:5px}
+.sidebar-blou-eyes i{display:block;position:relative;flex:none}
+.sidebar-blou-eyes i:after{content:"";position:absolute}
+\n/* Bloud: símbolo próprio em matriz de pontos, no item da navegação lateral. */
 .sidebar-blou-eyes{width:34px;height:24px;gap:5px}
 .sidebar-blou-eyes i{
   width:12px;height:12px;border-radius:0;
