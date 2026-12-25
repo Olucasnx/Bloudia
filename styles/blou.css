@@ -1,0 +1,204 @@
+.blou-widget{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:calc(94px + env(safe-area-inset-bottom));z-index:1200;display:flex;flex-direction:column;align-items:flex-end;gap:12px;font-family:Inter,ui-sans-serif,system-ui,sans-serif;color:var(--text,#fff)}
+.blou-widget *{box-sizing:border-box}
+.blou-launcher{display:flex;align-items:center;gap:9px;min-height:54px;padding:6px 14px 6px 7px;border:1px solid var(--border,#3f3f3f);border-radius:999px;background:var(--surface,#1c1c1c);color:var(--text,#fff);cursor:pointer;box-shadow:0 8px 30px #0002}
+.blou-launcher:hover{border-color:var(--accent,#3b82f6);transform:translateY(-1px)}
+.blou-launcher-label{font-size:13px;font-weight:650}
+.blou-avatar{position:relative;display:inline-block;flex:none;overflow:hidden;border-radius:44% 48% 45% 50%;background:radial-gradient(circle at 35% 25%,#b6f7ff 0 5%,#64d8f3 20%,#3189d6 58%,#16458d 100%);box-shadow:inset -7px -8px 14px #071e5866,inset 4px 4px 10px #d7ffff99,0 0 20px #35baf044}
+.blou-avatar-large{width:42px;height:42px;animation:blou-float 3.6s ease-in-out infinite}
+.blou-avatar-small{width:34px;height:34px}
+.blou-avatar i{position:absolute;top:39%;width:5px;height:8px;border-radius:50%;background:#082b58;box-shadow:0 0 0 2px #d8fbff66}
+.blou-avatar i:first-child{left:29%}
+.blou-avatar i:nth-child(2){right:29%}
+.blou-avatar b{position:absolute;left:42%;top:62%;width:16%;height:5px;border-bottom:2px solid #082b58;border-radius:50%}
+.blou-behavior-playful{border-radius:52% 40% 50% 42%;animation:blou-bounce 1.2s ease-in-out infinite}
+.blou-behavior-attentive{transform:scale(1.04)}
+.blou-behavior-calm{animation:blou-float 5s ease-in-out infinite}
+.blou-panel{width:min(350px,calc(100vw - 28px));padding:14px;border:1px solid var(--border,#3f3f3f);border-radius:18px;background:var(--surface,#1c1c1c);box-shadow:0 18px 55px #0005}
+.blou-panel-header{display:flex;align-items:center;gap:10px}
+.blou-panel-title{display:grid;gap:2px;flex:1;min-width:0}
+.blou-panel-title strong{font-size:15px}
+.blou-panel-title span,.blou-status{font-size:11px;color:var(--muted,#a0a0a0)}
+.blou-icon-button{display:grid;place-items:center;width:34px;height:34px;border:0;border-radius:9px;background:transparent;color:var(--muted,#a0a0a0);font-size:21px;cursor:pointer}
+.blou-icon-button:hover{background:var(--surface-2,#262626);color:var(--text,#fff)}
+.blou-greeting{margin:14px 0;font-size:13px;line-height:1.5;color:var(--text,#fff)}
+.blou-compose{display:flex;align-items:center;gap:5px;padding:5px;border:1px solid var(--border,#3f3f3f);border-radius:12px;background:var(--bg,#121212)}
+.blou-compose input{width:100%;min-width:0;height:38px;padding:0 7px;border:0;outline:0;background:transparent;color:var(--text,#fff);font:inherit;font-size:13px}
+.blou-send{height:34px;padding:0 11px;border:0;border-radius:9px;background:var(--accent,#3b82f6);color:#fff;font-size:12px;font-weight:650;cursor:pointer}
+.blou-controls{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.blou-setting-button{min-height:32px;padding:0 9px;border:1px solid var(--border,#3f3f3f);border-radius:9px;background:transparent;color:var(--text,#fff);font-size:11px;cursor:pointer}
+.blou-setting-button:hover{border-color:var(--accent,#3b82f6)}
+.blou-status{display:flex;justify-content:space-between;gap:8px;margin-top:11px}
+.blou-feedback{display:flex;align-items:center;gap:7px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border,#3f3f3f);font-size:11px;color:var(--muted,#a0a0a0)}
+.blou-feedback button{border:0;border-radius:7px;padding:4px 6px;background:transparent;color:var(--text,#fff);font-size:11px;cursor:pointer}
+.blou-feedback button:hover{background:var(--surface-2,#262626)}
+@keyframes blou-float{0%,100%{translate:0 0}50%{translate:0 -4px}}
+@keyframes blou-bounce{0%,100%{translate:0 0}50%{translate:0 -5px}80%{rotate:5deg}}
+@media(max-width:600px){.blou-widget{right:12px;bottom:calc(88px + env(safe-area-inset-bottom))}.blou-launcher{min-height:48px;padding-right:11px}.blou-avatar-large{width:38px;height:38px}.blou-panel{width:min(340px,calc(100vw - 24px))}}
+@media(prefers-reduced-motion:reduce){.blou-avatar-large,.blou-behavior-playful,.blou-behavior-calm{animation:none!important}.blou-launcher{transition:none!important}}
+
+.blou-sync-status{margin-top:6px;font-size:10px;color:var(--muted,#a0a0a0)}
+.blou-setting-button:disabled{opacity:.55;cursor:not-allowed}
+
+
+
+
+/* Blou: modo de conversa independente com identidade de partículas. */
+#chat.is-blou-mode { --bg: #090d16; --box: #111a29; --soft: #18263a; --ink: #eaf5ff; --mut: #91a8c1; }
+:root[data-theme="light"] #chat.is-blou-mode { --bg:#f5f9ff; --box:#fff; --soft:#eaf2fb; --ink:#15243a; --mut:#657991; }
+#chat.is-blou-mode .app-main { background:var(--bg); }
+#chat.is-blou-mode .topbar { background:color-mix(in srgb,var(--bg) 88%,transparent); border-bottom:1px solid color-mix(in srgb,#6bbdff 16%,transparent); }
+#chat.is-blou-mode .topbar-plan { display:none; }
+#chat.is-blou-mode .blou-topbar-brand { display:flex; align-items:center; gap:10px; color:var(--ink); font-size:15px; letter-spacing:.01em; }
+#chat.is-blou-mode .chat-area { background-color:var(--bg)!important; background-image:radial-gradient(circle at 50% 34%,rgba(52,145,230,.10),transparent 34%),radial-gradient(rgba(105,169,222,.12) .8px,transparent .8px)!important; background-size:auto,22px 22px!important; }
+#chat.is-blou-mode .message-column { width:min(100% - 28px,760px); }
+#chat.is-blou-mode .welcome-panel { background:transparent; }
+#chat.is-blou-mode .blou-welcome-panel { min-height:min(65vh,620px); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; text-align:center; padding:34px 18px; }
+#chat.is-blou-mode .blou-eyebrow { color:#65baff; font:700 10px/1.4 "Space Mono",monospace; letter-spacing:.2em; }
+#chat.is-blou-mode .blou-welcome-panel h1 { margin:0; color:var(--ink); font-size:clamp(27px,5vw,40px); font-weight:600; letter-spacing:-.045em; }
+#chat.is-blou-mode .blou-welcome-panel p { max-width:420px; margin:0; color:var(--mut); font-size:14px; line-height:1.75; }
+#chat.is-blou-mode .blou-welcome-notice { margin-top:8px; color:var(--mut); font-size:12px; }
+#chat.is-blou-mode .blou-eyes-control { display:flex; align-items:center; justify-content:center; gap:clamp(12px,3vw,24px); padding:0; border:0; background:transparent; cursor:pointer; }
+#chat.is-blou-mode .blou-hero-eyes { margin-bottom:12px; filter:drop-shadow(0 0 24px rgba(61,169,255,.25)); }
+#chat.is-blou-mode .blou-eye-particle { position:relative; display:grid; place-items:center; width:clamp(64px,12vw,94px); height:clamp(64px,12vw,94px); border-radius:50%; background:radial-gradient(circle,rgba(40,134,224,.12),rgba(16,37,64,.05) 68%,transparent 70%); animation:blou-eye-float 5s ease-in-out infinite; transform-origin:center; }
+#chat.is-blou-mode .blou-eye-particle:nth-child(2) { animation-delay:-.35s; }
+#chat.is-blou-mode .blou-eye-dots { display:grid; grid-template-columns:repeat(7,4px); grid-template-rows:repeat(7,4px); gap:4px; }
+#chat.is-blou-mode .blou-eye-dots i { width:4px; height:4px; border-radius:50%; background:transparent; }
+#chat.is-blou-mode .blou-eye-dots i.is-lit { background:#9ce4ff; box-shadow:0 0 7px #43baff,0 0 15px #258ce9; }
+#chat.is-blou-mode .blou-eye-pupil { position:absolute; display:grid; grid-template-columns:repeat(3,5px); grid-template-rows:repeat(3,5px); gap:3px; transform:translate(0,1px); animation:blou-pupil-drift 4.8s ease-in-out infinite; }
+#chat.is-blou-mode .blou-eye-pupil i { width:5px; height:5px; border-radius:50%; background:#f1fbff; box-shadow:0 0 7px #8de2ff; }
+#chat.is-blou-mode .blou-eyes-control:hover .blou-eye-particle { filter:brightness(1.25); }
+#chat.is-blou-mode .blou-eyes-control.is-blinking .blou-eye-particle { animation:blou-eye-blink .48s ease-in-out; }
+#chat.is-blou-mode .blou-mini-eyes { gap:4px; cursor:pointer; }
+#chat.is-blou-mode .blou-mini-eyes .blou-eye-particle { width:24px; height:24px; animation-duration:4s; }
+#chat.is-blou-mode .blou-mini-eyes .blou-eye-dots { grid-template-columns:repeat(7,2px); grid-template-rows:repeat(7,2px); gap:1px; }
+#chat.is-blou-mode .blou-mini-eyes .blou-eye-dots i { width:2px; height:2px; }
+#chat.is-blou-mode .blou-mini-eyes .blou-eye-pupil { grid-template-columns:repeat(3,2px); grid-template-rows:repeat(3,2px); gap:1px; }
+#chat.is-blou-mode .blou-mini-eyes .blou-eye-pupil i { width:2px; height:2px; }
+#chat.is-blou-mode .message-assistant .message-avatar { color:#8bdcff; background:rgba(47,147,226,.13); }
+#chat.is-blou-mode .message-assistant .message-head > span:nth-child(2) { color:#7dcfff; }
+#chat.is-blou-mode .composer-card { border:1px solid rgba(92,175,235,.2)!important; box-shadow:0 8px 35px rgba(19,104,177,.08)!important; background:var(--box)!important; }
+#chat.is-blou-mode .composer-card:focus-within { outline-color:rgba(76,177,255,.7); }
+#chat.is-blou-mode .composer-submit { background:#4aa9ef!important; color:#071523!important; }
+#chat.is-blou-mode .message-user .user-bubble { background:rgba(62,145,213,.16); }
+@keyframes blou-eye-float { 0%,100%{translate:0 0} 50%{translate:0 -5px} }
+@keyframes blou-pupil-drift { 0%,18%,100%{translate:0 0} 35%,44%{translate:4px 0} 68%,78%{translate:-3px 1px} }
+@keyframes blou-eye-blink { 0%,100%{transform:scaleY(1)} 45%,65%{transform:scaleY(.06)} }
+@media(prefers-reduced-motion:reduce) {
+  #chat.is-blou-mode .blou-eye-particle,#chat.is-blou-mode .blou-eye-pupil { animation:none!important; }
+}
+
+
+/* Blou full-screen conversation: face made only from animated light particles. */
+#chat.is-blou-mode { --bg:#070c15; --surface:#0d1725; --surface-2:#13243a; --text:#e8f5ff; --muted:#8da8c3; --accent:#54baff; }
+:root[data-theme="light"] #chat.is-blou-mode { --bg:#f3f8ff; --surface:#fff; --surface-2:#e8f2ff; --text:#14243a; --muted:#617a96; }
+#chat.is-blou-mode, #chat.is-blou-mode #app-shell, #chat.is-blou-mode .app-main { background:var(--bg)!important; }
+#chat.is-blou-mode .app-main { background-image:radial-gradient(ellipse at 50% 20%,rgba(45,133,211,.14),transparent 48%)!important; }
+#chat.is-blou-mode #header-root { position:relative; z-index:2; }
+#chat.is-blou-mode .topbar { min-height:62px; background:rgba(7,12,21,.76); border-bottom:1px solid rgba(112,184,238,.14); backdrop-filter:blur(18px); }
+:root[data-theme="light"] #chat.is-blou-mode .topbar { background:rgba(243,248,255,.8); }
+#chat.is-blou-mode .blou-topbar-brand { display:flex; align-items:center; gap:7px; color:var(--text); font-size:15px; }
+#chat.is-blou-mode .chat-area { position:relative; flex:1; min-height:0; background-color:transparent!important; background-image:radial-gradient(rgba(113,180,235,.13) .8px,transparent .8px)!important; background-size:24px 24px!important; }
+#chat.is-blou-mode .message-scroll { width:100%; }
+#chat.is-blou-mode .message-column { width:min(100% - 30px,760px); padding-top:22px; padding-bottom:28px; }
+#chat.is-blou-mode .blou-welcome-panel { min-height:100%; min-height:calc(100dvh - 210px); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:13px; padding:26px 16px 34px; text-align:center; }
+#chat.is-blou-mode .blou-eyebrow { margin-top:8px; color:#72c9ff; font:700 10px/1.4 "Space Mono",monospace; letter-spacing:.22em; }
+#chat.is-blou-mode .blou-welcome-panel h1 { color:var(--text); font-size:clamp(28px,5vw,42px); font-weight:600; letter-spacing:-.045em; }
+#chat.is-blou-mode .blou-welcome-panel p { max-width:420px; color:var(--muted); font-size:14px; line-height:1.75; }
+#chat.is-blou-mode .blou-welcome-notice { margin-top:8px; color:var(--muted); font-size:12px; }
+#chat.is-blou-mode .blou-face-control { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:13px; padding:0; border:0; outline:0; background:transparent; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+#chat.is-blou-mode .blou-face-eyes { display:flex; align-items:center; justify-content:center; gap:clamp(16px,3vw,28px); }
+#chat.is-blou-mode .blou-particle-eye { position:relative; display:grid; place-items:center; width:clamp(68px,13vw,104px); height:clamp(68px,13vw,104px); border-radius:50%; transform-origin:center; animation:blou-eye-hover 5s ease-in-out infinite; }
+#chat.is-blou-mode .blou-particle-eye:nth-child(2) { animation-delay:-.4s; }
+#chat.is-blou-mode .blou-eye-dot-grid { display:grid; grid-template-columns:repeat(7,5px); grid-template-rows:repeat(7,5px); gap:4px; }
+#chat.is-blou-mode .blou-eye-dot-grid i, #chat.is-blou-mode .blou-particle-mouth i { width:5px; height:5px; border-radius:50%; background:transparent; }
+#chat.is-blou-mode .blou-eye-dot-grid i.is-lit { background:#a8e8ff; box-shadow:0 0 7px #62caff,0 0 17px rgba(46,165,255,.9); }
+#chat.is-blou-mode .blou-eye-pupil { position:absolute; display:grid; grid-template-columns:repeat(3,5px); grid-template-rows:repeat(3,5px); gap:2px; animation:blou-look-around 5.4s ease-in-out infinite; }
+#chat.is-blou-mode .blou-eye-pupil i { width:5px; height:5px; border-radius:50%; background:#f4fdff; box-shadow:0 0 8px #9be8ff; }
+#chat.is-blou-mode .blou-face-control.is-blinking .blou-particle-eye { animation:blou-full-blink .62s ease-in-out; }
+#chat.is-blou-mode .blou-particle-mouth { display:grid; grid-template-columns:repeat(11,4px); grid-template-rows:repeat(4,4px); gap:3px; transform-origin:center; }
+#chat.is-blou-mode .blou-particle-mouth i.is-lit { background:#6ccaff; box-shadow:0 0 7px rgba(68,179,255,.8); }
+#chat.is-blou-mode .blou-face-control.is-blinking .blou-particle-mouth { animation:blou-mouth-smile .62s ease-in-out; }
+#chat.is-blou-mode .blou-presence { display:flex; flex-direction:column; align-items:center; gap:5px; padding:0 0 24px; }
+#chat.is-blou-mode .blou-presence-face { gap:5px; transform:scale(.58); transform-origin:center bottom; margin-bottom:-21px; }
+#chat.is-blou-mode .blou-presence-face .blou-particle-eye { width:72px; height:72px; }
+#chat.is-blou-mode .blou-presence-face .blou-eye-dot-grid { grid-template-columns:repeat(7,3px); grid-template-rows:repeat(7,3px); gap:3px; }
+#chat.is-blou-mode .blou-presence-face .blou-eye-dot-grid i, #chat.is-blou-mode .blou-presence-face .blou-eye-pupil i { width:3px; height:3px; }
+#chat.is-blou-mode .blou-presence-face .blou-eye-pupil { grid-template-columns:repeat(3,3px); grid-template-rows:repeat(3,3px); gap:2px; }
+#chat.is-blou-mode .blou-presence-face .blou-particle-mouth { grid-template-columns:repeat(11,3px); grid-template-rows:repeat(4,3px); gap:2px; }
+#chat.is-blou-mode .blou-presence-caption { display:flex; flex-direction:column; align-items:center; gap:1px; margin-top:-12px; }
+#chat.is-blou-mode .blou-presence-caption strong { color:#8ddaff; font-size:12px; }
+#chat.is-blou-mode .blou-presence-caption span { color:var(--muted); font-size:10px; }
+#chat.is-blou-mode .blou-presence.is-speaking .blou-particle-mouth { animation:blou-mouth-talk .22s ease-in-out infinite alternate; }
+#chat.is-blou-mode .blou-mini-face { flex-direction:row; gap:2px; transform:scale(.22); transform-origin:left center; width:38px; height:28px; overflow:visible; }
+#chat.is-blou-mode .blou-mini-face .blou-face-eyes { gap:5px; }
+#chat.is-blou-mode .blou-mini-face .blou-particle-eye { width:48px; height:48px; }
+#chat.is-blou-mode .blou-mini-face .blou-eye-dot-grid { grid-template-columns:repeat(7,3px); grid-template-rows:repeat(7,3px); gap:2px; }
+#chat.is-blou-mode .blou-mini-face .blou-eye-dot-grid i, #chat.is-blou-mode .blou-mini-face .blou-eye-pupil i { width:3px; height:3px; }
+#chat.is-blou-mode .blou-mini-face .blou-eye-pupil { grid-template-columns:repeat(3,3px); grid-template-rows:repeat(3,3px); gap:1px; }
+#chat.is-blou-mode .blou-mini-face .blou-particle-mouth { grid-template-columns:repeat(11,2px); grid-template-rows:repeat(4,2px); gap:1px; }
+#chat.is-blou-mode .message-assistant .message-avatar { color:#8bdcff; background:rgba(47,147,226,.13); }
+#chat.is-blou-mode .message-assistant .message-head > span:nth-child(2) { color:#7dcfff; }
+#chat.is-blou-mode .message-user .user-bubble { background:rgba(62,145,213,.16); }
+#chat.is-blou-mode .composer-shell { padding-top:8px; background:linear-gradient(transparent,rgba(7,12,21,.96) 24%); }
+:root[data-theme="light"] #chat.is-blou-mode .composer-shell { background:linear-gradient(transparent,rgba(243,248,255,.96) 24%); }
+#chat.is-blou-mode .composer-card { border:1px solid rgba(92,175,235,.24)!important; background:var(--surface)!important; box-shadow:0 8px 35px rgba(19,104,177,.10)!important; }
+#chat.is-blou-mode .composer-card:focus-within { outline:1px solid rgba(76,177,255,.65); }
+#chat.is-blou-mode .composer-submit { background:#4aa9ef!important; color:#071523!important; }
+@keyframes blou-eye-hover { 0%,100%{translate:0 0} 50%{translate:0 -5px} }
+@keyframes blou-look-around { 0%,18%,100%{translate:0 0} 35%,44%{translate:5px 0} 68%,78%{translate:-4px 1px} }
+@keyframes blou-full-blink { 0%,100%{transform:scaleY(1)} 42%,68%{transform:scaleY(.04)} }
+@keyframes blou-mouth-smile { 0%,100%{transform:scaleY(1)} 45%{transform:scaleY(.45)} }
+@keyframes blou-mouth-talk { from{transform:scaleY(.35)} to{transform:scaleY(1.3)} }
+@media(max-width:600px) {
+  #chat.is-blou-mode .message-column { width:min(100% - 20px,760px); }
+  #chat.is-blou-mode .blou-welcome-panel { min-height:calc(100dvh - 190px); }
+}
+@media(prefers-reduced-motion:reduce) {
+  #chat.is-blou-mode .blou-particle-eye,#chat.is-blou-mode .blou-eye-pupil,#chat.is-blou-mode .blou-particle-mouth { animation:none!important; }
+}
+
+/* Atalho do Bloud na barra lateral: dois olhos em pontos, alinhados ao nome. */
+.sidebar-blou-link{
+  display:flex;align-items:center;justify-content:flex-start;gap:11px;
+  width:100%;min-height:48px;padding:0 2px;margin-top:2px;
+  border:0;border-radius:8px;background:transparent;color:var(--text);
+  font:inherit;font-size:15px;font-weight:500;text-align:left;cursor:pointer;
+}
+.sidebar-blou-link:hover{background:var(--surface-hover,rgba(128,128,128,.09))}
+.sidebar-blou-eyes{display:inline-flex;align-items:center;justify-content:center;flex:none;width:30px;height:22px;gap:5px}
+.sidebar-blou-eyes i{display:block;position:relative;flex:none}
+.sidebar-blou-eyes i:after{content:"";position:absolute}
+\n/* Bloud: símbolo próprio em matriz de pontos, no item da navegação lateral. */
+.sidebar-blou-eyes{width:34px;height:24px;gap:5px}
+.sidebar-blou-eyes i{
+  width:12px;height:12px;border-radius:0;
+  background-image:radial-gradient(circle,#d9f7ff 1.35px,transparent 1.6px);
+  background-size:4px 4px;background-position:center;
+  filter:drop-shadow(0 0 3px #55c9ff88);
+  animation:bloud-dot-eye 4s ease-in-out infinite;
+}
+.sidebar-blou-eyes i:after{
+  left:4px;top:4px;width:4px;height:4px;border-radius:1px;
+  background:#173c69;box-shadow:0 0 4px #55c9ff66;
+}
+.sidebar-blou-eyes i:nth-child(2),.sidebar-blou-eyes i:nth-child(2):after{animation-delay:.12s}
+@keyframes bloud-dot-eye{
+  0%,14%,100%{transform:translateY(0) scaleY(1)}
+  6%{transform:translateY(1px) scaleY(.72)}
+  48%{transform:translateY(-1px)}
+  54%{transform:translateY(0) scaleY(.78)}
+  60%{transform:translateY(0) scaleY(1)}
+}
+@media(prefers-reduced-motion:reduce){.sidebar-blou-eyes i{animation:none!important}}
+
+\n
+/* Expressões do Bloud: piscada natural e movimento da boca durante a fala. */
+#chat.is-blou-mode .blou-face-control .blou-particle-eye{animation:bloud-natural-blink 6.2s ease-in-out infinite}
+#chat.is-blou-mode .blou-face-control .blou-particle-eye:nth-child(2){animation-delay:.12s}
+#chat.is-blou-mode .blou-presence.is-speaking .blou-particle-mouth{animation:bloud-speaking-mouth .34s ease-in-out infinite alternate}
+#chat.is-blou-mode .blou-presence.is-speaking .blou-particle-eye{animation:bloud-speaking-eyes 1.4s ease-in-out infinite}
+#chat.is-blou-mode .blou-face-control:hover .blou-particle-eye{transform:translateY(-2px) scale(1.04)}
+@keyframes bloud-natural-blink{0%,43%,47%,100%{transform:scaleY(1)}45%{transform:scaleY(.08)}}
+@keyframes bloud-speaking-mouth{from{transform:scaleY(.55) scaleX(.88)}to{transform:scaleY(1.25) scaleX(1.06)}}
+@keyframes bloud-speaking-eyes{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+@media(prefers-reduced-motion:reduce){#chat.is-blou-mode .blou-face-control .blou-particle-eye,#chat.is-blou-mode .blou-presence.is-speaking .blou-particle-mouth,#chat.is-blou-mode .blou-presence.is-speaking .blou-particle-eye{animation:none!important}}

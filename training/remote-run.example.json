@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "status": "template_only",
+  "enabled": false,
+  "approvalRequired": true,
+  "execution": {
+    "provider": null,
+    "region": null,
+    "projectOrWorkspace": null,
+    "estimatedCostUsd": null,
+    "maximumCostUsd": null,
+    "approvalReference": null
+  },
+  "runtime": {
+    "containerImage": null,
+    "containerDigest": null,
+    "pythonVersion": null,
+    "dependencyLockUri": null,
+    "networkPolicy": "deny_by_default"
+  },
+  "hardware": {
+    "acceleratorVendor": null,
+    "acceleratorType": null,
+    "acceleratorCount": null,
+    "acceleratorMemoryGb": null,
+    "hostRamGb": null,
+    "storageGb": null
+  },
+  "baseModel": {
+    "registryModelId": null,
+    "checkpointUri": null,
+    "revision": null,
+    "license": null,
+    "licenseReview": "pending"
+  },
+  "dataset": {
+    "datasetId": null,
+    "manifestUri": null,
+    "manifestSha256": null,
+    "rightsReview": "pending",
+    "piiReview": "pending"
+  },
+  "training": {
+    "method": null,
+    "seed": null,
+    "epochs": null,
+    "learningRate": null,
+    "sequenceLength": null,
+    "effectiveBatchSize": null,
+    "precision": null,
+    "adapterConfig": null
+  },
+  "outputs": {
+    "checkpointUri": null,
+    "metricsUri": null,
+    "checkpointSha256Required": true,
+    "retentionDays": null
+  },
+  "gates": {
+    "preflightPassed": false,
+    "datasetHashVerified": false,
+    "licenseApproved": false,
+    "costApproved": false,
+    "baselineBenchmarkPassed": false,
+    "humanPromotionApproval": false
+  }
+}

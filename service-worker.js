@@ -1,4 +1,4 @@
-const CACHE_NAME = "bloudia-shell-v116";
+const CACHE_NAME = "bloudia-shell-v157";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -6,15 +6,27 @@ const APP_SHELL = [
   "./styles/tokens.css",
   "./styles/main.css",
   "./styles/freebuff.css",
+  "./styles/model-picker.css",
+  "./styles/product-tone.css",
+  "./styles/design-system.css",
+  "./styles/landing-concept.css",
+  "./styles/auth-entry.css",
+  "./styles/editorial-ui.css",
+  "./styles/blou.css",
+  "./assets/icons/sprite.svg",
   "./services/storage.js",
+  "./services/blouNeuralCore.js",
   "./services/assistantStatus.js",
   "./services/integrationStatus.js",
   "./services/modelUsage.js",
   "./services/aiProvider.js",
   "./services/supabaseClient.js",
+  "./services/supabaseEnvironment.js",
+  "./services/supabaseBootstrap.js",
   "./services/deviceMode.js",
   "./services/voiceChat.js",
   "./components/AuthScreen.js",
+  "./components/BlouPet.js",
   "./components/LandingPage.js",
   "./components/ProfileModal.js",
   "./components/Sidebar.js",
@@ -60,7 +72,9 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
 
   const requestUrl = new URL(request.url);
-  if (requestUrl.origin !== self.location.origin || requestUrl.pathname.startsWith("/api/")) return;
+  if (requestUrl.origin !== self.location.origin
+    || requestUrl.pathname.startsWith("/api/")
+    || requestUrl.pathname.endsWith("/supabase-runtime-config.js")) return;
 
   event.respondWith(
     fetch(request)

@@ -62,9 +62,9 @@ function renderDailyQuotaUnavailableMarkup({ loading, canRetry }) {
 }
 
 export class Sidebar {
-  constructor(root, { onNewChat, onSelectChat, onOpenSettings, onOpenConnectors, onRenameChat, onTogglePin, onDeleteChat, onCloseDrawer, onEditProfile, onSignOut, onLoadModelUsage, onRefreshQuota }) {
+  constructor(root, { onNewChat, onSelectChat, onOpenSettings, onOpenConnectors, onRenameChat, onTogglePin, onDeleteChat, onCloseDrawer, onEditProfile, onSignOut, onLoadModelUsage, onRefreshQuota, onOpenBlou }) {
     this.root = root;
-    this.handlers = { onNewChat, onSelectChat, onOpenSettings, onOpenConnectors, onRenameChat, onTogglePin, onDeleteChat, onCloseDrawer, onEditProfile, onSignOut, onLoadModelUsage, onRefreshQuota };
+    this.handlers = { onNewChat, onSelectChat, onOpenSettings, onOpenConnectors, onRenameChat, onTogglePin, onDeleteChat, onCloseDrawer, onEditProfile, onSignOut, onLoadModelUsage, onRefreshQuota, onOpenBlou };
     this.query = "";
     this.quotaDetailRequestId = 0;
     this.dailyQuota = null;
@@ -76,7 +76,7 @@ export class Sidebar {
       <div class="drawer-backdrop" data-action="close-drawer" aria-hidden="true"></div>
       <aside class="sidebar" aria-label="Navegação e histórico de conversas">
         <div class="sidebar-header">
-          <a class="brand-lockup" href="./" aria-label="Bloudia, início" data-action="home">
+          <a class="brand-lockup" href="./" data-action="home">
             ${brandMarkMarkup({ className: "brand-mark", decorative: true })}
             <span class="brand-copy"><span class="brand-name">Bloudia</span><span class="brand-sub">Agente</span></span>
           </a>
@@ -84,6 +84,10 @@ export class Sidebar {
         </div>
         <div class="sidebar-primary">
           <button class="button button-primary" type="button" data-action="new-chat">${icon("plus", 18)}<span>Novo chat</span></button>
+          <button class="sidebar-blou-link" type="button" data-action="open-blou" aria-label="Abrir conversa com Bloud">
+            <span class="sidebar-blou-eyes" aria-hidden="true"><i></i><i></i></span>
+            <span>Bloud</span>
+          </button>
         </div>
         <label class="sidebar-search">
           ${icon("search", 18)}
@@ -333,6 +337,11 @@ export class Sidebar {
     }
     if (action === "new-chat") {
       this.handlers.onNewChat?.();
+      return;
+    }
+    if (action === "open-blou") {
+      this.handlers.onCloseDrawer?.();
+      this.handlers.onOpenBlou?.();
       return;
     }
     if (action === "open-connectors") {

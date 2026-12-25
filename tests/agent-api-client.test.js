@@ -51,6 +51,7 @@ test("the browser client sends the signed-in chat to /api/agent and streams only
     ]);
     assert.match(payload.systemPrompt, /Engenheiro de software/);
     assert.equal(payload.temperature, 0.3);
+    assert.equal(Object.hasOwn(payload, "modelId"), false);
     return streamResponse(events);
   }, async () => {
     const result = await requestApiChat({
@@ -67,9 +68,28 @@ test("the browser client sends the signed-in chat to /api/agent and streams only
       onDelta: (text) => deltas.push(text),
     });
 
-    assert.deepEqual(result, { reply: answer, providerUsed: "nvidia" });
+    assert.deepEqual(result, { reply: answer, providerUsed: "nvidia", modelId: "nvidia/nemotron-3-ultra-550b-a55b" });
     assert.deepEqual(deltas, ["## Exemplo\n\n", "```js\nconsole.log('olá');\n```"]);
     assert.equal(deltas.join("").includes("private chain of thought"), false);
+  });
+});
+
+test("the browser sends the selected model and records it for the completed response", async () => {
+  await withFetch(async (_url, init) => {
+    const payload = JSON.parse(init.body);
+    assert.equal(payload.modelId, "gemini/gemini-3.5-flash-lite");
+    return Response.json({ reply: "Resposta direta.", providerUsed: "gemini" });
+  }, async () => {
+    const result = await requestApiChat({
+      supabaseClient: makeSupabaseClient(),
+      prompt: "Resuma em uma frase.",
+      modelId: "gemini/gemini-3.5-flash-lite",
+    });
+    assert.deepEqual(result, {
+      reply: "Resposta direta.",
+      providerUsed: "gemini",
+      modelId: "gemini/gemini-3.5-flash-lite",
+    });
   });
 });
 
@@ -114,5 +134,25 @@ test("the client respects cancellation, requires an access token, and reports an
       requestApiChat({ supabaseClient: makeSupabaseClient(), messages: [{ role: "user", content: "Oi" }] }),
       /publicação da Vercel e da Edge Function do Supabase/i,
     );
+  });
+});
+
+test("NightRouter selection is sent as a dynamic model ID and provider metadata is retained", async () => {
+  await withFetch(async (_url, init) => {
+    assert.equal(JSON.parse(init.body).modelId, "anthropic/claude-fable-5");
+    return Response.json({ reply: "Resposta NightRouter.", providerUsed: "nightrouter" }, {
+      headers: { "X-Bloudia-Model": "anthropic/claude-fable-5" },
+    });
+  }, async () => {
+    const result = await requestApiChat({
+      supabaseClient: makeSupabaseClient(),
+      prompt: "Resuma em uma frase.",
+      modelId: "anthropic/claude-fable-5",
+    });
+    assert.deepEqual(result, {
+      reply: "Resposta NightRouter.",
+      providerUsed: "nightrouter",
+      modelId: "anthropic/claude-fable-5",
+    });
   });
 });

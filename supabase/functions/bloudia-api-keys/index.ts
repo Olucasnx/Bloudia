@@ -83,7 +83,7 @@ async function getUsage(userId: string) {
   const query = new URLSearchParams({
     user_id: "eq." + userId,
     created_at: "gte." + since,
-    select: "api_key_id,request_id,status_code,input_tokens,output_tokens,total_tokens,latency_ms,created_at",
+    select: "api_key_id,request_id,endpoint,status_code,input_tokens,output_tokens,total_tokens,latency_ms,created_at",
     order: "created_at.desc",
     limit: "1000",
   });
@@ -124,6 +124,9 @@ Deno.serve(async (request: Request) => {
     if (request.method === "GET") {
       const url = new URL(request.url);
       if (url.searchParams.get("view") === "usage") return json(await getUsage(userId));
+      if (url.searchParams.get("view") === "features") {
+        return json({ features: { permanent_key_deletion: true } });
+      }
       const query = new URLSearchParams({
         user_id: "eq." + userId,
         select: "id,label,key_prefix,status,rate_limit_per_minute,created_at,last_used_at,expires_at,revoked_at",
@@ -151,7 +154,24 @@ Deno.serve(async (request: Request) => {
       return json({ data: rows[0], key: secret }, 201);
     }
 
-    const id = new URL(request.url).searchParams.get("id") ?? "";
+    const requestUrl = new URL(request.url);
+    if (request.method === "DELETE" && requestUrl.searchParams.get("permanent") === "true") {
+      const deleteId = requestUrl.searchParams.get("id") ?? "";
+      if (!UUID.test(deleteId)) return json({ error: { code: "invalid_key_id", message: "Identificador de chave inválido." } }, 400);
+      const deleteQuery = new URLSearchParams({ id: "eq." + deleteId, user_id: "eq." + userId, select: "id" });
+      const deleteResponse = await rest("bloudia_api_keys?" + deleteQuery.toString(), {
+        method: "DELETE",
+        headers: { Prefer: "return=representation" },
+      });
+      if (!deleteResponse.ok) throw new Error("delete_failed");
+      const deletedRows = await deleteResponse.json();
+      if (!Array.isArray(deletedRows) || deletedRows.length !== 1) {
+        return json({ error: { code: "key_not_found", message: "Chave não encontrada." } }, 404);
+      }
+      return json({ deleted: true, id: deleteId });
+    }
+
+    const id = requestUrl.searchParams.get("id") ?? "";
     if (!UUID.test(id)) return json({ error: { code: "invalid_key_id", message: "Identificador de chave inválido." } }, 400);
     const query = new URLSearchParams({ id: "eq." + id, user_id: "eq." + userId, status: "eq.active", select: "id" });
     const response = await rest("bloudia_api_keys?" + query.toString(), {

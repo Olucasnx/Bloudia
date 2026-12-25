@@ -2,10 +2,14 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { brandMarkMarkup } from "../components/BrandMark.js";
-import { icon } from "../utils/dom.js";
 
 const css = await readFile(new URL("../styles/freebuff.css", import.meta.url), "utf8");
+const landingCss = await readFile(new URL("../styles/product-tone.css", import.meta.url), "utf8");
+const editorialUi = await readFile(new URL("../styles/editorial-ui.css", import.meta.url), "utf8");
 const app = await readFile(new URL("../app.js", import.meta.url), "utf8");
+const auth = await readFile(new URL("../components/AuthScreen.js", import.meta.url), "utf8");
+const composer = await readFile(new URL("../components/Composer.js", import.meta.url), "utf8");
+const serviceWorker = await readFile(new URL("../service-worker.js", import.meta.url), "utf8");
 const chat = await readFile(new URL("../components/ChatArea.js", import.meta.url), "utf8");
 const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
 const appIcon = await readFile(new URL("../assets/app-icon.svg", import.meta.url), "utf8");
@@ -22,7 +26,7 @@ test("dark and light palettes use the exact shared FreeBuff-inspired semantic co
   assert.match(css, /:root\[data-theme="light"\][\s\S]*?--bg:\s*#FFFFFF/);
   assert.match(css, /:root\[data-theme="light"\][\s\S]*?--surface:\s*#F5F5F5/);
   assert.match(css, /:root\[data-theme="light"\][\s\S]*?--border:\s*#E0E0E0/);
-  assert.match(css, /:root\[data-theme="light"\][\s\S]*?--icon:\s*#6B7280/);
+  assert.match(css, /:root\[data-theme="light"\][\s\S]*?--icon:\s*#5F6774/);
   assert.match(css, /:root\[data-theme="light"\][\s\S]*?--text:\s*#121212/);
   assert.match(css, /:root\[data-theme="light"\][\s\S]*?--accent-soft:\s*#EFF6FF/);
 });
@@ -30,11 +34,32 @@ test("dark and light palettes use the exact shared FreeBuff-inspired semantic co
 test("theme preference is resolved before paint and respects system color preference", () => {
   assert.ok(html.includes('localStorage.getItem("bloudia-theme-preference")'));
   assert.ok(html.includes('["light", "dark", "system"].includes(savedPreference)'));
-  assert.ok(html.includes("styles/freebuff.css?v=7"));
+  assert.ok(html.includes("styles/freebuff.css?v=26"));
   assert.ok(html.includes('matchMedia("(prefers-color-scheme: dark)").matches'));
   assert.ok(html.includes("document.documentElement.dataset.theme = theme"));
   assert.ok(html.includes('data-theme="dark"'));
   assert.ok(css.includes("background: var(--bg) !important"));
+});
+
+test("touch entry preserves Enter for newlines, adds the slash shortcut, and refreshes cached assets", () => {
+  assert.match(composer, /enterkeyhint="enter"/);
+  assert.match(composer, /event\.key === "Enter"[\s\S]*?!isTouch/);
+  assert.match(composer, /event\.key !== "\/"[\s\S]*?this\.textarea\.focus\(\)/);
+  assert.match(css, /@media \(hover: none\) and \(pointer: coarse\)[\s\S]*?font-size: 16px !important;[\s\S]*?min-width: 44px; min-height: 44px/);
+  assert.ok(html.includes("styles/main.css?v=86"));
+  assert.ok(html.includes("styles/freebuff.css?v=26"));
+  assert.ok(html.includes("styles/model-picker.css?v=3"));
+  assert.ok(html.includes("supabaseBootstrap.js?v=2"));
+  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v156"/);
+  assert.ok(html.includes("styles/design-system.css?v=2"));
+  assert.ok(serviceWorker.includes("./styles/design-system.css"));
+  assert.ok(html.includes("styles/landing-concept.css?v=6"));
+  assert.ok(serviceWorker.includes("./styles/landing-concept.css"));
+  assert.ok(html.includes("styles/auth-entry.css?v=1"));
+  assert.ok(serviceWorker.includes("./styles/auth-entry.css"));
+  assert.ok(html.includes("styles/editorial-ui.css?v=2"));
+  assert.ok(serviceWorker.includes("./styles/editorial-ui.css"));
+  assert.ok(serviceWorker.includes("./assets/icons/sprite.svg"));
 });
 
 test("landing overlay spans the viewport so signed-out pages cannot reveal the chat behind its edges", () => {
@@ -42,19 +67,59 @@ test("landing overlay spans the viewport so signed-out pages cannot reveal the c
   assert.match(css, /\.landing-page\s*\{[^}]*width:\s*min\(calc\(100% - 32px\), 1080px\) !important/s);
 });
 
-test("legacy light-mode rules cannot reintroduce boxed navigation, blue sidebar actions or tiled suggestions", () => {
-  assert.match(css, /:root\[data-theme\] body:not\(\.landing-active\) \.sidebar-primary > \.button-primary[\s\S]*?background:\s*transparent !important/);
+test("landing uses a restrained product preview rather than decorative AI-style badges", () => {
+  assert.ok(html.includes("styles/product-tone.css?v=1"));
+  assert.match(landingCss, /\.landing-example-question\s*\{/);
+  assert.match(landingCss, /\.landing-example-reply\s*\{/);
+  assert.match(landingCss, /\.landing-float\s*\{\s*display:\s*none !important/s);
+  assert.match(landingCss, /\.landing-preview\s*\{[^}]*box-shadow:\s*none !important/s);
+});
+
+test("the tactile styling stays on main surfaces without boxing tiny sidebar controls", () => {
   assert.match(css, /:root\[data-theme\] body:not\(\.landing-active\) \.sidebar-search[\s\S]*?background:\s*transparent !important/);
-  assert.match(css, /:root\[data-theme\] body:not\(\.landing-active\) \.suggestion-grid > \.suggestion-card[\s\S]*?background:\s*transparent !important/);
-  assert.match(css, /:root\[data-theme\] body:not\(\.landing-active\) \.suggestion-grid > \.suggestion-card[\s\S]*?opacity:\s*1 !important/);
   assert.match(css, /:root\[data-theme\] body:not\(\.landing-active\) \.composer-card[\s\S]*?border-color:\s*var\(--border\) !important[\s\S]*?opacity:\s*1 !important/);
+  const tactileLayer = css.slice(css.indexOf("/* Discreet 3D finish"));
+  assert.doesNotMatch(tactileLayer, /\.icon-button[\s\S]*?box-shadow:/);
+  assert.doesNotMatch(tactileLayer, /\.conversation-open[\s\S]*?box-shadow:/);
+});
+
+test("composer matches the taller reference card with large text and a blue send control", () => {
+  assert.match(css, /form\.composer-card\s*\{[^}]*min-height:\s*188px !important[^}]*border-radius:\s*28px !important/s);
+  assert.match(css, /\.composer-textarea:focus-visible[\s\S]*?font-size:\s*clamp\(20px, 4\.2vw, 30px\) !important/);
+  assert.match(css, /\.composer-submit\s*\{[\s\S]*?background:\s*var\(--accent\) !important/);
+  assert.match(css, /\.composer-submit svg\s*\{[\s\S]*?width:\s*25px !important/);
+});
+
+test("mobile composer uses a compact footprint with layered tactile depth", () => {
+  assert.match(css, /min-height:\s*124px !important/);
+  assert.match(css, /font-size:\s*18px !important/);
+  assert.match(css, /width:\s*44px !important[\s\S]*?height:\s*44px !important/);
+  assert.match(css, /inset 0 1px 0 rgb\(255 255 255 \/ 24%\), 0 4px 0 color-mix/);
+  assert.match(css, /box-shadow: 0 4px 0 color-mix\(in srgb, var\(--border\) 55%, var\(--bg\)\)/);
 });
 
 test("composer focus stays on the outer field and the send action is visible in welcome state", () => {
-  assert.match(css, /\.composer-card:focus-within\s*\{[^}]*outline:\s*2px solid var\(--accent\)/s);
+  assert.match(css, /\.composer-card:focus-within\s*\{[^}]*outline:\s*none !important/s);
+  assert.doesNotMatch(css, /composer-card:focus-within\s*\{[^}]*outline:\s*2px solid var\(--accent\)/s);
   assert.match(css, /\.composer-textarea,[\s\S]*?\.composer-textarea:focus-visible\s*\{[\s\S]*?outline:\s*0 !important/);
   assert.match(css, /\.composer-submit\s*\{[\s\S]*?display:\s*inline-flex !important/);
   assert.match(css, /placeholder-shown\) \.composer-submit\s*\{\s*display:\s*inline-flex !important/);
+});
+
+test("the site-wide 3D finish is restrained and mobile surfaces stay simple", () => {
+  assert.ok(html.includes("styles/freebuff.css?v=26"));
+  assert.match(css, /--depth-card:\s*inset 0 1px 0 var\(--depth-highlight\), 0 2px 0 var\(--depth-edge\)/);
+  assert.match(css, /:root\[data-theme\] \.settings-dialog,[\s\S]*?box-shadow:\s*var\(--depth-panel\) !important/);
+  assert.match(css, /:root\[data-theme\] \.landing-feature\s*\{[^}]*padding: 16px !important[^}]*border: 1px solid var\(--border\) !important[^}]*background: var\(--surface\) !important/s);
+  assert.match(css, /:root\[data-theme\] \.settings-integration-row[\s\S]*?box-shadow: var\(--depth-card\) !important/);
+  assert.match(css, /:root\[data-theme\] \.textarea-large,[\s\S]*?box-shadow: inset 0 1px 2px/);
+  const mobileFinish = css.slice(css.indexOf("@media (max-width: 600px)", css.indexOf("Discreet 3D finish")));
+  assert.match(mobileFinish, /--depth-card:\s*inset 0 1px 0 var\(--depth-highlight\), 0 1px 0 var\(--depth-edge\)/);
+  assert.match(mobileFinish, /form\.composer-card\s*\{\s*border-width: 1px !important;\s*box-shadow: 0 2px 0/);
+  assert.match(mobileFinish, /\.composer-submit:active:not\(:disabled\)\s*\{\s*transform: translateY\(1px\) !important/);
+  assert.match(mobileFinish, /\.sidebar-footer[\s\S]*?flex: none !important/);
+  assert.match(mobileFinish, /\.sidebar-header \.brand-lockup \.brand-mark\s*\{\s*-webkit-mask: none !important;\s*mask: none !important/);
+  assert.match(mobileFinish, /\.settings-list-row\s*\{[\s\S]*?border-bottom: 1px solid var\(--border\) !important;[\s\S]*?background: transparent !important;[\s\S]*?box-shadow: none !important/);
 });
 
 test("success notices are composer-anchored and automatically disappear after three seconds", () => {
@@ -62,7 +127,7 @@ test("success notices are composer-anchored and automatically disappear after th
   assert.match(app, /type === "error" \? 5200 : 3000/);
 });
 
-test("brand identity uses an accessible original abstract SVG mark rather than a typed letter", () => {
+test("brand identity preserves the circular flow silhouette in accessible SVG and app icon", () => {
   const decorative = brandMarkMarkup({ className: "welcome-mark", decorative: true });
   assert.match(decorative, /<svg class="app-mark-glyph"[^>]*viewBox="0 0 48 48"/);
   assert.match(decorative, /class="app-mark-core"/);
@@ -71,17 +136,29 @@ test("brand identity uses an accessible original abstract SVG mark rather than a
   assert.doesNotMatch(decorative, /<span class="app-mark-glyph">b<\/span>/);
   assert.match(brandMarkMarkup(), /role="img" aria-label="Bloudia"/);
   assert.match(css, /\.app-mark-glyph[\s\S]*?width:\s*1em !important[\s\S]*?height:\s*1em !important/);
-  assert.match(html, /assets\/app-icon\.svg\?v=5/);
-  assert.match(manifest, /assets\/app-icon\.svg\?v=5/);
+  assert.match(css, /\.app-mark-core,[\s\S]*?\.app-mark-flow\s*\{\s*fill:\s*currentColor !important;\s*stroke:\s*none !important/);
+  assert.match(decorative, /translate\(-33\.6 -33\.6\) scale\(2\.4\)/);
+  assert.match(appIcon, /translate\(-33\.6 -33\.6\) scale\(2\.4\)/);
+  assert.match(html, /assets\/app-icon\.svg\?v=9/);
+  assert.match(manifest, /assets\/app-icon\.svg\?v=9/);
   assert.match(appIcon, /viewBox="0 0 48 48"/);
   for (const path of decorative.matchAll(/d="([^"]+)"/g)) assert.ok(appIcon.includes(path[1]));
 });
 
-test("welcome suggestions render four distinct outline icons instead of the fallback info icon", () => {
-  assert.match(chat, /\["message-square", "edit", "calendar", "lightbulb"\]/);
-  for (const name of ["message-square", "edit", "calendar", "lightbulb"]) {
-    const svg = icon(name, 18);
-    assert.match(svg, /<svg/);
-    assert.doesNotMatch(svg, /<circle cx="12" cy="12" r="9"/);
-  }
+test("welcome screen no longer renders suggested prompt options", () => {
+  assert.doesNotMatch(chat, /SUGGESTIONS|suggestion-grid|suggestion-card|data-action="suggestion"/);
+  assert.match(chat, /welcome-copy/);
+});
+
+test("public landing, auth hashes, and chat route share real authenticated app screens", () => {
+  assert.doesNotMatch(html, /environment-banner|AMBIENTE DE TESTES/);
+  assert.match(app, /onStart: \(mode\) => this\.openAuthentication\(mode\)/);
+  assert.match(app, /this\.landingPage\.show\(\);\s*this\.syncScreenRoute\(\);\s*this\.initializeAuthentication\(\);/);
+  assert.match(app, /this\.setScreenRoute\(signup \? "cadastro" : "entrar"\)/);
+  assert.match(app, /if \(\["entrar", "cadastro", "auth"\]\.includes\(route\)\)/);
+  assert.match(app, /if \(route === "chat"\)/);
+  assert.match(auth, /this\.root\.id = "auth"/);
+  assert.match(auth, /data-auth-back/);
+  assert.match(app, /this\.setScreenRoute\("chat", \{ replace: true \}\)/);
+  assert.match(app, /if \(document\.readyState === "loading"\)[\s\S]*?else \{\s*startBloudiaApp\(\);/);
 });

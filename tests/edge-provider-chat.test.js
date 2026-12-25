@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 let handler;
+let filterProviderStream;
+let fetchProviderHeaders;
 const testUserId = "6f9619ff-8b86-4d11-b42d-00c04fc964ff";
 const secrets = new Map();
 const originalFetch = globalThis.fetch;
@@ -9,8 +11,13 @@ globalThis.Deno = {
   env: { get: (name) => secrets.get(name) },
   serve: (callback) => { handler = callback; },
 };
-await import("../supabase/functions/bloudia-provider-chat/index.ts");
+const providerModule = await import("../supabase/functions/bloudia-provider-chat/index.ts");
+const claudeUsageModule = await import("../supabase/functions/_shared/claude-usage.ts");
+filterProviderStream = providerModule.filterProviderStream;
+fetchProviderHeaders = providerModule.fetchProviderHeaders;
+assert.equal(typeof fetchProviderHeaders, "function", "provider header fetch should be testable without live credentials");
 assert.equal(typeof handler, "function", "the provider chat Edge Function should register its handler");
+assert.equal(typeof filterProviderStream, "function", "the provider stream filter should be exported for contract tests");
 
 function setSecrets(values = {}) {
   secrets.clear();
@@ -42,10 +49,91 @@ async function invoke(mockFetch, body, userId = testUserId) {
   }
 }
 
+const claudePolicy = Object.freeze({
+  window_seconds: 3600,
+  max_requests_per_window: 4,
+  max_tokens_per_window: 100_000,
+  max_concurrent_requests: 2,
+  max_output_tokens_per_request: 4096,
+  reservation_lease_seconds: 300,
+});
+function claudeFetch(upstreamFetch, { policy = claudePolicy, reserveResult, settled = [] } = {}) {
+  const reserved = reserveResult ?? ((body) => ({
+    allowed: true,
+    reason: "reserved",
+    reservation_id: "11111111-2222-4333-8444-555555555555",
+    input_tokens_reserved: body.p_input_tokens,
+    output_tokens_reserved: body.p_requested_output_tokens,
+  }));
+  return async (url, init = {}) => {
+    const parsed = new URL(String(url));
+    if (parsed.pathname.endsWith("/bloudia_claude_usage_policies")) {
+      return Response.json(policy ? [policy] : []);
+    }
+    if (parsed.pathname.endsWith("/bloudia_reserve_claude_usage")) {
+      const body = JSON.parse(init.body);
+      return Response.json(typeof reserved === "function" ? reserved(body) : reserved);
+    }
+    if (parsed.pathname.endsWith("/bloudia_settle_claude_usage")) {
+      settled.push(JSON.parse(init.body));
+      return Response.json({ settled: true, status: "completed" });
+    }
+    if (parsed.pathname.includes("/bloudia_user_memory_settings") || parsed.pathname.includes("/bloudia_user_memories")) {
+      return Response.json([]);
+    }
+    return await upstreamFetch(url, init);
+  };
+}
+
 const stream = (content, reasoning = "hidden reasoning") => new Response([
   `data: ${JSON.stringify({ choices: [{ delta: { reasoning_content: reasoning, content } }] })}\n\n`,
   "data: [DONE]\n\n",
 ].join(""), { headers: { "Content-Type": "text/event-stream; charset=utf-8" } });
+
+test("provider stream idle timeout emits a sanitized SSE error and cancels the stalled upstream", async () => {
+  let upstreamCancelled = false;
+  const encoder = new TextEncoder();
+  const source = new ReadableStream({
+    start(controller) {
+      controller.enqueue(encoder.encode(`data: ${JSON.stringify({ choices: [{ delta: { content: "partial" } }] })}\n\n`));
+    },
+    cancel() { upstreamCancelled = true; },
+  });
+  const filtered = filterProviderStream(source, new AbortController().signal, false, 20);
+  const reader = filtered.getReader();
+  const first = await reader.read();
+  assert.match(new TextDecoder().decode(first.value), /partial/);
+  const timedOut = await reader.read();
+  assert.match(new TextDecoder().decode(timedOut.value), /event: error/);
+  assert.doesNotMatch(new TextDecoder().decode(timedOut.value), /timeout|provider|secret/i);
+  assert.equal((await reader.read()).done, true);
+  assert.equal(upstreamCancelled, true);
+});
+
+test("provider header timeout aborts a stalled upstream request without exposing its credential", async () => {
+  const originalFetch = globalThis.fetch;
+  const key = "header-timeout-secret-test";
+  let upstreamSignal;
+  globalThis.fetch = (_url, init) => new Promise((_resolve, reject) => {
+    upstreamSignal = init.signal;
+    upstreamSignal.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")), { once: true });
+  });
+  try {
+    await assert.rejects(fetchProviderHeaders(
+      new Request("https://supabase.test/functions/v1/bloudia-provider-chat"),
+      { providerId: "groq", upstreamModelId: "llama-3.3-70b-versatile", endpoint: "https://api.groq.com/openai/v1/chat/completions" },
+      key,
+      [{ role: "user", content: "test" }],
+      0,
+      false,
+      null,
+      15,
+    ), (error) => error.name === "AbortError");
+    assert.equal(upstreamSignal.aborted, true);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
 
 test("provider chat uses Nemotron first, applies NVIDIA's requested settings, and filters reasoning from its stream", async () => {
   const nvidiaKey = "nvapi-test-key-server-only";
@@ -88,6 +176,260 @@ test("provider chat uses Nemotron first, applies NVIDIA's requested settings, an
   assert.equal(body.includes(nvidiaKey), false);
 });
 
+function anthropicEvent(type, payload, eventName = type) {
+  return `event: ${eventName}\ndata: ${JSON.stringify(payload)}\n\n`;
+}
+
+async function consumeAnthropicStream(events, onFinalize, { cancelAfterUsage = false } = {}) {
+  const chunks = typeof events === "string" ? [events] : events;
+  const source = new ReadableStream({
+    start(controller) {
+      for (const chunk of chunks) controller.enqueue(new TextEncoder().encode(chunk));
+      controller.close();
+    },
+  });
+  const stream = filterProviderStream(
+    source, new AbortController().signal, true,
+    undefined, undefined, undefined, undefined, undefined,
+    "anthropic", onFinalize,
+  );
+  const reader = stream.getReader();
+  const output = [];
+  while (true) {
+    const result = await reader.read();
+    if (result.done) break;
+    const frame = new TextDecoder().decode(result.value);
+    output.push(frame);
+    if (cancelAfterUsage && frame.startsWith("event: bloudia-usage")) {
+      await reader.cancel("simulated client cancellation");
+      break;
+    }
+  }
+  return output.join("");
+}
+
+test("Anthropic streaming accumulates cumulative usage updates without double-counting", async () => {
+  const finalized = [];
+  const events = [
+    anthropicEvent("message_start", { type: "message_start", message: { usage: { input_tokens: 11, output_tokens: 0 } } }),
+    anthropicEvent("message_delta", { type: "message_delta", delta: {}, usage: { output_tokens: 2 } }),
+    anthropicEvent("message_delta", { type: "message_delta", delta: {}, usage: { output_tokens: 4 } }),
+    anthropicEvent("message_delta", { type: "message_delta", delta: {}, usage: { output_tokens: 4 } }),
+    anthropicEvent("message_stop", { type: "message_stop" }),
+  ];
+  const output = await consumeAnthropicStream(events, async (usage) => finalized.push(usage));
+  const usageFrames = output.split(/\r?\n\r?\n/)
+    .filter((frame) => frame.startsWith("event: bloudia-usage"))
+    .map((frame) => JSON.parse(frame.split(/\r?\n/).find((line) => line.startsWith("data: ")).slice(6)).usage);
+  assert.deepEqual(usageFrames, [
+    { prompt_tokens: 11, completion_tokens: 2, total_tokens: 13 },
+    { prompt_tokens: 11, completion_tokens: 4, total_tokens: 15 },
+  ]);
+  assert.deepEqual(finalized, [{ inputTokens: 11, outputTokens: 4, complete: true }]);
+});
+
+test("Claude stream interrupted before message_start finalizes once as incomplete with no usage", async () => {
+  const finalized = [];
+  await consumeAnthropicStream([": keepalive\n\n"], async (usage) => finalized.push(usage));
+  assert.deepEqual(finalized, [{ inputTokens: 0, outputTokens: 0, complete: false }]);
+});
+
+test("Claude stream interrupted after message_start preserves input usage but is not complete", async () => {
+  const finalized = [];
+  await consumeAnthropicStream([
+    anthropicEvent("message_start", { type: "message_start", message: { usage: { input_tokens: 11, output_tokens: 0 } } }),
+  ], async (usage) => finalized.push(usage));
+  assert.deepEqual(finalized, [{ inputTokens: 11, outputTokens: 0, complete: false }]);
+});
+
+test("Claude stream interrupted after output usage retains latest cumulative usage conservatively", async () => {
+  const finalized = [];
+  await consumeAnthropicStream([
+    anthropicEvent("message_start", { type: "message_start", message: { usage: { input_tokens: 11, output_tokens: 0 } } }),
+    anthropicEvent("message_delta", { type: "message_delta", delta: {}, usage: { output_tokens: 2 } }),
+  ], async (usage) => finalized.push(usage));
+  assert.deepEqual(finalized, [{ inputTokens: 11, outputTokens: 2, complete: false }]);
+});
+
+test("Claude stream interrupted before message_stop does not mark usage complete", async () => {
+  const finalized = [];
+  await consumeAnthropicStream([
+    anthropicEvent("message_start", { type: "message_start", message: { usage: { input_tokens: 11, output_tokens: 0 } } }),
+    anthropicEvent("message_delta", { type: "message_delta", delta: {}, usage: { output_tokens: 4 } }),
+  ], async (usage) => finalized.push(usage));
+  assert.deepEqual(finalized, [{ inputTokens: 11, outputTokens: 4, complete: false }]);
+});
+
+test("Claude message_stop without usage fails closed", async () => {
+  const finalized = [];
+  await consumeAnthropicStream([
+    anthropicEvent("message_stop", { type: "message_stop" }),
+  ], async (usage) => finalized.push(usage));
+  assert.deepEqual(finalized, [{ inputTokens: 0, outputTokens: 0, complete: false }]);
+});
+
+test("Claude provider error during streaming finalizes incomplete usage once", async () => {
+  const finalized = [];
+  await consumeAnthropicStream([
+    anthropicEvent("message_start", { type: "message_start", message: { usage: { input_tokens: 11, output_tokens: 0 } } }),
+    anthropicEvent("error", { type: "error", error: { type: "overloaded_error" } }),
+  ], async (usage) => finalized.push(usage));
+  assert.deepEqual(finalized, [{ inputTokens: 11, outputTokens: 0, complete: false }]);
+});
+
+test("client cancellation after usage update finalizes once as incomplete", async () => {
+  const finalized = [];
+  await consumeAnthropicStream([
+    anthropicEvent("message_start", { type: "message_start", message: { usage: { input_tokens: 11, output_tokens: 0 } } }),
+    anthropicEvent("message_delta", { type: "message_delta", delta: {}, usage: { output_tokens: 2 } }),
+    anthropicEvent("message_stop", { type: "message_stop" }),
+  ], async (usage) => finalized.push(usage), { cancelAfterUsage: true });
+  assert.deepEqual(finalized, [{ inputTokens: 11, outputTokens: 2, complete: false }]);
+});
+
+test("settlement failure is swallowed by the stream finalizer without retrying or claiming completion", async () => {
+  let settleCalls = 0;
+  const events = [
+    anthropicEvent("message_start", { type: "message_start", message: { usage: { input_tokens: 11, output_tokens: 0 } } }),
+    anthropicEvent("message_stop", { type: "message_stop" }),
+  ];
+  const output = await consumeAnthropicStream(events, async () => {
+    settleCalls += 1;
+    throw new Error("mock quota RPC unavailable");
+  });
+  assert.equal(settleCalls, 1);
+  assert.match(output, /\[DONE\]/);
+});
+
+test("UTF-8 byte counts are not accepted as token estimates and policy loading fails closed", async () => {
+  assert.equal(claudeUsageModule.estimateInputTokenUpperBound([{ role: "user", content: "Olá 👋 世界" }]), null);
+  let countOrPolicyCalls = 0;
+  const policy = await claudeUsageModule.loadClaudeUsagePolicy({
+    get(name) {
+      return name === "SUPABASE_URL" ? "https://abcdefghijklmnopqrst.supabase.co"
+        : name === "SUPABASE_SERVICE_ROLE_KEY" ? "server-only-test" : undefined;
+    },
+  }, async () => { countOrPolicyCalls += 1; throw new Error("should not fetch when estimator is unavailable"); });
+  assert.equal(policy, null);
+  assert.equal(countOrPolicyCalls, 0);
+});
+
+test("Claude is disabled while no trusted model tokenizer or strict input bound is available", async () => {
+  const claudeKey = "claude-server-only-mock-key";
+  setSecrets({
+    CLAUDE_API_KEY: claudeKey,
+    CLAUDE_API_ENABLED: "true",
+    SUPABASE_URL: "https://abcdefghijklmnopqrst.supabase.co",
+    SUPABASE_SERVICE_ROLE_KEY: "service-role-test-only",
+  });
+  let calls = 0;
+  const status = await invoke(async () => { calls += 1; throw new Error("must not query or call upstream"); }, { action: "provider-status" });
+  assert.deepEqual((await status.json()).providers, []);
+  const response = await invoke(async () => { calls += 1; throw new Error("must remain disabled"); }, {
+    action: "provider-chat", prompt: "x".repeat(100), maxOutputTokens: 1, tokenEstimate: 0,
+  });
+  assert.equal(response.status, 503);
+  assert.equal(calls, 0);
+  assert.equal((await response.text()).includes(claudeKey), false);
+});
+
+test("Claude remains unavailable when no explicit active quota policy exists", async () => {
+  const claudeKey = "claude-disabled-without-policy-mock";
+  setSecrets({
+    CLAUDE_API_KEY: claudeKey,
+    CLAUDE_API_ENABLED: "true",
+    SUPABASE_URL: "https://abcdefghijklmnopqrst.supabase.co",
+    SUPABASE_SERVICE_ROLE_KEY: "service-role-test-only",
+  });
+  let upstreamCalls = 0;
+  const response = await invoke(claudeFetch(async () => {
+    upstreamCalls += 1;
+    throw new Error("Anthropic must not be called without an active quota policy");
+  }, { policy: null }), { action: "provider-chat", prompt: "quota gate" });
+  assert.equal(response.status, 503);
+  assert.equal(upstreamCalls, 0);
+  assert.doesNotMatch(await response.text(), /CLAUDE_API_KEY|service-role-test-only/);
+});
+
+test("client-provided estimates, user IDs, budgets, and a database policy cannot activate disabled Claude", async () => {
+  setSecrets({
+    CLAUDE_API_KEY: "claude-test-only-never-used",
+    CLAUDE_API_ENABLED: "true",
+    SUPABASE_URL: "https://abcdefghijklmnopqrst.supabase.co",
+    SUPABASE_SERVICE_ROLE_KEY: "service-role-test-only",
+  });
+  let networkCalls = 0;
+  const response = await invoke(async () => {
+    networkCalls += 1;
+    throw new Error("Claude and quota service must remain unreachable");
+  }, {
+    action: "provider-chat", prompt: "quota check", maxOutputTokens: 16_384,
+    tokenEstimate: 0, budget: 9_999_999, userId: "00000000-0000-4000-8000-000000000000",
+  });
+  assert.equal(response.status, 503);
+  assert.equal(networkCalls, 0);
+  assert.doesNotMatch(await response.text(), /claude-test-only|service-role-test-only/);
+});
+
+test("Claude header requests honor abort timeouts without exposing the key", async () => {
+  const claudeKey = "claude-timeout-server-key-mock";
+  const originalFetch = globalThis.fetch;
+  let upstreamSignal;
+  globalThis.fetch = (_url, init) => new Promise((_resolve, reject) => {
+    upstreamSignal = init.signal;
+    upstreamSignal.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")), { once: true });
+  });
+  try {
+    await assert.rejects(fetchProviderHeaders(
+      new Request("https://supabase.test/functions/v1/bloudia-provider-chat"),
+      {
+        id: "anthropic/claude-sonnet-4-5", providerId: "claude", providerName: "Anthropic Claude",
+        credentialName: "CLAUDE_API_KEY", protocol: "anthropic-messages", family: "Claude",
+        category: "connect", status: "registered", capabilities: ["chat_completions", "streaming"],
+        upstreamModelId: "claude-sonnet-4-5", endpoint: "https://api.anthropic.com/v1/messages",
+      },
+      claudeKey,
+      [{ role: "user", content: "timeout" }],
+      0.2,
+      false,
+      null,
+      15,
+    ), (error) => error.name === "AbortError");
+    assert.equal(upstreamSignal.aborted, true);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("CLAUDE_API_KEY alone does not activate Claude or imply the credential is valid", async () => {
+  const claudeKey = "claude-not-implicitly-enabled-mock";
+  setSecrets({ CLAUDE_API_KEY: claudeKey });
+  let networkCalls = 0;
+  const status = await invoke(async () => { networkCalls += 1; return Response.json({}); }, { action: "provider-status" });
+  assert.deepEqual((await status.json()).providers, []);
+  const response = await invoke(async () => { networkCalls += 1; return Response.json({}); }, { action: "provider-chat", prompt: "Sem ativação" });
+  assert.equal(response.status, 503);
+  assert.equal(networkCalls, 0);
+  assert.equal((await response.text()).includes(claudeKey), false);
+});
+
+test("Claude remains absent from provider selection even if key and policy-shaped data are configured", async () => {
+  const claudeKey = "claude-policy-not-enough-mock";
+  setSecrets({
+    CLAUDE_API_KEY: claudeKey,
+    CLAUDE_API_ENABLED: "true",
+    SUPABASE_URL: "https://abcdefghijklmnopqrst.supabase.co",
+    SUPABASE_SERVICE_ROLE_KEY: "service-role-test-only",
+  });
+  let networkCalls = 0;
+  const status = await invoke(async () => { networkCalls += 1; throw new Error("no policy read permitted"); }, { action: "provider-status" });
+  assert.equal((await status.json()).providers.includes("claude"), false);
+  const response = await invoke(async () => { networkCalls += 1; throw new Error("no Anthropic call permitted"); }, { action: "provider-chat", prompt: "still disabled" });
+  assert.equal(response.status, 503);
+  assert.equal(networkCalls, 0);
+  assert.doesNotMatch(await response.text(), /claude-policy-not-enough-mock|service-role-test-only/);
+});
+
 test("missing providers are skipped and failures fall through from Groq to Gemini", async () => {
   setSecrets({ GROQ_API_KEY: "groq-only-test-key", GEMINI_API_KEY: "gemini-fallback-test-key" });
   const calls = [];
@@ -118,6 +460,48 @@ test("missing providers are skipped and failures fall through from Groq to Gemin
   assert.deepEqual(await response.json(), { reply: "Resposta do Gemini.", providerUsed: "gemini" });
 });
 
+test("an explicitly selected model routes only to its registered provider", async () => {
+  setSecrets({ GROQ_API_KEY: "groq-selection-test-key", GEMINI_API_KEY: "gemini-selection-test-key" });
+  const calls = [];
+  const response = await invoke(async (url, init) => {
+    calls.push(String(url));
+    assert.equal(String(url), "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions");
+    const payload = JSON.parse(init.body);
+    assert.equal(payload.model, "gemini-3.5-flash-lite");
+    return Response.json({ choices: [{ message: { content: "Resposta pelo modelo escolhido." } }] });
+  }, {
+    action: "provider-chat",
+    prompt: "Olá",
+    modelId: "gemini/gemini-3.5-flash-lite",
+  });
+
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("x-bloudia-provider"), "gemini");
+  assert.deepEqual(calls, ["https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"]);
+  assert.deepEqual(await response.json(), { reply: "Resposta pelo modelo escolhido.", providerUsed: "gemini" });
+});
+
+test("an unavailable or unknown model is rejected without falling back to another provider", async () => {
+  setSecrets({ GROQ_API_KEY: "groq-selection-test-key" });
+  let calls = 0;
+  const unavailable = await invoke(async () => { calls += 1; return Response.json({}); }, {
+    action: "provider-chat",
+    prompt: "Olá",
+    modelId: "gemini/gemini-3.5-flash-lite",
+  });
+  assert.equal(unavailable.status, 503);
+  assert.equal((await unavailable.json()).error.code, "MODEL_UNAVAILABLE");
+
+  const unknown = await invoke(async () => { calls += 1; return Response.json({}); }, {
+    action: "provider-chat",
+    prompt: "Olá",
+    modelId: "custom/unknown-model",
+  });
+  assert.equal(unknown.status, 400);
+  assert.equal((await unknown.json()).error.code, "INVALID_MODEL");
+  assert.equal(calls, 0);
+});
+
 test("all upstream failures return safe diagnostics without leaking credentials or provider details", async () => {
   const keys = {
     NVIDIA_API_KEY: "nvidia-secret-for-test",
@@ -132,14 +516,15 @@ test("all upstream failures return safe diagnostics without leaking credentials 
   }, { action: "provider-chat", prompt: "Responda." });
   const payload = await response.json();
 
-  assert.equal(response.status, 502);
+  assert.equal(response.status, 429);
+  assert.equal(payload.error.code, "PROVIDERS_RATE_LIMITED");
   assert.deepEqual(attempted, [
     "https://integrate.api.nvidia.com/v1/chat/completions",
     "https://api.groq.com/openai/v1/chat/completions",
     "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
   ]);
   assert.deepEqual(payload.error.attemptedProviders, ["nvidia", "groq", "gemini"]);
-  assert.match(payload.error.message, /atingiram seus limites/i);
+  assert.match(payload.error.message, /atingiram.*limites/i);
   for (const key of Object.values(keys)) assert.equal(JSON.stringify(payload).includes(key), false);
   assert.equal(JSON.stringify(payload).includes("private upstream detail"), false);
 });
@@ -151,7 +536,7 @@ test("the status action reports only provider names and chat reports missing Sup
 
   const status = await invoke(noNetwork, { action: "provider-status" });
   assert.equal(status.status, 200);
-  assert.deepEqual(await status.json(), { configured: false, providers: [], invalidProviders: [] });
+  assert.deepEqual(await status.json(), { configured: false, providers: [], availableModels: [], invalidProviders: [], genericChatSelection: { mode: "unavailable", providers: [] } });
 
   const missing = await invoke(noNetwork, { action: "provider-chat", prompt: "Oi" });
   assert.equal(missing.status, 503);
@@ -226,7 +611,7 @@ test("internal API context requires a valid short-lived HMAC signature", async (
     requestId: "req-internal-hmac-valid",
   }));
   assert.equal(valid.status, 200);
-  assert.deepEqual(await valid.json(), { configured: false, providers: [], invalidProviders: [] });
+  assert.deepEqual(await valid.json(), { configured: false, providers: [], availableModels: [], invalidProviders: [], genericChatSelection: { mode: "unavailable", providers: [] } });
 });
 
 test("regular Chat receives only the authenticated user's opt-in persistent memory", async () => {

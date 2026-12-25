@@ -22,6 +22,10 @@ jobs:
           node-version: 22
       - name: Run complete regression suite
         run: npm test
+      - name: Run dataset preparation tests
+        run: python3 -m unittest discover -s training -p 'test_*.py' -v
+      - name: Check dataset validator syntax
+        run: python3 -m py_compile training/prepare_dataset.py
       - name: Check frontend JavaScript syntax
         run: |
           node --check app.js

@@ -40,8 +40,10 @@ export class SettingsModal {
     onClearMemory,
     onLoadApiKeys,
     onLoadApiUsage,
+    onLoadApiKeyFeatures,
     onCreateApiKey,
     onRevokeApiKey,
+    onDeleteApiKey,
   }) {
     this.root = root;
     this.handlers = {
@@ -49,7 +51,7 @@ export class SettingsModal {
       onClearHistory, onOpenConnectors, onOpenProfile,
       onLoadIntegrations, onConnectIntegration, onDisconnectIntegration,
       onLoadMemory, onToggleMemory, onAddMemory, onDeleteMemory, onClearMemory,
-      onLoadApiKeys, onLoadApiUsage, onCreateApiKey, onRevokeApiKey,
+      onLoadApiKeys, onLoadApiUsage, onLoadApiKeyFeatures, onCreateApiKey, onRevokeApiKey, onDeleteApiKey,
     };
     this.root.className = "settings-root";
     this.previousFocus = null;
@@ -74,9 +76,11 @@ export class SettingsModal {
     this.apiKeys = [];
     this.apiUsage = null;
     this.apiLoading = false;
+    this.apiKeyDeletionAvailable = false;
     this.apiBusy = false;
     this.apiError = "";
     this.createdApiKey = "";
+    this.createdApiKeyId = "";
     this.apiCopyMessage = "";
     this.activeCategory = "home";
     this.originalTheme = settings.theme;
@@ -92,6 +96,7 @@ export class SettingsModal {
     const overlay = this.root.querySelector(".settings-overlay");
     if (overlay) overlay.hidden = true;
     this.createdApiKey = "";
+    this.createdApiKeyId = "";
     this.apiCopyMessage = "";
     document.body.classList.remove("modal-open");
     if (restoreTheme && !saved) this.handlers.onPreviewTheme?.(this.originalTheme ?? "dark");
@@ -185,7 +190,7 @@ export class SettingsModal {
               <p class="settings-section-copy">Conecte serviços para o Bloudia trabalhar com suas ferramentas.</p>
             </div>
             <div class="settings-integration-list">
-              ${integrationRow("gmail", "Gmail", "mail")}
+              ${integrationRow("gmail", "Gmail", "gmail")}
               ${integrationRow("github", "GitHub", "github")}
             </div>
             ${this.integrationsError ? `<p class="integration-error" role="alert">${escapeHtml(this.integrationsError)}</p>` : ""}
@@ -258,7 +263,10 @@ export class SettingsModal {
               <code>${escapeHtml(key.key_prefix)}••••••••</code>
               <span>${active ? "Ativa" : "Revogada"} · Último uso: ${escapeHtml(lastUsed)}</span>
             </div>
-            ${active ? `<button class="integration-disconnect" type="button" data-action="api-revoke" data-key-id="${escapeHtml(key.id)}" ${this.apiBusy ? "disabled" : ""}>Revogar</button>` : ""}
+            <div class="settings-api-key-actions">
+              ${active ? `<button class="integration-disconnect" type="button" data-action="api-revoke" data-key-id="${escapeHtml(key.id)}" ${this.apiBusy ? "disabled" : ""}>Revogar</button>` : ""}
+              <button class="integration-disconnect settings-api-key-delete" type="button" data-action="api-delete" data-key-id="${escapeHtml(key.id)}" title="${this.apiKeyDeletionAvailable ? "Excluir permanentemente esta chave" : "Exclusão permanente indisponível até a atualização do serviço"}" ${this.apiBusy || !this.apiKeyDeletionAvailable ? "disabled" : ""}>Excluir</button>
+            </div>
           </article>`;
       }).join("");
       const events = (this.apiUsage?.data ?? []).slice(0, 8).map((event) => {
@@ -278,7 +286,6 @@ export class SettingsModal {
               <h3 class="settings-section-title">API do Bloudia</h3>
               <p class="settings-section-copy">Use o Bloudia Core em seus próprios projetos com uma interface compatível com o formato da API da OpenAI. O modelo público é sempre identificado como <strong>bloudia</strong>; os provedores internos ficam ocultos.</p>
             </div>
-            <div class="settings-api-notice"><strong>Prévia para desenvolvedores</strong><span>A API ainda está em preparação. Chaves e uso só funcionarão quando os serviços desta versão forem publicados.</span></div>
             ${!this.hasAccount ? '<p class="connectors-login-notice">Entre na sua conta para gerenciar chaves da API.</p>' : ""}
           </section>
           <section class="settings-section">
@@ -456,6 +463,10 @@ export class SettingsModal {
       void this.revokeSettingsApiKey(target.dataset.keyId);
       return;
     }
+    if (action === "api-delete") {
+      void this.deleteSettingsApiKey(target.dataset.keyId);
+      return;
+    }
     if (action === "api-copy-key") {
       void this.copySettingsApiKey();
       return;
@@ -513,12 +524,14 @@ export class SettingsModal {
     this.apiError = "";
     this.render();
     try {
-      const [keys, usage] = await Promise.all([
+      const [keys, usage, features] = await Promise.all([
         this.handlers.onLoadApiKeys?.(),
         this.handlers.onLoadApiUsage?.(),
+        this.handlers.onLoadApiKeyFeatures?.(),
       ]);
       this.apiKeys = Array.isArray(keys?.data) ? keys.data : [];
       this.apiUsage = usage ?? null;
+      this.apiKeyDeletionAvailable = features?.features?.permanent_key_deletion === true;
     } catch (error) {
       this.apiError = error instanceof Error ? error.message : "Não foi possível carregar os dados da API.";
     } finally {
@@ -542,6 +555,7 @@ export class SettingsModal {
       const result = await this.handlers.onCreateApiKey?.(label);
       if (typeof result?.key !== "string" || !result.key.startsWith("bld_live_")) throw new Error("A chave foi criada, mas não pôde ser exibida. Revogue-a antes de criar outra.");
       this.createdApiKey = result.key;
+      this.createdApiKeyId = typeof result.data?.id === "string" ? result.data.id : "";
       this.apiCopyMessage = "Copie e guarde em local seguro.";
       const [keys, usage] = await Promise.all([
         this.handlers.onLoadApiKeys?.(),
@@ -570,6 +584,31 @@ export class SettingsModal {
       this.apiKeys = this.apiKeys.map((item) => item.id === keyId ? { ...item, status: "revoked" } : item);
     } catch (error) {
       this.apiError = error instanceof Error ? error.message : "Não foi possível revogar a chave.";
+    } finally {
+      this.apiBusy = false;
+      if (this.activeCategory === "api") this.render();
+    }
+  }
+
+  async deleteSettingsApiKey(keyId) {
+    if (!this.hasAccount || !this.apiKeyDeletionAvailable || this.apiBusy || !keyId) return;
+    const key = this.apiKeys.find((item) => item.id === keyId);
+    if (!key) return;
+    if (!window.confirm(`Excluir permanentemente a chave "${key.label}"? O histórico de uso vinculado também será apagado. Esta ação não pode ser desfeita.`)) return;
+    this.apiBusy = true;
+    this.apiError = "";
+    this.render();
+    try {
+      await this.handlers.onDeleteApiKey?.(keyId);
+      this.apiKeys = this.apiKeys.filter((item) => item.id !== keyId);
+      if (this.createdApiKeyId === keyId) {
+        this.createdApiKey = "";
+        this.createdApiKeyId = "";
+        this.apiCopyMessage = "";
+      }
+      try { this.apiUsage = await this.handlers.onLoadApiUsage?.() ?? this.apiUsage; } catch { /* deletion succeeded; usage summary can refresh later */ }
+    } catch (error) {
+      this.apiError = error instanceof Error ? error.message : "Não foi possível excluir a chave.";
     } finally {
       this.apiBusy = false;
       if (this.activeCategory === "api") this.render();

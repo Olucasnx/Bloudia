@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const migration = readFileSync(new URL("../supabase/migrations/20261216191000_bloudia_api_rate_limits.sql", import.meta.url), "utf8");
+const migration = readFileSync(new URL("../supabase/migrations/20261217130002_bloudia_api_rate_limits.sql", import.meta.url), "utf8");
 const gateway = readFileSync(new URL("../supabase/functions/bloudia-api-v1/index.ts", import.meta.url), "utf8");
 
 test("rate limit storage is private and the RPC is server-role only", () => {

@@ -1,0 +1,78 @@
+/* Model choice: compact in the composer, with a readable touch menu. */
+.composer-model-picker { position: relative; display: inline-flex; align-items: center; min-width: 0; }
+.composer-model-trigger {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-width: 0; max-width: min(210px, 34vw); min-height: 32px; padding: 0 9px;
+  border: 1px solid transparent; border-radius: 9px;
+  background: transparent; color: var(--muted); cursor: pointer;
+  transition: color 160ms ease, background 160ms ease, border-color 160ms ease;
+}
+.composer-model-trigger > svg:first-child { flex: 0 0 auto; color: var(--accent); }
+.composer-model-trigger > svg:last-child { flex: 0 0 auto; color: var(--muted); transition: transform 160ms ease; }
+.composer-model-trigger:hover:not(:disabled),
+.composer-model-trigger[aria-expanded="true"] { color: var(--text); background: var(--surface-2); border-color: var(--border); }
+.composer-model-trigger[aria-expanded="true"] > svg:last-child { transform: rotate(180deg); }
+.composer-model-trigger:disabled { cursor: not-allowed; opacity: .66; }
+.composer-model-label {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: inherit; font-size: 12px; font-weight: 600;
+}
+.composer-model-menu {
+  position: absolute; z-index: 90; right: 0; bottom: calc(100% + 9px);
+  display: grid; width: min(300px, calc(100vw - 28px)); padding: 6px; gap: 3px;
+  border: 1px solid var(--border); border-radius: 14px;
+  background: var(--surface-1); box-shadow: 0 16px 42px rgb(0 0 0 / 24%);
+  transform-origin: bottom right; animation: model-menu-in 150ms cubic-bezier(.2,.75,.25,1) both;
+}
+.composer-model-menu[hidden] { display: none; }
+.composer-model-option {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  width: 100%; min-height: 56px; padding: 9px 10px;
+  border: 1px solid transparent; border-radius: 10px; text-align: left;
+  background: transparent; color: var(--text); cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+.composer-model-option:hover,
+.composer-model-option.is-active { background: var(--accent-soft); }
+.composer-model-option.is-active { border-color: color-mix(in srgb, var(--accent) 26%, transparent); }
+.composer-model-option-copy { display: grid; min-width: 0; gap: 4px; }
+.composer-model-option-copy strong { font-size: 12px; font-weight: 650; line-height: 1.2; }
+.composer-model-option-copy small { color: var(--muted); font-size: 10px; line-height: 1.35; }
+.composer-model-provider {
+  flex: 0 0 auto; max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--muted); font-size: 9px; font-weight: 600; letter-spacing: .025em;
+}
+.composer-model-option[aria-checked="true"]::after {
+  content: "✓"; order: 2; flex: 0 0 auto; margin-left: -6px; color: var(--accent); font-size: 12px; font-weight: 700;
+}
+.composer-model-option[aria-checked="true"] .composer-model-provider { margin-left: auto; }
+.composer-model-option:disabled { cursor: not-allowed; opacity: .86; }
+@keyframes model-menu-in {
+  from { opacity: 0; transform: translateY(5px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (max-width: 520px) {
+  .composer-toolbar-controls { gap: 4px; }
+  .composer-model-picker { position: static; }
+  .composer-model-trigger { max-width: min(158px, 40vw); min-height: 34px; padding-inline: 7px; }
+  .composer-model-label { font-size: 11px; }
+  .composer-model-menu {
+    position: fixed;
+    right: max(12px, var(--safe-right, 0px));
+    bottom: calc(var(--safe-bottom, 0px) + 66px);
+    width: min(286px, calc(100vw - 24px));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .composer-model-menu { animation: none; }
+  .composer-model-trigger, .composer-model-option { transition: none; }
+}
+.composer-model-menu {
+  max-height: min(62vh, 520px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+@media (max-width: 520px) {
+  .composer-model-menu { max-height: min(68dvh, calc(100dvh - 104px)); }
+}

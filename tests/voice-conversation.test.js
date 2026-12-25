@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { installRuntimeSupabaseConfig } from "./helpers/test-supabase-config.js";
 
+installRuntimeSupabaseConfig();
 globalThis.window = { addEventListener() {}, localStorage: { setItem() {} } };
 const { BloudiaApp } = await import("../app.js");
 const { VoiceConversation } = await import("../components/VoiceConversation.js");

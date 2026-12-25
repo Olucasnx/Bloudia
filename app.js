@@ -1,4 +1,5 @@
 import { AuthScreen } from "./components/AuthScreen.js";
+import { BlouPet } from "./components/BlouPet.js";
 import { LandingPage } from "./components/LandingPage.js";
 import { Sidebar } from "./components/Sidebar.js";
 import { ChatArea } from "./components/ChatArea.js";
@@ -13,6 +14,7 @@ import { VoiceChat } from "./services/voiceChat.js";
 import { SupabaseClient } from "./services/supabaseClient.js";
 import { canAttemptChat, isAssistantConfigured, normalizeDailyQuota } from "./services/assistantStatus.js";
 import { DEFAULT_GROQ_MODEL_ID } from "./services/modelUsage.js";
+import { AUTO_MODEL_ID, getAvailableModelOptions, getModelOption, normalizeModelId } from "./services/modelCatalog.js";
 import { normalizeDeviceMode, resolveDeviceLayout } from "./services/deviceMode.js";
 import {
   clearLegacyRegistry,
@@ -114,6 +116,8 @@ export class BloudiaApp {
   constructor() {
     clearLegacyRegistry();
     this.settings = loadSettings();
+    this.selectedModelId = normalizeModelId(this.settings.modelId);
+    this.availableModelOptions = getAvailableModelOptions([]);
     this.chats = loadChats();
     this.staticProjects = loadStaticProjects();
     this.supabaseClient = new SupabaseClient();
@@ -153,6 +157,7 @@ export class BloudiaApp {
     this.applyDeviceMode(this.settings.deviceMode, { syncDrawer: false });
     this.sidebar = new Sidebar(document.getElementById("drawer-root"), {
       onNewChat: () => this.createNewChat(),
+      onOpenBlou: () => this.openBlouChat(),
       onSelectChat: (id) => this.selectChat(id),
       onOpenSettings: () => this.openSettings(),
       onOpenConnectors: () => this.openConnectors(),
@@ -171,7 +176,6 @@ export class BloudiaApp {
       chatRoot: document.getElementById("chat-root"),
       onToggleDrawer: () => this.setDrawerOpen(!this.drawerOpen),
       onNewChat: () => this.createNewChat(),
-      onSuggestion: (prompt) => this.composer?.setDraft(prompt),
       onCopyMessage: (id) => this.copyMessage(id),
       onCopyCode: (code, button) => this.copyCode(code, button),
       onRegenerate: (chatId, messageId) => this.regenerateResponse(chatId, messageId),
@@ -196,6 +200,7 @@ export class BloudiaApp {
       onRefreshQuota: () => this.refreshDailyQuota(),
       onToggleVoiceMode: () => this.toggleVoiceMode(),
       onVoiceInput: () => this.toggleVoiceInput(),
+      onSelectModel: (modelId) => this.selectModel(modelId),
     });
     this.composer.setVoiceCapabilities({
       recognition: this.voiceChat.supportsInput,
@@ -208,6 +213,19 @@ export class BloudiaApp {
     this.voiceConversationView = new VoiceConversation(document.getElementById("voice-root"), {
       onEnd: () => this.endVoiceConversation(),
       onRetry: () => this.retryVoiceConversation(),
+    });
+    this.blouPet = new BlouPet(document.getElementById("blou-root"), {
+      supabaseClient: this.supabaseClient,
+      onSendMessage: (text, personaPrompt) => this.sendBlouMessage(text, personaPrompt),
+      onToast: (message, type) => this.showToast(message, type),
+    });
+    // O Blou faz parte da experiência do site e também aparece na landing page,
+    // antes do login. A memória sincronizada continua limitada a contas autenticadas.
+    this.blouPet.setVisible(true);
+    this.blouChatId = null;
+    window.addEventListener("popstate", () => {
+      if (window.location.hash === "#bloud") this.openBlouChat({ updateHistory: false });
+      else if (this.activeChatId === this.blouChatId) this.leaveBlouRoute();
     });
 
     this.settingsModal = new SettingsModal(document.getElementById("settings-root"), {
@@ -228,8 +246,10 @@ export class BloudiaApp {
       onClearMemory: () => this.clearMemory(),
       onLoadApiKeys: () => this.loadApiKeys(),
       onLoadApiUsage: () => this.loadApiUsage(),
+      onLoadApiKeyFeatures: () => this.loadApiKeyFeatures(),
       onCreateApiKey: (label) => this.createApiKey(label),
       onRevokeApiKey: (keyId) => this.revokeApiKey(keyId),
+      onDeleteApiKey: (keyId) => this.deleteApiKey(keyId),
     });
     this.connectorsModal = new ConnectorsModal(document.getElementById("connectors-root"), {
       onClose: () => this.onConnectorsModalClose(),
@@ -243,13 +263,19 @@ export class BloudiaApp {
     });
 
     this.landingPage = new LandingPage(document.getElementById("landing-root"), {
-      onStart: (mode) => this.authScreen.show(mode),
+      onStart: (mode) => this.openAuthentication(mode),
     });
     this.authScreen = new AuthScreen(document.getElementById("auth-root"), {
       onAuthenticate: (request) => this.authenticate(request),
       onAuthenticated: (session) => this.onAuthenticated(session),
       onGoogleSignIn: () => this.supabaseClient.signInWithGoogle(),
+      onBack: () => this.returnToLanding(),
+      onModeChange: (mode) => this.setScreenRoute(mode === "signup" ? "cadastro" : "entrar"),
     });
+
+    this.handleScreenRoute = () => this.syncScreenRoute();
+    window.addEventListener("hashchange", this.handleScreenRoute);
+    window.addEventListener("popstate", this.handleScreenRoute);
 
     this.bindGestures();
     this.bindViewport();
@@ -258,7 +284,69 @@ export class BloudiaApp {
     this.persist();
     this.registerServiceWorker();
     this.landingPage.show();
+    this.syncScreenRoute();
     this.initializeAuthentication();
+  }
+
+  setScreenRoute(screen, { replace = false } = {}) {
+    const browser = globalThis.window;
+    if (!browser?.location || !browser?.history) return;
+    const safeScreen = ["entrar", "cadastro", "auth", "chat"].includes(screen) ? screen : "";
+    const current = `${browser.location.pathname}${browser.location.search}${safeScreen ? `#${safeScreen}` : ""}`;
+    const method = replace ? "replaceState" : "pushState";
+    browser.history[method]?.(browser.history.state, "", current);
+  }
+
+  openAuthentication(mode = "signin") {
+    const signup = mode === "signup";
+    this.setScreenRoute(signup ? "cadastro" : "entrar");
+    this.landingPage.hide();
+    this.authScreen.show(signup ? "signup" : "signin");
+  }
+
+  returnToLanding() {
+    this.setScreenRoute("", { replace: true });
+    this.authScreen.hide();
+    this.landingPage.show();
+  }
+
+  setChatScreenVisible(visible) {
+    const chatRoot = document.getElementById("chat");
+    if (!chatRoot) return;
+    chatRoot.classList.toggle("is-active", Boolean(visible));
+    chatRoot.setAttribute("aria-hidden", String(!visible));
+  }
+
+  syncScreenRoute() {
+    const route = String(window.location.hash ?? "").slice(1);
+    if (["entrar", "cadastro", "auth"].includes(route)) {
+      this.setChatScreenVisible(false);
+      this.landingPage.hide();
+      this.authScreen.show(route === "cadastro" ? "signup" : "signin");
+      return;
+    }
+    if (route === "chat") {
+      if (!this.authSession) {
+        this.setChatScreenVisible(false);
+        this.setScreenRoute("entrar", { replace: true });
+        this.landingPage.hide();
+        this.authScreen.show("signin");
+        return;
+      }
+      this.setChatScreenVisible(true);
+      this.landingPage.hide();
+      this.authScreen.hide();
+      return;
+    }
+    if (this.authSession) {
+      this.setChatScreenVisible(true);
+      this.landingPage.hide();
+      this.authScreen.hide();
+    } else {
+      this.setChatScreenVisible(false);
+      this.authScreen.hide();
+      this.landingPage.show();
+    }
   }
 
   getActiveChat() {
@@ -282,8 +370,20 @@ export class BloudiaApp {
 
   onAuthenticated(session) {
     this.authSession = session;
+    this.blouPet?.setVisible(true);
+    void this.blouPet?.setAccount(session?.demo ? null : session?.user?.id);
+    this.blouChatId = null;
+    if (session?.user?.id) {
+      try {
+        const savedId = window.localStorage.getItem("bloudia:blou-chat-id:" + session.user.id);
+        this.blouChatId = this.chats.some((chat) => chat.id === savedId) ? savedId : null;
+      } catch { this.blouChatId = null; }
+    }
+    this.setScreenRoute("chat", { replace: true });
+    this.setChatScreenVisible(true);
     this.landingPage?.hide();
     this.assistantStatus = { configured: false, checked: false, dailyQuota: null };
+    this.availableModelOptions = getAvailableModelOptions([]);
     this.setDailyQuota(null);
     this.sidebar.setAccount(session);
     this.authScreen.hide();
@@ -294,6 +394,9 @@ export class BloudiaApp {
       const provider = notice.provider === "gmail" ? "Gmail" : "GitHub";
       if (notice.result === "connected") {
         this.showToast(`${provider} conectado ao Bloudia.`);
+        // Reopen the connector list after OAuth returns so its status is fetched
+        // from the server and the newly linked account is immediately visible.
+        this.openConnectors();
       } else {
         const message = notice.reason === "permissions_insufficient"
           ? notice.provider === "github"
@@ -326,6 +429,7 @@ export class BloudiaApp {
       const payload = response.ok ? await response.json() : null;
       if (this.authSession !== authenticatedSession) return;
 
+      this.availableModelOptions = getAvailableModelOptions(response.ok ? (payload?.availableModels ?? payload?.providers) : []);
       this.assistantStatus = {
         configured: Boolean(response.ok && payload?.configured === true),
         checked: true,
@@ -333,6 +437,7 @@ export class BloudiaApp {
       };
     } catch {
       if (this.authSession !== authenticatedSession) return;
+      this.availableModelOptions = getAvailableModelOptions([]);
       this.assistantStatus = {
         configured: false,
         checked: true,
@@ -406,10 +511,16 @@ export class BloudiaApp {
       return;
     }
     this.authSession = null;
+    this.blouPet?.setVisible(true);
+    void this.blouPet?.setAccount(null);
+    this.blouChatId = null;
     this.assistantStatus = null;
+    this.availableModelOptions = getAvailableModelOptions([]);
     this.setDailyQuota(null);
     this.sidebar.setAccount(null);
     this.renderAll();
+    this.setScreenRoute("", { replace: true });
+    this.authScreen.hide();
     this.landingPage.show();
   }
 
@@ -420,10 +531,15 @@ export class BloudiaApp {
     this.voiceChat?.dispose();
     await this.supabaseClient.signOut();
     this.authSession = null;
+    this.blouPet?.setVisible(false);
+    void this.blouPet?.setAccount(null);
     this.assistantStatus = null;
+    this.availableModelOptions = getAvailableModelOptions([]);
     this.setDailyQuota(null);
     this.sidebar.setAccount(null);
     this.renderAll();
+    this.setScreenRoute("", { replace: true });
+    this.authScreen.hide();
     this.landingPage.show();
   }
 
@@ -455,7 +571,7 @@ export class BloudiaApp {
   toggleVoiceInput() {
     if (this.voiceConversation?.active) return this.endVoiceConversation();
     if (!canAttemptChat(this.authSession)) {
-      this.authScreen.show("signin");
+      this.openAuthentication("signin");
       return false;
     }
     if (!this.voiceChat?.supportsInput) {
@@ -472,7 +588,7 @@ export class BloudiaApp {
   startVoiceConversation() {
     if (this.voiceConversation?.active) return false;
     if (!canAttemptChat(this.authSession)) {
-      this.authScreen.show("signin");
+      this.openAuthentication("signin");
       return false;
     }
     if (!this.voiceChat?.supportsInput || !this.voiceChat?.supportsOutput) return false;
@@ -647,6 +763,21 @@ export class BloudiaApp {
     this.showToast(message, "error");
   }
 
+  selectModel(modelId) {
+    const normalized = normalizeModelId(modelId);
+    if (!this.availableModelOptions.some((option) => option.id === normalized)) return false;
+    this.selectedModelId = normalized;
+    this.settings = saveSettings({ ...this.settings, modelId: normalized });
+    const chat = this.getActiveChat();
+    if (chat && !this.generations.has(chat.id)) {
+      chat.modelId = normalized;
+      chat.updatedAt = Date.now();
+    }
+    this.persist();
+    this.renderAll();
+    return true;
+  }
+
   setDailyQuota(value) {
     const dailyQuota = normalizeDailyQuota(value);
     this.composer.setDailyQuota(dailyQuota);
@@ -671,7 +802,20 @@ export class BloudiaApp {
       statusReady: this.assistantStatus?.checked === true,
       canAttemptChat: canAttemptChat(this.authSession),
       demoMode: Boolean(this.authSession?.demo),
+      blouMode: Boolean(chat && chat.id === this.blouChatId),
     };
+    const preferredModelId = state.demoMode ? AUTO_MODEL_ID : normalizeModelId(chat?.modelId ?? this.settings.modelId);
+    const modelAvailable = this.availableModelOptions.some((option) => option.id === preferredModelId);
+    const selectedModelId = state.statusReady && !state.demoMode && !modelAvailable
+      ? AUTO_MODEL_ID
+      : preferredModelId;
+    const modelOptions = state.demoMode
+      ? getAvailableModelOptions(["nvidia", "groq", "gemini", "claude"])
+      : !state.statusReady && selectedModelId !== AUTO_MODEL_ID
+        ? [...this.availableModelOptions, getModelOption(selectedModelId)].filter(Boolean)
+        : this.availableModelOptions;
+    this.selectedModelId = selectedModelId;
+    this.composer.setModelSelection({ options: modelOptions, selectedModelId });
 
     this.sidebar.setOpen(this.drawerOpen);
     this.sidebar.renderChats(this.chats, this.activeChatId);
@@ -816,6 +960,7 @@ export class BloudiaApp {
       createdAt: Date.now(),
       updatedAt: Date.now(),
       pinned: false,
+      modelId: normalizeModelId(this.selectedModelId ?? this.settings?.modelId),
       messages: [],
     };
     this.chats.unshift(chat);
@@ -897,9 +1042,75 @@ export class BloudiaApp {
     this.showToast("Histórico apagado.");
   }
 
-  submitMessage(text, attachments = [], mode = "chat") {
+  openBlouChat({ updateHistory = true } = {}) {
+    // O Bloud tem uma rota própria dentro do Bloudia, mantendo a conversa isolada.
+    if (this.activeChatId && this.activeChatId !== this.blouChatId) this.lastNonBlouChatId = this.activeChatId;
+    if (updateHistory && window.location.hash !== "#bloud") {
+      window.history.pushState({ bloudiaRoute: "bloud" }, "", "#bloud");
+    }
+    document.getElementById("chat")?.setAttribute("data-route", "bloud");
+    const accountId = this.authSession?.user?.id ?? null;
+    const accountChatKey = accountId
+      ? "bloudia:blou-chat-id:" + accountId
+      : "bloudia:blou-chat-id:guest";
+    let chatId = this.blouChatId;
+    if (!chatId || !this.chats.some((chat) => chat.id === chatId)) {
+      try {
+        const savedId = window.localStorage.getItem(accountChatKey);
+        chatId = this.chats.some((chat) => chat.id === savedId) ? savedId : null;
+      } catch { chatId = null; }
+    }
+    if (!chatId || !this.chats.some((chat) => chat.id === chatId)) {
+      const chat = this.createChat();
+      chat.title = "Bloud";
+      chatId = chat.id;
+      this.blouChatId = chatId;
+      try { window.localStorage.setItem(accountChatKey, chatId); } catch { /* armazenamento opcional */ }
+    } else {
+      this.blouChatId = chatId;
+      this.selectChat(chatId);
+    }
+    this.closeDrawerOnMobile();
+    this.renderAll();
+    requestAnimationFrame(() => this.composer?.textarea?.focus({ preventScroll: true }));
+  }
+
+  leaveBlouRoute() {
+    if (window.location.hash === "#bloud") window.history.replaceState({ bloudiaRoute: "chat" }, "", window.location.pathname + window.location.search);
+    document.getElementById("chat")?.setAttribute("data-route", "chat");
+    if (this.activeChatId === this.blouChatId) {
+      const fallback = this.chats.find((chat) => chat.id === this.lastNonBlouChatId)
+        ?? this.chats.find((chat) => chat.id !== this.blouChatId);
+      this.activeChatId = fallback?.id ?? null;
+    }
+    this.renderAll();
+  }
+
+  sendBlouMessage(text, personaPrompt = "") {
+    if (!canAttemptChat(this.authSession) || !this.authSession?.user?.id) {
+      this.openAuthentication("signin");
+      return false;
+    }
+    const accountChatKey = "bloudia:blou-chat-id:" + this.authSession.user.id;
+    if (!this.blouChatId) {
+      try {
+        const savedId = window.localStorage.getItem(accountChatKey);
+        this.blouChatId = this.chats.some((chat) => chat.id === savedId) ? savedId : null;
+      } catch { this.blouChatId = null; }
+    }
+    if (!this.blouChatId || !this.chats.some((chat) => chat.id === this.blouChatId)) {
+      const chat = this.createChat();
+      this.blouChatId = chat.id;
+      try { window.localStorage.setItem(accountChatKey, chat.id); } catch { /* armazenamento opcional */ }
+    } else if (this.activeChatId !== this.blouChatId) {
+      this.selectChat(this.blouChatId);
+    }
+    return this.submitMessage(text, [], "chat", { personaPrompt });
+  }
+
+  submitMessage(text, attachments = [], mode = "chat", options = {}) {
     if (!canAttemptChat(this.authSession)) {
-      this.authScreen.show("signin");
+      this.openAuthentication("signin");
       return false;
     }
     let chat = this.getActiveChat();
@@ -964,13 +1175,18 @@ export class BloudiaApp {
       })),
       createdAt: Date.now(),
     };
+    const isBlouConversation = chat.id === this.blouChatId;
     const isFirstMessage = chat.messages.length === 0;
     chat.messages.push(userMessage);
-    if (isFirstMessage) chat.title = this.makeConversationTitle(cleanText || safeAttachments[0].name);
+    if (isFirstMessage) chat.title = isBlouConversation ? "Blou" : this.makeConversationTitle(cleanText || safeAttachments[0].name);
     chat.updatedAt = Date.now();
 
     if (prepared.omitted) this.showToast("Para continuar, usei apenas as mensagens recentes desta conversa.");
-    return this.beginGeneration(chat, prepared.messages, { forceScrollToBottom: true, mode: selectedMode });
+    return this.beginGeneration(chat, prepared.messages, {
+      forceScrollToBottom: true,
+      mode: selectedMode,
+      personaPrompt: typeof options?.personaPrompt === "string" ? options.personaPrompt.slice(0, 2200) : (isBlouConversation ? this.blouPet?.getPersonaPrompt?.() ?? "" : ""),
+    });
   }
 
   makeConversationTitle(text) {
@@ -979,10 +1195,10 @@ export class BloudiaApp {
     return title.length > 43 ? `${title.slice(0, 40).trimEnd()}…` : title;
   }
 
-  beginGeneration(chat, history, { forceScrollToBottom = false, mode = "chat" } = {}) {
+  beginGeneration(chat, history, { forceScrollToBottom = false, mode = "chat", personaPrompt = "" } = {}) {
     if (this.generations.has(chat.id)) return false;
     if (!canAttemptChat(this.authSession)) {
-      this.authScreen.show("signin");
+      this.openAuthentication("signin");
       return false;
     }
     const controller = new AbortController();
@@ -994,6 +1210,9 @@ export class BloudiaApp {
       createdAt: startedAt,
       startedAt,
       status: "streaming",
+      ...(mode === "chat" && normalizeModelId(this.selectedModelId ?? this.settings?.modelId) !== AUTO_MODEL_ID
+        ? { modelId: normalizeModelId(this.selectedModelId ?? this.settings?.modelId) }
+        : {}),
       ...(mode === "agent" || mode === "site" ? { agentMode: true } : {}),
       ...(mode === "site" ? { siteMode: true } : {}),
     };
@@ -1005,11 +1224,11 @@ export class BloudiaApp {
     this.generations.set(chat.id, { controller, messageId: assistantMessage.id, startedAt, timerId });
     this.persist();
     this.renderAll({ forceScrollToBottom });
-    this.runGeneration(chat, history, assistantMessage, controller, mode === "agent" || mode === "site" ? mode : "chat");
+    this.runGeneration(chat, history, assistantMessage, controller, mode === "agent" || mode === "site" ? mode : "chat", personaPrompt);
     return true;
   }
 
-  async runGeneration(chat, history, assistantMessage, controller, mode = "chat") {
+  async runGeneration(chat, history, assistantMessage, controller, mode = "chat", personaPrompt = "") {
     const voiceTurnActive = this.isVoiceConversationActiveFor(chat.id);
     const buildSystemPrompt = () => {
       const responseStyleInstructions = [
@@ -1020,7 +1239,7 @@ export class BloudiaApp {
       const promptSeparatorLength = this.settings.systemPrompt.trim() ? 2 : 0;
       const availablePromptLength = Math.max(0, 10_000 - additionalSystemPrompt.length - promptSeparatorLength);
       const configuredSystemPrompt = this.settings.systemPrompt.trim().slice(0, availablePromptLength);
-      return [configuredSystemPrompt, ...responseStyleInstructions].filter(Boolean).join("\n\n");
+      return [configuredSystemPrompt, ...responseStyleInstructions, personaPrompt].filter(Boolean).join("\n\n").slice(0, 10000);
     };
     let lastPersistAt = Date.now();
     const onDelta = (delta) => {
@@ -1101,11 +1320,13 @@ export class BloudiaApp {
           messages: history,
           systemPrompt: buildSystemPrompt(),
           temperature: this.settings.temperature,
+          modelId: assistantMessage.modelId ?? AUTO_MODEL_ID,
           signal: controller.signal,
           onDelta,
         });
         result = apiResult.reply;
         if (apiResult.providerUsed) assistantMessage.providerUsed = apiResult.providerUsed;
+        if (apiResult.modelId) assistantMessage.modelId = apiResult.modelId;
       }
       if (!assistantMessage.content && result) assistantMessage.content = result;
       if (!assistantMessage.content) {
@@ -1139,6 +1360,7 @@ export class BloudiaApp {
       const activeVoiceConversation = this.isVoiceConversationActiveFor(chat.id);
       const shouldSpeak = assistantMessage.status === "complete"
         && this.activeChatId === chat.id
+        && !personaPrompt
         && (this.settings.voiceMode || activeVoiceConversation);
       if (shouldSpeak && activeVoiceConversation) {
         this.setVoiceConversationState("preparing-audio", { error: "" });
@@ -1152,6 +1374,9 @@ export class BloudiaApp {
         }
       } else if (shouldSpeak) {
         void this.voiceChat?.speak(assistantMessage.content);
+      }
+      if (assistantMessage.status === "complete" && personaPrompt && this.blouPet?.voiceEnabled) {
+        this.blouPet.speak(assistantMessage.content);
       }
       if (this.isVoiceConversationActiveFor(chat.id) && this.voiceConversation.state !== "error") {
         this.scheduleVoiceConversationListening(420);
@@ -1544,6 +1769,11 @@ export class BloudiaApp {
     return this.supabaseClient.manageApiKeys({ method: "GET", view: "usage" });
   }
 
+  async loadApiKeyFeatures() {
+    if (!this.authSession || this.authSession.demo) throw new Error("Entre na sua conta do Bloudia para consultar os recursos da API.");
+    return this.supabaseClient.manageApiKeys({ method: "GET", view: "features" });
+  }
+
   async createApiKey(label) {
     if (!this.authSession || this.authSession.demo) throw new Error("Entre na sua conta do Bloudia para criar uma chave.");
     const result = await this.supabaseClient.manageApiKeys({ method: "POST", label });
@@ -1555,6 +1785,13 @@ export class BloudiaApp {
     if (!this.authSession || this.authSession.demo) throw new Error("Entre na sua conta do Bloudia para revogar uma chave.");
     const result = await this.supabaseClient.manageApiKeys({ method: "DELETE", id: keyId });
     this.showToast("Chave de API revogada.");
+    return result;
+  }
+
+  async deleteApiKey(keyId) {
+    if (!this.authSession || this.authSession.demo) throw new Error("Entre na sua conta do Bloudia para excluir uma chave.");
+    const result = await this.supabaseClient.manageApiKeys({ method: "DELETE", id: keyId, permanent: true });
+    this.showToast("Chave de API excluída permanentemente.");
     return result;
   }
 
@@ -1604,7 +1841,7 @@ export class BloudiaApp {
   }
 
   saveConfiguration(settings) {
-    this.settings = saveSettings(settings);
+    this.settings = saveSettings({ ...this.settings, ...settings, modelId: this.selectedModelId });
     this.applyTheme(this.settings.theme);
     this.applyDeviceMode(this.settings.deviceMode);
     this.persist();
@@ -1787,7 +2024,15 @@ export class BloudiaApp {
   }
 }
 
-window.addEventListener("DOMContentLoaded", () => {
+function startBloudiaApp() {
   // Preserva interações estáveis em WebViews com teclado virtual que redimensiona o viewport.
   window.bloudia = new BloudiaApp();
-});
+}
+
+if (typeof document !== "undefined" && typeof window !== "undefined") {
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", startBloudiaApp, { once: true });
+  } else {
+    startBloudiaApp();
+  }
+}

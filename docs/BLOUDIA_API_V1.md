@@ -88,9 +88,11 @@ For these SDK examples, set `BLOUDIA_BASE_URL` to the API base URL above. Use th
 
 ## Chat request support
 
-The current request subset supports `model`, `messages`, `temperature`, `max_tokens` or `max_completion_tokens`, and `stream`. The only public model alias is `bloudia`. The two output-limit aliases are mutually exclusive and accept integers from 1 to 16384. When a strict output limit is requested, routing is restricted to NVIDIA or Groq; Gemini is skipped because this configured Gemini endpoint does not document a compatible output-cap field. If no compatible provider is configured or available, the request fails rather than silently ignoring the limit. `stream: true` is supported with OpenAI-style SSE chunks. Responses normalize the model to `bloudia`; provider identity is not returned. The gateway preserves normalized provider completion reasons (`stop`, `length`, or `content_filter`) in both streamed and non-streamed responses.
+The current request subset supports `model`, `messages`, `temperature`, `max_tokens` or `max_completion_tokens`, and `stream`. The only public model alias is `bloudia`; the separate internal catalog of implemented upstream adapters is documented in [`BLOUDIA_MODEL_REGISTRY.md`](./BLOUDIA_MODEL_REGISTRY.md). The two output-limit aliases are mutually exclusive and accept integers from 1 to 16384. When a strict output limit is requested, routing is restricted to NVIDIA or Groq; Gemini is skipped because this configured Gemini endpoint does not document a compatible output-cap field. If no compatible provider is configured or available, the request fails rather than silently ignoring the limit. `stream: true` is supported with OpenAI-style SSE chunks. Responses normalize the model to `bloudia`; provider identity is not returned. The gateway preserves normalized provider completion reasons (`stop`, `length`, or `content_filter`) in both streamed and non-streamed responses.
 
 The supported message roles are `system`, `user` and `assistant`, with text content. Tool calls, image/audio inputs, JSON mode, logprobs, multiple candidates, and other advanced OpenAI parameters are not part of this v1 subset and should not be assumed to work.
+
+The provider adapter aborts requests that fail to return headers within 15 seconds and emits a sanitized SSE error/cancels the upstream if the stream becomes idle for 30 seconds. These limits are covered by mocked timeout tests; no live upstream timeout/availability test has been performed in this step.
 
 ## Usage, token accounting and limits
 

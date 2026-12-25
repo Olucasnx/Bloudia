@@ -9,6 +9,8 @@ test("the shell cache uses the current files without retired provider assets", (
   assert.doesNotMatch(serviceWorkerSource, /deepseek/i);
   assert.match(serviceWorkerSource, /bloudia-shell-v\d+/);
   assert.match(serviceWorkerSource, /\.\/services\/modelUsage\.js/);
+  assert.match(serviceWorkerSource, /\.\/styles\/model-picker\.css/);
+  assert.match(serviceWorkerSource, /\.\/styles\/product-tone\.css/);
   assert.doesNotMatch(serviceWorkerSource, /provider-logos\//);
   assert.match(serviceWorkerSource, /\.\/services\/voiceChat\.js/);
   assert.match(serviceWorkerSource, /\.\/components\/VoiceConversation\.js/);
@@ -31,12 +33,14 @@ test("service worker does not intercept or cache dynamic API routes", () => {
   };
   vm.runInNewContext(serviceWorkerSource, { self, caches: {}, fetch: async () => Response.json({ configured: true }), URL, Response });
 
-  let intercepted = false;
-  fetchHandler({
-    request: new Request("https://bloudia.test/api/agent"),
-    respondWith() { intercepted = true; },
-  });
-  assert.equal(intercepted, false);
+  for (const path of ["/api/agent", "/api/runtime-config"]) {
+    let intercepted = false;
+    fetchHandler({
+      request: new Request(`https://bloudia.test${path}`),
+      respondWith() { intercepted = true; },
+    });
+    assert.equal(intercepted, false, `${path} must stay network-only`);
+  }
 });
 
 test("service worker fallback finds cached app-shell files with versioned URLs", async () => {

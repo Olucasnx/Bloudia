@@ -17,7 +17,7 @@ It checks:
 - Create two disposable test users in the staging Auth project.
 - Both accounts must start with memory disabled and no saved records.
 - The script clears memory and disables memory for both test accounts when it finishes, including after a failed assertion.
-- Run only after the migration `20261216100000_bloudia_persistent_memory.sql` has been applied and the updated `bloudia-agent` Edge Function has been deployed to staging.
+- Run only after the migration `20261216100354_bloudia_persistent_memory.sql` has been applied and the updated `bloudia-agent` Edge Function has been deployed to staging.
 - The script never prints or writes access tokens.
 
 ## Run
@@ -25,8 +25,10 @@ It checks:
 Use Node.js 20+ from the repository root:
 
 ```bash
-SUPABASE_URL="https://YOUR-STAGING-PROJECT.supabase.co" \
-SUPABASE_ANON_KEY="YOUR_STAGING_PUBLISHABLE_OR_ANON_KEY" \
+VERCEL_ENV=preview \
+SUPABASE_PROJECT_REF="YOUR_STAGING_PROJECT_REF" \
+SUPABASE_URL="https://YOUR-STAGING_PROJECT_REF.supabase.co" \
+SUPABASE_PUBLISHABLE_KEY="YOUR_STAGING_PUBLISHABLE_OR_ANON_KEY" \
 BLOUDIA_TEST_USER_A_JWT="JWT_FOR_TEST_USER_A" \
 BLOUDIA_TEST_USER_B_JWT="JWT_FOR_TEST_USER_B" \
 node scripts/smoke-test-persistent-memory.mjs

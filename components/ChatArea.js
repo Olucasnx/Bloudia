@@ -1,16 +1,11 @@
 import { escapeHtml, icon } from "../utils/dom.js";
 import { renderMarkdown } from "../utils/markdown.js";
 import { normalizeSources } from "../utils/sourceLinks.js";
+import { getModelOption } from "../services/modelCatalog.js";
 import { brandMarkMarkup } from "./BrandMark.js";
 
-const CHAT_PROVIDER_LABELS = Object.freeze({ nvidia: "NVIDIA NIM", groq: "Groq", gemini: "Gemini" });
-
-const SUGGESTIONS = [
-  { label: "Explique um assunto", text: "Explique um assunto difícil em palavras simples." },
-  { label: "Revise um texto", text: "Revise este texto e deixe-o mais claro." },
-  { label: "Planeje minha semana", text: "Ajude-me a planejar uma semana mais leve." },
-  { label: "Crie ideias", text: "Me dê ideias criativas para…" },
-];
+const CHAT_PROVIDER_LABELS = Object.freeze({ nvidia: "NVIDIA NIM", groq: "Groq", gemini: "Gemini", claude: "Anthropic", nightrouter: "NightRouter" });
+const GENERATION_MARK = brandMarkMarkup({ className: "generation-brand-mark", decorative: true });
 
 export function formatGenerationElapsed(milliseconds) {
   const totalSeconds = Math.max(0, Math.floor((Number(milliseconds) || 0) / 1000));
@@ -138,30 +133,32 @@ function renderStaticProjectCard(project, chatId, messageId) {
   `;
 }
 
-function renderAssistantMessage(message, chatId, searchSuggestionsHtml = "") {
+function renderAssistantMessage(message, chatId, searchSuggestionsHtml = "", blouMode = false) {
   const isStreaming = message.status === "streaming";
   const body = message.content
     ? renderMarkdown(message.content)
-    : (isStreaming ? `<div class="typing-indicator" role="status"><span class="generation-indicator" aria-hidden="true">${icon("spark", 17)}</span><span>Pensando</span><span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>` : "");
+    : (isStreaming ? `<div class="typing-indicator" role="status"><span class="generation-indicator" aria-hidden="true">${GENERATION_MARK}</span><span>Preparando resposta</span><span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>` : "");
   const error = message.error ? `<div class="message-error">${escapeHtml(message.error)}</div>` : "";
   const streamingIndicator = isStreaming && message.content
-    ? `<div class="typing-indicator" role="status"><span class="generation-indicator" aria-hidden="true">${icon("spark", 17)}</span><span>Gerando resposta</span><span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>`
+    ? `<div class="typing-indicator" role="status"><span class="generation-indicator" aria-hidden="true">${GENERATION_MARK}</span><span>Preparando resposta</span><span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>`
     : "";
   const actions = isStreaming
-    ? `<button class="message-action" type="button" data-action="stop-generation" data-chat-id="${escapeHtml(chatId)}">${icon("stop", 15)}<span>Parar geração</span></button>`
+    ? `<button class="message-action" type="button" data-action="stop-generation" data-chat-id="${escapeHtml(chatId)}">${icon("stop", 15)}<span>Parar resposta</span></button>`
     : `<button class="message-action" type="button" data-action="copy-message" data-id="${escapeHtml(message.id)}" aria-label="Copiar resposta">${icon("copy", 15)}<span>Copiar</span></button>
-       ${message.agentMode ? "" : `<button class="message-action" type="button" data-action="regenerate-message" data-id="${escapeHtml(message.id)}" data-chat-id="${escapeHtml(chatId)}">${icon("refresh", 15)}<span>Regenerar</span></button>`}`;
-  const providerLabel = !message.agentMode && !message.siteMode && Object.hasOwn(CHAT_PROVIDER_LABELS, message.providerUsed)
-    ? CHAT_PROVIDER_LABELS[message.providerUsed]
+       ${message.agentMode ? "" : `<button class="message-action" type="button" data-action="regenerate-message" data-id="${escapeHtml(message.id)}" data-chat-id="${escapeHtml(chatId)}">${icon("refresh", 15)}<span>Tentar outra resposta</span></button>`}`;
+  const selectedModel = getModelOption(message.modelId);
+  const modelLabel = selectedModel && selectedModel.id !== "auto" ? selectedModel.label : "";
+  const providerLabel = !message.agentMode && !message.siteMode
+    ? modelLabel || (Object.hasOwn(CHAT_PROVIDER_LABELS, message.providerUsed) ? CHAT_PROVIDER_LABELS[message.providerUsed] : "")
     : "";
   const providerBadge = providerLabel
-    ? `<span class="message-provider" title="Provedor que gerou a resposta">via ${escapeHtml(providerLabel)}</span>`
+    ? `<span class="message-provider" title="Modelo que gerou a resposta">${modelLabel ? "Modelo" : "via"} ${escapeHtml(providerLabel)}</span>`
     : "";
 
   return `
     <article class="message message-assistant" data-message-id="${escapeHtml(message.id)}">
       <div class="message-head">
-        <span class="message-avatar">${icon(message.siteMode ? "file" : message.agentMode ? "bot" : "chat", 13)}</span><span>${message.siteMode ? "Bloudia · criador de sites" : message.agentMode ? "Bloudia · agente" : "Bloudia"}</span>${providerBadge}${formatStatus(message)}
+        <span class="message-avatar">${icon(blouMode ? "sparkles" : message.siteMode ? "file" : message.agentMode ? "search" : "chat", 13)}</span><span>${blouMode ? "Bloud" : message.siteMode ? "Bloudia · criador de sites" : message.agentMode ? "Bloudia · agente" : "Bloudia"}</span>${providerBadge}${formatStatus(message)}
       </div>
       <div class="assistant-message-body">${body}${streamingIndicator}${error}</div>
       ${(Array.isArray(message.pendingActions) ? message.pendingActions : []).map((action) => renderPendingAgentAction(action, chatId, message.id)).join("")}
@@ -170,6 +167,46 @@ function renderAssistantMessage(message, chatId, searchSuggestionsHtml = "") {
       ${renderStaticProjectCard(message.staticProject, chatId, message.id)}
       <div class="message-actions">${actions}</div>
     </article>
+  `;
+}
+
+function renderBlouFaceMarkup(extraClass = "") {
+  const eyeShape = ["0011100", "0111110", "1111111", "1111111", "0111110", "0011100", "0001000"];
+  const mouthShape = ["10000000001", "01000000010", "00100000100", "00011111000"];
+  const renderEye = () => `
+    <span class="blou-particle-eye">
+      <span class="blou-eye-dot-grid">${eyeShape.map((row) => [...row].map((bit) => `<i class="${bit === "1" ? "is-lit" : ""}"></i>`).join("")).join("")}</span>
+      <span class="blou-eye-pupil">${Array.from({ length: 9 }, () => "<i></i>").join("")}</span>
+    </span>`;
+  const mouth = `<span class="blou-particle-mouth" aria-hidden="true">${mouthShape.map((row) => [...row].map((bit) => `<i class="${bit === "1" ? "is-lit" : ""}"></i>`).join("")).join("")}</span>`;
+  return `
+    <button class="blou-face-control ${extraClass}" type="button" data-action="blou-blink" aria-label="Fazer o Blou piscar">
+      <span class="blou-face-eyes">${renderEye()}${renderEye()}</span>
+      ${mouth}
+    </button>`;
+}
+
+function renderBlouPresence(isSpeaking = false) {
+  return `
+    <section class="blou-presence ${isSpeaking ? "is-speaking" : ""}" aria-label="Bloud">
+      ${renderBlouFaceMarkup("blou-presence-face")}
+      <div class="blou-presence-caption"><strong>Bloud</strong><span>${isSpeaking ? "Estou falando com você" : "Estou aqui com você"}</span></div>
+    </section>
+  `;
+}
+
+function renderBlouWelcome(canAttemptChat, demoMode) {
+  const notice = canAttemptChat
+    ? ""
+    : `<div class="blou-welcome-notice" role="status">Entre na sua conta para começar a conversar comigo.</div>`;
+  return `
+    <section class="blou-welcome-panel" aria-label="Conversa com Blou">
+      ${renderBlouFaceMarkup("blou-hero-face")}
+      <span class="blou-eyebrow">UM ESPAÇO SÓ NOSSO</span>
+      <h1>Oi, eu sou o Bloud.</h1>
+      <p>Pode falar comigo normalmente. Estou aqui para conversar, ouvir suas ideias e ajudar no que você estiver pensando.</p>
+      ${notice}
+    </section>
   `;
 }
 
@@ -183,31 +220,21 @@ function renderWelcome(assistantConfigured, statusReady, canAttemptChat, demoMod
         : !assistantConfigured
           ? `<div class="demo-notice" role="status">Não foi possível confirmar a disponibilidade. Você ainda pode tentar enviar.</div>`
           : "";
-  const suggestionIcons = ["message-square", "edit", "calendar", "lightbulb"];
   return `
     <section class="welcome-panel" aria-label="Boas-vindas">
       ${brandMarkMarkup({ className: "welcome-mark", decorative: true })}
-      <h1 class="welcome-title">O que posso ajudar você a criar?</h1>
+      <h1 class="welcome-title">O que você está tentando resolver?</h1>
       ${notice}
-      <p class="welcome-copy">Converse, explore ideias e transforme planos em projetos.</p>
-      <div class="suggestion-grid" aria-label="Sugestões para começar">
-        ${SUGGESTIONS.map((suggestion, index) => `
-          <button class="suggestion-card" type="button" data-action="suggestion" data-prompt="${escapeHtml(suggestion.text)}">
-            <span class="suggestion-icon" aria-hidden="true">${icon(suggestionIcons[index], 17)}</span>
-            <span class="suggestion-label">${escapeHtml(suggestion.label)}</span>
-            <span class="suggestion-arrow" aria-hidden="true">${icon("arrow-up-right", 15)}</span>
-          </button>
-        `).join("")}
-      </div>
+      <p class="welcome-copy">Comece com uma pergunta, um rascunho ou uma ideia. Organize o próximo passo no seu ritmo.</p>
     </section>
   `;
 }
 
 export class ChatArea {
-  constructor({ headerRoot, chatRoot, onToggleDrawer, onNewChat, onSuggestion, onCopyMessage, onCopyCode, onRegenerate, onStop, onAgentAction, onOpenSettings, onExitDemo, onOpenStaticProject, onOpenStaticProjects }) {
+  constructor({ headerRoot, chatRoot, onToggleDrawer, onNewChat, onCopyMessage, onCopyCode, onRegenerate, onStop, onAgentAction, onOpenSettings, onExitDemo, onOpenStaticProject, onOpenStaticProjects }) {
     this.headerRoot = headerRoot;
     this.chatRoot = chatRoot;
-    this.handlers = { onToggleDrawer, onNewChat, onSuggestion, onCopyMessage, onCopyCode, onRegenerate, onStop, onAgentAction, onOpenSettings, onExitDemo, onOpenStaticProject, onOpenStaticProjects };
+    this.handlers = { onToggleDrawer, onNewChat, onCopyMessage, onCopyCode, onRegenerate, onStop, onAgentAction, onOpenSettings, onExitDemo, onOpenStaticProject, onOpenStaticProjects };
 
     this.headerRoot.addEventListener("click", (event) => this.handleHeaderClick(event));
     this.chatRoot.addEventListener("click", (event) => this.handleChatClick(event));
@@ -229,12 +256,12 @@ export class ChatArea {
     }
   }
 
-  renderHeader({ demoMode }) {
+  renderHeader({ demoMode, blouMode = false }) {
     const plan = demoMode ? "Demonstração" : "Plano gratuito";
     this.headerRoot.innerHTML = `
-      <div class="topbar">
+      <div class="topbar ${blouMode ? "blou-topbar" : ""}">
         <button class="icon-button topbar-menu" type="button" id="topbar-menu-button" data-action="toggle-drawer" aria-label="Abrir conversas">${icon("menu", 20)}</button>
-        <span class="topbar-plan">${escapeHtml(plan)}</span>
+        ${blouMode ? `<div class="blou-topbar-brand">${renderBlouFaceMarkup("blou-mini-face")}<strong>Bloud</strong></div>` : `<span class="topbar-plan">${escapeHtml(plan)}</span>`}
         <span class="topbar-spacer"></span>
         <button class="icon-button topbar-new-chat" type="button" data-action="new-chat" aria-label="Iniciar novo chat" title="Novo chat">${icon("edit", 18)}</button>
         <button class="icon-button topbar-projects" type="button" data-action="open-static-projects" aria-label="Sites salvos" title="Abrir sites salvos">${icon("folder", 18)}</button>
@@ -251,17 +278,22 @@ export class ChatArea {
     demoMode = false,
     forceScrollToBottom = false,
     searchSuggestionsByMessage = new Map(),
+    blouMode = false,
   }) {
     const scroll = this.chatRoot.querySelector(".message-scroll");
     const wasNearBottom = !scroll || scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 150;
     const messages = chat?.messages ?? [];
     const isWelcome = messages.length === 0;
     this.chatRoot.classList.toggle("is-welcome", isWelcome);
+    this.chatRoot.classList.toggle("is-blou-mode", blouMode);
+    this.chatRoot.dataset.blouMode = blouMode ? "true" : "false";
+    document.getElementById("chat")?.classList.toggle("is-blou-mode", blouMode);
+    const blouIsSpeaking = Boolean(blouMode && messages.some((message) => message.role === "assistant" && message.status === "streaming"));
     const body = isWelcome
-      ? renderWelcome(assistantConfigured, statusReady, canAttemptChat, demoMode)
-      : messages.map((message) => message.role === "user"
+      ? (blouMode ? renderBlouWelcome(canAttemptChat, demoMode) : renderWelcome(assistantConfigured, statusReady, canAttemptChat, demoMode))
+      : `${blouMode ? renderBlouPresence(blouIsSpeaking) : ""}${messages.map((message) => message.role === "user"
         ? renderUserMessage(message)
-        : renderAssistantMessage(message, chat.id, searchSuggestionsByMessage.get(message.id))).join("");
+        : renderAssistantMessage(message, chat.id, searchSuggestionsByMessage.get(message.id), blouMode)).join("")}`;
 
     this.chatRoot.innerHTML = `
       <div class="message-scroll" id="message-scroll" role="log" aria-label="Mensagens da conversa" aria-live="off">
@@ -284,14 +316,15 @@ export class ChatArea {
   }
 
   updateStreamingMessage(messageId, content, sources, searchSuggestionsHtml = "") {
+    this.chatRoot.querySelector(".blou-presence")?.classList.add("is-speaking");
     const article = [...this.chatRoot.querySelectorAll("[data-message-id]")]
       .find((item) => item.dataset.messageId === messageId);
     const body = article?.querySelector(".assistant-message-body");
     if (!body) return;
     const scroll = this.chatRoot.querySelector(".message-scroll");
     const wasNearBottom = !scroll || scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 150;
-    const typing = `<div class="typing-indicator" role="status"><span class="generation-indicator" aria-hidden="true">${icon("spark", 17)}</span><span>Gerando resposta</span><span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>`;
-    body.innerHTML = content ? `${renderMarkdown(content)}${typing}` : `<div class="typing-indicator" role="status">Pensando<span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>`;
+    const typing = `<div class="typing-indicator" role="status"><span class="generation-indicator" aria-hidden="true">${GENERATION_MARK}</span><span>Preparando resposta</span><span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>`;
+    body.innerHTML = content ? `${renderMarkdown(content)}${typing}` : `<div class="typing-indicator" role="status">Preparando resposta<span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>`;
     const existingSources = article.querySelector(".message-sources");
     const nextSources = normalizeSources(sources);
     if (nextSources.length) {
@@ -334,6 +367,13 @@ export class ChatArea {
   handleHeaderClick(event) {
     const target = event.target.closest("[data-action]");
     if (!target) return;
+    if (target.dataset.action === "blou-blink") {
+      target.classList.remove("is-blinking");
+      void target.offsetWidth;
+      target.classList.add("is-blinking");
+      window.setTimeout(() => target.classList.remove("is-blinking"), 620);
+      return;
+    }
     if (target.dataset.action === "toggle-drawer") this.handlers.onToggleDrawer?.();
     if (target.dataset.action === "new-chat") this.handlers.onNewChat?.();
     if (target.dataset.action === "open-static-projects") this.handlers.onOpenStaticProjects?.();
@@ -341,6 +381,15 @@ export class ChatArea {
   }
 
   handleChatClick(event) {
+    const blinkButton = event.target.closest('[data-action="blou-blink"]');
+    if (blinkButton) {
+      const eyes = blinkButton;
+      eyes.classList.remove("is-blinking");
+      void eyes.offsetWidth;
+      eyes.classList.add("is-blinking");
+      window.setTimeout(() => eyes.classList.remove("is-blinking"), 620);
+      return;
+    }
     const codeButton = event.target.closest('[data-action="copy-code"]');
     if (codeButton) {
       const code = codeButton.closest(".code-block")?.querySelector("pre code")?.textContent ?? "";
@@ -355,7 +404,6 @@ export class ChatArea {
     if (action === "reject-agent-action") this.handlers.onAgentAction?.(chatId, messageId, id, "reject");
     if (action === "check-agent-action") this.handlers.onAgentAction?.(chatId, messageId, id, "check");
     if (action === "open-static-project") this.handlers.onOpenStaticProject?.(chatId, id);
-    if (action === "suggestion") this.handlers.onSuggestion?.(target.dataset.prompt ?? "");
     if (action === "open-settings") this.handlers.onOpenSettings?.();
     if (action === "exit-demo") this.handlers.onExitDemo?.();
     if (action === "copy-message") this.handlers.onCopyMessage?.(id);

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Composer } from "../components/Composer.js";
+import { AUTO_MODEL_ID, getAvailableModelOptions } from "../services/modelCatalog.js";
 
 const dailyQuota = {
   dailyLimitMs: 18_000_000,
@@ -17,6 +18,16 @@ function makeComposer(quota = null) {
   composer.dailyQuota = quota;
   composer.modelLabel = { textContent: "" };
   composer.modelStatus = { attributes: new Map(), setAttribute(name, value) { this.attributes.set(name, value); } };
+  composer.modelTrigger = { attributes: new Map(), setAttribute(name, value) { this.attributes.set(name, value); } };
+  composer.modelMenu = { innerHTML: "", hidden: true };
+  composer.modelOptions = getAvailableModelOptions(["nvidia", "groq", "gemini"]);
+  composer.selectedModelId = AUTO_MODEL_ID;
+  composer.canAttemptChat = true;
+  composer.statusReady = true;
+  composer.isGenerating = false;
+  composer.agentMode = false;
+  composer.siteMode = false;
+  composer.demoMode = false;
   return composer;
 }
 
@@ -87,29 +98,78 @@ test("Chat and Agente mode controls stay in sync with the submitted mode", () =>
   assert.equal(composer.setAgentMode(true), false);
 });
 
-test("the composer indicates automatic provider fallback without exposing a model picker", () => {
+test("the composer offers only configured models and clearly marks the active choice", () => {
   const composer = makeComposer();
-  composer.demoMode = false;
-  composer.agentMode = false;
-  composer.siteMode = false;
-
   composer.updateModelLabel();
-  assert.equal(composer.modelLabel.textContent, "Auto");
-  assert.match(composer.modelStatus.attributes.get("aria-label"), /NVIDIA NIM, Groq e Gemini/);
-  assert.match(composer.modelStatus.title, /alterna automaticamente/i);
-  assert.equal(typeof composer.openModelPicker, "undefined");
+  assert.equal(composer.modelLabel.textContent, "Automático");
+  assert.match(composer.modelStatus.attributes.get("aria-label"), /Escolhe um modelo disponível/i);
+  assert.equal(composer.modelTrigger.disabled, false);
+  composer.renderModelMenu();
+  assert.match(composer.modelMenu.innerHTML, /Llama 3\.3 70B/);
+  assert.match(composer.modelMenu.innerHTML, /Gemini 3\.5 Flash-Lite/);
+
+  composer.setModelSelection({
+    options: getAvailableModelOptions(["groq"]),
+    selectedModelId: "groq/llama-3.3-70b-versatile",
+  });
+  assert.equal(composer.modelLabel.textContent, "Llama 3.3 70B");
+  assert.match(composer.modelMenu.innerHTML, /aria-checked="true"/);
+  assert.doesNotMatch(composer.modelMenu.innerHTML, /Gemini 3\.5 Flash-Lite/);
 
   composer.agentMode = true;
   composer.updateModelLabel();
   assert.equal(composer.modelLabel.textContent, "Agente");
+  assert.equal(composer.modelTrigger.disabled, true);
   composer.agentMode = false;
   composer.siteMode = true;
   composer.updateModelLabel();
   assert.equal(composer.modelLabel.textContent, "Site");
   composer.siteMode = false;
   composer.demoMode = true;
+  composer.setModelSelection({
+    options: getAvailableModelOptions(["nvidia", "groq", "gemini", "claude"]),
+    selectedModelId: AUTO_MODEL_ID,
+  });
   composer.updateModelLabel();
-  assert.equal(composer.modelLabel.textContent, "Demo");
+  assert.equal(composer.modelLabel.textContent, "Modelos");
+  assert.equal(composer.modelTrigger.disabled, false);
+  composer.renderModelMenu();
+  assert.match(composer.modelMenu.innerHTML, /Prévia dos modelos/);
+  assert.match(composer.modelMenu.innerHTML, /Nemotron 3 Ultra/);
+  assert.match(composer.modelMenu.innerHTML, /Claude Sonnet 4\.5/);
+  assert.match(composer.modelMenu.innerHTML, /aria-disabled="true" disabled/);
+});
+
+test("demo exposes the mode menu as a preview without enabling mode actions", () => {
+  const composer = makeComposer();
+  const active = { chat: true, agent: false, site: false };
+  const makeButton = (mode) => ({
+    disabled: false,
+    classList: { toggle: (_name, value) => { active[mode] = value; } },
+    setAttribute() {},
+  });
+  composer.demoMode = true;
+  composer.canAttemptChat = true;
+  composer.isGenerating = false;
+  composer.voiceConversationActive = false;
+  composer.modeTrigger = { disabled: true, setAttribute() {}, title: "" };
+  composer.modeCurrent = { textContent: "" };
+  composer.updateAssistantStatus = () => {};
+  composer.updateModelLabel = () => {};
+  composer.renderDailyQuotaStatus = () => {};
+  composer.updateSubmitButton = () => {};
+  composer.chatModeButton = makeButton("chat");
+  composer.agentModeButton = makeButton("agent");
+  composer.siteModeButton = makeButton("site");
+  composer.textarea = { placeholder: "" };
+
+  composer.updateAgentModeButton();
+
+  assert.equal(composer.modeTrigger.disabled, false);
+  assert.match(composer.modeTrigger.title, /Prévia dos modos/);
+  assert.equal(composer.modeCurrent.textContent, "Chat");
+  assert.deepEqual([composer.chatModeButton.disabled, composer.agentModeButton.disabled, composer.siteModeButton.disabled], [true, true, true]);
+  assert.equal(composer.setConversationMode("agent"), "chat");
 });
 
 test("loading a daily quota preserves the composer without model-selection state", () => {

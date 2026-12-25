@@ -1,0 +1,18 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+
+const app = await readFile(new URL("../app.js", import.meta.url), "utf8");
+
+ test("screen routes preserve path/query while supporting the design's auth and chat hashes", () => {
+  assert.match(app, /\["entrar", "cadastro", "auth", "chat"\]\.includes\(screen\)/);
+  assert.match(app, /browser\.location\.pathname\}\$\{browser\.location\.search\}/);
+  assert.match(app, /window\.addEventListener\("hashchange", this\.handleScreenRoute\)/);
+  assert.match(app, /window\.addEventListener\("popstate", this\.handleScreenRoute\)/);
+  assert.match(app, /\["entrar", "cadastro", "auth"\]\.includes\(route\)/);
+ });
+
+test("chat links require the existing session and redirect guests to real sign-in", () => {
+  assert.match(app, /if \(route === "chat"\)\s*\{\s*if \(!this\.authSession\)\s*\{\s*this\.setScreenRoute\("entrar", \{ replace: true \}\);\s*this\.landingPage\.hide\(\);\s*this\.authScreen\.show\("signin"\)/);
+  assert.match(app, /onAuthenticated\(session\)\s*\{\s*this\.authSession = session;\s*this\.setScreenRoute\("chat", \{ replace: true \}\)/);
+});

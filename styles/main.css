@@ -3785,6 +3785,14 @@ body { background: var(--bg); }
 .composer-mode-menu button:hover:not(:disabled),
 .composer-mode-menu button.is-active { background: var(--accent-soft); color: var(--accent-text); }
 .composer-mode-menu button:active:not(:disabled) { transform: scale(.985); }
+.composer-mode-menu button:disabled { cursor: not-allowed; opacity: .9; }
+.composer-picker-preview-note {
+  padding: 7px 9px 8px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.35;
+}
 @keyframes mode-menu-in {
   from { opacity: 0; transform: translateY(7px) scale(.97); }
   to { opacity: 1; transform: translateY(0) scale(1); }
