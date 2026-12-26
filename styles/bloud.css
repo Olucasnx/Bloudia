@@ -5,3 +5,7 @@
 .bloud-float{left:58px}
 
 .app-main{position:relative}
+
+.sidebar-bloud-link{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;padding:0 12px;border:0;border-radius:10px;background:transparent;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.sidebar-bloud-link:hover{background:var(--surface-2)}
+.sidebar-bloud-eyes{display:inline-flex;align-items:center;justify-content:center;min-width:34px;color:var(--accent);font-size:15px;font-weight:700;letter-spacing:-2px}
