@@ -59,11 +59,11 @@ export class LandingPage {
       const mctx=mask.getContext("2d"); mctx.scale(2,2); mctx.fillStyle="#fff";
       mctx.fill(paths[0]); mctx.fill(paths[1]);
       const pixels=mctx.getImageData(0,0,96,96).data;
-      const s=Math.min(w*.72/48,h*.72/48), ox=(w-48*s)/2, oy=(h-48*s)/2;
+      const s=Math.min(w*.84/48,h*.84/48), ox=(w-48*s)/2, oy=(h-48*s)/2;
       for(let py=4;py<92;py+=2) for(let px=4;px<92;px+=2) {
         if(pixels[(py*96+px)*4+3]>100) {
           const x=px/2, y=py/2, tx=ox+x*s, ty=oy+y*s;
-          particles.push({x:tx,y:ty,ox:tx,oy:ty,vx:0,vy:0,r:.58+Math.random()*.35});
+          particles.push({x:tx,y:ty,ox:tx,oy:ty,vx:0,vy:0,r:.82+Math.random()*.48,depth:.55+Math.random()*.45});
         }
       }
     };
@@ -74,7 +74,10 @@ export class LandingPage {
       for(const p of particles){
         if(pointer&&!reduced){const dx=p.x-pointer.x,dy=p.y-pointer.y,dist=Math.hypot(dx,dy);if(dist<105&&dist>.01){const f=(105-dist)/105*2.2;p.vx+=dx/dist*f;p.vy+=dy/dist*f;}}
         p.vx+=(p.ox-p.x)*.055;p.vy+=(p.oy-p.y)*.055;p.vx*=.84;p.vy*=.84;p.x+=p.vx;p.y+=p.vy;
-        ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fillStyle="rgba(255,255,255,.92)";ctx.fill();
+        // Sombra curta e ponto principal criam relevo sem alterar a silhueta da marca.
+        ctx.beginPath();ctx.arc(p.x+1.25*p.depth,p.y+2*p.depth,p.r*1.18,0,Math.PI*2);ctx.fillStyle="rgba(5,18,62,.38)";ctx.fill();
+        ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fillStyle="rgba(255,255,255,.98)";ctx.fill();
+        ctx.beginPath();ctx.arc(p.x-p.r*.22,p.y-p.r*.28,Math.max(.25,p.r*.24),0,Math.PI*2);ctx.fillStyle="rgba(255,255,255,.72)";ctx.fill();
       }
       if(!reduced)this.frame=requestAnimationFrame(draw);
     };
