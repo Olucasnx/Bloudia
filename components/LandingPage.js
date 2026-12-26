@@ -15,17 +15,18 @@ export class LandingPage {
     this.root.addEventListener("pointerdown", (event) => {
       const orb = event.target.closest("[data-landing-orb]");
       if (!orb || event.button > 0) return;
-      this.dragState = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      this.dragState = { id: event.pointerId, x: event.clientX, y: event.clientY, rx: Number(orb.dataset.rx || 0), ry: Number(orb.dataset.ry || 0) };
       orb.setPointerCapture?.(event.pointerId);
       orb.classList.add("is-dragging");
     });
     this.root.addEventListener("pointermove", (event) => {
       const orb = this.root.querySelector("[data-landing-orb]");
       if (!orb || this.dragState?.id !== event.pointerId) return;
-      const rx = Math.max(-24, Math.min(24, -(event.clientY - this.dragState.y) * 0.18));
-      const ry = Math.max(-32, Math.min(32, (event.clientX - this.dragState.x) * 0.22));
+      const rx = Math.max(-24, Math.min(24, this.dragState.rx - (event.clientY - this.dragState.y) * 0.18));
+      const ry = Math.max(-32, Math.min(32, this.dragState.ry + (event.clientX - this.dragState.x) * 0.22));
       orb.style.setProperty("--orb-rotate-x", rx + "deg");
       orb.style.setProperty("--orb-rotate-y", ry + "deg");
+      orb.dataset.rx = String(rx); orb.dataset.ry = String(ry);
     });
     const releaseOrb = (event) => {
       if (this.dragState?.id !== event.pointerId) return;
