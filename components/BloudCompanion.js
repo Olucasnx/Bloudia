@@ -14,7 +14,8 @@ export class BloudCompanion {
     this.facts = [];
     this.stats = { messages: 0, touches: 0, affection: 0 };
     this.emotion = "calmo";
-    this.voiceEnabled = true;\n    this.learningEnabled = false;
+    this.voiceEnabled = true;
+    this.learningEnabled = false;
     this.listening = false;
     this.busy = false;
     this.floating = false;
@@ -290,7 +291,15 @@ export class BloudCompanion {
     this.resize();
   }
 
-  setMemoryState({ enabled = false, facts = [] } = {}) {\n    this.learningEnabled = enabled === true;\n    const toggle = this.panel?.querySelector("[data-bloud=learning]");\n    if (toggle) toggle.checked = this.learningEnabled;\n    this.facts = (Array.isArray(facts) ? facts : []).map((item) => typeof item === "string" ? item : item?.content).filter((item) => typeof item === "string");\n    this.updatePanel();\n  }\n\n  updatePanel() {
+  setMemoryState({ enabled = false, facts = [] } = {}) {
+    this.learningEnabled = enabled === true;
+    const toggle = this.panel?.querySelector("[data-bloud=learning]");
+    if (toggle) toggle.checked = this.learningEnabled;
+    this.facts = (Array.isArray(facts) ? facts : []).map((item) => typeof item === "string" ? item : item?.content).filter((item) => typeof item === "string");
+    this.updatePanel();
+  }
+
+  updatePanel() {
     if (!this.panel) return;
     const points = this.stats.messages * 5 + this.facts.length * 10 + this.stats.affection * 2 + this.stats.touches;
     const level = Math.floor(Math.sqrt(points / 25)) + 1;
