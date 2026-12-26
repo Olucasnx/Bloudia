@@ -1867,7 +1867,15 @@ export class BloudiaApp {
   }
 }
 
-window.addEventListener("DOMContentLoaded", () => {
-  // Preserva interações estáveis em WebViews com teclado virtual que redimensiona o viewport.
+function startBloudiaApp() {
+  if (window.bloudia instanceof BloudiaApp) return;
+  // The runtime-config bootstrap awaits a network request; DOMContentLoaded may
+  // already have fired by the time this module is dynamically imported.
   window.bloudia = new BloudiaApp();
-});
+}
+
+if (document.readyState === "loading") {
+  window.addEventListener("DOMContentLoaded", startBloudiaApp, { once: true });
+} else {
+  startBloudiaApp();
+}
