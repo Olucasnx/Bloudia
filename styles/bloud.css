@@ -3,3 +3,5 @@
 #bloud-root[hidden]{display:none}
 .bloud-close{position:absolute;top:calc(14px + var(--safe-top,0px));left:14px;z-index:2;width:36px;height:36px;border:1px solid var(--border);border-radius:50%;background:var(--surface);color:var(--text);font-size:25px;line-height:1}
 .bloud-float{left:58px}
+
+.app-main{position:relative}
