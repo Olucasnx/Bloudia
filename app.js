@@ -3,7 +3,7 @@ import { LandingPage } from "./components/LandingPage.js";
 import { Sidebar } from "./components/Sidebar.js";
 import { ChatArea } from "./components/ChatArea.js";
 import { Composer } from "./components/Composer.js";
-import { VoiceConversation } from "./components/VoiceConversation.js";
+import { VoiceConversation } from "./components/VoiceConversation.js";\nimport { BloudCompanion } from "./components/BloudCompanion.js";
 import { SettingsModal } from "./components/SettingsModal.js";
 import { ConnectorsModal } from "./components/ConnectorsModal.js";
 import { ProfileModal } from "./components/ProfileModal.js";
@@ -163,7 +163,7 @@ export class BloudiaApp {
       onEditProfile: () => this.openProfileEditor(),
       onSignOut: () => this.signOut(),
       onLoadModelUsage: () => this.loadDailyModelUsage(),
-      onRefreshQuota: () => this.refreshDailyQuota(),
+      onRefreshQuota: () => this.refreshDailyQuota(),\n      onOpenBloud: () => this.openBloud(),
     });
 
     this.chatArea = new ChatArea({
@@ -197,7 +197,7 @@ export class BloudiaApp {
       onToggleVoiceMode: () => this.toggleVoiceMode(),
       onVoiceInput: () => this.toggleVoiceInput(),
     });
-    this.composer.setVoiceCapabilities({
+    this.bloudView = new BloudCompanion(document.getElementById("bloud-root"), {\n      onSend: (text, history) => this.sendBloudMessage(text, history),\n      onMemoryAction: (action, value) => this.handleBloudMemoryAction(action, value),\n    });\n    this.bloudView.destroy();\n    this.bloudView.root.hidden = true;\n    this.composer.setVoiceCapabilities({
       recognition: this.voiceChat.supportsInput,
       speech: this.voiceChat.supportsOutput,
     });
@@ -664,7 +664,7 @@ export class BloudiaApp {
     this.setDailyQuota(dailyQuota);
   }
 
-  renderAll({ forceScrollToBottom = false } = {}) {
+  openBloud() {\n    if (!this.authSession || this.authSession.demo) { this.authScreen.show("signin"); return; }\n    this.bloudActive = true;\n    this.endVoiceConversation();\n    this.bloudView.root.hidden = false;\n    this.renderAll();\n  }\n\n  closeBloud() {\n    this.bloudActive = false;\n    this.bloudView.destroy();\n    this.renderAll();\n  }\n\n  async sendBloudMessage(text, history = []) {\n    if (!canAttemptChat(this.authSession)) throw new Error("Entre na sua conta para conversar com o Bloud.");\n    const systemPrompt = "Você é Bloud, um companheiro digital do Bloudia. Responda em português brasileiro, de forma curta, natural e sem repetir aberturas ou frases recentes. Retorne exclusivamente JSON válido com as propriedades resposta (string), emocao (calmo|feliz|bravo|triste|surpreso), aprendi (array de strings). Aprendi deve conter apenas fatos duradouros que a pessoa compartilhou voluntariamente. Nunca peça nem armazene senhas, documentos, dados bancários ou informações altamente sensíveis. Se não houver aprendizado seguro, use [].";\n    const raw = await requestApiChat({ supabaseClient: this.supabaseClient, messages: [...history, { role: "user", content: text }].slice(-12), systemPrompt, temperature: 0.7 });\n    let parsed;\n    try { parsed = JSON.parse(raw); } catch { throw new Error("Não consegui validar a resposta do Bloud. Tente novamente."); }\n    if (!parsed || typeof parsed.resposta !== "string" || !parsed.resposta.trim() || !["calmo","feliz","bravo","triste","surpreso"].includes(parsed.emocao) || !Array.isArray(parsed.aprendi)) throw new Error("A resposta do Bloud veio em um formato inválido.");\n    parsed.aprendi = parsed.aprendi.filter((item) => typeof item === "string" && item.trim().length <= 180 && !/(senha|password|cpf|rg|passaporte|cart[aã]o|banco|conta banc[aá]ria)/i.test(item)).slice(0, 4);\n    return parsed;\n  }\n\n  async handleBloudMemoryAction(action, value) {\n    if (action === "enable" || action === "disable") this.showToast("A aprendizagem persistente exclusiva do Bloud ainda está sendo integrada. Nenhum dado foi salvo.");\n    if (action === "delete" || action === "clear") { this.bloudView.facts = []; this.bloudView.updatePanel(); this.showToast("Aprendizados desta sessão apagados."); }\n  }\n\n  renderAll({ forceScrollToBottom = false } = {}) {
     const chat = this.getActiveChat();
     const state = {
       assistantConfigured: this.hasConfiguredAssistant(),
