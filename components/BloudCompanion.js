@@ -23,6 +23,8 @@ export class BloudCompanion {
     this.pointer = null;
     this.lastReaction = "";
     this.reactionAt = 0;
+    this.reactionTimer = null;
+    this.raf = null;
     this.render();
     this.bind();
     this.startAnimation();
@@ -37,6 +39,7 @@ export class BloudCompanion {
           <button class="bloud-close" type="button" data-bloud="close" aria-label="Voltar ao chat">‹</button>
           <button class="bloud-analysis" type="button" data-bloud="analysis" aria-expanded="false">análises</button>
           <button class="bloud-float" type="button" data-bloud="float">flutuar</button>
+          <div class="bloud-reaction" role="status" aria-live="polite"></div>
           <aside class="bloud-panel" hidden>
             <header class="bloud-panel-head"><div><h2>Nível <span data-level>1</span></h2><p><span data-points>0</span> pontos</p></div><strong data-mood>calmo</strong></header>
             <div class="bloud-meter" aria-hidden="true"></div>
@@ -64,6 +67,7 @@ export class BloudCompanion {
     this.context = this.canvas.getContext("2d");
     this.messageRoot = this.root.querySelector(".bloud-messages");
     this.panel = this.root.querySelector(".bloud-panel");
+    this.reactionRoot = this.root.querySelector(".bloud-reaction");
     this.input = this.root.querySelector("#bloud-input");
     this.resize();
   }
@@ -190,6 +194,13 @@ export class BloudCompanion {
     if (text === this.lastReaction || now - this.reactionAt < 4500) return;
     this.lastReaction = text;
     this.reactionAt = now;
+    if (!this.reactionRoot) return;
+    this.reactionRoot.textContent = text;
+    this.reactionRoot.classList.add("is-visible");
+    window.clearTimeout(this.reactionTimer);
+    this.reactionTimer = window.setTimeout(() => {
+      this.reactionRoot?.classList.remove("is-visible");
+    }, 2400);
   }
 
   async send(text) {
@@ -325,8 +336,12 @@ export class BloudCompanion {
   }
 
   startAnimation() {
+    if (this.raf) return;
     const frame = (time) => {
-      if (!this.root.isConnected) return;
+      if (!this.root.isConnected || this.root.hidden) {
+        this.raf = null;
+        return;
+      }
       const ctx = this.context, width = this.width, height = this.height;
       const cx = this.position.x * width, cy = this.position.y * height;
       const radius = this.radius;
@@ -370,12 +385,27 @@ export class BloudCompanion {
     this.raf = requestAnimationFrame(frame);
   }
 
-  destroy() {
+  activate() {
+    this.root.hidden = false;
+    this.resize();
+    this.startAnimation();
+  }
+
+  deactivate() {
     cancelAnimationFrame(this.raf);
+    this.raf = null;
+    this.listening = false;
     this.recognition?.abort?.();
-    window.removeEventListener("resize", this.onResize);
+    this.recognition = null;
     window.speechSynthesis?.cancel();
-    this.root.replaceChildren();
+    this.root.querySelector("[data-bloud='mic']")?.setAttribute("aria-pressed", "false");
     this.root.hidden = true;
+  }
+
+  destroy() {
+    this.deactivate();
+    window.clearTimeout(this.reactionTimer);
+    window.removeEventListener("resize", this.onResize);
+    this.root.replaceChildren();
   }
 }
