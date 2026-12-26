@@ -53,8 +53,19 @@ export class LandingPage {
     const resize = () => {
       const r=canvas.getBoundingClientRect(), d=Math.min(devicePixelRatio||1,2); w=r.width; h=r.height;
       canvas.width=Math.round(w*d); canvas.height=Math.round(h*d); ctx.setTransform(d,0,0,d,0,0); particles.length=0;
+      // Rasteriza os mesmos dois paths do BrandMark.js: a silhueta da animação
+      // passa a usar exatamente a geometria da logo oficial, sem aproximação.
+      const mask=document.createElement("canvas"); mask.width=96; mask.height=96;
+      const mctx=mask.getContext("2d"); mctx.scale(2,2); mctx.fillStyle="#fff";
+      mctx.fill(paths[0]); mctx.fill(paths[1]);
+      const pixels=mctx.getImageData(0,0,96,96).data;
       const s=Math.min(w*.72/48,h*.72/48), ox=(w-48*s)/2, oy=(h-48*s)/2;
-      for(let y=3;y<=45;y+=1.35) for(let x=3;x<=45;x+=1.35) if(paths.some(p=>ctx.isPointInPath(p,x,y))) particles.push({x:ox+x*s,y:oy+y*s,ox:ox+x*s,oy:oy+y*s,vx:0,vy:0,r:.7+Math.random()*.65});
+      for(let py=4;py<92;py+=2) for(let px=4;px<92;px+=2) {
+        if(pixels[(py*96+px)*4+3]>100) {
+          const x=px/2, y=py/2, tx=ox+x*s, ty=oy+y*s;
+          particles.push({x:tx,y:ty,ox:tx,oy:ty,vx:0,vy:0,r:.58+Math.random()*.35});
+        }
+      }
     };
     const move=e=>{const r=canvas.getBoundingClientRect();pointer={x:e.clientX-r.left,y:e.clientY-r.top};};
     canvas.addEventListener("pointermove",move); canvas.addEventListener("pointerdown",move); canvas.addEventListener("pointerleave",()=>pointer=null);
