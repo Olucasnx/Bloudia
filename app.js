@@ -414,6 +414,7 @@ export class BloudiaApp {
   }
 
   async exitDemoMode() {
+    this.closeBloud();
     this.clearAllGroundingData();
     this.endVoiceConversation();
     this.voiceChat?.dispose();
@@ -432,6 +433,7 @@ export class BloudiaApp {
   }
 
   async signOut() {
+    this.closeBloud();
     this.clearAllGroundingData();
     for (const chatId of this.generations.keys()) this.stopGeneration(chatId);
     this.endVoiceConversation();
