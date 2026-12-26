@@ -336,6 +336,11 @@ export class Sidebar {
       this.handlers.onNewChat?.();
       return;
     }
+    if (action === "open-bloud") {
+      this.handlers.onCloseDrawer?.();
+      this.handlers.onOpenBloud?.();
+      return;
+    }
     if (action === "open-connectors") {
       this.handlers.onCloseDrawer?.();
       this.handlers.onOpenConnectors?.();
