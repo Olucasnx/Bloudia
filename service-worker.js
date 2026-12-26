@@ -1,4 +1,4 @@
-const CACHE_NAME = "bloudia-shell-v119";
+const CACHE_NAME = "bloudia-shell-v120";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -14,6 +14,8 @@ const APP_SHELL = [
   "./services/modelUsage.js",
   "./services/aiProvider.js",
   "./services/supabaseClient.js",
+  "./services/supabaseEnvironment.js",
+  "./services/supabaseBootstrap.js",
   "./services/deviceMode.js",
   "./services/voiceChat.js",
   "./services/bloudMemory.js",
