@@ -1,0 +1,27 @@
+
+.reference-intro{position:fixed;inset:0;z-index:90;overflow:auto;background:#fff;color:#111;font-family:"Schibsted Grotesk",Inter,sans-serif}
+.reference-header{height:68px;padding:0 clamp(20px,5vw,72px);display:flex;align-items:center;justify-content:space-between;background:#1f5bff;color:#fff}
+.reference-brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font-size:19px;font-weight:700;letter-spacing:-.06em}
+.reference-brand-mark{width:24px;height:24px;color:#fff}
+.reference-header button{color:#fff;font-size:13px;font-weight:600;padding:10px 14px}
+.reference-hero{position:relative;min-height:590px;height:calc(100svh - 68px);max-height:900px;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;padding:20px 18px 56px;background:#1f5bff;color:#fff;text-align:center}
+.reference-particles{position:absolute;top:4%;left:0;width:100%;height:min(52vh,460px);touch-action:pan-y;cursor:crosshair}
+.reference-hero h1{position:relative;z-index:1;margin-top:clamp(160px,32vh,300px);font-size:clamp(84px,27vw, min(380px,34vh));font-weight:700;line-height:.78;letter-spacing:-.105em;white-space:nowrap}
+.reference-hero>p{position:relative;z-index:1;margin-top:28px;font-size:clamp(14px,2vw,19px)}
+.reference-primary,.reference-footer button{display:flex;align-items:center;justify-content:space-between;gap:32px;min-width:174px;margin-top:25px;padding:15px 18px;border-radius:3px;background:#fff;color:#174de0;font-size:13px;font-weight:700}
+.reference-work{padding:clamp(64px,9vw,120px) clamp(22px,9vw,140px);background:#f6f7f9}
+.reference-eyebrow,.reference-footer>div>p{font-size:10px;letter-spacing:.16em;font-weight:700;color:#1f5bff}
+.reference-work h2{margin-top:12px;font-size:clamp(32px,6vw,62px);letter-spacing:-.075em;line-height:1}
+.reference-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-top:38px}
+.reference-tabs button{padding:11px 18px;border:1px solid #dce1e9;border-radius:3px;color:#4b5563;font-size:13px}
+.reference-tabs button.is-active{background:#1f5bff;border-color:#1f5bff;color:#fff}
+.reference-mode-card{display:flex;align-items:center;gap:22px;max-width:720px;min-height:150px;margin-top:18px;padding:28px;background:#fff;border:1px solid #e5e8ef}
+.reference-mode-mark{display:grid;place-items:center;width:48px;height:48px;flex:none;color:#1f5bff}
+.reference-mode-mark svg{width:100%;height:100%}
+.reference-mode-card h3{font-size:20px;letter-spacing:-.04em}
+.reference-mode-card p{margin-top:8px;color:#687080;font-size:14px;line-height:1.6}
+.reference-footer{display:flex;align-items:center;justify-content:space-between;gap:30px;padding:64px clamp(22px,9vw,140px);background:#090909;color:#fff}
+.reference-footer>div>p{color:#9db5ff}
+.reference-footer h2{margin-top:10px;font-size:clamp(36px,6vw,64px);letter-spacing:-.07em}
+.reference-footer button{margin:0;background:#1f5bff;color:#fff}
+@media(max-width:650px){.reference-hero{min-height:570px;height:calc(100svh - 68px);padding-bottom:36px}.reference-particles{top:5%;height:38vh}.reference-hero h1{margin-top:clamp(170px,34vh,260px);font-size:clamp(84px,26vw,170px)}.reference-hero>p{max-width:310px;line-height:1.5;margin-top:22px}.reference-work{padding-top:64px;padding-bottom:64px}.reference-mode-card{align-items:flex-start;padding:22px}.reference-footer{align-items:flex-start;flex-direction:column}.reference-footer button{width:100%}}
