@@ -13,7 +13,7 @@ const APP_SHELL = [
   "./services/aiProvider.js",
   "./services/supabaseClient.js",
   "./services/deviceMode.js",
-  "./services/voiceChat.js",
+  "./services/voiceChat.js",\n  "./services/bloudMemory.js",
   "./components/AuthScreen.js",
   "./components/LandingPage.js",
   "./components/ProfileModal.js",
