@@ -154,8 +154,8 @@ export class BloudiaApp {
     });
     this.applyDeviceMode(this.settings.deviceMode, { syncDrawer: false });
     this.sidebar = new Sidebar(document.getElementById("drawer-root"), {
-      onNewChat: () => this.createNewChat(),
-      onSelectChat: (id) => this.selectChat(id),
+      onNewChat: () => { this.closeBloud(); this.createNewChat(); },
+      onSelectChat: (id) => { this.closeBloud(); this.selectChat(id); },
       onOpenSettings: () => this.openSettings(),
       onOpenConnectors: () => this.openConnectors(),
       onRenameChat: (id, title) => this.renameChat(id, title),
