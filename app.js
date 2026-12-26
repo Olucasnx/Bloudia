@@ -253,7 +253,10 @@ export class BloudiaApp {
     });
 
     this.landingPage = new LandingPage(document.getElementById("landing-root"), {
-      onStart: (mode) => this.authScreen.show(mode),
+      onStart: (mode) => {
+        this.landingPage.hide();
+        this.authScreen.show(mode);
+      },
     });
     this.authScreen = new AuthScreen(document.getElementById("auth-root"), {
       onAuthenticate: (request) => this.authenticate(request),
@@ -267,8 +270,8 @@ export class BloudiaApp {
     this.renderAll();
     this.persist();
     this.registerServiceWorker();
-    this.landingPage.hide();
-    this.authScreen.show("signup");
+    this.authScreen.hide();
+    this.landingPage.show();
     this.initializeAuthentication();
   }
 
@@ -445,7 +448,8 @@ export class BloudiaApp {
     this.setDailyQuota(null);
     this.sidebar.setAccount(null);
     this.renderAll();
-    this.authScreen.show("signin");
+    this.authScreen.hide();
+    this.landingPage.show();
   }
 
   hasConfiguredAssistant() {
