@@ -269,8 +269,6 @@ export class BloudCompanion {
     recognition.onresult = (event) => {
       const text = event.results?.[0]?.[0]?.transcript?.trim();
       if (text) {
-        this.listening = false;
-        this.root.querySelector("[data-bloud='mic']")?.setAttribute("aria-pressed", "false");
         void this.send(text);
       }
     };
