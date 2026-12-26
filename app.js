@@ -767,24 +767,30 @@ export class BloudiaApp {
   }
 
   scheduleStreamRender(chat, assistantMessage) {
+    // Coalesce network chunks before parsing Markdown and touching the DOM.
+    // A 40 ms window keeps updates responsive while avoiding repeated full
+    // Markdown renders for every tiny token chunk on mobile devices.
     this.pendingStreamUpdates.set(chat.id, { chat, assistantMessage });
     if (this.streamRenderScheduled) return;
     this.streamRenderScheduled = true;
-    requestAnimationFrame(() => {
-      this.streamRenderScheduled = false;
-      const updates = [...this.pendingStreamUpdates.values()];
-      this.pendingStreamUpdates.clear();
-      for (const update of updates) {
-        if (this.activeChatId === update.chat.id) {
-          this.chatArea.updateStreamingMessage(
-            update.assistantMessage.id,
-            update.assistantMessage.content,
-            update.assistantMessage.sources,
-            this.searchSuggestionsByMessage.get(update.assistantMessage.id) ?? "",
-          );
+    this.streamRenderTimer = setTimeout(() => {
+      this.streamRenderTimer = null;
+      requestAnimationFrame(() => {
+        this.streamRenderScheduled = false;
+        const updates = [...this.pendingStreamUpdates.values()];
+        this.pendingStreamUpdates.clear();
+        for (const update of updates) {
+          if (this.activeChatId === update.chat.id) {
+            this.chatArea.updateStreamingMessage(
+              update.assistantMessage.id,
+              update.assistantMessage.content,
+              update.assistantMessage.sources,
+              this.searchSuggestionsByMessage.get(update.assistantMessage.id) ?? "",
+            );
+          }
         }
-      }
-    });
+      });
+    }, 40);
   }
 
   persist() {
