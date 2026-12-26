@@ -77,3 +77,11 @@ test("Bloud interaction reactions are exposed as an accessible status", async ()
   assert.match(component, /class="bloud-reaction" role="status" aria-live="polite"/);
   assert.match(component, /this\.reactionRoot\.textContent = text/);
 });
+
+
+test("Bloudia starts when the dynamic module loads after DOMContentLoaded", async () => {
+  const app = await readFile(new URL("../app.js", import.meta.url), "utf8");
+  assert.match(app, /if \(document\.readyState === "loading"\)/);
+  assert.match(app, /else \{\s*startBloudiaApp\(\);\s*\}/);
+  assert.match(app, /window\.addEventListener\("DOMContentLoaded", startBloudiaApp, \{ once: true \}\)/);
+});
