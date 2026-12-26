@@ -7,9 +7,33 @@ export class LandingPage {
     this.onStart = onStart;
     this.root.className = "landing-root";
     this.root.addEventListener("click", (event) => {
+      if (event.target.closest("[data-landing-intro-continue]")) { this.root.classList.add("landing-intro-dismissed"); return; }
       const start = event.target.closest("[data-landing-start]");
       if (start) this.onStart?.(start.dataset.landingStart === "signin" ? "signin" : "signup");
     });
+    this.dragState = null;
+    this.root.addEventListener("pointerdown", (event) => {
+      const orb = event.target.closest("[data-landing-orb]");
+      if (!orb || event.button > 0) return;
+      this.dragState = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      orb.setPointerCapture?.(event.pointerId);
+      orb.classList.add("is-dragging");
+    });
+    this.root.addEventListener("pointermove", (event) => {
+      const orb = this.root.querySelector("[data-landing-orb]");
+      if (!orb || this.dragState?.id !== event.pointerId) return;
+      const rx = Math.max(-24, Math.min(24, -(event.clientY - this.dragState.y) * 0.18));
+      const ry = Math.max(-32, Math.min(32, (event.clientX - this.dragState.x) * 0.22));
+      orb.style.setProperty("--orb-rotate-x", rx + "deg");
+      orb.style.setProperty("--orb-rotate-y", ry + "deg");
+    });
+    const releaseOrb = (event) => {
+      if (this.dragState?.id !== event.pointerId) return;
+      this.dragState = null;
+      this.root.querySelector("[data-landing-orb]")?.classList.remove("is-dragging");
+    };
+    this.root.addEventListener("pointerup", releaseOrb);
+    this.root.addEventListener("pointercancel", releaseOrb);
     this.render();
   }
 
@@ -24,8 +48,22 @@ export class LandingPage {
   }
 
   render() {
-    this.root.innerHTML = `
+this.root.innerHTML = `
+      <section class="landing-intro" aria-label="Abertura interativa do Bloudia">
+        <div class="landing-intro-top"><b>BLOUDIA<span>.</span></b><small>EXPERIÊNCIA INTERATIVA / 01</small></div>
+        <div class="landing-intro-center">
+          <div class="landing-intro-orbit-label left">BLOUDIA CORE <i></i></div>
+          <div class="landing-intro-orbit-label right"><i></i> IDEIAS EM MOVIMENTO</div>
+          <div class="landing-intro-orb-wrap"><div class="landing-intro-orb" data-landing-orb aria-label="Arraste o símbolo para girar" role="img">
+            <div class="landing-orb-shell"><div class="landing-orb-wire"></div><div class="landing-orb-ring ring-a"></div><div class="landing-orb-ring ring-b"></div><div class="landing-orb-core">${brandMarkMarkup({ className: 'landing-orb-mark', decorative: true })}</div><i class="orb-light light-a"></i><i class="orb-light light-b"></i></div>
+          </div></div>
+          <div class="landing-intro-caption"><span>UM NÚCLEO. MUITAS POSSIBILIDADES.</span><span>TOQUE E ARRASTE PARA EXPLORAR</span></div>
+        </div>
+        <div class="landing-intro-bottom"><div><small>PENSE · EXPLORE · CONSTRUA</small><h1>Ideias em<br><em>movimento.</em></h1><p>Conheça o Bloudia por uma nova perspectiva.</p></div><button type="button" data-landing-intro-continue>Explorar o Bloudia <span>↗</span></button></div>
+        <button class="landing-intro-skip" type="button" data-landing-intro-continue>Pular introdução</button>
+      </section>
       <main class="landing-page">
+
         <header class="landing-header">
           <a class="landing-brand" href="./" aria-label="Bloudia, início">
             <span class="landing-brand-icon">${brandMarkMarkup({ className: "landing-brand-mark", decorative: true })}</span>
