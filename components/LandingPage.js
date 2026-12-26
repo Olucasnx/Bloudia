@@ -12,7 +12,7 @@ export class LandingPage {
     this.render();
   }
   show() { this.root.hidden = false; document.body.classList.add("landing-active"); this.startParticles(); }
-  hide() { this.root.hidden = true; document.body.classList.remove("landing-active"); if (this.frame) cancelAnimationFrame(this.frame); }
+  hide() { this.root.hidden = true; document.body.classList.remove("landing-active"); if (this.frame) cancelAnimationFrame(this.frame); this.frame=null; }
   setMode(mode) {
     const modes = {
       chat: ["Converse com suas ideias.", "Um espaço para perguntar, aprender e organizar pensamentos."],
@@ -51,7 +51,7 @@ export class LandingPage {
     const particles = []; let w=0,h=0, pointer=null;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const resize = () => {
-      const r=canvas.getBoundingClientRect(), d=Math.min(devicePixelRatio||1,2); w=r.width; h=r.height;
+      const r=canvas.getBoundingClientRect(), d=Math.min(devicePixelRatio||1,1.5); w=r.width; h=r.height;
       canvas.width=Math.round(w*d); canvas.height=Math.round(h*d); ctx.setTransform(d,0,0,d,0,0); particles.length=0;
       // Rasteriza os mesmos dois paths do BrandMark.js: a silhueta da animação
       // passa a usar exatamente a geometria da logo oficial, sem aproximação.
@@ -64,14 +64,14 @@ export class LandingPage {
       // transição gradual para pontos menores e mais finos na base.
       for(let py=5,row=0;py<88;row++) {
         const vertical=py/88;
-        const stepX=1.18+vertical*.62;
-        const stepY=1.18+vertical*.62;
+        const stepX=1.52+vertical*.58;
+        const stepY=1.52+vertical*.58;
         const offset=(row%2)*stepX*.5;
         for(let px=5+offset;px<92;px+=stepX) {
           if(pixels[(Math.round(py)*96+Math.round(px))*4+3]>100) {
             const x=px/2, y=py/2, tx=ox+x*s, ty=oy+y*s;
             const taper=1-vertical;
-            const radius=.72+taper*.66;
+            const radius=.82+taper*.62;
             const depth=.48+taper*.52;
             particles.push({x:tx,y:ty,ox:tx,oy:ty,vx:0,vy:0,r:radius,depth});
           }
@@ -82,17 +82,29 @@ export class LandingPage {
     const move=e=>{const r=canvas.getBoundingClientRect();pointer={x:e.clientX-r.left,y:e.clientY-r.top};};
     canvas.addEventListener("pointermove",move); canvas.addEventListener("pointerdown",move); canvas.addEventListener("pointerleave",()=>pointer=null);
     const draw=()=>{
+      if (document.hidden || this.root.hidden) { this.frame=null; return; }
       ctx.clearRect(0,0,w,h);
+      // Constrói dois caminhos por frame e preenche cada um uma única vez.
+      // Isso evita milhares de operações de desenho/sombra individuais.
+      ctx.beginPath();
       for(const p of particles){
-        if(pointer&&!reduced){const dx=p.x-pointer.x,dy=p.y-pointer.y,dist=Math.hypot(dx,dy);if(dist<125&&dist>.01){const f=(125-dist)/125*1.75;p.vx+=dx/dist*f;p.vy+=dy/dist*f;}}
-        p.vx+=(p.ox-p.x)*.068;p.vy+=(p.oy-p.y)*.068;p.vx*=.875;p.vy*=.875;p.x+=p.vx;p.y+=p.vy;
-        // Sombra curta e ponto principal criam relevo sem alterar a silhueta da marca.
-        ctx.beginPath();ctx.arc(p.x+1.25*p.depth,p.y+2*p.depth,p.r*1.18,0,Math.PI*2);ctx.fillStyle="rgba(5,18,62,.38)";ctx.fill();
-        ctx.save();ctx.shadowColor="rgba(255,255,255,.72)";ctx.shadowBlur=3.2;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fillStyle="rgba(255,255,255,1)";ctx.fill();ctx.restore();
-        ctx.beginPath();ctx.arc(p.x-p.r*.22,p.y-p.r*.28,Math.max(.25,p.r*.24),0,Math.PI*2);ctx.fillStyle="rgba(255,255,255,.72)";ctx.fill();
+        if(pointer&&!reduced){
+          const dx=p.x-pointer.x,dy=p.y-pointer.y,dist=Math.hypot(dx,dy);
+          if(dist<125&&dist>.01){const f=(125-dist)/125*1.45;p.vx+=dx/dist*f;p.vy+=dy/dist*f;}
+        }
+        p.vx+=(p.ox-p.x)*.075;p.vy+=(p.oy-p.y)*.075;
+        p.vx*=.86;p.vy*=.86;p.x+=p.vx;p.y+=p.vy;
+        ctx.moveTo(p.x+1.1*p.depth+p.r*1.12,p.y+1.8*p.depth);
+        ctx.arc(p.x+1.1*p.depth,p.y+1.8*p.depth,p.r*1.12,0,Math.PI*2);
       }
+      ctx.fillStyle="rgba(5,18,62,.34)";ctx.fill();
+      ctx.beginPath();
+      for(const p of particles){ctx.moveTo(p.x+p.r,p.y);ctx.arc(p.x,p.y,p.r,0,Math.PI*2);}
+      ctx.fillStyle="#fff";ctx.fill();
       if(!reduced)this.frame=requestAnimationFrame(draw);
     };
+    const onVisibility=()=>{if(!document.hidden&&!this.root.hidden&&!this.frame) this.frame=requestAnimationFrame(draw);};
+    document.addEventListener("visibilitychange",onVisibility);
     resize(); this.resizeObserver=new ResizeObserver(resize); this.resizeObserver.observe(canvas); draw();
   }
 }
