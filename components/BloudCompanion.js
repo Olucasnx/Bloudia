@@ -14,7 +14,7 @@ export class BloudCompanion {
     this.facts = [];
     this.stats = { messages: 0, touches: 0, affection: 0 };
     this.emotion = "calmo";
-    this.voiceEnabled = true;
+    this.voiceEnabled = true;\n    this.learningEnabled = false;
     this.listening = false;
     this.busy = false;
     this.floating = false;
@@ -41,7 +41,7 @@ export class BloudCompanion {
             <div class="bloud-meter" aria-hidden="true"></div>
             <dl class="bloud-stats"><dt>Conversas</dt><dd data-stat="messages">0</dd><dt>Carinhos</dt><dd data-stat="affection">0</dd><dt>Toques</dt><dd data-stat="touches">0</dd><dt>Aprendizados</dt><dd data-stat="facts">0</dd></dl>
             <h3>Humor ao longo do uso</h3><div class="bloud-mood-line" aria-label="Histórico de humor"></div>
-            <h3>O que ele aprendeu</h3><label class="bloud-learning-toggle"><input type="checkbox" data-bloud="learning" checked> Aprendizagem ativada</label>
+            <h3>O que ele aprendeu</h3><label class="bloud-learning-toggle"><input type="checkbox" data-bloud="learning"> Aprendizagem ativada</label>
             <ol class="bloud-facts"></ol>
             <button class="bloud-clear-memory" type="button" data-bloud="clear-memory">Apagar tudo que aprendeu</button>
           </aside>
@@ -203,7 +203,7 @@ export class BloudCompanion {
       this.stats.messages += 1;
       this.setEmotion(result.emocao);
       this.appendMessage("assistant", result.resposta.trim());
-      for (const item of result.aprendi) {
+      for (const item of (this.learningEnabled ? result.aprendi : [])) {
         if (typeof item !== "string" || !item.trim() || SAFE_FACT.test(item)) continue;
         const fact = item.trim().slice(0, 180);
         if (!this.facts.includes(fact)) this.facts.push(fact);
@@ -290,7 +290,7 @@ export class BloudCompanion {
     this.resize();
   }
 
-  updatePanel() {
+  setMemoryState({ enabled = false, facts = [] } = {}) {\n    this.learningEnabled = enabled === true;\n    const toggle = this.panel?.querySelector("[data-bloud=learning]");\n    if (toggle) toggle.checked = this.learningEnabled;\n    this.facts = (Array.isArray(facts) ? facts : []).map((item) => typeof item === "string" ? item : item?.content).filter((item) => typeof item === "string");\n    this.updatePanel();\n  }\n\n  updatePanel() {
     if (!this.panel) return;
     const points = this.stats.messages * 5 + this.facts.length * 10 + this.stats.affection * 2 + this.stats.touches;
     const level = Math.floor(Math.sqrt(points / 25)) + 1;
