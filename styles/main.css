@@ -1,3 +1,37 @@
+
+/* Interactive 3D entry */
+.landing-intro{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;min-height:100svh;overflow:hidden;padding:clamp(20px,4vw,54px) clamp(22px,6vw,84px);color:#f5f8ff;background:radial-gradient(ellipse at 50% 43%,#142f62 0%,#09172f 39%,#050a16 78%);isolation:isolate;transition:opacity .7s,visibility .7s}
+.landing-intro:before,.landing-intro:after{content:"";position:absolute;pointer-events:none;border:1px solid rgb(125 177 255 / 10%);border-radius:50%;width:min(86vw,900px);aspect-ratio:1;left:50%;top:43%;transform:translate(-50%,-50%)}
+.landing-intro:after{width:min(68vw,700px);border-style:dashed;opacity:.55}
+.landing-intro-top,.landing-intro-bottom{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:24px}
+.landing-intro-top b{font-size:18px;letter-spacing:-.07em}.landing-intro-top b span{color:#7bb5ff}
+.landing-intro-top small,.landing-intro-bottom small{color:#8da8d0;font-size:9px;font-weight:650;letter-spacing:.18em}
+.landing-intro-center{position:relative;display:flex;flex:1;min-height:300px;align-items:center;justify-content:center}
+.landing-intro-orb-wrap{width:min(68vw,500px);aspect-ratio:1;perspective:1100px;z-index:1}
+.landing-intro-orb{width:100%;height:100%;display:grid;place-items:center;touch-action:none;cursor:grab;user-select:none}
+.landing-intro-orb.is-dragging{cursor:grabbing}
+.landing-orb-shell{position:relative;width:100%;height:100%;display:grid;place-items:center;transform-style:preserve-3d;transform:rotateX(var(--orb-rotate-x,0deg)) rotateY(var(--orb-rotate-y,0deg));transition:transform .18s;animation:landing-orb-float 7s ease-in-out infinite}
+.landing-intro-orb.is-dragging .landing-orb-shell{transition:none;animation-play-state:paused}
+.landing-orb-wire{position:absolute;inset:8%;border-radius:50%;border:1px solid #8fc3ff99;background:radial-gradient(circle at 35% 25%,#a9d5ff55,#1c5ab522 42%,#06132f22 72%);box-shadow:inset 0 0 55px #72b4ff33,0 0 50px #367fe955;transform:translateZ(18px)}
+.landing-orb-wire:before,.landing-orb-wire:after{content:"";position:absolute;inset:0;border:1px solid #9ccaff77;border-radius:50%;transform:rotateX(68deg) rotateZ(25deg)}
+.landing-orb-wire:after{transform:rotateY(68deg) rotateZ(-25deg)}
+.landing-orb-ring{position:absolute;width:108%;height:42%;border:1px solid #a9d3ff99;border-radius:50%;transform:rotate(-28deg) translateZ(35px);box-shadow:0 0 20px #5ca4ff33}
+.landing-orb-ring.ring-b{width:94%;height:54%;transform:rotate(52deg) translateZ(-25px);border-color:#78b6ff77}
+.landing-orb-core{position:relative;z-index:2;width:43%;aspect-ratio:1;display:grid;place-items:center;border-radius:34%;background:linear-gradient(145deg,#a9d3ff,#367eea 34%,#0a2b69 78%,#80baff);box-shadow:inset 10px 10px 24px #ffffff55,inset -12px -15px 28px #000924b3,0 0 55px #2f7fff88;transform:translateZ(65px) rotate(-12deg)}
+.landing-orb-mark{color:#f4f9ff;font-size:clamp(54px,10vw,100px);filter:drop-shadow(0 5px 12px #000d2a99);transform:rotate(12deg)}
+.landing-orb-mark .app-mark-glyph{width:1em!important;height:1em!important;stroke:none!important}.landing-orb-mark .app-mark-core,.landing-orb-mark .app-mark-flow{fill:currentColor!important}
+.orb-light{position:absolute;width:9px;height:9px;border-radius:50%;background:#d9edff;box-shadow:0 0 18px 6px #6eafff}.light-a{top:24%;right:22%}.light-b{bottom:22%;left:23%;width:5px;height:5px}
+.landing-intro-orbit-label{position:absolute;z-index:2;color:#8eaedc;font-size:9px;letter-spacing:.18em}.landing-intro-orbit-label i{display:inline-block;width:5px;height:5px;margin:0 8px 1px;border-radius:50%;background:#7db7ff;box-shadow:0 0 12px #7db7ff}
+.landing-intro-orbit-label.left{left:4%;top:30%}.landing-intro-orbit-label.right{right:3%;bottom:28%}
+.landing-intro-caption{position:absolute;left:0;right:0;bottom:3%;display:flex;justify-content:space-between;color:#7188ad;font-size:8px;letter-spacing:.15em}
+.landing-intro-bottom{align-items:flex-end}.landing-intro-bottom h1{margin:12px 0 8px;font-size:clamp(40px,6vw,76px);line-height:.9;letter-spacing:-.075em}.landing-intro-bottom h1 em{color:#80b9ff;font-style:normal}.landing-intro-bottom p{color:#a2b4d0;font-size:13px}
+.landing-intro-bottom button{display:inline-flex;align-items:center;gap:22px;min-height:52px;padding:0 20px;border:1px solid #9ac3ff70;border-radius:3px;background:#2c69c638;color:white;font-size:13px;font-weight:600;cursor:pointer}
+.landing-intro-skip{position:absolute;right:clamp(22px,6vw,84px);top:clamp(72px,10vh,110px);z-index:3;color:#91a7c9;font-size:10px;text-decoration:underline;text-underline-offset:4px}
+.landing-intro-dismissed .landing-intro{opacity:0;visibility:hidden;pointer-events:none}
+@keyframes landing-orb-float{0%,100%{translate:0 0}50%{translate:0 -12px}}
+@media(max-width:700px){.landing-intro{padding:22px 22px 28px}.landing-intro-top small{font-size:7px}.landing-intro-center{min-height:260px}.landing-intro-orb-wrap{width:min(88vw,430px)}.landing-intro-orbit-label{font-size:7px}.landing-intro-orbit-label.left{left:0;top:22%}.landing-intro-orbit-label.right{right:0;bottom:19%}.landing-intro-caption{bottom:1%;font-size:6px;letter-spacing:.1em}.landing-intro-bottom{align-items:flex-start;flex-direction:column;gap:20px;padding-bottom:8px}.landing-intro-bottom h1{font-size:clamp(42px,13vw,64px)}.landing-intro-bottom p{font-size:12px}.landing-intro-bottom button{min-height:48px;width:100%;justify-content:space-between}.landing-intro-skip{top:62px;right:22px;font-size:9px}}
+@media(prefers-reduced-motion:reduce){.landing-orb-shell{animation:none!important}.landing-intro{transition:none!important}}
+
 /* Bloudia — interface
    Produto claro e calmo: papel frio, superfícies brancas, hierarquia
    por peso e espaço e um único azul de marca. Mobile-first. */
