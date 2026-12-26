@@ -1,11 +1,11 @@
-const CACHE_NAME = "bloudia-shell-v116";
+const CACHE_NAME = "bloudia-shell-v117";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./styles/tokens.css",
   "./styles/main.css",
-  "./styles/freebuff.css",
+  "./styles/freebuff.css",\n  "./styles/bloud.css",\n  "./components/BloudCompanion.js",
   "./services/storage.js",
   "./services/assistantStatus.js",
   "./services/integrationStatus.js",
