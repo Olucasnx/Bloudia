@@ -83,7 +83,8 @@ export class Sidebar {
           <button class="icon-button sidebar-close" type="button" data-action="close-drawer" aria-label="Fechar conversas">${icon("close", 19)}</button>
         </div>
         <div class="sidebar-primary">
-          <button class="button button-primary" type="button" data-action="new-chat">${icon("plus", 18)}<span>Novo chat</span></button>\n          <button class="sidebar-bloud-link" type="button" data-action="open-bloud"><span class="sidebar-bloud-eyes" aria-hidden="true">:: ::</span><span>Bloud</span></button>
+          <button class="button button-primary" type="button" data-action="new-chat">${icon("plus", 18)}<span>Novo chat</span></button>
+          <button class="sidebar-bloud-link" type="button" data-action="open-bloud"><span class="sidebar-bloud-eyes" aria-hidden="true">:: ::</span><span>Bloud</span></button>
         </div>
         <label class="sidebar-search">
           ${icon("search", 18)}
