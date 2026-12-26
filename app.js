@@ -736,7 +736,8 @@ export class BloudiaApp {
       }
     } catch (error) { this.showToast(error?.message ?? "Não foi possível atualizar a memória do Bloud.", "error"); }
   }
-\n  renderAll({ forceScrollToBottom = false } = {}) {
+
+  renderAll({ forceScrollToBottom = false } = {}) {
     const chat = this.getActiveChat();
     const bloudActive = this.bloudActive === true;
     document.getElementById("header-root").hidden = bloudActive;
