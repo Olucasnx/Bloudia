@@ -216,6 +216,7 @@ export class BloudCompanion {
       this.setEmotion("triste");
     } finally {
       this.busy = false;
+      if (this.listening && !this.voiceEnabled) window.setTimeout(() => this.startListening(), 250);
     }
   }
 
