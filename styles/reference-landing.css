@@ -5,7 +5,7 @@
 .reference-brand-mark{width:24px;height:24px;color:#fff}
 .reference-header button{color:#fff;font-size:13px;font-weight:600;padding:10px 14px}
 .reference-hero{position:relative;min-height:590px;height:calc(100svh - 68px);max-height:900px;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;padding:20px 18px 56px;background:#1f5bff;color:#fff;text-align:center}
-.reference-particles{position:absolute;top:4%;left:0;width:100%;height:min(52vh,460px);touch-action:pan-y;cursor:crosshair}
+.reference-particles{position:absolute;top:4%;left:0;width:100%;height:min(58vh,510px);touch-action:pan-y;cursor:crosshair}
 .reference-hero h1{position:relative;z-index:1;margin-top:clamp(160px,32vh,300px);font-size:clamp(84px,27vw, min(380px,34vh));font-weight:700;line-height:.78;letter-spacing:-.105em;white-space:nowrap}
 .reference-hero>p{position:relative;z-index:1;margin-top:28px;font-size:clamp(14px,2vw,19px)}
 .reference-primary,.reference-footer button{display:flex;align-items:center;justify-content:space-between;gap:32px;min-width:174px;margin-top:25px;padding:15px 18px;border-radius:3px;background:#fff;color:#174de0;font-size:13px;font-weight:700}
@@ -24,4 +24,4 @@
 .reference-footer>div>p{color:#9db5ff}
 .reference-footer h2{margin-top:10px;font-size:clamp(36px,6vw,64px);letter-spacing:-.07em}
 .reference-footer button{margin:0;background:#1f5bff;color:#fff}
-@media(max-width:650px){.reference-hero{min-height:570px;height:calc(100svh - 68px);padding-bottom:36px}.reference-particles{top:5%;height:38vh}.reference-hero h1{margin-top:clamp(170px,34vh,260px);font-size:clamp(84px,26vw,170px)}.reference-hero>p{max-width:310px;line-height:1.5;margin-top:22px}.reference-work{padding-top:64px;padding-bottom:64px}.reference-mode-card{align-items:flex-start;padding:22px}.reference-footer{align-items:flex-start;flex-direction:column}.reference-footer button{width:100%}}
+@media(max-width:650px){.reference-hero{min-height:570px;height:calc(100svh - 68px);padding-bottom:36px}.reference-particles{top:3%;height:42vh}.reference-hero h1{margin-top:clamp(170px,34vh,260px);font-size:clamp(84px,26vw,170px)}.reference-hero>p{max-width:310px;line-height:1.5;margin-top:22px}.reference-work{padding-top:64px;padding-bottom:64px}.reference-mode-card{align-items:flex-start;padding:22px}.reference-footer{align-items:flex-start;flex-direction:column}.reference-footer button{width:100%}}
