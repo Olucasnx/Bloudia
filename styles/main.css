@@ -6661,3 +6661,15 @@ body { background: var(--bg) !important; color: var(--text) !important; }
   .settings-dialog { width: 100%; }
   .composer-card { border-radius: 14px !important; }
 }
+
+
+/* Subtle independent motion keeps the 3D object alive even without touch. */
+.landing-orb-ring.ring-a{animation:landing-ring-a 28s linear infinite}
+.landing-orb-ring.ring-b{animation:landing-ring-b 36s linear infinite}
+.landing-orb-wire{animation:landing-wire-breathe 5.5s ease-in-out infinite}
+.landing-orb-core{animation:landing-core-pulse 4.8s ease-in-out infinite}
+@keyframes landing-ring-a{from{transform:rotate(-28deg) translateZ(35px)}to{transform:rotate(332deg) translateZ(35px)}}
+@keyframes landing-ring-b{from{transform:rotate(52deg) translateZ(-25px)}to{transform:rotate(-308deg) translateZ(-25px)}}
+@keyframes landing-wire-breathe{0%,100%{box-shadow:inset 0 0 42px #72b4ff22,0 0 35px #367fe933}50%{box-shadow:inset 0 0 72px #72b4ff55,0 0 62px #367fe977}}
+@keyframes landing-core-pulse{0%,100%{filter:brightness(.96)}50%{filter:brightness(1.13)}}
+@media(prefers-reduced-motion:reduce){.landing-orb-ring,.landing-orb-wire,.landing-orb-core{animation:none!important}}
