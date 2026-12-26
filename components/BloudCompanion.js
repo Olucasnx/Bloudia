@@ -33,6 +33,7 @@ export class BloudCompanion {
       <section class="bloud-screen" aria-label="Bloud">
         <div class="bloud-stage">
           <canvas class="bloud-canvas" aria-label="Bloud, personagem interativo" role="img"></canvas>
+          <button class="bloud-close" type="button" data-bloud="close" aria-label="Voltar ao chat">‹</button>
           <button class="bloud-analysis" type="button" data-bloud="analysis" aria-expanded="false">análises</button>
           <button class="bloud-float" type="button" data-bloud="float">flutuar</button>
           <aside class="bloud-panel" hidden>
@@ -71,6 +72,7 @@ export class BloudCompanion {
       const button = event.target.closest("[data-bloud]");
       if (!button) return;
       const action = button.dataset.bloud;
+      if (action === "close") this.handlers.onClose?.();
       if (action === "analysis") {
         this.panel.hidden = !this.panel.hidden;
         button.setAttribute("aria-expanded", String(!this.panel.hidden));
