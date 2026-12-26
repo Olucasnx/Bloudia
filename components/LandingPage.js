@@ -64,15 +64,15 @@ export class LandingPage {
       // transição gradual para pontos menores e mais finos na base.
       for(let py=5,row=0;py<88;row++) {
         const vertical=py/88;
-        const stepX=1.45+vertical*.85;
-        const stepY=1.45+vertical*.85;
+        const stepX=1.18+vertical*.62;
+        const stepY=1.18+vertical*.62;
         const offset=(row%2)*stepX*.5;
         for(let px=5+offset;px<92;px+=stepX) {
           if(pixels[(Math.round(py)*96+Math.round(px))*4+3]>100) {
             const x=px/2, y=py/2, tx=ox+x*s, ty=oy+y*s;
             const taper=1-vertical;
-            const radius=.48+taper*.58;
-            const depth=.38+taper*.52;
+            const radius=.72+taper*.66;
+            const depth=.48+taper*.52;
             particles.push({x:tx,y:ty,ox:tx,oy:ty,vx:0,vy:0,r:radius,depth});
           }
         }
@@ -84,11 +84,11 @@ export class LandingPage {
     const draw=()=>{
       ctx.clearRect(0,0,w,h);
       for(const p of particles){
-        if(pointer&&!reduced){const dx=p.x-pointer.x,dy=p.y-pointer.y,dist=Math.hypot(dx,dy);if(dist<105&&dist>.01){const f=(105-dist)/105*2.2;p.vx+=dx/dist*f;p.vy+=dy/dist*f;}}
-        p.vx+=(p.ox-p.x)*.055;p.vy+=(p.oy-p.y)*.055;p.vx*=.84;p.vy*=.84;p.x+=p.vx;p.y+=p.vy;
+        if(pointer&&!reduced){const dx=p.x-pointer.x,dy=p.y-pointer.y,dist=Math.hypot(dx,dy);if(dist<125&&dist>.01){const f=(125-dist)/125*1.75;p.vx+=dx/dist*f;p.vy+=dy/dist*f;}}
+        p.vx+=(p.ox-p.x)*.068;p.vy+=(p.oy-p.y)*.068;p.vx*=.875;p.vy*=.875;p.x+=p.vx;p.y+=p.vy;
         // Sombra curta e ponto principal criam relevo sem alterar a silhueta da marca.
         ctx.beginPath();ctx.arc(p.x+1.25*p.depth,p.y+2*p.depth,p.r*1.18,0,Math.PI*2);ctx.fillStyle="rgba(5,18,62,.38)";ctx.fill();
-        ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fillStyle="rgba(255,255,255,.98)";ctx.fill();
+        ctx.save();ctx.shadowColor="rgba(255,255,255,.72)";ctx.shadowBlur=3.2;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fillStyle="rgba(255,255,255,1)";ctx.fill();ctx.restore();
         ctx.beginPath();ctx.arc(p.x-p.r*.22,p.y-p.r*.28,Math.max(.25,p.r*.24),0,Math.PI*2);ctx.fillStyle="rgba(255,255,255,.72)";ctx.fill();
       }
       if(!reduced)this.frame=requestAnimationFrame(draw);
