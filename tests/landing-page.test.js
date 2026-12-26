@@ -69,3 +69,10 @@ test("the landing concept is isolated, responsive, keyboard-friendly, and cached
   assert.ok(worker.includes('CACHE_NAME = "bloudia-shell-v149"'));
   assert.ok(worker.includes("./styles/landing-concept.css"));
 });
+
+
+test("unauthenticated startup shows the public 3D landing before authentication", async () => {
+  const app = await readFile(new URL("../app.js", import.meta.url), "utf8");
+  assert.match(app, /onStart: \(mode\) => \{\s*this\.landingPage\.hide\(\);\s*this\.authScreen\.show\(mode\);/);
+  assert.match(app, /this\.authScreen\.hide\(\);\s*this\.landingPage\.show\(\);\s*this\.initializeAuthentication\(\);/);
+});
