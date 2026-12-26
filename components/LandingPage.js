@@ -1,135 +1,72 @@
-import { icon } from "../utils/dom.js";
 import { brandMarkMarkup } from "./BrandMark.js";
 
 export class LandingPage {
   constructor(root, { onStart }) {
-    this.root = root;
-    this.onStart = onStart;
-    this.root.className = "landing-root";
-    this.root.addEventListener("click", (event) => {
-      if (event.target.closest("[data-landing-intro-continue]")) { this.root.classList.add("landing-intro-dismissed"); return; }
+    this.root = root; this.onStart = onStart; root.className = "landing-root";
+    root.addEventListener("click", (event) => {
       const start = event.target.closest("[data-landing-start]");
       if (start) this.onStart?.(start.dataset.landingStart === "signin" ? "signin" : "signup");
+      const tab = event.target.closest("[data-landing-mode]");
+      if (tab) this.setMode(tab.dataset.landingMode);
     });
-    this.dragState = null;
-    this.root.addEventListener("pointerdown", (event) => {
-      const orb = event.target.closest("[data-landing-orb]");
-      if (!orb || event.button > 0) return;
-      this.dragState = { id: event.pointerId, x: event.clientX, y: event.clientY, rx: Number(orb.dataset.rx || 0), ry: Number(orb.dataset.ry || 0) };
-      orb.setPointerCapture?.(event.pointerId);
-      orb.classList.add("is-dragging");
-    });
-    this.root.addEventListener("pointermove", (event) => {
-      const orb = this.root.querySelector("[data-landing-orb]");
-      if (!orb || this.dragState?.id !== event.pointerId) return;
-      const rx = Math.max(-24, Math.min(24, this.dragState.rx - (event.clientY - this.dragState.y) * 0.18));
-      const ry = Math.max(-32, Math.min(32, this.dragState.ry + (event.clientX - this.dragState.x) * 0.22));
-      orb.style.setProperty("--orb-rotate-x", rx + "deg");
-      orb.style.setProperty("--orb-rotate-y", ry + "deg");
-      orb.dataset.rx = String(rx); orb.dataset.ry = String(ry);
-    });
-    const releaseOrb = (event) => {
-      if (this.dragState?.id !== event.pointerId) return;
-      this.dragState = null;
-      this.root.querySelector("[data-landing-orb]")?.classList.remove("is-dragging");
-    };
-    this.root.addEventListener("pointerup", releaseOrb);
-    this.root.addEventListener("pointercancel", releaseOrb);
     this.render();
   }
-
-  show() {
-    this.root.hidden = false;
-    document.body.classList.add("landing-active");
+  show() { this.root.hidden = false; document.body.classList.add("landing-active"); this.startParticles(); }
+  hide() { this.root.hidden = true; document.body.classList.remove("landing-active"); if (this.frame) cancelAnimationFrame(this.frame); }
+  setMode(mode) {
+    const modes = {
+      chat: ["Converse com suas ideias.", "Um espaço para perguntar, aprender e organizar pensamentos."],
+      agent: ["Deixe o trabalho avançar.", "Pesquise, reúna informações e desenvolva tarefas com ajuda do agente."],
+      site: ["Tire seu site do papel.", "Descreva o que imaginou e comece a construir um projeto web."],
+      voice: ["Fale naturalmente.", "Converse por voz quando quiser uma experiência mais direta."]
+    };
+    const data = modes[mode] || modes.chat;
+    this.root.querySelectorAll("[data-landing-mode]").forEach((b) => {
+      const active = b.dataset.landingMode === mode; b.classList.toggle("is-active", active); b.setAttribute("aria-pressed", String(active));
+    });
+    const title = this.root.querySelector("[data-landing-mode-title]"), copy = this.root.querySelector("[data-landing-mode-copy]");
+    if (title) title.textContent = data[0]; if (copy) copy.textContent = data[1];
   }
-
-  hide() {
-    this.root.hidden = true;
-    document.body.classList.remove("landing-active");
-  }
-
   render() {
-this.root.innerHTML = `
-      <section class="landing-intro" aria-label="Abertura interativa do Bloudia">
-        <div class="landing-intro-top"><b>BLOUDIA<span>.</span></b><small>EXPERIÊNCIA INTERATIVA / 01</small></div>
-        <div class="landing-intro-center">
-          <div class="landing-intro-orbit-label left">BLOUDIA CORE <i></i></div>
-          <div class="landing-intro-orbit-label right"><i></i> IDEIAS EM MOVIMENTO</div>
-          <div class="landing-intro-orb-wrap"><div class="landing-intro-orb" data-landing-orb aria-label="Arraste o símbolo para girar" role="img">
-            <div class="landing-orb-shell"><div class="landing-orb-wire"></div><div class="landing-orb-ring ring-a"></div><div class="landing-orb-ring ring-b"></div><div class="landing-orb-core">${brandMarkMarkup({ className: 'landing-orb-mark', decorative: true })}</div><i class="orb-light light-a"></i><i class="orb-light light-b"></i></div>
-          </div></div>
-          <div class="landing-intro-caption"><span>UM NÚCLEO. MUITAS POSSIBILIDADES.</span><span>TOQUE E ARRASTE PARA EXPLORAR</span></div>
-        </div>
-        <div class="landing-intro-bottom"><div><small>PENSE · EXPLORE · CONSTRUA</small><h1>Ideias em<br><em>movimento.</em></h1><p>Conheça o Bloudia por uma nova perspectiva.</p></div><button type="button" data-landing-intro-continue>Explorar o Bloudia <span>↗</span></button></div>
-        <button class="landing-intro-skip" type="button" data-landing-intro-continue>Pular introdução</button>
-      </section>
-      <main class="landing-page">
-
-        <header class="landing-header">
-          <a class="landing-brand" href="./" aria-label="Bloudia, início">
-            <span class="landing-brand-icon">${brandMarkMarkup({ className: "landing-brand-mark", decorative: true })}</span>
-            <span>Bloudia</span>
-          </a>
-          <nav class="landing-nav" aria-label="Navegação principal">
-            <a href="#landing-features">Recursos</a>
-            <a href="#landing-how">Como funciona</a>
-          </nav>
-          <div class="landing-header-actions">
-            <button class="landing-login" type="button" data-landing-start="signin">Entrar</button>
-            <button class="landing-header-cta" type="button" data-landing-start="signup">Criar conta</button>
-          </div>
-        </header>
-
-        <section class="landing-hero">
-          <div class="landing-hero-copy">
-            <span class="landing-kicker"><span></span> INTELIGÊNCIA PARA TIRAR IDEIAS DO PAPEL</span>
-            <h1>Suas ideias.<br><em>Novas possibilidades.</em></h1>
-            <p>Um espaço para conversar, pesquisar, desenvolver projetos e transformar suas ideias em algo real — com inteligência artificial.</p>
-            <div class="landing-hero-actions">
-              <button class="landing-primary-cta" type="button" data-landing-start="signup">Começar agora ${icon("arrow-up-right", 17)}</button>
-              <button class="landing-secondary-cta" type="button" data-landing-start="signin">Já tenho uma conta</button>
-            </div>
-            <div class="landing-proof"><span class="landing-proof-mark">${icon("check", 16)}</span> Conheça a plataforma antes de criar sua conta.</div>
-          </div>
-          <div class="landing-visual" aria-label="Prévia ilustrativa do Bloudia">
-            <div class="landing-orbit landing-orbit-one"></div>
-            <div class="landing-orbit landing-orbit-two"></div>
-            <div class="landing-glow"></div>
-            <div class="landing-preview">
-              <div class="landing-preview-top"><span class="landing-preview-dots"><i></i><i></i><i></i></span><span>bloudia.app</span><span class="landing-preview-status"><i aria-hidden="true"></i> online</span></div>
-              <div class="landing-preview-body">
-                <div class="landing-preview-side"><span class="landing-mini-mark">${brandMarkMarkup({ className: "landing-mini-mark-symbol", decorative: true })}</span><span class="landing-side-icon" aria-hidden="true">${icon("message-square", 16)}</span><span class="landing-side-icon" aria-hidden="true">${icon("folder", 16)}</span><span class="landing-side-icon" aria-hidden="true">${icon("settings", 16)}</span><span class="landing-side-icon" aria-hidden="true">${icon("plus", 16)}</span></div>
-                <div class="landing-preview-chat">
-                  <div class="landing-preview-label">UM ESPAÇO PARA CRIAR</div>
-                  <h2>Por onde começamos?</h2>
-                  <p>Suas ideias podem se transformar em projetos, sites e muito mais.</p>
-                  <div class="landing-preview-message">Quero tirar uma ideia do papel <span>${icon("arrow-up", 15)}</span></div>
-                  <div class="landing-preview-suggestions"><span>Explicar</span><span>Planejar</span><span>Criar um site</span></div>
-                </div>
-              </div>
-            </div>
-            <div class="landing-float landing-float-chat">${icon("message-square", 17)} <span>Chat inteligente</span></div>
-            <div class="landing-float landing-float-code">${icon("code-2", 17)} <span>Criação de projetos</span></div>
-          </div>
-        </section>
-
-        <section class="landing-features" id="landing-features">
-          <div class="landing-section-heading"><span>UM SÓ LUGAR, VÁRIAS POSSIBILIDADES</span><h2>Mais espaço para fazer acontecer.</h2></div>
-          <div class="landing-feature-grid">
-            <article class="landing-feature"><span class="landing-feature-icon">${icon("messages-square", 20)}</span><h3>Chat inteligente</h3><p>Converse, tire dúvidas, organize pensamentos e desenvolva ideias.</p></article>
-            <article class="landing-feature"><span class="landing-feature-icon">${icon("bot", 20)}</span><h3>Modo Agente</h3><p>Conte com ferramentas para pesquisar e avançar em tarefas.</p></article>
-            <article class="landing-feature"><span class="landing-feature-icon">${icon("panels-top-left", 20)}</span><h3>Criação de sites</h3><p>Transforme uma descrição em um projeto web para desenvolver.</p></article>
-          </div>
-        </section>
-
-        <section class="landing-how" id="landing-how">
-          <div><span class="landing-section-kicker">SIMPLES PARA COMEÇAR</span><h2>Primeiro conheça.<br>Depois, crie.</h2></div>
-          <p>Explore o que o Bloudia oferece. Quando quiser usar seus recursos e salvar seu trabalho, entre ou crie sua conta.</p>
-          <button class="landing-primary-cta" type="button" data-landing-start="signup">Conhecer o Bloudia ${icon("arrow-up-right", 17)}</button>
-        </section>
-
-        <footer class="landing-footer"><span class="landing-footer-brand">Bloudia</span><span>Inteligência para suas ideias.</span><button type="button" data-landing-start="signin">Entrar na plataforma</button></footer>
-      </main>
-    `;
+    const mark = brandMarkMarkup({ className: "reference-brand-mark", decorative: true });
+    this.root.innerHTML =
+      '<section class="reference-intro" aria-label="Apresentação do Bloudia">' +
+      '<header class="reference-header"><a class="reference-brand" href="./">' + mark + '<span>Bloudia</span></a><button type="button" data-landing-start="signin">Entrar</button></header>' +
+      '<div class="reference-hero"><canvas class="reference-particles" data-bloudia-particles aria-label="Símbolo interativo do Bloudia"></canvas><h1>Bloudia</h1><p>Converse, pesquise e crie sites no mesmo lugar.</p><button class="reference-primary" type="button" data-landing-start="signup">Criar conta <span>↗</span></button></div>' +
+      '<section class="reference-work"><p class="reference-eyebrow">UM ESPAÇO, VÁRIAS POSSIBILIDADES</p><h2>Escolha como quer trabalhar.</h2>' +
+      '<div class="reference-tabs" role="group" aria-label="Modos do Bloudia"><button class="is-active" type="button" data-landing-mode="chat" aria-pressed="true">Chat</button><button type="button" data-landing-mode="agent" aria-pressed="false">Agente</button><button type="button" data-landing-mode="site" aria-pressed="false">Site</button><button type="button" data-landing-mode="voice" aria-pressed="false">Voz</button></div>' +
+      '<div class="reference-mode-card"><span class="reference-mode-mark">' + mark + '</span><div><h3 data-landing-mode-title>Converse com suas ideias.</h3><p data-landing-mode-copy>Um espaço para perguntar, aprender e organizar pensamentos.</p></div></div></section>' +
+      '<footer class="reference-footer"><div><p>SUAS IDEIAS MERECEM ESPAÇO.</p><h2>Comece a criar.</h2></div><button type="button" data-landing-start="signup">Criar conta <span>↗</span></button></footer></section>';
+    this.setMode("chat");
+  }
+  startParticles() {
+    const canvas = this.root.querySelector("[data-bloudia-particles]");
+    if (!canvas || this.particleStarted) return;
+    this.particleStarted = true;
+    const ctx = canvas.getContext("2d"); if (!ctx) return;
+    const paths = [
+      new Path2D("M24 5C13.5 5 5 13.5 5 24s8.5 19 19 19 19-8.5 19-19H31.5c0 4.2-3.3 7.5-7.5 7.5s-7.5-3.3-7.5-7.5 3.3-7.5 7.5-7.5V5Z"),
+      new Path2D("M24 17.5 29.3 6.5h13L31.3 17.5H24Zm0 12.5 7.4-12h10.8L30.5 30H24Z")
+    ];
+    const particles = []; let w=0,h=0, pointer=null;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const resize = () => {
+      const r=canvas.getBoundingClientRect(), d=Math.min(devicePixelRatio||1,2); w=r.width; h=r.height;
+      canvas.width=Math.round(w*d); canvas.height=Math.round(h*d); ctx.setTransform(d,0,0,d,0,0); particles.length=0;
+      const s=Math.min(w*.72/48,h*.72/48), ox=(w-48*s)/2, oy=(h-48*s)/2;
+      for(let y=3;y<=45;y+=1.35) for(let x=3;x<=45;x+=1.35) if(paths.some(p=>ctx.isPointInPath(p,x,y))) particles.push({x:ox+x*s,y:oy+y*s,ox:ox+x*s,oy:oy+y*s,vx:0,vy:0,r:.7+Math.random()*.65});
+    };
+    const move=e=>{const r=canvas.getBoundingClientRect();pointer={x:e.clientX-r.left,y:e.clientY-r.top};};
+    canvas.addEventListener("pointermove",move); canvas.addEventListener("pointerdown",move); canvas.addEventListener("pointerleave",()=>pointer=null);
+    const draw=()=>{
+      ctx.clearRect(0,0,w,h);
+      for(const p of particles){
+        if(pointer&&!reduced){const dx=p.x-pointer.x,dy=p.y-pointer.y,dist=Math.hypot(dx,dy);if(dist<105&&dist>.01){const f=(105-dist)/105*2.2;p.vx+=dx/dist*f;p.vy+=dy/dist*f;}}
+        p.vx+=(p.ox-p.x)*.055;p.vy+=(p.oy-p.y)*.055;p.vx*=.84;p.vy*=.84;p.x+=p.vx;p.y+=p.vy;
+        ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fillStyle="rgba(255,255,255,.92)";ctx.fill();
+      }
+      if(!reduced)this.frame=requestAnimationFrame(draw);
+    };
+    resize(); this.resizeObserver=new ResizeObserver(resize); this.resizeObserver.observe(canvas); draw();
   }
 }
