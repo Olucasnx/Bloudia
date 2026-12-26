@@ -59,12 +59,24 @@ export class LandingPage {
       const mctx=mask.getContext("2d"); mctx.scale(2,2); mctx.fillStyle="#fff";
       mctx.fill(paths[0]); mctx.fill(paths[1]);
       const pixels=mctx.getImageData(0,0,96,96).data;
-      const s=Math.min(w*.84/48,h*.84/48), ox=(w-48*s)/2, oy=(h-48*s)/2;
-      for(let py=4;py<92;py+=2) for(let px=4;px<92;px+=2) {
-        if(pixels[(py*96+px)*4+3]>100) {
-          const x=px/2, y=py/2, tx=ox+x*s, ty=oy+y*s;
-          particles.push({x:tx,y:ty,ox:tx,oy:ty,vx:0,vy:0,r:.82+Math.random()*.48,depth:.55+Math.random()*.45});
+      const s=Math.min(w*.90/48,h*.90/48), ox=(w-48*s)/2, oy=(h-48*s)/2;
+      // Grade ordenada: pontos mais próximos e encorpados no topo,
+      // transição gradual para pontos menores e mais finos na base.
+      for(let py=5,row=0;py<88;row++) {
+        const vertical=py/88;
+        const stepX=1.45+vertical*.85;
+        const stepY=1.45+vertical*.85;
+        const offset=(row%2)*stepX*.5;
+        for(let px=5+offset;px<92;px+=stepX) {
+          if(pixels[(Math.round(py)*96+Math.round(px))*4+3]>100) {
+            const x=px/2, y=py/2, tx=ox+x*s, ty=oy+y*s;
+            const taper=1-vertical;
+            const radius=.48+taper*.58;
+            const depth=.38+taper*.52;
+            particles.push({x:tx,y:ty,ox:tx,oy:ty,vx:0,vy:0,r:radius,depth});
+          }
         }
+        py+=stepY;
       }
     };
     const move=e=>{const r=canvas.getBoundingClientRect();pointer={x:e.clientX-r.left,y:e.clientY-r.top};};
