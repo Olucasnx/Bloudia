@@ -62,9 +62,9 @@ function renderDailyQuotaUnavailableMarkup({ loading, canRetry }) {
 }
 
 export class Sidebar {
-  constructor(root, { onNewChat, onSelectChat, onOpenSettings, onOpenConnectors, onRenameChat, onTogglePin, onDeleteChat, onCloseDrawer, onEditProfile, onSignOut, onLoadModelUsage, onRefreshQuota }) {
+  constructor(root, { onNewChat, onSelectChat, onOpenSettings, onOpenConnectors, onRenameChat, onTogglePin, onDeleteChat, onCloseDrawer, onEditProfile, onSignOut, onLoadModelUsage, onRefreshQuota, onOpenBloud }) {
     this.root = root;
-    this.handlers = { onNewChat, onSelectChat, onOpenSettings, onOpenConnectors, onRenameChat, onTogglePin, onDeleteChat, onCloseDrawer, onEditProfile, onSignOut, onLoadModelUsage, onRefreshQuota };
+    this.handlers = { onNewChat, onSelectChat, onOpenSettings, onOpenConnectors, onRenameChat, onTogglePin, onDeleteChat, onCloseDrawer, onEditProfile, onSignOut, onLoadModelUsage, onRefreshQuota, onOpenBloud };
     this.query = "";
     this.quotaDetailRequestId = 0;
     this.dailyQuota = null;
@@ -83,7 +83,7 @@ export class Sidebar {
           <button class="icon-button sidebar-close" type="button" data-action="close-drawer" aria-label="Fechar conversas">${icon("close", 19)}</button>
         </div>
         <div class="sidebar-primary">
-          <button class="button button-primary" type="button" data-action="new-chat">${icon("plus", 18)}<span>Novo chat</span></button>
+          <button class="button button-primary" type="button" data-action="new-chat">${icon("plus", 18)}<span>Novo chat</span></button>\n          <button class="sidebar-bloud-link" type="button" data-action="open-bloud"><span class="sidebar-bloud-eyes" aria-hidden="true">:: ::</span><span>Bloud</span></button>
         </div>
         <label class="sidebar-search">
           ${icon("search", 18)}
