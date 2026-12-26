@@ -60,3 +60,20 @@ test("Bloud companion screen is separate from the normal chat", async () => {
   assert.match(app, /document\.getElementById\("bloud-root"\)/);
   assert.match(app, /document\.getElementById\("chat-root"\)\.hidden = bloudActive/);
 });
+
+
+test("Bloud keeps its current session when returning to chat and safely stops on sign-out", async () => {
+  const component = await readFile(new URL("../components/BloudCompanion.js", import.meta.url), "utf8");
+  const app = await readFile(new URL("../app.js", import.meta.url), "utf8");
+  assert.match(component, /activate\(\)/);
+  assert.match(component, /deactivate\(\)/);
+  assert.match(component, /this\.raf = null/);
+  assert.match(app, /closeBloud\(\)[\s\S]*?this\.bloudView\?\.deactivate\(\)/);
+  assert.match(app, /this\.bloudView\?\.destroy\(\);[\s\S]*?this\.bloudView = null/);
+});
+
+test("Bloud interaction reactions are exposed as an accessible status", async () => {
+  const component = await readFile(new URL("../components/BloudCompanion.js", import.meta.url), "utf8");
+  assert.match(component, /class="bloud-reaction" role="status" aria-live="polite"/);
+  assert.match(component, /this\.reactionRoot\.textContent = text/);
+});
