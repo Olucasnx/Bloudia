@@ -3,7 +3,9 @@ import { LandingPage } from "./components/LandingPage.js";
 import { Sidebar } from "./components/Sidebar.js";
 import { ChatArea } from "./components/ChatArea.js";
 import { Composer } from "./components/Composer.js";
-import { VoiceConversation } from "./components/VoiceConversation.js";\nimport { BloudCompanion } from "./components/BloudCompanion.js";
+import { VoiceConversation } from "./components/VoiceConversation.js";
+import { BloudCompanion } from "./components/BloudCompanion.js";
+import { BloudMemory } from "./services/bloudMemory.js";
 import { SettingsModal } from "./components/SettingsModal.js";
 import { ConnectorsModal } from "./components/ConnectorsModal.js";
 import { ProfileModal } from "./components/ProfileModal.js";
@@ -119,6 +121,7 @@ export class BloudiaApp {
     this.staticProjects = loadStaticProjects();
     this.supabaseClient = new SupabaseClient();
     this.bloudMemory = new BloudMemory(this.supabaseClient);
+    this.bloudMemory = new BloudMemory(this.supabaseClient);
     this.authSession = null;
     this.assistantStatus = null;
     this.generations = new Map();
@@ -165,7 +168,8 @@ export class BloudiaApp {
       onEditProfile: () => this.openProfileEditor(),
       onSignOut: () => this.signOut(),
       onLoadModelUsage: () => this.loadDailyModelUsage(),
-      onRefreshQuota: () => this.refreshDailyQuota(),\n      onOpenBloud: () => this.openBloud(),
+      onRefreshQuota: () => this.refreshDailyQuota(),
+      onOpenBloud: () => this.openBloud(),
     });
 
     this.chatArea = new ChatArea({
@@ -199,7 +203,7 @@ export class BloudiaApp {
       onToggleVoiceMode: () => this.toggleVoiceMode(),
       onVoiceInput: () => this.toggleVoiceInput(),
     });
-    this.bloudView = new BloudCompanion(document.getElementById("bloud-root"), {\n      onSend: (text, history) => this.sendBloudMessage(text, history),\n      onMemoryAction: (action, value) => this.handleBloudMemoryAction(action, value),\n    });\n    this.bloudView.destroy();\n    this.bloudView.root.hidden = true;\n    this.composer.setVoiceCapabilities({
+    this.bloudView = null;\n    this.composer.setVoiceCapabilities({
       recognition: this.voiceChat.supportsInput,
       speech: this.voiceChat.supportsOutput,
     });
@@ -666,8 +670,80 @@ export class BloudiaApp {
     this.setDailyQuota(dailyQuota);
   }
 
-  openBloud() {\n    if (!this.authSession || this.authSession.demo) { this.authScreen.show("signin"); return; }\n    this.bloudActive = true;\n    this.endVoiceConversation();\n    this.bloudView.root.hidden = false;\n    this.renderAll();\n  }\n\n  closeBloud() {\n    this.bloudActive = false;\n    this.bloudView.destroy();\n    this.renderAll();\n  }\n\n  async sendBloudMessage(text, history = []) {\n    if (!canAttemptChat(this.authSession)) throw new Error("Entre na sua conta para conversar com o Bloud.");\n    const systemPrompt = "Você é Bloud, um companheiro digital do Bloudia. Responda em português brasileiro, de forma curta, natural e sem repetir aberturas ou frases recentes. Retorne exclusivamente JSON válido com as propriedades resposta (string), emocao (calmo|feliz|bravo|triste|surpreso), aprendi (array de strings). Aprendi deve conter apenas fatos duradouros que a pessoa compartilhou voluntariamente. Nunca peça nem armazene senhas, documentos, dados bancários ou informações altamente sensíveis. Se não houver aprendizado seguro, use [].";\n    const raw = await requestApiChat({ supabaseClient: this.supabaseClient, messages: history.slice(-12), systemPrompt, temperature: 0.7 });\n    let parsed;\n    try { parsed = JSON.parse(raw); } catch { throw new Error("Não consegui validar a resposta do Bloud. Tente novamente."); }\n    if (!parsed || typeof parsed.resposta !== "string" || !parsed.resposta.trim() || !["calmo","feliz","bravo","triste","surpreso"].includes(parsed.emocao) || !Array.isArray(parsed.aprendi)) throw new Error("A resposta do Bloud veio em um formato inválido.");\n    parsed.aprendi = parsed.aprendi.filter((item) => typeof item === "string" && item.trim().length <= 180 && !/(senha|password|cpf|rg|passaporte|cart[aã]o|banco|conta banc[aá]ria)/i.test(item)).slice(0, 4);\n    return parsed;\n  }\n\n  async loadBloudMemory() {\n    const userId = this.authSession?.user?.id;\n    if (!userId || !this.bloudView) return;\n    try { this.bloudView.setMemoryState(await this.bloudMemory.load(userId)); }\n    catch (error) { this.showToast(error?.message ?? "Não foi possível carregar a memória do Bloud.", "error"); }\n  }\n\n  async handleBloudMemoryAction(action, value) {\n    const userId = this.authSession?.user?.id;\n    if (!userId) return;\n    try {\n      if (action === "enable" || action === "disable") {\n        await this.bloudMemory.setLearning(userId, action === "enable");\n        if (this.bloudView) this.bloudView.learningEnabled = action === "enable";\n        this.showToast(action === "enable" ? "Aprendizagem do Bloud ativada." : "Aprendizagem do Bloud desativada.");\n      }\n      if (action === "delete" && typeof value === "string") {\n        await this.bloudMemory.remove(userId, value);\n        this.bloudView.facts = this.bloudView.facts.filter((fact) => fact !== value);\n        this.bloudView.updatePanel();\n      }\n      if (action === "clear") {\n        await this.bloudMemory.clear(userId);\n        if (this.bloudView) { this.bloudView.facts = []; this.bloudView.updatePanel(); }\n        this.showToast("Memória do Bloud apagada.");\n      }\n    } catch (error) { this.showToast(error?.message ?? "Não foi possível atualizar a memória do Bloud.", "error"); }\n  }\n\n  renderAll({ forceScrollToBottom = false } = {}) {
+  openBloud() {
+    if (!this.authSession || this.authSession.demo) { this.authScreen.show("signin"); return; }
+    this.bloudActive = true;
+    this.endVoiceConversation();
+    if (!this.bloudView) this.bloudView = new BloudCompanion(document.getElementById("bloud-root"), {
+      onSend: (text, history) => this.sendBloudMessage(text, history),
+      onMemoryAction: (action, value) => this.handleBloudMemoryAction(action, value),
+      onClose: () => this.closeBloud(),
+    });
+    this.bloudView.root.hidden = false;
+    void this.loadBloudMemory();
+    this.renderAll();
+  }
+
+  closeBloud() {
+    this.bloudActive = false;
+    this.bloudView?.destroy();
+    this.bloudView = null;
+    this.renderAll();
+  }
+
+  async sendBloudMessage(text, history = []) {
+    if (!canAttemptChat(this.authSession)) throw new Error("Entre na sua conta para conversar com o Bloud.");
+    const systemPrompt = "Você é Bloud, um companheiro digital do Bloudia. Responda em português brasileiro, de forma curta, natural e sem repetir aberturas ou frases recentes. Retorne exclusivamente JSON válido com as propriedades resposta (string), emocao (calmo|feliz|bravo|triste|surpreso), aprendi (array de strings). Aprendi deve conter apenas fatos duradouros que a pessoa compartilhou voluntariamente. Nunca peça nem armazene senhas, documentos, dados bancários ou informações altamente sensíveis. Se não houver aprendizado seguro, use [].";
+    const raw = await requestApiChat({ supabaseClient: this.supabaseClient, messages: history.slice(-12), systemPrompt, temperature: 0.7 });
+    let parsed;
+    try { parsed = JSON.parse(raw); } catch { throw new Error("Não consegui validar a resposta do Bloud. Tente novamente."); }
+    if (!parsed || typeof parsed.resposta !== "string" || !parsed.resposta.trim()
+      || !["calmo", "feliz", "bravo", "triste", "surpreso"].includes(parsed.emocao)
+      || !Array.isArray(parsed.aprendi)) throw new Error("A resposta do Bloud veio em um formato inválido.");
+    parsed.aprendi = parsed.aprendi.filter((item) => typeof item === "string" && item.trim().length <= 180
+      && !/(senha|password|cpf|rg|passaporte|cart[aã]o|banco|conta banc[aá]ria|cvv|documento)/i.test(item)).slice(0, 4);
+    if (this.bloudView?.learningEnabled && parsed.aprendi.length) {
+      const userId = this.authSession?.user?.id;
+      if (userId) for (const fact of parsed.aprendi) await this.bloudMemory.add(userId, fact.trim());
+    }
+    return parsed;
+  }
+
+  async loadBloudMemory() {
+    const userId = this.authSession?.user?.id;
+    if (!userId || !this.bloudView) return;
+    try { this.bloudView.setMemoryState(await this.bloudMemory.load(userId)); }
+    catch (error) { this.showToast(error?.message ?? "Não foi possível carregar a memória do Bloud.", "error"); }
+  }
+
+  async handleBloudMemoryAction(action, value) {
+    const userId = this.authSession?.user?.id;
+    if (!userId) return;
+    try {
+      if (action === "enable" || action === "disable") {
+        await this.bloudMemory.setLearning(userId, action === "enable");
+        if (this.bloudView) this.bloudView.learningEnabled = action === "enable";
+        this.showToast(action === "enable" ? "Aprendizagem do Bloud ativada." : "Aprendizagem do Bloud desativada.");
+      }
+      if (action === "delete" && typeof value === "string") {
+        await this.bloudMemory.remove(userId, value);
+        this.bloudView.facts = this.bloudView.facts.filter((fact) => fact !== value);
+        this.bloudView.updatePanel();
+      }
+      if (action === "clear") {
+        await this.bloudMemory.clear(userId);
+        if (this.bloudView) { this.bloudView.facts = []; this.bloudView.updatePanel(); }
+        this.showToast("Memória do Bloud apagada.");
+      }
+    } catch (error) { this.showToast(error?.message ?? "Não foi possível atualizar a memória do Bloud.", "error"); }
+  }
+\n  renderAll({ forceScrollToBottom = false } = {}) {
     const chat = this.getActiveChat();
+    const bloudActive = this.bloudActive === true;
+    document.getElementById("header-root").hidden = bloudActive;
+    document.getElementById("chat-root").hidden = bloudActive;
+    document.getElementById("composer-root").hidden = bloudActive;
+    document.getElementById("bloud-root").hidden = !bloudActive;
     const state = {
       assistantConfigured: this.hasConfiguredAssistant(),
       statusReady: this.assistantStatus?.checked === true,
