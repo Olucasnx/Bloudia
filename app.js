@@ -423,6 +423,9 @@ export class BloudiaApp {
     for (const chatId of this.generations.keys()) this.stopGeneration(chatId);
     this.endVoiceConversation();
     this.voiceChat?.dispose();
+    this.bloudView?.destroy();
+    this.bloudView = null;
+    this.bloudActive = false;
     await this.supabaseClient.signOut();
     this.authSession = null;
     this.assistantStatus = null;
@@ -678,15 +681,14 @@ export class BloudiaApp {
       onMemoryAction: (action, value) => this.handleBloudMemoryAction(action, value),
       onClose: () => this.closeBloud(),
     });
-    this.bloudView.root.hidden = false;
+    if (this.bloudView) this.bloudView.activate();
     void this.loadBloudMemory();
     this.renderAll();
   }
 
   closeBloud() {
     this.bloudActive = false;
-    this.bloudView?.destroy();
-    this.bloudView = null;
+    this.bloudView?.deactivate();
     this.renderAll();
   }
 
