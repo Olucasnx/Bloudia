@@ -12,7 +12,6 @@ import { ProfileModal } from "./components/ProfileModal.js";
 import { StaticProjectWorkspace } from "./components/StaticProjectWorkspace.js";
 import { requestApiChat, streamDemoChat } from "./services/aiProvider.js";
 import { VoiceChat } from "./services/voiceChat.js";
-import { BloudMemory } from "./services/bloudMemory.js";
 import { SupabaseClient } from "./services/supabaseClient.js";
 import { canAttemptChat, isAssistantConfigured, normalizeDailyQuota } from "./services/assistantStatus.js";
 import { DEFAULT_GROQ_MODEL_ID } from "./services/modelUsage.js";
@@ -121,7 +120,6 @@ export class BloudiaApp {
     this.staticProjects = loadStaticProjects();
     this.supabaseClient = new SupabaseClient();
     this.bloudMemory = new BloudMemory(this.supabaseClient);
-    this.bloudMemory = new BloudMemory(this.supabaseClient);
     this.authSession = null;
     this.assistantStatus = null;
     this.generations = new Map();
@@ -203,7 +201,8 @@ export class BloudiaApp {
       onToggleVoiceMode: () => this.toggleVoiceMode(),
       onVoiceInput: () => this.toggleVoiceInput(),
     });
-    this.bloudView = null;\n    this.composer.setVoiceCapabilities({
+    this.bloudView = null;
+    this.composer.setVoiceCapabilities({
       recognition: this.voiceChat.supportsInput,
       speech: this.voiceChat.supportsOutput,
     });
