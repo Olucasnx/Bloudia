@@ -1,0 +1,110 @@
+/* Floating companion UI, inspired by the supplied Bloud prototype and wired to the app chat. */
+#blou-root {
+  position: fixed;
+  z-index: 75;
+  right: max(18px, env(safe-area-inset-right, 0px));
+  bottom: max(18px, env(safe-area-inset-bottom, 0px));
+  color: #eaf5ff;
+  font-family: "DM Sans", system-ui, sans-serif;
+  pointer-events: none;
+}
+#blou-root[hidden] { display: none !important; }
+#blou-root .blou-widget { display: flex; flex-direction: column; align-items: flex-end; gap: 12px; pointer-events: auto; }
+#blou-root .blou-launcher {
+  display: flex;
+  min-width: 62px;
+  min-height: 62px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 7px 12px 7px 8px;
+  border: 1px solid rgb(124 205 255 / 36%);
+  border-radius: 999px;
+  background: linear-gradient(145deg, #152c46, #0a1422 78%);
+  color: #f3faff;
+  box-shadow: 0 12px 34px rgb(0 0 0 / 32%), 0 0 20px rgb(69 169 240 / 18%);
+  font: 600 13px/1 "DM Sans", system-ui, sans-serif;
+  cursor: pointer;
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+#blou-root .blou-launcher:hover { transform: translateY(-2px); border-color: rgb(124 205 255 / 75%); box-shadow: 0 16px 36px rgb(0 0 0 / 38%), 0 0 26px rgb(69 169 240 / 28%); }
+#blou-root .blou-launcher:focus-visible,
+#blou-root .blou-icon-button:focus-visible,
+#blou-root .blou-compose button:focus-visible,
+#blou-root .blou-controls button:focus-visible,
+#blou-root .blou-feedback button:focus-visible { outline: 3px solid #79d4ff; outline-offset: 3px; }
+#blou-root .blou-avatar {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 48%, transparent 48%, rgb(77 192 255 / 18%) 62%, transparent 74%),
+    radial-gradient(circle at 35% 28%, #2879ac 0, #123d67 38%, #071523 76%);
+  box-shadow: inset 0 0 0 1px rgb(149 223 255 / 42%), inset 0 -6px 16px rgb(0 0 0 / 42%), 0 0 20px rgb(48 162 230 / 28%);
+}
+#blou-root .blou-avatar::before,
+#blou-root .blou-avatar::after { position: absolute; inset: 13%; border: 1px solid rgb(130 213 255 / 22%); border-radius: 50%; content: ""; pointer-events: none; }
+#blou-root .blou-avatar::after { inset: 4%; border-color: rgb(104 193 247 / 18%); transform: rotate(-24deg) scaleY(.32); }
+#blou-root .blou-avatar i {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 6px;
+  height: 10px;
+  border-radius: 50%;
+  background: #d7f4ff;
+  box-shadow: 0 0 8px #68cbff, 0 0 14px rgb(74 176 255 / 65%);
+  animation: blou-widget-blink 5.4s ease-in-out infinite;
+}
+#blou-root .blou-avatar i:nth-child(2) { animation-delay: .1s; }
+#blou-root .blou-avatar b { position: absolute; bottom: 23%; left: calc(50% - 6px); width: 12px; height: 3px; border-radius: 50%; background: #78d4ff; box-shadow: 0 0 8px rgb(73 187 255 / 75%); }
+#blou-root .blou-avatar-large { width: 46px; height: 46px; }
+#blou-root .blou-avatar-small { width: 36px; height: 36px; gap: 4px; }
+#blou-root .blou-avatar-small i { width: 4px; height: 7px; }
+#blou-root .blou-avatar-small b { bottom: 22%; left: calc(50% - 4px); width: 8px; height: 2px; }
+#blou-root .blou-launcher-label { white-space: nowrap; }
+#blou-root .blou-panel {
+  width: min(360px, calc(100vw - 32px));
+  overflow: hidden;
+  border: 1px solid rgb(119 188 235 / 25%);
+  border-radius: 20px;
+  background: linear-gradient(160deg, rgb(15 28 44 / 98%), rgb(7 13 22 / 99%));
+  box-shadow: 0 22px 70px rgb(0 0 0 / 50%), 0 0 34px rgb(39 127 186 / 15%);
+  animation: blou-panel-enter 180ms ease-out both;
+}
+#blou-root .blou-panel-header { display: flex; align-items: center; gap: 10px; padding: 16px 16px 12px; border-bottom: 1px solid rgb(130 185 226 / 12%); }
+#blou-root .blou-panel-title { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 2px; }
+#blou-root .blou-panel-title strong { color: #eaf7ff; font-size: 14px; }
+#blou-root .blou-panel-title span { color: #94adc4; font-size: 11px; }
+#blou-root .blou-icon-button { display: inline-grid; width: 34px; height: 34px; flex: none; place-items: center; border: 1px solid rgb(135 179 213 / 16%); border-radius: 50%; background: rgb(255 255 255 / 4%); color: #d7eafa; font-size: 21px; line-height: 1; cursor: pointer; }
+#blou-root .blou-greeting { padding: 17px 17px 15px; color: #d2e7f8; font-size: 13px; line-height: 1.6; }
+#blou-root .blou-compose { display: flex; align-items: center; gap: 6px; margin: 0 12px; padding: 6px; border: 1px solid rgb(113 177 221 / 24%); border-radius: 14px; background: rgb(0 0 0 / 24%); }
+#blou-root .blou-compose input { width: 0; min-width: 0; flex: 1; padding: 8px 7px; border: 0; outline: 0; background: transparent; color: #f4f9ff; font: 13px/1.4 "DM Sans", system-ui, sans-serif; }
+#blou-root .blou-compose input::placeholder { color: #7891a8; }
+#blou-root .blou-compose .blou-icon-button { width: 32px; height: 32px; font-size: 17px; }
+#blou-root .blou-send { min-height: 32px; padding: 0 11px; border: 0; border-radius: 10px; background: #388ed0; color: #061522; font: 600 12px "DM Sans", system-ui, sans-serif; cursor: pointer; }
+#blou-root .blou-controls { display: flex; flex-wrap: wrap; gap: 7px; padding: 12px 13px 8px; }
+#blou-root .blou-setting-button { min-height: 30px; padding: 0 9px; border: 1px solid rgb(127 177 212 / 17%); border-radius: 999px; background: rgb(255 255 255 / 3%); color: #afc5d9; font: 11px "DM Sans", system-ui, sans-serif; cursor: pointer; }
+#blou-root .blou-setting-button:disabled { opacity: .45; cursor: not-allowed; }
+#blou-root .blou-status,
+#blou-root .blou-sync-status { display: flex; justify-content: space-between; gap: 10px; padding: 6px 15px 0; color: #7891a8; font-size: 10px; }
+#blou-root .blou-sync-status { padding-top: 3px; }
+#blou-root .blou-feedback { display: flex; align-items: center; gap: 6px; margin-top: 11px; padding: 10px 14px 13px; border-top: 1px solid rgb(130 185 226 / 12%); color: #91a9bd; font-size: 10px; }
+#blou-root .blou-feedback span { flex: 1; }
+#blou-root .blou-feedback button { min-width: 28px; min-height: 27px; border: 1px solid rgb(127 177 212 / 15%); border-radius: 8px; background: rgb(255 255 255 / 4%); color: #d1e5f4; font: 11px "DM Sans", system-ui, sans-serif; cursor: pointer; }
+#blou-root .blou-feedback button[data-blou-action="positive"],
+#blou-root .blou-feedback button[data-blou-action="negative"] { font-size: 15px; }
+@keyframes blou-widget-blink { 0%, 46%, 50%, 100% { transform: scaleY(1); } 48% { transform: scaleY(.12); } }
+@keyframes blou-panel-enter { from { opacity: 0; transform: translateY(7px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media (max-width: 520px) {
+  #blou-root { right: max(12px, env(safe-area-inset-right, 0px)); bottom: max(12px, env(safe-area-inset-bottom, 0px)); }
+  #blou-root .blou-panel { width: min(360px, calc(100vw - 24px)); }
+  #blou-root .blou-launcher { min-height: 56px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #blou-root *, #blou-root *::before, #blou-root *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
+}

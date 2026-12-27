@@ -6,6 +6,8 @@ import { brandMarkMarkup } from "../components/BrandMark.js";
 const css = await readFile(new URL("../styles/freebuff.css", import.meta.url), "utf8");
 const landingCss = await readFile(new URL("../styles/product-tone.css", import.meta.url), "utf8");
 const editorialUi = await readFile(new URL("../styles/editorial-ui.css", import.meta.url), "utf8");
+const blouCss = await readFile(new URL("../styles/blou.css", import.meta.url), "utf8");
+const blouWidgetCss = await readFile(new URL("../styles/blou-widget.css", import.meta.url), "utf8");
 const app = await readFile(new URL("../app.js", import.meta.url), "utf8");
 const auth = await readFile(new URL("../components/AuthScreen.js", import.meta.url), "utf8");
 const composer = await readFile(new URL("../components/Composer.js", import.meta.url), "utf8");
@@ -50,14 +52,14 @@ test("touch entry preserves Enter for newlines, adds the slash shortcut, and ref
   assert.ok(html.includes("styles/freebuff.css?v=26"));
   assert.ok(html.includes("styles/model-picker.css?v=3"));
   assert.ok(html.includes("supabaseBootstrap.js?v=2"));
-  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v156"/);
+  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v159"/);
   assert.ok(html.includes("styles/design-system.css?v=2"));
   assert.ok(serviceWorker.includes("./styles/design-system.css"));
   assert.ok(html.includes("styles/landing-concept.css?v=6"));
   assert.ok(serviceWorker.includes("./styles/landing-concept.css"));
   assert.ok(html.includes("styles/auth-entry.css?v=1"));
   assert.ok(serviceWorker.includes("./styles/auth-entry.css"));
-  assert.ok(html.includes("styles/editorial-ui.css?v=2"));
+  assert.ok(html.includes("styles/editorial-ui.css?v=6"));
   assert.ok(serviceWorker.includes("./styles/editorial-ui.css"));
   assert.ok(serviceWorker.includes("./assets/icons/sprite.svg"));
 });
@@ -96,6 +98,30 @@ test("mobile composer uses a compact footprint with layered tactile depth", () =
   assert.match(css, /width:\s*44px !important[\s\S]*?height:\s*44px !important/);
   assert.match(css, /inset 0 1px 0 rgb\(255 255 255 \/ 24%\), 0 4px 0 color-mix/);
   assert.match(css, /box-shadow: 0 4px 0 color-mix\(in srgb, var\(--border\) 55%, var\(--bg\)\)/);
+});
+
+test("auth keeps its particle mark and the mobile composer fits every control accessibly", () => {
+  assert.match(auth, /class="auth-points"/);
+  assert.match(editorialUi, /#auth-root \.auth-points \{[^}]*height: 170px/s);
+  assert.match(editorialUi, /@media \(max-width: 600px\)[\s\S]*?grid-template-columns: 36px minmax\(0, 1fr\) 36px 36px 44px/);
+  assert.match(editorialUi, /composer-mode-trigger \{[^}]*max-width: 76px/s);
+  assert.match(editorialUi, /composer-model-label \{[^}]*text-overflow: ellipsis/s);
+  assert.match(composer, /composer-assistant-status[^>]*role="status" aria-live="polite"/);
+  assert.match(editorialUi, /#auth-root \*, #auth-root \*::before, #auth-root \*::after/);
+});
+
+test("Bloud particle styling is consolidated, responsive, and respects reduced motion", () => {
+  assert.match(blouCss, /#chat\.is-blou-mode \.blou-particle-eye/);
+  assert.match(blouCss, /#chat\.is-blou-mode \.blou-presence\.is-speaking \.blou-particle-mouth/);
+  assert.match(blouCss, /@media \(max-width: 600px\)/);
+  assert.match(blouCss, /@media \(prefers-reduced-motion: reduce\)/);
+  assert.match(blouWidgetCss, /#blou-root \.blou-launcher/);
+  assert.match(blouWidgetCss, /#blou-root \.blou-panel/);
+  assert.match(blouWidgetCss, /@media \(max-width: 520px\)/);
+  assert.match(blouWidgetCss, /@media \(prefers-reduced-motion: reduce\)/);
+  assert.ok(html.includes("styles/blou-widget.css?v=1"));
+  assert.ok(serviceWorker.includes("./styles/blou-widget.css"));
+  assert.doesNotMatch(blouCss, /\\\\n/);
 });
 
 test("composer focus stays on the outer field and the send action is visible in welcome state", () => {
@@ -157,7 +183,8 @@ test("public landing, auth hashes, and chat route share real authenticated app s
   assert.match(app, /this\.setScreenRoute\(signup \? "cadastro" : "entrar"\)/);
   assert.match(app, /if \(\["entrar", "cadastro", "auth"\]\.includes\(route\)\)/);
   assert.match(app, /if \(route === "chat"\)/);
-  assert.match(auth, /this\.root\.id = "auth"/);
+  assert.match(auth, /this\.root\.id = "auth-root"/);
+  assert.match(auth, /class="auth-points"/);
   assert.match(auth, /data-auth-back/);
   assert.match(app, /this\.setScreenRoute\("chat", \{ replace: true \}\)/);
   assert.match(app, /if \(document\.readyState === "loading"\)[\s\S]*?else \{\s*startBloudiaApp\(\);/);

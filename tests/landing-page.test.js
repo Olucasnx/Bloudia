@@ -91,11 +91,11 @@ test("prototype styling remains loaded without replacing the real application mo
   const worker = await readFile(new URL("../service-worker.js", import.meta.url), "utf8");
 
   assert.match(css, /--accent:\s*#1f5bff/);
-  assert.ok(html.includes("styles/editorial-ui.css?v=2"));
+  assert.ok(html.includes("styles/editorial-ui.css?v=6"));
   assert.ok(html.includes("family=Schibsted\+Grotesk"));
   for (const mount of ["landing-root", "chat", "auth-root", "settings-root", "connectors-root", "profile-root", "static-project-root", "voice-root"]) {
     assert.ok(html.includes(`id="${mount}"`), `missing real mount #${mount}`);
   }
-  assert.ok(worker.includes('CACHE_NAME = "bloudia-shell-v156"'));
+  assert.ok(worker.includes('CACHE_NAME = "bloudia-shell-v159"'));
   assert.ok(worker.includes("./styles/editorial-ui.css"));
 });

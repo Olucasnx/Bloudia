@@ -76,7 +76,6 @@ export class BlouPet {
 
   setVisible(visible) {
     this.visible = Boolean(visible);
-    this.root.hidden = !this.visible;
     if (!this.visible) this.panelOpen = false;
     this.render();
   }
@@ -278,10 +277,11 @@ export class BlouPet {
 
   render() {
     if (!this.root) return;
-    // O acesso visual ao Blou acontece pelo item do menu lateral.
-    this.root.hidden = true;
-    this.root.innerHTML = "";
-    return;
+    this.root.hidden = !this.visible;
+    if (!this.visible) {
+      this.root.innerHTML = "";
+      return;
+    }
     const stats = this.neural.getStats();
     const learningLabel = this.state.learningEnabled ? "Aprendizagem ativa" : "Aprendizagem desligada";
     const voiceSupported = "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
@@ -290,7 +290,7 @@ export class BlouPet {
     this.root.innerHTML = `
       <div class="blou-widget">
         ${this.panelOpen ? `
-          <section class="blou-panel" aria-label="Painel do Blou">
+          <section class="blou-panel" id="blou-companion-panel" aria-label="Conversa com Blou" aria-live="polite">
             <header class="blou-panel-header">
               <span class="blou-avatar blou-avatar-small" aria-hidden="true"><i></i><i></i></span>
               <div class="blou-panel-title"><strong>Blou</strong><span>Seu companheiro no Bloudia</span></div>
@@ -310,7 +310,7 @@ export class BlouPet {
             <div class="blou-feedback"><span>Como foi essa reação?</span><button type="button" data-blou-action="positive" aria-label="Gostei">👍</button><button type="button" data-blou-action="negative" aria-label="Não gostei">👎</button><button type="button" data-blou-action="reset" title="Reiniciar aprendizagem">Reiniciar</button></div>
           </section>
         ` : ""}
-        <button class="blou-launcher" type="button" data-blou-action="toggle" aria-label="Abrir Blou" title="Conversar com Blou">
+        <button class="blou-launcher" type="button" data-blou-action="toggle" aria-label="${this.panelOpen ? "Fechar conversa com Blou" : "Abrir conversa com Blou"}" aria-expanded="${this.panelOpen}" aria-controls="blou-companion-panel" title="Conversar com Blou">
           <span class="blou-avatar blou-avatar-large blou-behavior-${escapeHtml(this.currentBehavior)}" aria-hidden="true"><i></i><i></i><b></b></span>
           <span class="blou-launcher-label">Blou</span>
         </button>
