@@ -366,13 +366,14 @@ body { font-family: "DM Sans", system-ui, sans-serif; }
 #auth-root .auth-stage *::after { box-sizing: border-box; }
 #auth-root .auth-stage button { font-family: "DM Sans", sans-serif; cursor: pointer; }
 #auth-root .auth-stage button:disabled { opacity: .55; cursor: not-allowed; }
+#auth-root .auth-points { display: block; width: 100%; height: 170px; flex: none; margin-top: auto; }
 #auth-root .auth-brand {
   display: flex;
   width: 100%;
-  min-height: 170px;
+  min-height: 84px;
   align-items: center;
   justify-content: center;
-  margin-top: auto;
+  margin-top: 0;
   margin-bottom: 0;
 }
 #auth-root .auth-brand-word {
@@ -506,7 +507,7 @@ body { font-family: "DM Sans", system-ui, sans-serif; }
 #auth-root .auth-feedback.is-success { color: #b8e6c5; }
 #auth-root :focus-visible { outline: 3px solid #7ea2ff; outline-offset: 2px; }
 @media (max-height: 700px) {
-  #auth-root .auth-brand { min-height: 120px; }
+  #auth-root .auth-brand { min-height: 72px; }
   #auth-root .auth-copy { margin-bottom: 14px; }
 }
 /* Existing settings, connectors, profile, site review and voice screens styled as sheets/panels, not mocks. */
@@ -550,15 +551,14 @@ body { font-family: "DM Sans", system-ui, sans-serif; }
   #chat .composer-toolbar-controls { grid-area: controls; min-width: 0; width: 100%; gap: 2px; overflow: visible; }
   #chat .composer-voice-mode { grid-area: voice; }
   #chat .composer-mic-button { grid-area: mic; }
-  #chat .composer-assistant-status { display: none !important; }
+  #chat .composer-assistant-status { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
   #chat .composer-submit { grid-area: submit; }
   #chat .composer-tool-button, #chat .composer-voice-mode, #chat .composer-mic-button { min-width: 34px; min-height: 36px; padding: 5px; }
-  #chat .composer-mode-picker, #chat .composer-model-picker { min-width: 0; flex: 1 1 0; }
-  #chat .composer-mode-trigger, #chat .composer-model-trigger {
-    display: flex !important; width: 100%; min-width: 0; min-height: 36px; justify-content: center; gap: 3px; padding: 4px;
-    overflow: hidden; white-space: nowrap; font-size: 11px;
-  }
+  #chat .composer-mode-picker, #chat .composer-model-picker { min-width: 0; flex: 0 1 auto; }
+  #chat .composer-mode-trigger { width: auto; max-width: 76px; min-width: 0; min-height: 36px; justify-content: center; gap: 3px; padding: 4px 5px; overflow: hidden; white-space: nowrap; font-size: 11px; }
+  #chat .composer-model-trigger { display: flex !important; width: 100%; min-width: 0; min-height: 36px; justify-content: flex-start; gap: 3px; padding: 4px 6px; overflow: hidden; white-space: nowrap; font-size: 11px; }
   #chat .composer-mode-trigger span, #chat .composer-model-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #chat .composer-voice-mode .voice-mode-label { display: none; }
   #chat .composer-model-menu { right: 0; width: min(300px, calc(100vw - 28px)); max-height: min(55dvh, 420px); overflow-y: auto; }
   #chat .composer-mode-menu { left: 0; width: min(218px, calc(100vw - 28px)); max-height: min(55dvh, 420px); overflow-y: auto; }
   #chat button, #chat a { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
@@ -574,7 +574,47 @@ body { font-family: "DM Sans", system-ui, sans-serif; }
     padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 14px) !important;
   }
 }
+@media (max-width: 600px) {
+  #chat .composer-toolbar {
+    display: grid !important;
+    grid-template-columns: 36px minmax(0, 1fr) 36px 36px 44px;
+    grid-template-areas: "primary controls voice mic submit";
+    align-items: center;
+    column-gap: 4px;
+    row-gap: 0;
+    width: 100%;
+    min-width: 0;
+    overflow: visible;
+  }
+  #chat .composer-toolbar-primary { grid-area: primary; width: 36px; min-width: 0; }
+  #chat .composer-toolbar-controls {
+    grid-area: controls;
+    display: flex !important;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+    gap: 3px;
+    margin: 0;
+    overflow: hidden;
+  }
+  #chat .composer-mode-picker, #chat .composer-model-picker { min-width: 0; flex: 0 1 auto; }
+  #chat .composer-mode-trigger { width: auto; max-width: 76px; min-width: 0; padding-inline: 5px; white-space: nowrap; }
+  #chat .composer-model-trigger { width: 100%; max-width: 100%; min-width: 0; justify-content: flex-start; gap: 4px; padding-inline: 6px; overflow: hidden; }
+  #chat .composer-model-label { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #chat .composer-voice-mode { grid-area: voice; width: 36px; min-width: 36px; height: 36px; min-height: 36px; margin: 0; }
+  #chat .composer-voice-mode .voice-mode-label { display: none; }
+  #chat .composer-mic-button { grid-area: mic; width: 36px; min-width: 36px; height: 36px; min-height: 36px; }
+  #chat .composer-assistant-status { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+  #chat .composer-submit { grid-area: submit; justify-self: end; align-self: center; width: 44px; min-width: 44px; height: 44px; min-height: 44px; margin: 0; }
+}
+@media (max-width: 359px) {
+  #chat .composer-toolbar { grid-template-columns: 32px minmax(0, 1fr) 32px 32px 40px; column-gap: 2px; }
+  #chat .composer-toolbar-primary, #chat .composer-tool-button, #chat .composer-voice-mode, #chat .composer-mic-button { width: 32px; min-width: 32px; }
+  #chat .composer-submit { width: 40px; min-width: 40px; height: 40px; min-height: 40px; }
+}
 @media (prefers-reduced-motion: reduce) {
   #landing-root *, #landing-root *::before, #landing-root *::after,
-  #auth *, #auth *::before, #auth *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  #auth-root *, #auth-root *::before, #auth-root *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }

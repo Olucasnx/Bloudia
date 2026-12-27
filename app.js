@@ -183,6 +183,7 @@ export class BloudiaApp {
       onAgentAction: (chatId, messageId, actionId, action) => this.handleAgentAction(chatId, messageId, actionId, action),
       onOpenStaticProject: (chatId, messageId) => this.openStaticProject(chatId, messageId),
       onOpenStaticProjects: () => this.openStaticProjectLibrary(),
+      onOpenBlouAnalytics: () => this.blouPet?.setAnalyticsOpen(true),
       onOpenSettings: () => this.openSettings(),
       onExitDemo: () => this.exitDemoMode(),
     });
@@ -219,9 +220,6 @@ export class BloudiaApp {
       onSendMessage: (text, personaPrompt) => this.sendBlouMessage(text, personaPrompt),
       onToast: (message, type) => this.showToast(message, type),
     });
-    // O Blou faz parte da experiência do site e também aparece na landing page,
-    // antes do login. A memória sincronizada continua limitada a contas autenticadas.
-    this.blouPet.setVisible(true);
     this.blouChatId = null;
     window.addEventListener("popstate", () => {
       if (window.location.hash === "#bloud") this.openBlouChat({ updateHistory: false });
@@ -311,7 +309,7 @@ export class BloudiaApp {
   }
 
   setChatScreenVisible(visible) {
-    const chatRoot = document.getElementById("chat");
+    const chatRoot = globalThis.document?.getElementById?.("chat");
     if (!chatRoot) return;
     chatRoot.classList.toggle("is-active", Boolean(visible));
     chatRoot.setAttribute("aria-hidden", String(!visible));
@@ -370,7 +368,6 @@ export class BloudiaApp {
 
   onAuthenticated(session) {
     this.authSession = session;
-    this.blouPet?.setVisible(true);
     void this.blouPet?.setAccount(session?.demo ? null : session?.user?.id);
     this.blouChatId = null;
     if (session?.user?.id) {
@@ -511,7 +508,7 @@ export class BloudiaApp {
       return;
     }
     this.authSession = null;
-    this.blouPet?.setVisible(true);
+    this.blouPet?.setVisible(false);
     void this.blouPet?.setAccount(null);
     this.blouChatId = null;
     this.assistantStatus = null;

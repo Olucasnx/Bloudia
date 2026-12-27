@@ -7,7 +7,6 @@ const css = await readFile(new URL("../styles/freebuff.css", import.meta.url), "
 const landingCss = await readFile(new URL("../styles/product-tone.css", import.meta.url), "utf8");
 const editorialUi = await readFile(new URL("../styles/editorial-ui.css", import.meta.url), "utf8");
 const blouCss = await readFile(new URL("../styles/blou.css", import.meta.url), "utf8");
-const blouWidgetCss = await readFile(new URL("../styles/blou-widget.css", import.meta.url), "utf8");
 const app = await readFile(new URL("../app.js", import.meta.url), "utf8");
 const auth = await readFile(new URL("../components/AuthScreen.js", import.meta.url), "utf8");
 const composer = await readFile(new URL("../components/Composer.js", import.meta.url), "utf8");
@@ -52,7 +51,7 @@ test("touch entry preserves Enter for newlines, adds the slash shortcut, and ref
   assert.ok(html.includes("styles/freebuff.css?v=26"));
   assert.ok(html.includes("styles/model-picker.css?v=3"));
   assert.ok(html.includes("supabaseBootstrap.js?v=2"));
-  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v159"/);
+  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v160"/);
   assert.ok(html.includes("styles/design-system.css?v=2"));
   assert.ok(serviceWorker.includes("./styles/design-system.css"));
   assert.ok(html.includes("styles/landing-concept.css?v=6"));
@@ -115,12 +114,11 @@ test("Bloud particle styling is consolidated, responsive, and respects reduced m
   assert.match(blouCss, /#chat\.is-blou-mode \.blou-presence\.is-speaking \.blou-particle-mouth/);
   assert.match(blouCss, /@media \(max-width: 600px\)/);
   assert.match(blouCss, /@media \(prefers-reduced-motion: reduce\)/);
-  assert.match(blouWidgetCss, /#blou-root \.blou-launcher/);
-  assert.match(blouWidgetCss, /#blou-root \.blou-panel/);
-  assert.match(blouWidgetCss, /@media \(max-width: 520px\)/);
-  assert.match(blouWidgetCss, /@media \(prefers-reduced-motion: reduce\)/);
-  assert.ok(html.includes("styles/blou-widget.css?v=1"));
-  assert.ok(serviceWorker.includes("./styles/blou-widget.css"));
+  assert.match(chat, /import \{ mountBloudOrb \} from "\.\/BloudOrb\.js"/);
+  assert.match(chat, /data-blou-orb role="img" aria-label=/);
+  assert.match(chat, /open-blou-analytics/);
+  assert.match(blouCss, /\.bloud-orb-stage/);
+  assert.match(blouCss, /\.blou-analytics/);
   assert.doesNotMatch(blouCss, /\\\\n/);
 });
 

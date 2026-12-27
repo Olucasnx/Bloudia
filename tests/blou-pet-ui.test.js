@@ -12,7 +12,7 @@ function makeRoot() {
   };
 }
 
-test("Blou is rendered when visible and its launcher opens the companion panel", () => {
+function withBrowser(run) {
   const previousWindow = globalThis.window;
   const values = new Map();
   globalThis.window = {
@@ -21,31 +21,31 @@ test("Blou is rendered when visible and its launcher opens the companion panel",
       setItem: (key, value) => values.set(key, value),
     },
   };
+  try { run(); } finally {
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
+  }
+}
 
-  try {
+test("Bloudia does not render an unrelated floating launcher; analytics open from the companion route", () => {
+  withBrowser(() => {
     const root = makeRoot();
     const pet = new BlouPet(root);
     pet.setVisible(true);
 
-    assert.equal(root.hidden, false);
-    assert.match(root.innerHTML, /class="blou-launcher"/);
-    assert.match(root.innerHTML, /aria-expanded="false"/);
-
-    root.dispatch("click", {
-      target: {
-        closest: () => ({ dataset: { blouAction: "toggle" } }),
-      },
-    });
-
-    assert.match(root.innerHTML, /id="blou-companion-panel"/);
-    assert.match(root.innerHTML, /aria-expanded="true"/);
-    assert.match(root.innerHTML, /Converse com o Blou/);
-
-    pet.setVisible(false);
     assert.equal(root.hidden, true);
     assert.equal(root.innerHTML, "");
-  } finally {
-    if (previousWindow === undefined) delete globalThis.window;
-    else globalThis.window = previousWindow;
-  }
+
+    pet.setAnalyticsOpen(true);
+    assert.equal(root.hidden, false);
+    assert.match(root.innerHTML, /role="dialog" aria-modal="true" aria-label="Análises do Blou"/);
+    assert.match(root.innerHTML, /Eventos aprendidos/);
+    assert.match(root.innerHTML, /Conexões ajustadas/);
+    assert.doesNotMatch(root.innerHTML, /blou-launcher/);
+
+    root.dispatch("click", {
+      target: { closest: () => ({ dataset: { blouAction: "analytics-close" } }) },
+    });
+    assert.equal(root.hidden, true);
+  });
 });

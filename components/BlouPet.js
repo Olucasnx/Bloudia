@@ -34,6 +34,7 @@ export class BlouPet {
     this.storageKey = LOCAL_STATE_KEY;
     this.visible = false;
     this.panelOpen = false;
+    this.analyticsOpen = false;
     this.syncTimer = null;
     this.syncWarningShown = false;
     this.syncStatus = "local";
@@ -76,7 +77,15 @@ export class BlouPet {
 
   setVisible(visible) {
     this.visible = Boolean(visible);
-    if (!this.visible) this.panelOpen = false;
+    if (!this.visible) {
+      this.panelOpen = false;
+      this.analyticsOpen = false;
+    }
+    this.render();
+  }
+
+  setAnalyticsOpen(open) {
+    this.analyticsOpen = Boolean(open);
     this.render();
   }
 
@@ -220,7 +229,10 @@ export class BlouPet {
     const button = event.target.closest("[data-blou-action]");
     if (!button) return;
     const action = button.dataset.blouAction;
-    if (action === "toggle") {
+    if (action === "analytics-close") {
+      this.analyticsOpen = false;
+      this.render();
+    } else if (action === "toggle") {
       this.panelOpen = !this.panelOpen;
       if (this.panelOpen) this.record("pet_open");
       this.render();
@@ -277,44 +289,28 @@ export class BlouPet {
 
   render() {
     if (!this.root) return;
-    this.root.hidden = !this.visible;
-    if (!this.visible) {
+    if (!this.analyticsOpen) {
+      this.root.hidden = true;
       this.root.innerHTML = "";
       return;
     }
+    this.root.hidden = false;
     const stats = this.neural.getStats();
-    const learningLabel = this.state.learningEnabled ? "Aprendizagem ativa" : "Aprendizagem desligada";
     const voiceSupported = "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
-    const voiceLabel = !voiceSupported ? "Voz indisponível" : this.state.voiceEnabled ? "Voz ligada" : "Voz desligada";
-    const syncLabel = !this.accountId ? "Memória local" : this.syncStatus === "synced" ? "Memória sincronizada" : this.syncStatus === "unavailable" ? "Memória local · sincronização pendente" : this.syncStatus === "syncing" ? "Sincronizando memória..." : "Memória local";
+    const syncLabel = !this.accountId ? "A aprendizagem fica neste dispositivo." : this.syncStatus === "synced" ? "Aprendizagem sincronizada." : this.syncStatus === "unavailable" ? "Sincronização indisponível; os dados ficam neste dispositivo." : this.syncStatus === "syncing" ? "Sincronizando…" : "A aprendizagem fica neste dispositivo.";
+    const behaviors = ["curious", "attentive", "playful", "calm"];
+    const maxCount = Math.max(1, ...behaviors.map((behavior) => Number(this.neural.state.behaviorCounts?.[behavior]) || 0));
     this.root.innerHTML = `
-      <div class="blou-widget">
-        ${this.panelOpen ? `
-          <section class="blou-panel" id="blou-companion-panel" aria-label="Conversa com Blou" aria-live="polite">
-            <header class="blou-panel-header">
-              <span class="blou-avatar blou-avatar-small" aria-hidden="true"><i></i><i></i></span>
-              <div class="blou-panel-title"><strong>Blou</strong><span>Seu companheiro no Bloudia</span></div>
-              <button class="blou-icon-button" type="button" data-blou-action="close" aria-label="Fechar painel">×</button>
-            </header>
-            <p class="blou-greeting">Oi! Estou aqui quando você quiser conversar.</p>
-            <form class="blou-compose" data-blou-form>
-              <input data-blou-input maxlength="4000" autocomplete="off" placeholder="Converse com o Blou..." aria-label="Mensagem para o Blou" />
-              <button type="button" class="blou-icon-button" data-blou-action="mic" aria-label="Falar com o Blou">⌁</button>
-              <button type="submit" class="blou-send" aria-label="Enviar mensagem">Enviar</button>
-            </form>
-            <div class="blou-controls">
-              <button type="button" data-blou-action="learning" class="blou-setting-button">${this.state.learningEnabled ? "Pausar aprendizagem" : "Ativar aprendizagem"}</button>
-              <button type="button" data-blou-action="voice" class="blou-setting-button" ${voiceSupported ? "" : "disabled"}>${voiceLabel}</button>
-            </div>
-            <div class="blou-status"><span>${learningLabel}</span><span>${stats.eventCount} eventos · ${stats.learnedConnections} conexões</span></div><div class="blou-sync-status">${syncLabel}</div>
-            <div class="blou-feedback"><span>Como foi essa reação?</span><button type="button" data-blou-action="positive" aria-label="Gostei">👍</button><button type="button" data-blou-action="negative" aria-label="Não gostei">👎</button><button type="button" data-blou-action="reset" title="Reiniciar aprendizagem">Reiniciar</button></div>
-          </section>
-        ` : ""}
-        <button class="blou-launcher" type="button" data-blou-action="toggle" aria-label="${this.panelOpen ? "Fechar conversa com Blou" : "Abrir conversa com Blou"}" aria-expanded="${this.panelOpen}" aria-controls="blou-companion-panel" title="Conversar com Blou">
-          <span class="blou-avatar blou-avatar-large blou-behavior-${escapeHtml(this.currentBehavior)}" aria-hidden="true"><i></i><i></i><b></b></span>
-          <span class="blou-launcher-label">Blou</span>
-        </button>
-      </div>
+      <section class="blou-analytics" role="dialog" aria-modal="true" aria-label="Análises do Blou">
+        <div class="blou-analytics-inner">
+          <header class="blou-analytics-header"><div><h2>Análises</h2><p>Um resumo da aprendizagem do Blou.</p></div><button type="button" class="blou-analytics-close" data-blou-action="analytics-close" aria-label="Voltar à conversa">×</button></header>
+          <div class="blou-analytics-level"><div><span>Nível de interação</span><strong>${Math.floor(Math.sqrt(stats.eventCount)) + 1}</strong></div><p>${stats.eventCount} eventos registrados</p></div>
+          <div class="blou-analytics-bars" aria-label="Atividade por comportamento">${behaviors.map((behavior) => `<div class="blou-analytics-bar"><span>${behavior}</span><i><b style="--bar-width:${Math.max(5, (Number(this.neural.state.behaviorCounts?.[behavior]) || 0) / maxCount * 100)}%"></b></i><small>${Number(this.neural.state.behaviorCounts?.[behavior]) || 0}</small></div>`).join("")}</div>
+          <dl class="blou-analytics-stats"><div><dt>Eventos aprendidos</dt><dd>${stats.eventCount}</dd></div><div><dt>Conexões ajustadas</dt><dd>${stats.learnedConnections}</dd></div><div><dt>Feedbacks recebidos</dt><dd>${stats.feedbackCount}</dd></div></dl>
+          <section class="blou-analytics-preferences"><h3>Preferências</h3><button type="button" data-blou-action="learning" aria-pressed="${this.state.learningEnabled}">${this.state.learningEnabled ? "Pausar aprendizagem" : "Ativar aprendizagem"}</button><button type="button" data-blou-action="voice" aria-pressed="${this.state.voiceEnabled}" ${voiceSupported ? "" : "disabled"}>${this.state.voiceEnabled ? "Desativar voz" : "Ativar voz"}</button><p>${syncLabel}</p></section>
+          <button type="button" class="blou-analytics-reset" data-blou-action="reset">Reiniciar aprendizagem</button>
+        </div>
+      </section>
     `;
   }
 }

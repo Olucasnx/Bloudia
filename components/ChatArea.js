@@ -3,6 +3,7 @@ import { renderMarkdown } from "../utils/markdown.js";
 import { normalizeSources } from "../utils/sourceLinks.js";
 import { getModelOption } from "../services/modelCatalog.js";
 import { brandMarkMarkup } from "./BrandMark.js";
+import { mountBloudOrb } from "./BloudOrb.js";
 
 const CHAT_PROVIDER_LABELS = Object.freeze({ nvidia: "NVIDIA NIM", groq: "Groq", gemini: "Gemini", claude: "Anthropic", nightrouter: "NightRouter" });
 const GENERATION_MARK = brandMarkMarkup({ className: "generation-brand-mark", decorative: true });
@@ -186,10 +187,14 @@ function renderBlouFaceMarkup(extraClass = "") {
     </button>`;
 }
 
+function renderBloudOrbMarkup(extraClass = "") {
+  return `<div class="bloud-orb-stage ${extraClass}"><canvas data-blou-orb role="img" aria-label="Bloud, um companheiro de partículas azuis. Toque ou arraste para interagir."></canvas></div>`;
+}
+
 function renderBlouPresence(isSpeaking = false) {
   return `
     <section class="blou-presence ${isSpeaking ? "is-speaking" : ""}" aria-label="Bloud">
-      ${renderBlouFaceMarkup("blou-presence-face")}
+      ${renderBloudOrbMarkup("blou-presence-orb")}
       <div class="blou-presence-caption"><strong>Bloud</strong><span>${isSpeaking ? "Estou falando com você" : "Estou aqui com você"}</span></div>
     </section>
   `;
@@ -201,7 +206,7 @@ function renderBlouWelcome(canAttemptChat, demoMode) {
     : `<div class="blou-welcome-notice" role="status">Entre na sua conta para começar a conversar comigo.</div>`;
   return `
     <section class="blou-welcome-panel" aria-label="Conversa com Blou">
-      ${renderBlouFaceMarkup("blou-hero-face")}
+      ${renderBloudOrbMarkup("blou-hero-orb")}
       <span class="blou-eyebrow">UM ESPAÇO SÓ NOSSO</span>
       <h1>Oi, eu sou o Bloud.</h1>
       <p>Pode falar comigo normalmente. Estou aqui para conversar, ouvir suas ideias e ajudar no que você estiver pensando.</p>
@@ -231,10 +236,11 @@ function renderWelcome(assistantConfigured, statusReady, canAttemptChat, demoMod
 }
 
 export class ChatArea {
-  constructor({ headerRoot, chatRoot, onToggleDrawer, onNewChat, onCopyMessage, onCopyCode, onRegenerate, onStop, onAgentAction, onOpenSettings, onExitDemo, onOpenStaticProject, onOpenStaticProjects }) {
+  constructor({ headerRoot, chatRoot, onToggleDrawer, onNewChat, onCopyMessage, onCopyCode, onRegenerate, onStop, onAgentAction, onOpenSettings, onExitDemo, onOpenStaticProject, onOpenStaticProjects, onOpenBlouAnalytics }) {
     this.headerRoot = headerRoot;
     this.chatRoot = chatRoot;
-    this.handlers = { onToggleDrawer, onNewChat, onCopyMessage, onCopyCode, onRegenerate, onStop, onAgentAction, onOpenSettings, onExitDemo, onOpenStaticProject, onOpenStaticProjects };
+    this.blouOrbCleanup = [];
+    this.handlers = { onToggleDrawer, onNewChat, onCopyMessage, onCopyCode, onRegenerate, onStop, onAgentAction, onOpenSettings, onExitDemo, onOpenStaticProject, onOpenStaticProjects, onOpenBlouAnalytics };
 
     this.headerRoot.addEventListener("click", (event) => this.handleHeaderClick(event));
     this.chatRoot.addEventListener("click", (event) => this.handleChatClick(event));
@@ -263,6 +269,7 @@ export class ChatArea {
         <button class="icon-button topbar-menu" type="button" id="topbar-menu-button" data-action="toggle-drawer" aria-label="Abrir conversas">${icon("menu", 20)}</button>
         ${blouMode ? `<div class="blou-topbar-brand">${renderBlouFaceMarkup("blou-mini-face")}<strong>Bloud</strong></div>` : `<span class="topbar-plan">${escapeHtml(plan)}</span>`}
         <span class="topbar-spacer"></span>
+        ${blouMode ? `<button class="blou-analysis-trigger" type="button" data-action="open-blou-analytics">análises</button>` : ""}
         <button class="icon-button topbar-new-chat" type="button" data-action="new-chat" aria-label="Iniciar novo chat" title="Novo chat">${icon("edit", 18)}</button>
         <button class="icon-button topbar-projects" type="button" data-action="open-static-projects" aria-label="Sites salvos" title="Abrir sites salvos">${icon("folder", 18)}</button>
         <button class="icon-button topbar-settings" type="button" data-action="open-settings" aria-label="Configurações" title="Configurações">${icon("settings", 18)}</button>
@@ -286,8 +293,8 @@ export class ChatArea {
     const isWelcome = messages.length === 0;
     this.chatRoot.classList.toggle("is-welcome", isWelcome);
     this.chatRoot.classList.toggle("is-blou-mode", blouMode);
-    this.chatRoot.dataset.blouMode = blouMode ? "true" : "false";
-    document.getElementById("chat")?.classList.toggle("is-blou-mode", blouMode);
+    if (this.chatRoot.dataset) this.chatRoot.dataset.blouMode = blouMode ? "true" : "false";
+    globalThis.document?.getElementById?.("chat")?.classList.toggle("is-blou-mode", blouMode);
     const blouIsSpeaking = Boolean(blouMode && messages.some((message) => message.role === "assistant" && message.status === "streaming"));
     const body = isWelcome
       ? (blouMode ? renderBlouWelcome(canAttemptChat, demoMode) : renderWelcome(assistantConfigured, statusReady, canAttemptChat, demoMode))
@@ -295,11 +302,19 @@ export class ChatArea {
         ? renderUserMessage(message)
         : renderAssistantMessage(message, chat.id, searchSuggestionsByMessage.get(message.id), blouMode)).join("")}`;
 
+    this.blouOrbCleanup.forEach((cleanup) => cleanup());
+    this.blouOrbCleanup = [];
     this.chatRoot.innerHTML = `
       <div class="message-scroll" id="message-scroll" role="log" aria-label="Mensagens da conversa" aria-live="off">
         <div class="message-column${isWelcome ? " is-welcome" : ""}">${body}</div>
       </div>
     `;
+    if (blouMode) {
+      const orbCanvases = this.chatRoot.querySelectorAll?.("[data-blou-orb]") ?? [];
+      this.blouOrbCleanup = [...orbCanvases].map((canvas) => (
+        mountBloudOrb(canvas, { speaking: canvas.closest?.(".blou-presence")?.classList.contains("is-speaking") === true })
+      ));
+    }
     this.mountSearchSuggestions(this.chatRoot);
     if (forceScrollToBottom || wasNearBottom || isWelcome) {
       requestAnimationFrame(() => {
@@ -376,6 +391,7 @@ export class ChatArea {
     }
     if (target.dataset.action === "toggle-drawer") this.handlers.onToggleDrawer?.();
     if (target.dataset.action === "new-chat") this.handlers.onNewChat?.();
+    if (target.dataset.action === "open-blou-analytics") this.handlers.onOpenBlouAnalytics?.();
     if (target.dataset.action === "open-static-projects") this.handlers.onOpenStaticProjects?.();
     if (target.dataset.action === "open-settings") this.handlers.onOpenSettings?.();
   }

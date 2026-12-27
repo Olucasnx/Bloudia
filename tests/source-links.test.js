@@ -192,7 +192,9 @@ test("a static site proposal has an explicit review control and never embeds its
     assert.match(root.innerHTML, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
     assert.doesNotMatch(root.innerHTML, /<script>/);
     const target = { dataset: { action: "open-static-project", chatId: "chat-site", id: "assistant-site" } };
-    area.handleChatClick({ target: { closest: (selector) => selector === '[data-action="copy-code"]' ? null : target } });
+    area.handleChatClick({ target: { closest: (selector) => (
+      selector === '[data-action="copy-code"]' || selector === '[data-action="blou-blink"]' ? null : target
+    ) } });
     assert.deepEqual(opened, ["chat-site", "assistant-site"]);
   } finally {
     if (previousAnimationFrame === undefined) delete globalThis.requestAnimationFrame;
