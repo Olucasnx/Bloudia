@@ -137,10 +137,19 @@ test("the composer offers only configured models and clearly marks the active ch
   assert.match(composer.modelMenu.innerHTML, /Prévia dos modelos/);
   assert.match(composer.modelMenu.innerHTML, /Nemotron 3 Ultra/);
   assert.match(composer.modelMenu.innerHTML, /Claude Sonnet 4\.5/);
-  assert.match(composer.modelMenu.innerHTML, /aria-disabled="true" disabled/);
+  assert.match(composer.modelMenu.innerHTML, /aria-disabled="false"/);
+  assert.doesNotMatch(composer.modelMenu.innerHTML, /aria-disabled="false" disabled/);
+  const previewModel = composer.modelOptions.find((option) => option.id !== AUTO_MODEL_ID);
+  composer.handlers = { onSelectModel: () => assert.fail("demo model previews must not call a live provider") };
+  composer.handleClick({ target: { closest: () => ({
+    disabled: false,
+    dataset: { action: "select-chat-model", modelId: previewModel.id },
+  }) } });
+  assert.equal(composer.selectedModelId, previewModel.id);
+  assert.equal(composer.modelLabel.textContent, "Modelos");
 });
 
-test("demo exposes the mode menu as a preview without enabling mode actions", () => {
+test("demo exposes Chat while keeping Agent and Site unavailable", () => {
   const composer = makeComposer();
   const active = { chat: true, agent: false, site: false };
   const makeButton = (mode) => ({
@@ -168,7 +177,8 @@ test("demo exposes the mode menu as a preview without enabling mode actions", ()
   assert.equal(composer.modeTrigger.disabled, false);
   assert.match(composer.modeTrigger.title, /Prévia dos modos/);
   assert.equal(composer.modeCurrent.textContent, "Chat");
-  assert.deepEqual([composer.chatModeButton.disabled, composer.agentModeButton.disabled, composer.siteModeButton.disabled], [true, true, true]);
+  assert.deepEqual([composer.chatModeButton.disabled, composer.agentModeButton.disabled, composer.siteModeButton.disabled], [false, true, true]);
+  assert.equal(composer.setConversationMode("chat"), "chat");
   assert.equal(composer.setConversationMode("agent"), "chat");
 });
 

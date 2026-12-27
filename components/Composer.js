@@ -229,7 +229,7 @@ export class Composer {
     for (const [button, mode] of [[this.chatModeButton, "chat"], [this.agentModeButton, "agent"], [this.siteModeButton, "site"]]) {
       if (!button) continue;
       const active = currentMode === mode;
-      button.disabled = modeUnavailable || this.demoMode;
+      button.disabled = modeUnavailable || (this.demoMode && mode !== "chat");
       button.setAttribute("aria-disabled", String(button.disabled));
       button.setAttribute("aria-checked", String(active));
       button.classList.toggle("is-active", active);
@@ -255,7 +255,7 @@ export class Composer {
   renderModelMenu() {
     if (!this.modelMenu) return;
     this.modelMenu.innerHTML = `${this.demoMode ? '<div class="composer-picker-preview-note" role="presentation">Prévia dos modelos · entre para selecionar.</div>' : ""}${this.modelOptions.map((option) => `
-      <button type="button" role="menuitemradio" aria-checked="${option.id === this.selectedModelId}" aria-disabled="${this.demoMode}"${this.demoMode ? " disabled" : ""}
+      <button type="button" role="menuitemradio" aria-checked="${option.id === this.selectedModelId}" aria-disabled="false"
         class="composer-model-option${option.id === this.selectedModelId ? " is-active" : ""}"
         data-action="select-chat-model" data-model-id="${escapeHtml(option.id)}">
         <span class="composer-model-option-copy"><strong>${escapeHtml(option.label)}</strong><small>${escapeHtml(option.description)}</small></span>

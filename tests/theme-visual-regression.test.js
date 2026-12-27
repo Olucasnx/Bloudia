@@ -51,14 +51,14 @@ test("touch entry preserves Enter for newlines, adds the slash shortcut, and ref
   assert.ok(html.includes("styles/freebuff.css?v=26"));
   assert.ok(html.includes("styles/model-picker.css?v=3"));
   assert.ok(html.includes("supabaseBootstrap.js?v=2"));
-  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v160"/);
+  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v161"/);
   assert.ok(html.includes("styles/design-system.css?v=2"));
   assert.ok(serviceWorker.includes("./styles/design-system.css"));
   assert.ok(html.includes("styles/landing-concept.css?v=6"));
   assert.ok(serviceWorker.includes("./styles/landing-concept.css"));
   assert.ok(html.includes("styles/auth-entry.css?v=1"));
   assert.ok(serviceWorker.includes("./styles/auth-entry.css"));
-  assert.ok(html.includes("styles/editorial-ui.css?v=6"));
+  assert.ok(html.includes("styles/editorial-ui.css?v=7"));
   assert.ok(serviceWorker.includes("./styles/editorial-ui.css"));
   assert.ok(serviceWorker.includes("./assets/icons/sprite.svg"));
 });

@@ -21,8 +21,12 @@ function createLanding() {
     querySelector: () => null,
   };
   const starts = [];
-  const landing = new LandingPage(root, { onStart: (mode) => starts.push(mode) });
-  return { root, handlers, starts, tabs, landing };
+  const blouOpens = [];
+  const landing = new LandingPage(root, {
+    onStart: (mode) => starts.push(mode),
+    onOpenBlou: () => blouOpens.push(true),
+  });
+  return { root, handlers, starts, blouOpens, tabs, landing };
 }
 
 test("landing retains the supplied blue-white-black prototype structure and copy", () => {
@@ -39,6 +43,16 @@ test("landing retains the supplied blue-white-black prototype structure and copy
   assert.match(root.innerHTML, /data-landing-start="signup"/);
   assert.match(root.innerHTML, /data-landing-start="signin"/);
   assert.doesNotMatch(root.innerHTML, /Campanha de lançamento|Plano gratuito|respostas de exemplo/);
+});
+
+test("landing exposes Bloud and opens its local demo from the primary navigation", () => {
+  const { root, handlers, blouOpens } = createLanding();
+  assert.match(root.innerHTML, /data-landing-blou>Bloud/);
+  handlers.click({
+    target: { closest: (selector) => selector === "[data-landing-blou]" ? { dataset: { landingBlou: "" } } : null },
+    preventDefault() {},
+  });
+  assert.deepEqual(blouOpens, [true]);
 });
 
 test("landing account actions continue to route to real sign-in and sign-up screens", () => {
@@ -91,11 +105,11 @@ test("prototype styling remains loaded without replacing the real application mo
   const worker = await readFile(new URL("../service-worker.js", import.meta.url), "utf8");
 
   assert.match(css, /--accent:\s*#1f5bff/);
-  assert.ok(html.includes("styles/editorial-ui.css?v=6"));
+  assert.ok(html.includes("styles/editorial-ui.css?v=7"));
   assert.ok(html.includes("family=Schibsted\+Grotesk"));
   for (const mount of ["landing-root", "chat", "auth-root", "settings-root", "connectors-root", "profile-root", "static-project-root", "voice-root"]) {
     assert.ok(html.includes(`id="${mount}"`), `missing real mount #${mount}`);
   }
-  assert.ok(worker.includes('CACHE_NAME = "bloudia-shell-v160"'));
+  assert.ok(worker.includes('CACHE_NAME = "bloudia-shell-v161"'));
   assert.ok(worker.includes("./styles/editorial-ui.css"));
 });

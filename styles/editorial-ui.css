@@ -65,7 +65,9 @@ body { font-family: "DM Sans", system-ui, sans-serif; }
   color: #fff;
 }
 #landing-root header b { font-weight: 800; font-size: 20px; }
+#landing-root .landing-nav-header nav { display: flex; align-items: center; gap: clamp(14px, 3vw, 28px); }
 #landing-root header a { text-underline-offset: 4px; }
+#landing-root .landing-nav-header nav a:first-child { padding: 7px 13px; border: 1px solid rgb(255 255 255 / 48%); border-radius: 999px; text-decoration: none; }
 #landing-root .hero { background: #1f5bff; color: #fff; overflow: hidden; }
 #landing-root .hero canvas {
   display: block;

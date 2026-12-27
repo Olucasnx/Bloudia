@@ -201,9 +201,11 @@ function renderBlouPresence(isSpeaking = false) {
 }
 
 function renderBlouWelcome(canAttemptChat, demoMode) {
-  const notice = canAttemptChat
-    ? ""
-    : `<div class="blou-welcome-notice" role="status">Entre na sua conta para começar a conversar comigo.</div>`;
+  const notice = demoMode
+    ? `<div class="blou-welcome-notice" role="status">Demonstração local · respostas de exemplo. Entre para conversar com os modelos conectados.</div>`
+    : canAttemptChat
+      ? ""
+      : `<div class="blou-welcome-notice" role="status">Entre na sua conta para começar a conversar comigo.</div>`;
   return `
     <section class="blou-welcome-panel" aria-label="Conversa com Blou">
       ${renderBloudOrbMarkup("blou-hero-orb")}

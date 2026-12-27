@@ -262,6 +262,7 @@ export class BloudiaApp {
 
     this.landingPage = new LandingPage(document.getElementById("landing-root"), {
       onStart: (mode) => this.openAuthentication(mode),
+      onOpenBlou: () => this.openBlouPreview(),
     });
     this.authScreen = new AuthScreen(document.getElementById("auth-root"), {
       onAuthenticate: (request) => this.authenticate(request),
@@ -1039,6 +1040,13 @@ export class BloudiaApp {
     this.showToast("Histórico apagado.");
   }
 
+  openBlouPreview() {
+    if (!this.authSession) {
+      this.onAuthenticated({ demo: true, user: { email: "Demonstração local" } });
+    }
+    this.openBlouChat();
+  }
+
   openBlouChat({ updateHistory = true } = {}) {
     // O Bloud tem uma rota própria dentro do Bloudia, mantendo a conversa isolada.
     if (this.activeChatId && this.activeChatId !== this.blouChatId) this.lastNonBlouChatId = this.activeChatId;
@@ -1084,11 +1092,14 @@ export class BloudiaApp {
   }
 
   sendBlouMessage(text, personaPrompt = "") {
-    if (!canAttemptChat(this.authSession) || !this.authSession?.user?.id) {
+    const demoMode = Boolean(this.authSession?.demo);
+    if (!canAttemptChat(this.authSession) || (!demoMode && !this.authSession?.user?.id)) {
       this.openAuthentication("signin");
       return false;
     }
-    const accountChatKey = "bloudia:blou-chat-id:" + this.authSession.user.id;
+    const accountChatKey = demoMode
+      ? "bloudia:blou-chat-id:guest"
+      : "bloudia:blou-chat-id:" + this.authSession.user.id;
     if (!this.blouChatId) {
       try {
         const savedId = window.localStorage.getItem(accountChatKey);
