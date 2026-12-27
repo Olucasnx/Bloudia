@@ -870,15 +870,6 @@ textarea::placeholder { color: var(--muted) !important; }
   background: transparent !important;
 }
 
-/* Force away legacy visual effects and gradients regardless of earlier layers. */
-:root[data-theme] *,
-:root[data-theme] *::before,
-:root[data-theme] *::after {
-  box-shadow: none !important;
-  text-shadow: none !important;
-  background-image: none !important;
-}
-
 /* The original stylesheet has late ID and theme overrides; keep these surfaces flat. */
 html:root[data-theme] body:not(.landing-active) #app-shell .app-main .chat-area.is-welcome .suggestion-grid > button.suggestion-card,
 html:root[data-theme] body:not(.landing-active) #app-shell .app-main .chat-area.is-welcome .suggestion-grid > button.suggestion-card:hover,
@@ -904,3 +895,27 @@ html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-s
   background-color: var(--surface) !important;
   opacity: 1 !important;
 }
+
+
+/* Restore Bloudia's approved editorial 3D welcome and material composer. */
+.welcome-panel { width:min(100%,560px)!important;max-width:560px!important;padding:20px 0 28px!important;overflow:visible!important;background:transparent!important; }
+.welcome-art { display:block!important;width:clamp(164px,32vw,218px)!important;height:clamp(116px,23vw,158px)!important;margin:0 auto 17px!important;overflow:visible!important;filter:drop-shadow(0 15px 22px rgb(13 48 105 / 22%))!important;animation:bloudia-sculpture-float 8s ease-in-out infinite!important; }
+.welcome-art svg { display:block!important;width:100%!important;height:100%!important;overflow:visible!important; }
+@keyframes bloudia-sculpture-float { 0%,100%{transform:translateY(0) rotate(-1deg)} 50%{transform:translateY(-7px) rotate(1.2deg)} }
+.welcome-title { max-width:100%!important;color:var(--text)!important;font-family:"Barlow Condensed","Arial Narrow",sans-serif!important;font-size:clamp(42px,9vw,62px)!important;font-weight:650!important;line-height:.98!important;letter-spacing:-.035em!important;text-align:center!important; }
+.welcome-copy { max-width:34ch!important;margin:12px auto 0!important;font-family:"Inter",sans-serif!important;font-size:14px!important;line-height:1.5!important;color:var(--muted)!important;text-align:center!important; }
+.suggestion-grid { display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;width:min(100%,540px)!important;max-width:540px!important;gap:5px 18px!important;margin:28px auto 0!important; }
+.suggestion-card { display:flex!important;align-items:center!important;justify-content:space-between!important;min-height:54px!important;padding:11px 12px!important;border:1px solid var(--border)!important;border-radius:12px!important;background:linear-gradient(145deg,var(--surface),var(--surface-2))!important;color:var(--text)!important;box-shadow:inset 0 1px 0 rgb(255 255 255 / 5%),0 7px 18px rgb(0 0 0 / 9%)!important;text-align:left!important;transform:translateZ(0);transition:transform 180ms ease,box-shadow 180ms ease,border-color 180ms ease!important; }
+.suggestion-card:hover { transform:translateY(-2px)!important;border-color:var(--accent-line)!important;box-shadow:inset 0 1px 0 rgb(255 255 255 / 8%),0 11px 24px rgb(0 0 0 / 14%)!important; }
+.suggestion-icon { display:inline-flex!important;color:var(--accent-text)!important; }
+.suggestion-arrow { display:inline-flex!important;color:var(--accent-text)!important;opacity:.7; }
+.composer-card { border:1px solid var(--border)!important;border-radius:19px!important;background:linear-gradient(150deg,var(--surface-2),var(--surface))!important;box-shadow:inset 0 1px 0 rgb(255 255 255 / 6%),0 12px 32px rgb(0 0 0 / 16%)!important; }
+.composer-card:focus-within { border-color:var(--accent-line)!important;box-shadow:inset 0 1px 0 rgb(255 255 255 / 6%),0 12px 32px rgb(0 0 0 / 16%),0 0 0 1px var(--accent-line)!important; }
+.auth-stage { display:grid;justify-items:center;gap:18px; }
+.auth-hero { display:grid;place-items:center;min-height:112px;animation:bloudia-auth-mark-enter 520ms cubic-bezier(.2,.75,.25,1) both; }
+.auth-mark { width:92px!important;height:92px!important;filter:drop-shadow(0 12px 22px rgb(47 107 255 / 20%))!important; }
+.auth-card { animation:bloudia-auth-enter 420ms cubic-bezier(.2,.75,.25,1) both; }
+@keyframes bloudia-auth-mark-enter { from{opacity:0;transform:translateY(12px) scale(.94)} to{opacity:1;transform:translateY(0) scale(1)} }
+@keyframes bloudia-auth-enter { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
+@media(max-width:560px) { .welcome-panel{padding:16px 0 22px!important}.welcome-art{width:172px!important;height:122px!important;margin-bottom:13px!important}.welcome-title{font-size:clamp(43px,11vw,54px)!important}.suggestion-grid{gap:8px!important;margin-top:22px!important}.suggestion-card{min-height:50px!important;padding:9px 10px!important;font-size:12px!important}.auth-stage{gap:10px;padding:16px}.auth-hero{min-height:88px}.auth-mark{width:72px!important;height:72px!important} }
+@media(prefers-reduced-motion:reduce) { .welcome-art,.auth-hero,.auth-card{animation:none!important}.suggestion-card{transition:none!important} }
