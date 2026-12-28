@@ -266,7 +266,7 @@ export class BloudiaApp {
     });
     this.authScreen = new AuthScreen(document.getElementById("auth-root"), {
       onAuthenticate: (request) => this.authenticate(request),
-      onAuthenticated: (session) => this.onAuthenticated(session),
+      onAuthenticated: (session) => this.handleAuthScreenSession(session),
       onGoogleSignIn: () => this.supabaseClient.signInWithGoogle(),
       onBack: () => this.returnToLanding(),
       onModeChange: (mode) => this.setScreenRoute(mode === "signup" ? "cadastro" : "entrar"),
@@ -1040,11 +1040,19 @@ export class BloudiaApp {
     this.showToast("Histórico apagado.");
   }
 
-  openBlouPreview() {
-    if (!this.authSession) {
-      this.onAuthenticated({ demo: true, user: { email: "Demonstração local" } });
-    }
+  handleAuthScreenSession(session) {
+    if (session?.demo) return this.startDemoMode();
+    return this.onAuthenticated(session);
+  }
+
+  startDemoMode() {
+    this.onAuthenticated({ demo: true, user: { email: "Demonstração local" } });
     this.openBlouChat();
+  }
+
+  openBlouPreview() {
+    if (!this.authSession) this.startDemoMode();
+    else this.openBlouChat();
   }
 
   openBlouChat({ updateHistory = true } = {}) {

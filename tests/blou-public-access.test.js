@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { AuthScreen } from "../components/AuthScreen.js";
 import { installRuntimeSupabaseConfig } from "./helpers/test-supabase-config.js";
 
 installRuntimeSupabaseConfig();
@@ -19,6 +20,35 @@ function withLocalStorage(run) {
     else globalThis.window = previousWindow;
   }
 }
+
+test("the sign-in demo button enters the real Bloud conversation instead of stopping at the presentation screen", () => {
+  const listeners = new Map();
+  const overlay = { hidden: false };
+  const root = {
+    addEventListener: (name, handler) => listeners.set(name, handler),
+    querySelector: (selector) => selector === ".auth-overlay" ? overlay : null,
+  };
+  const app = Object.create(BloudiaApp.prototype);
+  app.authSession = null;
+  let opened = false;
+  app.onAuthenticated = (session) => { app.authSession = session; };
+  app.openBlouChat = () => { opened = true; };
+  new AuthScreen(root, {
+    onAuthenticate() {},
+    onAuthenticated: (session) => app.handleAuthScreenSession(session),
+    onGoogleSignIn() {},
+    onBack() {},
+    onModeChange() {},
+  });
+
+  listeners.get("click")({
+    target: { closest: (selector) => selector === "[data-auth-demo]" ? {} : null },
+  });
+
+  assert.equal(overlay.hidden, true);
+  assert.equal(app.authSession?.demo, true);
+  assert.equal(opened, true);
+});
 
 test("the public landing entry opens Bloud in a local demo instead of leaving the click inert", () => {
   const app = Object.create(BloudiaApp.prototype);
