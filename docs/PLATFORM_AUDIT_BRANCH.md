@@ -50,16 +50,16 @@ A interface tem folhas separadas, mas `styles/main.css` tem aproximadamente 247 
 
 - Suíte Node completa após a alteração de bootstrap: **493 testes passaram**.
 - Testes Python de preparação de dados: **5 passaram**.
-- `node --check` em fontes JavaScript rastreadas passou antes da alteração; o módulo alterado foi carregado/exercitado na suíte direcionada.
-- Build estático concluiu após a alteração de bootstrap. Não houve navegador E2E.
+- `node --check` em todos os arquivos JavaScript/MJS/CJS rastreados passou; `git diff --check` passou.
+- Build estático concluiu após as mudanças finais. Não houve navegador E2E.
+- O deploy de Preview da branch foi solicitado e estava em `BUILDING` na última consulta; não foi observado como pronto. Não houve publicação em produção.
 - Não houve teste visual via navegador, login real, chamadas de modelo, migration, promoção, alteração de secrets ou operação destrutiva remota.
 
 ## Próximos gates
 
-1. Executar suíte completa e build após as mudanças locais.
-2. Resolver com o proprietário a situação `INACTIVE`/inconsistente dos projetos Supabase; obter aprovação antes de qualquer restauração com possível custo.
-3. Confirmar ambiente Supabase isolado de Preview e metadados de deployment sem ler segredos.
-4. Só então executar um smoke test controlado de login/chat e, separadamente, de provedores autorizados.
-5. Fazer revisão de browser (console, rede, desktop/mobile) quando houver ferramenta disponível; reduzir CSS duplicado por tela com regressões visuais, não por substituição em massa.
+1. Resolver com o proprietário a situação `INACTIVE`/inconsistente dos projetos Supabase; obter aprovação antes de qualquer restauração com possível custo.
+2. Confirmar ambiente Supabase isolado de Preview e resultado final do deploy sem ler segredos.
+3. Só então executar um smoke test controlado de login/chat e, separadamente, de provedores autorizados.
+4. Fazer revisão de browser (console, rede, desktop/mobile) quando houver ferramenta disponível; reduzir CSS duplicado por tela com regressões visuais, não por substituição em massa.
 
-Nenhuma migration remota foi aplicada. Nenhum PR foi mergeado. O estado de produção não é inferido a partir do build local ou do status READY de um preview.
+Nenhuma migration remota foi aplicada. Nenhum PR foi mergeado. O estado de produção não é inferido a partir do build local ou de um deploy de Preview ainda não confirmado.
