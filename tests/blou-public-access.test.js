@@ -50,6 +50,26 @@ test("the sign-in demo button enters the real Bloud conversation instead of stop
   assert.equal(opened, true);
 });
 
+test("the Bloud preview CTA routes to sign-in after safely ending the local preview", async () => {
+  const app = Object.create(BloudiaApp.prototype);
+  app.authSession = { demo: true, user: { email: "Demonstração local" } };
+  app.supabaseClient = { restoreSession: async () => null };
+  app.blouPet = { setVisible() {}, setAccount() {} };
+  app.voiceChat = { dispose() {} };
+  app.sidebar = { setAccount() {} };
+  app.clearAllGroundingData = () => {};
+  app.endVoiceConversation = () => {};
+  app.setDailyQuota = () => {};
+  app.renderAll = () => {};
+  let authMode = "";
+  app.openAuthentication = (mode) => { authMode = mode; };
+
+  await app.exitDemoMode();
+
+  assert.equal(app.authSession, null);
+  assert.equal(authMode, "signin");
+});
+
 test("the public landing entry opens Bloud in a local demo instead of leaving the click inert", () => {
   const app = Object.create(BloudiaApp.prototype);
   app.authSession = null;

@@ -184,6 +184,7 @@ export class BloudiaApp {
       onOpenStaticProject: (chatId, messageId) => this.openStaticProject(chatId, messageId),
       onOpenStaticProjects: () => this.openStaticProjectLibrary(),
       onOpenBlouAnalytics: () => this.blouPet?.setAnalyticsOpen(true),
+      onBackToChat: () => this.leaveBlouRoute(),
       onOpenSettings: () => this.openSettings(),
       onExitDemo: () => this.exitDemoMode(),
     });
@@ -517,9 +518,7 @@ export class BloudiaApp {
     this.setDailyQuota(null);
     this.sidebar.setAccount(null);
     this.renderAll();
-    this.setScreenRoute("", { replace: true });
-    this.authScreen.hide();
-    this.landingPage.show();
+    this.openAuthentication("signin");
   }
 
   async signOut() {
@@ -971,12 +970,20 @@ export class BloudiaApp {
   }
 
   createNewChat() {
+    if (window.location.hash === "#bloud" || this.activeChatId === this.blouChatId) {
+      window.history.replaceState({ bloudiaRoute: "chat" }, "", window.location.pathname + window.location.search + "#chat");
+      document.getElementById("chat")?.setAttribute("data-route", "chat");
+    }
     this.createChat();
   }
 
   selectChat(id) {
     const chat = this.chats.find((item) => item.id === id);
     if (!chat) return;
+    if (id !== this.blouChatId && window.location.hash === "#bloud") {
+      window.history.replaceState({ bloudiaRoute: "chat" }, "", window.location.pathname + window.location.search + "#chat");
+      document.getElementById("chat")?.setAttribute("data-route", "chat");
+    }
     if (id !== this.activeChatId) {
       this.clearGroundingData(this.activeChatId);
       if (this.voiceConversation?.active) this.endVoiceConversation();
@@ -1089,12 +1096,21 @@ export class BloudiaApp {
   }
 
   leaveBlouRoute() {
-    if (window.location.hash === "#bloud") window.history.replaceState({ bloudiaRoute: "chat" }, "", window.location.pathname + window.location.search);
+    if (window.location.hash === "#bloud") {
+      window.history.replaceState({ bloudiaRoute: "chat" }, "", window.location.pathname + window.location.search + "#chat");
+    }
     document.getElementById("chat")?.setAttribute("data-route", "chat");
     if (this.activeChatId === this.blouChatId) {
       const fallback = this.chats.find((chat) => chat.id === this.lastNonBlouChatId)
         ?? this.chats.find((chat) => chat.id !== this.blouChatId);
-      this.activeChatId = fallback?.id ?? null;
+      if (fallback) {
+        this.activeChatId = fallback.id;
+        this.renderAll();
+        return;
+      }
+      this.activeChatId = null;
+      this.createNewChat();
+      return;
     }
     this.renderAll();
   }

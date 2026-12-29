@@ -238,11 +238,11 @@ function renderWelcome(assistantConfigured, statusReady, canAttemptChat, demoMod
 }
 
 export class ChatArea {
-  constructor({ headerRoot, chatRoot, onToggleDrawer, onNewChat, onCopyMessage, onCopyCode, onRegenerate, onStop, onAgentAction, onOpenSettings, onExitDemo, onOpenStaticProject, onOpenStaticProjects, onOpenBlouAnalytics }) {
+  constructor({ headerRoot, chatRoot, onToggleDrawer, onNewChat, onCopyMessage, onCopyCode, onRegenerate, onStop, onAgentAction, onOpenSettings, onExitDemo, onOpenStaticProject, onOpenStaticProjects, onOpenBlouAnalytics, onBackToChat }) {
     this.headerRoot = headerRoot;
     this.chatRoot = chatRoot;
     this.blouOrbCleanup = [];
-    this.handlers = { onToggleDrawer, onNewChat, onCopyMessage, onCopyCode, onRegenerate, onStop, onAgentAction, onOpenSettings, onExitDemo, onOpenStaticProject, onOpenStaticProjects, onOpenBlouAnalytics };
+    this.handlers = { onToggleDrawer, onNewChat, onCopyMessage, onCopyCode, onRegenerate, onStop, onAgentAction, onOpenSettings, onExitDemo, onOpenStaticProject, onOpenStaticProjects, onOpenBlouAnalytics, onBackToChat };
 
     this.headerRoot.addEventListener("click", (event) => this.handleHeaderClick(event));
     this.chatRoot.addEventListener("click", (event) => this.handleChatClick(event));
@@ -269,7 +269,7 @@ export class ChatArea {
     this.headerRoot.innerHTML = `
       <div class="topbar ${blouMode ? "blou-topbar" : ""}">
         <button class="icon-button topbar-menu" type="button" id="topbar-menu-button" data-action="toggle-drawer" aria-label="Abrir conversas">${icon("menu", 20)}</button>
-        ${blouMode ? `<div class="blou-topbar-brand">${renderBlouFaceMarkup("blou-mini-face")}<strong>Bloud</strong></div>` : `<span class="topbar-plan">${escapeHtml(plan)}</span>`}
+        ${blouMode ? `<div class="blou-topbar-brand">${renderBlouFaceMarkup("blou-mini-face")}<strong>Bloud</strong></div><button class="blou-return-chat" type="button" data-action="back-to-chat">Voltar ao chat</button>` : `<span class="topbar-plan">${escapeHtml(plan)}</span>`}
         <span class="topbar-spacer"></span>
         ${blouMode ? `<button class="blou-analysis-trigger" type="button" data-action="open-blou-analytics">análises</button>` : ""}
         <button class="icon-button topbar-new-chat" type="button" data-action="new-chat" aria-label="Iniciar novo chat" title="Novo chat">${icon("edit", 18)}</button>
@@ -394,6 +394,7 @@ export class ChatArea {
     if (target.dataset.action === "toggle-drawer") this.handlers.onToggleDrawer?.();
     if (target.dataset.action === "new-chat") this.handlers.onNewChat?.();
     if (target.dataset.action === "open-blou-analytics") this.handlers.onOpenBlouAnalytics?.();
+    if (target.dataset.action === "back-to-chat") this.handlers.onBackToChat?.();
     if (target.dataset.action === "open-static-projects") this.handlers.onOpenStaticProjects?.();
     if (target.dataset.action === "open-settings") this.handlers.onOpenSettings?.();
   }

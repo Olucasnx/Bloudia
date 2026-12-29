@@ -95,7 +95,9 @@ test("Chat and Agente mode controls stay in sync with the submitted mode", () =>
   assert.equal(submission[2], "chat");
 
   composer.demoMode = true;
-  assert.equal(composer.setAgentMode(true), false);
+  composer.canAttemptChat = false;
+  assert.equal(composer.setAgentMode(true), true);
+  assert.equal(composer.setAgentMode(false), false);
 });
 
 test("the composer offers only configured models and clearly marks the active choice", () => {
@@ -133,26 +135,26 @@ test("the composer offers only configured models and clearly marks the active ch
   composer.canAttemptChat = false;
   composer.updateModelLabel();
   assert.equal(composer.modelLabel.textContent, "Modelos");
-  assert.equal(composer.modelTrigger.disabled, true);
-  assert.match(composer.modelStatus.title, /somente para leitura/);
+  assert.equal(composer.modelTrigger.disabled, false);
+  assert.match(composer.modelStatus.title, /seleção é local/);
   composer.renderModelMenu();
-  assert.match(composer.modelMenu.innerHTML, /Prévia dos modelos/);
+  assert.match(composer.modelMenu.innerHTML, /Prévia local/);
   assert.match(composer.modelMenu.innerHTML, /Nemotron 3 Ultra/);
   assert.match(composer.modelMenu.innerHTML, /Claude Sonnet 4\.5/);
-  assert.match(composer.modelMenu.innerHTML, /aria-disabled="true"/);
-  assert.match(composer.modelMenu.innerHTML, /disabled/);
-  const selectedBeforePreview = composer.selectedModelId;
+  assert.doesNotMatch(composer.modelMenu.innerHTML, /aria-disabled="true"|disabled/);
   const previewModel = composer.modelOptions.find((option) => option.id !== AUTO_MODEL_ID);
-  composer.handlers = { onSelectModel: () => assert.fail("read-only preview must not select or call a provider") };
+  let providerSelectionCalls = 0;
+  composer.handlers = { onSelectModel: () => { providerSelectionCalls += 1; } };
   composer.handleClick({ target: { closest: () => ({
     disabled: false,
     dataset: { action: "select-chat-model", modelId: previewModel.id },
   }) } });
-  assert.equal(composer.selectedModelId, selectedBeforePreview);
+  assert.equal(composer.selectedModelId, previewModel.id);
   assert.equal(composer.modelLabel.textContent, "Modelos");
+  assert.equal(providerSelectionCalls, 0);
 });
 
-test("the local preview disables Chat, Agent, and Site because no connected model is called", () => {
+test("the local preview keeps Chat, Agent, and Site controls interactive without calling a model", () => {
   const composer = makeComposer();
   const active = { chat: true, agent: false, site: false };
   const makeButton = (mode) => ({
@@ -178,21 +180,47 @@ test("the local preview disables Chat, Agent, and Site because no connected mode
 
   composer.updateAgentModeButton();
 
-  assert.equal(composer.modeTrigger.disabled, true);
-  assert.match(composer.modeTrigger.title, /Entre para enviar mensagens/);
+  assert.equal(composer.modeTrigger.disabled, false);
+  assert.match(composer.modeTrigger.title, /Prévia interativa/);
   assert.equal(composer.modeCurrent.textContent, "Chat");
-  assert.deepEqual([composer.chatModeButton.disabled, composer.agentModeButton.disabled, composer.siteModeButton.disabled], [true, true, true]);
+  assert.deepEqual([composer.chatModeButton.disabled, composer.agentModeButton.disabled, composer.siteModeButton.disabled], [false, false, false]);
   assert.equal(composer.setConversationMode("chat"), "chat");
-  assert.equal(composer.setConversationMode("agent"), "chat");
+  assert.equal(composer.setConversationMode("agent"), "agent");
+  assert.equal(composer.setConversationMode("site"), "site");
+  assert.equal(composer.textarea.disabled, false);
 });
 
-test("the read-only preview rejects Enter/form submissions even if a disabled control is invoked", () => {
+test("the local preview invokes the app's safe login gate instead of generating a fake answer", () => {
+  const composer = makeComposer();
+  let attemptedSubmission;
+  composer.demoMode = true;
+  composer.textarea = { value: "Quero testar o chat" };
+  composer.attachments = [];
+  composer.handlers = { onSubmit: (...args) => { attemptedSubmission = args; return false; } };
+  composer.resizeTextarea = () => {};
+  composer.updateSubmitButton = () => {};
+  assert.equal(composer.submit(), undefined);
+  assert.deepEqual(attemptedSubmission, ["Quero testar o chat", [], "chat"]);
+  assert.equal(composer.textarea.value, "Quero testar o chat");
+});
+
+test("the preview submit button stays actionable when text is present and labels the sign-in gate", () => {
   const composer = makeComposer();
   composer.demoMode = true;
-  composer.textarea = { value: "Não deve ser enviado" };
+  composer.canChat = false;
+  composer.textarea = { value: "Teste", style: { height: "" }, scrollHeight: 20, classList: { toggle() {} } };
   composer.attachments = [];
-  composer.handlers = { onSubmit: () => assert.fail("preview must not submit to any provider") };
-  assert.equal(composer.submit(), false);
+  composer.submitButton = {
+    disabled: true,
+    classList: { add() {}, remove() {} },
+    setAttribute(name, value) { this[name] = value; },
+    innerHTML: "",
+  };
+
+  composer.updateSubmitButton();
+
+  assert.equal(composer.submitButton.disabled, false);
+  assert.equal(composer.submitButton["aria-label"], "Entrar para enviar mensagem");
 });
 
 test("loading a daily quota preserves the composer without model-selection state", () => {
