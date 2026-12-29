@@ -130,26 +130,29 @@ test("the composer offers only configured models and clearly marks the active ch
     options: getAvailableModelOptions(["nvidia", "groq", "gemini", "claude"]),
     selectedModelId: AUTO_MODEL_ID,
   });
+  composer.canAttemptChat = false;
   composer.updateModelLabel();
   assert.equal(composer.modelLabel.textContent, "Modelos");
-  assert.equal(composer.modelTrigger.disabled, false);
+  assert.equal(composer.modelTrigger.disabled, true);
+  assert.match(composer.modelStatus.title, /somente para leitura/);
   composer.renderModelMenu();
   assert.match(composer.modelMenu.innerHTML, /Prévia dos modelos/);
   assert.match(composer.modelMenu.innerHTML, /Nemotron 3 Ultra/);
   assert.match(composer.modelMenu.innerHTML, /Claude Sonnet 4\.5/);
-  assert.match(composer.modelMenu.innerHTML, /aria-disabled="false"/);
-  assert.doesNotMatch(composer.modelMenu.innerHTML, /aria-disabled="false" disabled/);
+  assert.match(composer.modelMenu.innerHTML, /aria-disabled="true"/);
+  assert.match(composer.modelMenu.innerHTML, /disabled/);
+  const selectedBeforePreview = composer.selectedModelId;
   const previewModel = composer.modelOptions.find((option) => option.id !== AUTO_MODEL_ID);
-  composer.handlers = { onSelectModel: () => assert.fail("demo model previews must not call a live provider") };
+  composer.handlers = { onSelectModel: () => assert.fail("read-only preview must not select or call a provider") };
   composer.handleClick({ target: { closest: () => ({
     disabled: false,
     dataset: { action: "select-chat-model", modelId: previewModel.id },
   }) } });
-  assert.equal(composer.selectedModelId, previewModel.id);
+  assert.equal(composer.selectedModelId, selectedBeforePreview);
   assert.equal(composer.modelLabel.textContent, "Modelos");
 });
 
-test("demo exposes Chat while keeping Agent and Site unavailable", () => {
+test("the local preview disables Chat, Agent, and Site because no connected model is called", () => {
   const composer = makeComposer();
   const active = { chat: true, agent: false, site: false };
   const makeButton = (mode) => ({
@@ -158,11 +161,12 @@ test("demo exposes Chat while keeping Agent and Site unavailable", () => {
     setAttribute() {},
   });
   composer.demoMode = true;
-  composer.canAttemptChat = true;
+  composer.canAttemptChat = false;
   composer.isGenerating = false;
   composer.voiceConversationActive = false;
   composer.modeTrigger = { disabled: true, setAttribute() {}, title: "" };
   composer.modeCurrent = { textContent: "" };
+  composer.root = { querySelector: () => ({ disabled: false }) };
   composer.updateAssistantStatus = () => {};
   composer.updateModelLabel = () => {};
   composer.renderDailyQuotaStatus = () => {};
@@ -174,12 +178,21 @@ test("demo exposes Chat while keeping Agent and Site unavailable", () => {
 
   composer.updateAgentModeButton();
 
-  assert.equal(composer.modeTrigger.disabled, false);
-  assert.match(composer.modeTrigger.title, /Prévia dos modos/);
+  assert.equal(composer.modeTrigger.disabled, true);
+  assert.match(composer.modeTrigger.title, /Entre para enviar mensagens/);
   assert.equal(composer.modeCurrent.textContent, "Chat");
-  assert.deepEqual([composer.chatModeButton.disabled, composer.agentModeButton.disabled, composer.siteModeButton.disabled], [false, true, true]);
+  assert.deepEqual([composer.chatModeButton.disabled, composer.agentModeButton.disabled, composer.siteModeButton.disabled], [true, true, true]);
   assert.equal(composer.setConversationMode("chat"), "chat");
   assert.equal(composer.setConversationMode("agent"), "chat");
+});
+
+test("the read-only preview rejects Enter/form submissions even if a disabled control is invoked", () => {
+  const composer = makeComposer();
+  composer.demoMode = true;
+  composer.textarea = { value: "Não deve ser enviado" };
+  composer.attachments = [];
+  composer.handlers = { onSubmit: () => assert.fail("preview must not submit to any provider") };
+  assert.equal(composer.submit(), false);
 });
 
 test("loading a daily quota preserves the composer without model-selection state", () => {

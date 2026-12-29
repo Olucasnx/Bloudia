@@ -11,52 +11,10 @@ function assertNotAborted(signal) {
   if (signal?.aborted) throw createAbortError();
 }
 
-function wait(milliseconds, signal) {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) {
-      reject(createAbortError());
-      return;
-    }
-    const timer = setTimeout(() => {
-      signal?.removeEventListener("abort", abort);
-      resolve();
-    }, milliseconds);
-    const abort = () => {
-      clearTimeout(timer);
-      signal?.removeEventListener("abort", abort);
-      reject(createAbortError());
-    };
-    signal?.addEventListener("abort", abort, { once: true });
-  });
-}
-
 function normalizedMessages(messages) {
   return (Array.isArray(messages) ? messages : [])
     .filter((message) => (message?.role === "user" || message?.role === "assistant") && typeof message.content === "string")
     .map((message) => ({ role: message.role, content: message.content }));
-}
-
-function makeDemoResponse(messages) {
-  const lastUserMessage = [...messages].reverse().find((message) => message.role === "user")?.content ?? "";
-  const excerpt = lastUserMessage.trim().replace(/\s+/g, " ").slice(0, 150);
-  const excerptLine = excerpt ? `\n\n**Sua mensagem:** “${excerpt}${lastUserMessage.length > excerpt.length ? "…" : ""}”` : "";
-  return `**Modo de demonstração local**\n\nEsta resposta de exemplo foi criada no próprio dispositivo; o assistente conectado não foi chamado.${excerptLine}\n\nCrie uma conta ou entre no Bloudia para conversar com o assistente.`;
-}
-
-async function streamDemo({ messages, signal, onDelta }) {
-  const answer = makeDemoResponse(messages);
-  const chunks = answer.match(/\S+\s*/g) ?? [answer];
-  for (const chunk of chunks) {
-    assertNotAborted(signal);
-    onDelta(chunk);
-    await wait(15, signal);
-  }
-  return answer;
-}
-
-export async function streamDemoChat({ messages, signal, onDelta = () => {} } = {}) {
-  assertNotAborted(signal);
-  return streamDemo({ messages: normalizedMessages(messages), signal, onDelta });
 }
 
 function safeDiagnostic(value) {

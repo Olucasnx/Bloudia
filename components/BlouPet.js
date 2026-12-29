@@ -45,6 +45,7 @@ export class BlouPet {
     this.root.hidden = true;
     this.root.addEventListener("click", (event) => this.handleClick(event));
     this.root.addEventListener("submit", (event) => this.handleSubmit(event));
+    this.root.addEventListener("keydown", (event) => this.handleKeydown(event));
     this.render();
   }
 
@@ -79,14 +80,29 @@ export class BlouPet {
     this.visible = Boolean(visible);
     if (!this.visible) {
       this.panelOpen = false;
-      this.analyticsOpen = false;
+      if (this.analyticsOpen) {
+        this.setAnalyticsOpen(false);
+        return;
+      }
     }
     this.render();
   }
 
   setAnalyticsOpen(open) {
-    this.analyticsOpen = Boolean(open);
+    const nextOpen = Boolean(open);
+    if (nextOpen && !this.analyticsOpen) this.previousFocus = globalThis.document?.activeElement;
+    this.analyticsOpen = nextOpen;
     this.render();
+    if (nextOpen) {
+      globalThis.document?.body?.classList?.add("modal-open");
+      if (typeof globalThis.requestAnimationFrame === "function") {
+        globalThis.requestAnimationFrame(() => this.root.querySelector("[data-blou-action='analytics-close']")?.focus?.({ preventScroll: true }));
+      }
+    } else {
+      globalThis.document?.body?.classList?.remove("modal-open");
+      this.previousFocus?.focus?.({ preventScroll: true });
+      this.previousFocus = null;
+    }
   }
 
   async setAccount(accountId) {
@@ -226,12 +242,15 @@ export class BlouPet {
   }
 
   handleClick(event) {
+    if (event.target.classList?.contains("blou-analytics")) {
+      this.setAnalyticsOpen(false);
+      return;
+    }
     const button = event.target.closest("[data-blou-action]");
     if (!button) return;
     const action = button.dataset.blouAction;
     if (action === "analytics-close") {
-      this.analyticsOpen = false;
-      this.render();
+      this.setAnalyticsOpen(false);
     } else if (action === "toggle") {
       this.panelOpen = !this.panelOpen;
       if (this.panelOpen) this.record("pet_open");
@@ -262,6 +281,9 @@ export class BlouPet {
         this.render();
       }
     } else if (action === "reset") {
+      const confirmed = typeof window.confirm === "function"
+        && window.confirm("Reiniciar as associações aprendidas pelo Bloud? A alteração também será sincronizada se sua conta estiver conectada.");
+      if (!confirmed) return;
       this.neural.reset();
       this.neural.setEnabled(this.state.learningEnabled);
       this.state.updatedAt = Date.now();
@@ -295,22 +317,48 @@ export class BlouPet {
       return;
     }
     this.root.hidden = false;
+    const focusedAction = globalThis.document?.activeElement?.dataset?.blouAction;
     const stats = this.neural.getStats();
     const voiceSupported = "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
     const syncLabel = !this.accountId ? "A aprendizagem fica neste dispositivo." : this.syncStatus === "synced" ? "Aprendizagem sincronizada." : this.syncStatus === "unavailable" ? "Sincronização indisponível; os dados ficam neste dispositivo." : this.syncStatus === "syncing" ? "Sincronizando…" : "A aprendizagem fica neste dispositivo.";
-    const behaviors = ["curious", "attentive", "playful", "calm"];
+    const behaviorLabels = { curious: "Curioso", attentive: "Atento", playful: "Brincalhão", calm: "Calmo" };
+    const behaviors = Object.keys(behaviorLabels);
     const maxCount = Math.max(1, ...behaviors.map((behavior) => Number(this.neural.state.behaviorCounts?.[behavior]) || 0));
     this.root.innerHTML = `
       <section class="blou-analytics" role="dialog" aria-modal="true" aria-label="Análises do Blou">
         <div class="blou-analytics-inner">
           <header class="blou-analytics-header"><div><h2>Análises</h2><p>Um resumo da aprendizagem do Blou.</p></div><button type="button" class="blou-analytics-close" data-blou-action="analytics-close" aria-label="Voltar à conversa">×</button></header>
           <div class="blou-analytics-level"><div><span>Nível de interação</span><strong>${Math.floor(Math.sqrt(stats.eventCount)) + 1}</strong></div><p>${stats.eventCount} eventos registrados</p></div>
-          <div class="blou-analytics-bars" aria-label="Atividade por comportamento">${behaviors.map((behavior) => `<div class="blou-analytics-bar"><span>${behavior}</span><i><b style="--bar-width:${Math.max(5, (Number(this.neural.state.behaviorCounts?.[behavior]) || 0) / maxCount * 100)}%"></b></i><small>${Number(this.neural.state.behaviorCounts?.[behavior]) || 0}</small></div>`).join("")}</div>
+          <div class="blou-analytics-bars" aria-label="Atividade por comportamento">${behaviors.map((behavior) => `<div class="blou-analytics-bar"><span>${behaviorLabels[behavior]}</span><i><b style="--bar-width:${Math.max(5, (Number(this.neural.state.behaviorCounts?.[behavior]) || 0) / maxCount * 100)}%"></b></i><small>${Number(this.neural.state.behaviorCounts?.[behavior]) || 0}</small></div>`).join("")}</div>
           <dl class="blou-analytics-stats"><div><dt>Eventos aprendidos</dt><dd>${stats.eventCount}</dd></div><div><dt>Conexões ajustadas</dt><dd>${stats.learnedConnections}</dd></div><div><dt>Feedbacks recebidos</dt><dd>${stats.feedbackCount}</dd></div></dl>
           <section class="blou-analytics-preferences"><h3>Preferências</h3><button type="button" data-blou-action="learning" aria-pressed="${this.state.learningEnabled}">${this.state.learningEnabled ? "Pausar aprendizagem" : "Ativar aprendizagem"}</button><button type="button" data-blou-action="voice" aria-pressed="${this.state.voiceEnabled}" ${voiceSupported ? "" : "disabled"}>${this.state.voiceEnabled ? "Desativar voz" : "Ativar voz"}</button><p>${syncLabel}</p></section>
           <button type="button" class="blou-analytics-reset" data-blou-action="reset">Reiniciar aprendizagem</button>
         </div>
       </section>
     `;
+    if (focusedAction && typeof globalThis.requestAnimationFrame === "function") {
+      globalThis.requestAnimationFrame(() => this.root.querySelector(`[data-blou-action="${focusedAction}"]`)?.focus?.({ preventScroll: true }));
+    }
+  }
+
+  handleKeydown(event) {
+    if (!this.analyticsOpen) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      this.setAnalyticsOpen(false);
+      return;
+    }
+    if (event.key !== "Tab") return;
+    const controls = [...(this.root.querySelectorAll?.("button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex='-1'])") ?? [])];
+    if (!controls.length) return;
+    const first = controls[0];
+    const last = controls.at(-1);
+    if (event.shiftKey && globalThis.document?.activeElement === first) {
+      event.preventDefault();
+      last.focus?.({ preventScroll: true });
+    } else if (!event.shiftKey && globalThis.document?.activeElement === last) {
+      event.preventDefault();
+      first.focus?.({ preventScroll: true });
+    }
   }
 }

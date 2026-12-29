@@ -72,15 +72,15 @@ body { font-family: "DM Sans", system-ui, sans-serif; }
 #landing-root .hero canvas {
   display: block;
   width: 100%;
-  height: min(52vh, 460px);
+  height: min(30vh, 260px);
   touch-action: pan-y;
-  cursor: crosshair;
+  cursor: pointer;
 }
 #landing-root .hero h1 {
-  font-size: clamp(84px, 27vw, 380px);
+  font-size: clamp(56px, 11vw, 140px);
   font-weight: 800;
   letter-spacing: -.065em;
-  line-height: .8;
+  line-height: .96;
   padding-bottom: .12em !important;
   color: #fff !important;
   text-transform: none;
@@ -534,8 +534,9 @@ body { font-family: "DM Sans", system-ui, sans-serif; }
 .voice-conversation { font-family: "DM Sans", sans-serif !important; }
 .voice-conversation-status { font-family: "Newsreader", Georgia, serif !important; font-weight: 400 !important; }
 @media (max-width: 740px) {
-  #landing-root .hero canvas { height: min(52vh, 400px); }
-  #landing-root .intro { padding-top: 32px; padding-bottom: 44px; }
+  #landing-root .hero canvas { height: min(30vh, 210px); }
+  #landing-root .hero h1 { font-size: clamp(56px, 14vw, 92px); }
+  #landing-root .intro { padding-top: 24px; padding-bottom: 32px; }
   #landing-root .landing-modes { padding-top: 56px; padding-bottom: 56px; }
   #landing-root .tabs button { font-size: 15px; }
   #landing-root .demo { grid-template-columns: minmax(0,1fr); }

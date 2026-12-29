@@ -86,6 +86,14 @@ test("mode tabs expose accessible selection and arrow-key navigation", () => {
   assert.equal(tabs[3].focused, true);
 });
 
+test("landing hero is bounded so its main account action appears before oversized brand art", async () => {
+  const css = await readFile(new URL("../styles/editorial-ui.css", import.meta.url), "utf8");
+  assert.match(css, /#landing-root \.hero canvas\s*\{[^}]*height: min\(30vh, 260px\)/s);
+  assert.match(css, /#landing-root \.hero h1\s*\{[^}]*font-size: clamp\(56px, 11vw, 140px\)/s);
+  assert.match(css, /@media \(max-width: 740px\)\s*\{[^}]*\.hero canvas \{ height: min\(30vh, 210px\)/s);
+  assert.match(css, /\.intro \{ padding-top: 24px; padding-bottom: 32px; \}/);
+});
+
 test("hero canvas supports pointer interaction, reduced motion, and pauses off-screen", async () => {
   const source = await readFile(new URL("../components/LandingPage.js", import.meta.url), "utf8");
   const css = await readFile(new URL("../styles/editorial-ui.css", import.meta.url), "utf8");
@@ -105,11 +113,11 @@ test("prototype styling remains loaded without replacing the real application mo
   const worker = await readFile(new URL("../service-worker.js", import.meta.url), "utf8");
 
   assert.match(css, /--accent:\s*#1f5bff/);
-  assert.ok(html.includes("styles/editorial-ui.css?v=7"));
+  assert.ok(html.includes("styles/editorial-ui.css?v=8"));
   assert.ok(html.includes("family=Schibsted\+Grotesk"));
   for (const mount of ["landing-root", "chat", "auth-root", "settings-root", "connectors-root", "profile-root", "static-project-root", "voice-root"]) {
     assert.ok(html.includes(`id="${mount}"`), `missing real mount #${mount}`);
   }
-  assert.ok(worker.includes('CACHE_NAME = "bloudia-shell-v163"'));
+  assert.ok(worker.includes('CACHE_NAME = "bloudia-shell-v164"'));
   assert.ok(worker.includes("./styles/editorial-ui.css"));
 });

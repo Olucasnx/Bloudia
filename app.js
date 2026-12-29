@@ -9,7 +9,7 @@ import { SettingsModal } from "./components/SettingsModal.js";
 import { ConnectorsModal } from "./components/ConnectorsModal.js";
 import { ProfileModal } from "./components/ProfileModal.js";
 import { StaticProjectWorkspace } from "./components/StaticProjectWorkspace.js";
-import { requestApiChat, streamDemoChat } from "./services/aiProvider.js";
+import { requestApiChat } from "./services/aiProvider.js";
 import { VoiceChat } from "./services/voiceChat.js";
 import { SupabaseClient } from "./services/supabaseClient.js";
 import { canAttemptChat, isAssistantConfigured, normalizeDailyQuota } from "./services/assistantStatus.js";
@@ -1101,7 +1101,11 @@ export class BloudiaApp {
 
   sendBlouMessage(text, personaPrompt = "") {
     const demoMode = Boolean(this.authSession?.demo);
-    if (!canAttemptChat(this.authSession) || (!demoMode && !this.authSession?.user?.id)) {
+    if (demoMode) {
+      this.showToast("Esta prévia não gera respostas fictícias. Entre na sua conta para conversar com um modelo conectado.", "error");
+      return false;
+    }
+    if (!canAttemptChat(this.authSession) || !this.authSession?.user?.id) {
       this.openAuthentication("signin");
       return false;
     }
@@ -1127,6 +1131,10 @@ export class BloudiaApp {
   submitMessage(text, attachments = [], mode = "chat", options = {}) {
     if (!canAttemptChat(this.authSession)) {
       this.openAuthentication("signin");
+      return false;
+    }
+    if (this.authSession?.demo) {
+      this.showToast("Esta prévia não gera respostas fictícias. Entre na sua conta para conversar com um modelo conectado.", "error");
       return false;
     }
     let chat = this.getActiveChat();
@@ -1213,6 +1221,10 @@ export class BloudiaApp {
 
   beginGeneration(chat, history, { forceScrollToBottom = false, mode = "chat", personaPrompt = "" } = {}) {
     if (this.generations.has(chat.id)) return false;
+    if (this.authSession?.demo) {
+      this.showToast("Esta prévia não gera respostas fictícias. Entre na sua conta para conversar com um modelo conectado.", "error");
+      return false;
+    }
     if (!canAttemptChat(this.authSession)) {
       this.openAuthentication("signin");
       return false;
@@ -1324,12 +1336,6 @@ export class BloudiaApp {
           delete assistantMessage.staticProject;
         }
         void this.refreshDailyQuota().catch(() => null);
-      } else if (this.authSession?.demo) {
-        result = await streamDemoChat({
-          messages: history,
-          signal: controller.signal,
-          onDelta,
-        });
       } else {
         const apiResult = await requestApiChat({
           supabaseClient: this.supabaseClient,

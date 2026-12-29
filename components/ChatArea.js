@@ -202,7 +202,7 @@ function renderBlouPresence(isSpeaking = false) {
 
 function renderBlouWelcome(canAttemptChat, demoMode) {
   const notice = demoMode
-    ? `<div class="blou-welcome-notice" role="status">Demonstração local · respostas de exemplo. Entre para conversar com os modelos conectados.</div>`
+    ? `<div class="blou-welcome-notice" role="status">Prévia local. As mensagens não são enviadas nem recebem respostas inventadas.<button type="button" data-action="exit-demo">Entrar para conversar</button></div>`
     : canAttemptChat
       ? ""
       : `<div class="blou-welcome-notice" role="status">Entre na sua conta para começar a conversar comigo.</div>`;
@@ -219,7 +219,7 @@ function renderBlouWelcome(canAttemptChat, demoMode) {
 
 function renderWelcome(assistantConfigured, statusReady, canAttemptChat, demoMode) {
   const notice = demoMode
-    ? `<div class="demo-notice"><span>Demonstração local · respostas de exemplo.</span><button type="button" data-action="exit-demo">Entrar</button></div>`
+    ? `<div class="demo-notice"><span>Prévia local · as mensagens não são enviadas nem recebem respostas inventadas.</span><button type="button" data-action="exit-demo">Entrar para conversar</button></div>`
     : !canAttemptChat
       ? `<div class="demo-notice" role="status">Entre para começar uma conversa.</div>`
       : !statusReady

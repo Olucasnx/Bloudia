@@ -174,7 +174,7 @@ export class Composer {
   updateAssistantStatus() {
     if (!this.assistantStatus) return;
     this.assistantStatus.textContent = this.demoMode
-      ? "Demo"
+      ? "Prévia"
       : !this.canAttemptChat
         ? "Entre"
         : !this.statusReady
@@ -191,7 +191,7 @@ export class Composer {
       : this.siteMode
         ? "Criação de sites · descreva o público e o estilo. Referências visuais são enviadas para análise e não ficam no histórico local; reenvie-as em revisões futuras."
         : this.demoMode
-          ? "Enter envia · Shift + Enter quebra linha"
+          ? "Prévia somente para leitura · entre na sua conta para enviar mensagens a um modelo conectado."
           : !this.canAttemptChat
             ? "Entre para enviar mensagens."
             : !this.statusReady
@@ -218,10 +218,10 @@ export class Composer {
     const modeLabel = currentMode === "site" ? "Site" : currentMode === "agent" ? "Agente" : "Chat";
     if (this.modeTrigger) {
       this.modeTrigger.disabled = modeUnavailable;
-      this.modeTrigger.title = modeUnavailable
-        ? "O seletor de modo não está disponível agora."
-        : this.demoMode
-          ? "Prévia dos modos; entre para usar Agente ou Site."
+      this.modeTrigger.title = this.demoMode
+        ? "Entre para enviar mensagens e usar os modos de conversa."
+        : modeUnavailable
+          ? "O seletor de modo não está disponível agora."
           : "Escolher modo de conversa";
       this.modeTrigger.setAttribute("aria-label", `Modo atual: ${modeLabel}. Escolher outro modo`);
     }
@@ -234,11 +234,16 @@ export class Composer {
       button.setAttribute("aria-checked", String(active));
       button.classList.toggle("is-active", active);
     }
-    this.textarea.placeholder = this.agentMode
-      ? "Peça ao agente para pesquisar na web ou consultar apps conectados…"
-      : this.siteMode
-        ? "Descreva o site, o público e o estilo visual desejado…"
-        : "Escreva uma pergunta ou descreva sua ideia...";
+    this.textarea.placeholder = this.demoMode
+      ? "Entre para enviar uma mensagem ao Bloudia…"
+      : this.agentMode
+        ? "Peça ao agente para pesquisar na web ou consultar apps conectados…"
+        : this.siteMode
+          ? "Descreva o site, o público e o estilo visual desejado…"
+          : "Escreva uma pergunta ou descreva sua ideia...";
+    this.textarea.disabled = this.demoMode;
+    const attachButton = this.root?.querySelector?.("[data-action='attach-file']");
+    if (attachButton) attachButton.disabled = this.demoMode;
   }
 
   setModelSelection({ options = this.modelOptions, selectedModelId = this.selectedModelId } = {}) {
@@ -255,8 +260,8 @@ export class Composer {
   renderModelMenu() {
     if (!this.modelMenu) return;
     this.modelMenu.innerHTML = `${this.demoMode ? '<div class="composer-picker-preview-note" role="presentation">Prévia dos modelos · entre para selecionar.</div>' : ""}${this.modelOptions.map((option) => `
-      <button type="button" role="menuitemradio" aria-checked="${option.id === this.selectedModelId}" aria-disabled="false"
-        class="composer-model-option${option.id === this.selectedModelId ? " is-active" : ""}"
+        <button type="button" role="menuitemradio" aria-checked="${option.id === this.selectedModelId}" aria-disabled="${this.demoMode}"
+        ${this.demoMode ? "disabled" : ""} class="composer-model-option${option.id === this.selectedModelId ? " is-active" : ""}"
         data-action="select-chat-model" data-model-id="${escapeHtml(option.id)}">
         <span class="composer-model-option-copy"><strong>${escapeHtml(option.label)}</strong><small>${escapeHtml(option.description)}</small></span>
         <span class="composer-model-provider">${escapeHtml(option.provider)}</span>
@@ -279,9 +284,9 @@ export class Composer {
   }
 
   setAssistantStatus({ assistantConfigured = false, statusReady = false, canAttemptChat = false, demoMode = false } = {}) {
-    this.canAttemptChat = Boolean(canAttemptChat || demoMode);
-    this.canChat = this.canAttemptChat;
     this.demoMode = Boolean(demoMode);
+    this.canAttemptChat = Boolean(canAttemptChat && !this.demoMode);
+    this.canChat = this.canAttemptChat;
     if (this.modePreviewNote) this.modePreviewNote.hidden = !this.demoMode;
     this.renderModelMenu();
     if (!this.canAttemptChat || this.demoMode) {
@@ -330,11 +335,13 @@ export class Composer {
   updateVoiceControls() {
     if (this.voiceModeButton) {
       const label = this.voiceMode ? "Desativar voz IA" : "Ativar voz IA do Gemini";
-      this.voiceModeButton.disabled = !this.voiceCapabilities.speech;
+      this.voiceModeButton.disabled = !this.voiceCapabilities.speech || this.demoMode;
       this.voiceModeButton.setAttribute("aria-label", label);
-      this.voiceModeButton.setAttribute("title", this.voiceCapabilities.speech
-        ? label
-        : "A leitura em voz alta não é compatível com este navegador");
+      this.voiceModeButton.setAttribute("title", this.demoMode
+        ? "Entre para usar respostas de voz conectadas."
+        : this.voiceCapabilities.speech
+          ? label
+          : "A leitura em voz alta não é compatível com este navegador");
       this.voiceModeButton.setAttribute("aria-pressed", String(this.voiceMode));
       this.voiceModeButton.classList.toggle("is-active", this.voiceMode);
       this.voiceModeButton.innerHTML = `${icon(this.voiceMode ? "volume" : "volumeOff", 17)}<span class="voice-mode-label">Voz IA</span>`;
@@ -343,7 +350,7 @@ export class Composer {
     if (this.voiceInputButton) {
       const unsupported = !this.voiceCapabilities.recognition;
       const label = this.voiceConversationActive ? "Encerrar conversa por voz" : "Iniciar conversa por voz";
-      this.voiceInputButton.disabled = unsupported || !this.canAttemptChat || this.isGenerating;
+      this.voiceInputButton.disabled = unsupported || !this.canAttemptChat || this.demoMode || this.isGenerating;
       this.voiceInputButton.classList.toggle("is-listening", this.voiceListening);
       this.voiceInputButton.classList.toggle("is-conversation-active", this.voiceConversationActive);
       this.voiceInputButton.setAttribute("aria-pressed", String(this.voiceConversationActive));
@@ -421,15 +428,14 @@ export class Composer {
       ?? getModelOption(AUTO_MODEL_ID);
     const label = this.demoMode ? "Modelos" : this.siteMode ? "Site" : this.agentMode ? "Agente" : selected.label;
     const description = this.demoMode
-      ? "Prévia local: você pode selecionar um modelo para visualizar a escolha; entre para usá-lo."
+      ? "Prévia somente para leitura; entre para escolher e usar um modelo conectado."
       : this.siteMode
         ? "O modo Site usa o agente integrado; a escolha de modelo se aplica ao Chat."
         : this.agentMode
           ? "O modo Agente usa o modelo integrado; a escolha de modelo se aplica ao Chat."
           : selected.description;
     const disabled = this.demoMode
-      ? this.modelOptions.length <= 1 || this.isGenerating
-      : !this.canAttemptChat || !this.statusReady || this.isGenerating || this.agentMode || this.siteMode || this.modelOptions.length <= 1;
+      || !this.canAttemptChat || !this.statusReady || this.isGenerating || this.agentMode || this.siteMode || this.modelOptions.length <= 1;
     this.modelLabel.textContent = label;
     this.modelStatus.setAttribute("aria-label", `Modelo: ${label}. ${description}`);
     this.modelStatus.title = disabled && !this.demoMode && !this.agentMode && !this.siteMode
@@ -563,7 +569,7 @@ export class Composer {
     }
     const hasContent = Boolean(this.textarea?.value.trim() || this.attachments.length);
     const quotaInsufficient = (this.agentMode || this.siteMode) && this.dailyQuota?.remainingMs === 0;
-    this.submitButton.disabled = !hasContent || !this.canChat || Boolean(quotaInsufficient);
+    this.submitButton.disabled = this.demoMode || !hasContent || !this.canChat || Boolean(quotaInsufficient);
     this.submitButton.classList.remove("is-stop");
     this.submitButton.setAttribute("aria-label", quotaInsufficient ? "Saldo diário esgotado" : "Enviar mensagem");
     this.submitButton.setAttribute("title", quotaInsufficient ? "Saldo diário esgotado" : "Enviar mensagem");
@@ -571,6 +577,7 @@ export class Composer {
   }
 
   submit() {
+    if (this.demoMode) return false;
     if (this.isGenerating) {
       this.handlers.onStop?.();
       return;
@@ -617,7 +624,7 @@ export class Composer {
       return;
     }
     if (target.dataset.action === "select-chat-model") {
-      if (target.disabled || this.modelTrigger?.disabled) return;
+      if (this.demoMode || target.disabled || this.modelTrigger?.disabled) return;
       const modelId = normalizeModelId(target.dataset.modelId);
       if (!this.modelOptions.some((option) => option.id === modelId)) return;
       this.selectedModelId = modelId;

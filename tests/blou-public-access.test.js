@@ -64,19 +64,36 @@ test("the public landing entry opens Bloud in a local demo instead of leaving th
   assert.equal(opened, true);
 });
 
-test("sending to Bloud in the local demo uses the existing offline chat rather than forcing sign-in", () => {
+test("sending to Bloud in the local preview is blocked without creating a guest chat", () => {
   withLocalStorage((values) => {
     const app = Object.create(BloudiaApp.prototype);
     app.authSession = { demo: true, user: { email: "Demonstração local" } };
     app.chats = [];
     app.blouChatId = null;
-    let submitted;
-    const chat = { id: "blou-demo-chat", messages: [] };
-    app.createChat = () => { app.chats.push(chat); app.activeChatId = chat.id; return chat; };
-    app.submitMessage = (...args) => { submitted = args; return true; };
+    const toasts = [];
+    app.showToast = (message, type) => toasts.push({ message, type });
+    app.createChat = () => assert.fail("read-only preview must not create a chat");
+    app.submitMessage = () => assert.fail("read-only preview must not submit a message");
 
-    assert.equal(app.sendBlouMessage("Oi, Bloud", "persona"), true);
-    assert.deepEqual(submitted, ["Oi, Bloud", [], "chat", { personaPrompt: "persona" }]);
-    assert.equal(values.get("bloudia:blou-chat-id:guest"), chat.id);
+    assert.equal(app.sendBlouMessage("Oi, Bloud", "persona"), false);
+    assert.deepEqual(toasts, [{
+      message: "Esta prévia não gera respostas fictícias. Entre na sua conta para conversar com um modelo conectado.",
+      type: "error",
+    }]);
+    assert.equal(values.has("bloudia:blou-chat-id:guest"), false);
   });
+});
+
+test("the regular chat preview refuses generation before touching history or providers", () => {
+  const app = Object.create(BloudiaApp.prototype);
+  app.authSession = { demo: true, user: { email: "Demonstração local" } };
+  const toasts = [];
+  app.showToast = (message, type) => toasts.push({ message, type });
+  app.getActiveChat = () => assert.fail("preview must not read or mutate chat history");
+
+  assert.equal(app.submitMessage("Teste", []), false);
+  assert.deepEqual(toasts, [{
+    message: "Esta prévia não gera respostas fictícias. Entre na sua conta para conversar com um modelo conectado.",
+    type: "error",
+  }]);
 });

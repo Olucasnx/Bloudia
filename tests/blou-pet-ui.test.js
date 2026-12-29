@@ -41,11 +41,31 @@ test("Bloudia does not render an unrelated floating launcher; analytics open fro
     assert.match(root.innerHTML, /role="dialog" aria-modal="true" aria-label="Análises do Blou"/);
     assert.match(root.innerHTML, /Eventos aprendidos/);
     assert.match(root.innerHTML, /Conexões ajustadas/);
+    assert.match(root.innerHTML, /Curioso/);
+    assert.match(root.innerHTML, /Brincalhão/);
     assert.doesNotMatch(root.innerHTML, /blou-launcher/);
 
     root.dispatch("click", {
       target: { closest: () => ({ dataset: { blouAction: "analytics-close" } }) },
     });
     assert.equal(root.hidden, true);
+  });
+});
+
+test("resetting Bloud learning requires explicit confirmation before changing state", () => {
+  withBrowser(() => {
+    const root = makeRoot();
+    const pet = new BlouPet(root);
+    let resetCount = 0;
+    pet.neural.reset = () => { resetCount += 1; };
+    pet.persist = () => {};
+    pet.onToast = () => {};
+    window.confirm = () => false;
+
+    root.dispatch("click", {
+      target: { closest: () => ({ dataset: { blouAction: "reset" } }) },
+    });
+
+    assert.equal(resetCount, 0);
   });
 });
