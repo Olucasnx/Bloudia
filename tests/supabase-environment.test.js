@@ -218,6 +218,45 @@ test("browser bootstrap keeps the isolated staging config without showing a stag
   }
 });
 
+test("browser bootstrap renders a recoverable safe error when the application module fails to load", async () => {
+  const previousDocument = globalThis.document;
+  const previousLocation = globalThis.location;
+  const nodes = [];
+  let reloads = 0;
+  globalThis.document = {
+    createElement: (tag) => ({
+      tag,
+      style: { cssText: "" },
+      children: [],
+      attributes: {},
+      setAttribute(name, value) { this.attributes[name] = value; },
+      append(...children) { this.children.push(...children); },
+      addEventListener(name, handler) { this.handlers ??= {}; this.handlers[name] = handler; },
+    }),
+    body: { replaceChildren: (...children) => nodes.push(...children) },
+  };
+  globalThis.location = { reload: () => { reloads += 1; } };
+  try {
+    const started = await bootstrapBloudia({
+      fetchImpl: async () => Response.json(valid("preview")),
+      importApplication: async () => { throw new Error("internal module diagnostic must stay private"); },
+    });
+    assert.equal(started, false);
+    assert.equal(nodes.length, 1);
+    assert.equal(nodes[0].attributes.role, "alert");
+    assert.equal(nodes[0].children[0].textContent, "Não foi possível iniciar o Bloudia");
+    assert.doesNotMatch(nodes[0].children[1].textContent, /internal module diagnostic/);
+    assert.equal(nodes[0].children[2].textContent, "Recarregar Bloudia");
+    nodes[0].children[2].handlers.click();
+    assert.equal(reloads, 1);
+  } finally {
+    if (previousDocument === undefined) delete globalThis.document;
+    else globalThis.document = previousDocument;
+    if (previousLocation === undefined) delete globalThis.location;
+    else globalThis.location = previousLocation;
+  }
+});
+
 test("Vercel runtime config rejects methods other than GET", () => {
   const response = mockResponse();
   createRuntimeConfigHandler({ env: previewEnv() })(request("POST", previewHost), response);
