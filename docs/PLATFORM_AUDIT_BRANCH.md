@@ -52,7 +52,7 @@ A interface tem folhas separadas, mas `styles/main.css` tem aproximadamente 247 
 - Testes Python de preparação de dados: **5 passaram**.
 - `node --check` em todos os arquivos JavaScript/MJS/CJS rastreados passou; `git diff --check` passou.
 - Build estático concluiu após as mudanças finais. Não houve navegador E2E.
-- O deploy de Preview da branch foi solicitado e estava em `BUILDING` na última consulta; não foi observado como pronto. Não houve publicação em produção.
+- O deploy de Preview `dpl_ApVZRTgk3D8BUHdeirX1jMDGsdXo` ficou `READY` para o commit `1bcd171` (URL: `https://bloudia-khylx1tnr-olucasnx.vercel.app`). O branch recebeu depois um commit apenas documental (`acfeefd`), então esse deploy não representa o SHA exato mais recente. Não houve publicação em produção.
 - Não houve teste visual via navegador, login real, chamadas de modelo, migration, promoção, alteração de secrets ou operação destrutiva remota.
 
 ## Próximos gates
