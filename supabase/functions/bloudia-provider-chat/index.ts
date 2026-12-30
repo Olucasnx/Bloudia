@@ -2,7 +2,7 @@ import { loadPersistentMemoryContext } from "../_shared/bloudia-memory.ts";
 import { BLOUDIA_EXTERNAL_MODELS, BLOUDIA_EXTERNAL_PROVIDERS, discoverExternalModels, getRegisteredModel } from "../_shared/bloudia-model-registry.js";
 import { ARENA_ROUTER_MODEL_ID, ArenaApiError, fetchArenaChatCompletion } from "../_shared/arena-adapter.js";
 import { fetchNightRouterChatCompletion, fetchNightRouterModels, NightRouterApiError } from "../_shared/nightrouter-adapter.js";
-import { estimateInputTokenUpperBound, loadClaudeUsagePolicy, reserveClaudeUsage, settleClaudeUsage, TRUSTED_CLAUDE_TOKEN_ESTIMATOR_AVAILABLE } from "../_shared/claude-usage.ts";
+import { countClaudeInputTokens, loadClaudeUsagePolicy, reserveClaudeUsage, settleClaudeUsage } from "../_shared/claude-usage.ts";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -214,6 +214,17 @@ function configuredCredentials(claudeQuotaReady = false): { providers: ProviderC
     if (!apiKey) continue;
     if (!/^[\x21-\x7E]+$/.test(apiKey)) {
       invalidProviderIds.push(config.providerId);
+      continue;
+    }
+    if (config.providerId === "claude") {
+      const upstreamModelId = Deno.env.get("CLAUDE_MODEL_ID")?.trim() || config.upstreamModelId;
+      const displayName = Deno.env.get("CLAUDE_MODEL_NAME")?.trim() || config.displayName;
+      if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$/.test(upstreamModelId)
+        || !/^[^\u0000-\u001F\u007F]{1,96}$/.test(displayName)) {
+        invalidProviderIds.push(config.providerId);
+        continue;
+      }
+      providers.push({ config: { ...config, upstreamModelId, displayName }, apiKey });
       continue;
     }
     providers.push({ config, apiKey });
@@ -687,8 +698,7 @@ function filterProviderStreamForProvider(
 
 async function providerChatResponse(request: Request, requestId: string, input: Record<string, unknown>, userId: string): Promise<Response> {
   const providerFetch = fetch;
-  const claudeOptedIn = TRUSTED_CLAUDE_TOKEN_ESTIMATOR_AVAILABLE
-    && Deno.env.get("CLAUDE_API_ENABLED")?.trim().toLowerCase() === "true"
+  const claudeOptedIn = Deno.env.get("CLAUDE_API_ENABLED")?.trim().toLowerCase() === "true"
     && /^[\x21-\x7E]+$/.test(Deno.env.get("CLAUDE_API_KEY")?.trim() ?? "");
   const claudePolicy = claudeOptedIn ? await loadClaudeUsagePolicy(Deno.env, providerFetch) : null;
   const { providers, invalidProviderIds } = configuredCredentials(Boolean(claudePolicy));
@@ -910,17 +920,26 @@ async function providerChatResponse(request: Request, requestId: string, input: 
     let claudeReservation: Awaited<ReturnType<typeof reserveClaudeUsage>> | null = null;
     let providerOutputLimit = maxOutputTokens;
     if (config.providerId === "claude") {
-      const inputTokenUpperBound = estimateInputTokenUpperBound(normalized.messages);
       const policy = claudePolicy;
-      if (!policy || inputTokenUpperBound === null) {
+      if (!policy) {
         claudeQuotaFailure = "quota_service_unavailable";
+        continue;
+      }
+      const inputTokens = await countClaudeInputTokens(Deno.env, providerFetch, {
+        modelId: config.upstreamModelId,
+        messages: normalized.messages,
+        signal: request.signal,
+      });
+      if (request.signal.aborted) throw new DOMException("A solicitação foi cancelada.", "AbortError");
+      if (inputTokens === null) {
+        claudeQuotaFailure = "token_count_unavailable";
         continue;
       }
       const requestedOutput = Math.min(maxOutputTokens ?? 4096, policy.maxOutputTokensPerRequest);
       claudeReservation = await reserveClaudeUsage(Deno.env, providerFetch, {
         userId,
         requestId,
-        inputTokens: inputTokenUpperBound,
+        inputTokens,
         requestedOutputTokens: requestedOutput,
       });
       if (!claudeReservation.allowed) {
@@ -1003,10 +1022,15 @@ async function providerChatResponse(request: Request, requestId: string, input: 
   }
 
   if (claudeQuotaFailure) {
-    const unavailable = claudeQuotaFailure === "quota_service_unavailable" || claudeQuotaFailure === "policy_disabled";
+    const unavailable = ["quota_service_unavailable", "policy_disabled", "token_count_unavailable"].includes(claudeQuotaFailure);
+    const message = claudeQuotaFailure === "token_count_unavailable"
+      ? "Não foi possível confirmar os tokens desta mensagem com o Anthropic. Tente novamente."
+      : unavailable
+        ? "Claude está indisponível porque sua política de uso não está configurada."
+        : "Claude atingiu um limite de uso configurado.";
     return errorResponse(
       unavailable ? "CLAUDE_QUOTA_UNAVAILABLE" : "CLAUDE_USAGE_LIMITED",
-      unavailable ? "Claude está desativado até que a política de quota esteja configurada." : "Claude atingiu um limite de uso configurado.",
+      message,
       unavailable ? 503 : 429,
       requestId,
       { provider: "claude" },

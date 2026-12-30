@@ -76,6 +76,9 @@ test("registry migration stores metadata only and denies direct browser-role acc
   assert.equal(claude.status, "registered");
   assert.deepEqual(claude.capabilities, ["chat_completions", "streaming"]);
   assert.match(providerSource, /CLAUDE_API_ENABLED/);
+  assert.match(providerSource, /CLAUDE_MODEL_ID/);
+  assert.match(providerSource, /CLAUDE_MODEL_NAME/);
+  assert.match(providerSource, /countClaudeInputTokens/);
   assert.match(registryHandlerSource, /CLAUDE_API_ENABLED/);
   assert.match(apiV1Source, /CLAUDE_API_ENABLED/);
   assert.match(registrySource, /credentialName: "CLAUDE_API_KEY"/);

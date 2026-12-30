@@ -701,3 +701,17 @@
   #chat .composer-model-menu:not([hidden]) { animation: none !important; }
   #landing-root .landing-console { transition: none !important; }
 }
+
+/* Keep streamed Markdown and code comfortable without changing the existing palette. */
+:root[data-theme] #chat .assistant-message-body { text-wrap: pretty; }
+:root[data-theme] #chat .assistant-message-body .code-block { max-width: 100%; border-color: var(--line-soft); }
+:root[data-theme] #chat .assistant-message-body .code-block pre {
+  max-width: 100%;
+  scrollbar-width: thin;
+  scrollbar-color: var(--subtle) transparent;
+}
+:root[data-theme] #chat .assistant-message-body .code-block pre code { tab-size: 2; }
+@media (max-width: 620px) {
+  :root[data-theme] #chat .assistant-message-body .code-block pre { padding: 11px 12px; }
+  :root[data-theme] #chat .assistant-message-body table { display: block; max-width: 100%; overflow-x: auto; }
+}

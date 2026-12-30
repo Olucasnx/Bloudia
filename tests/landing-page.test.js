@@ -174,6 +174,6 @@ test("prototype styling remains loaded without replacing the real application mo
   for (const mount of ["landing-root", "chat", "auth-root", "settings-root", "connectors-root", "profile-root", "static-project-root", "voice-root"]) {
     assert.ok(html.includes(`id="${mount}"`), `missing real mount #${mount}`);
   }
-  assert.ok(worker.includes('CACHE_NAME = "bloudia-shell-v176"'));
+  assert.ok(worker.includes('CACHE_NAME = "bloudia-shell-v177"'));
   assert.ok(worker.includes("./styles/editorial-ui.css"));
 });

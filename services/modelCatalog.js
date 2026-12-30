@@ -70,6 +70,7 @@ export function modelIdForProvider(providerId) {
 
 export function getAvailableModelOptions(providerData = []) {
   const providers = new Set();
+  const registeredMetadata = new Map();
   const dynamicModels = new Map();
   if (Array.isArray(providerData)) {
     for (const entry of providerData) {
@@ -81,7 +82,14 @@ export function getAvailableModelOptions(providerData = []) {
       const id = typeof entry.id === "string" ? entry.id : "";
       const registeredModel = MODELS_BY_ID.get(id);
       const providerId = typeof entry.providerId === "string" ? entry.providerId : registeredModel?.providerId;
-      if (registeredModel && providerId === registeredModel.providerId) providers.add(providerId);
+      if (registeredModel && providerId === registeredModel.providerId) {
+        providers.add(providerId);
+        registeredMetadata.set(id, {
+          label: typeof entry.displayName === "string" && entry.displayName.trim() ? entry.displayName.trim().slice(0, 96) : registeredModel.label,
+          provider: typeof entry.providerName === "string" && entry.providerName.trim() ? entry.providerName.trim().slice(0, 96) : registeredModel.provider,
+          description: typeof entry.description === "string" && entry.description.trim() ? entry.description.trim().slice(0, 180) : registeredModel.description,
+        });
+      }
       if (providerId !== "nightrouter" || !isSafeModelId(id) || MODELS_BY_ID.has(id)) continue;
       if (!dynamicModels.has(id)) {
         dynamicModels.set(id, Object.freeze({
@@ -94,5 +102,11 @@ export function getAvailableModelOptions(providerData = []) {
       }
     }
   }
-  return [AUTO_MODEL_OPTION, ...MODEL_OPTIONS.filter((model) => providers.has(model.providerId)), ...dynamicModels.values()];
+  const registeredModels = MODEL_OPTIONS
+    .filter((model) => providers.has(model.providerId))
+    .map((model) => {
+      const metadata = registeredMetadata.get(model.id);
+      return metadata ? Object.freeze({ ...model, ...metadata }) : model;
+    });
+  return [AUTO_MODEL_OPTION, ...registeredModels, ...dynamicModels.values()];
 }

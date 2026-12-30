@@ -57,7 +57,7 @@ const claudePolicy = Object.freeze({
   max_output_tokens_per_request: 4096,
   reservation_lease_seconds: 300,
 });
-function claudeFetch(upstreamFetch, { policy = claudePolicy, reserveResult, settled = [] } = {}) {
+function claudeFetch(upstreamFetch, { policy = claudePolicy, reserveResult, settled = [], inputTokens = 37, onCount = () => {} } = {}) {
   const reserved = reserveResult ?? ((body) => ({
     allowed: true,
     reason: "reserved",
@@ -77,6 +77,10 @@ function claudeFetch(upstreamFetch, { policy = claudePolicy, reserveResult, sett
     if (parsed.pathname.endsWith("/bloudia_settle_claude_usage")) {
       settled.push(JSON.parse(init.body));
       return Response.json({ settled: true, status: "completed" });
+    }
+    if (parsed.pathname.endsWith("/v1/messages/count_tokens")) {
+      onCount({ url: String(url), init, body: JSON.parse(init.body) });
+      return Response.json({ input_tokens: inputTokens });
     }
     if (parsed.pathname.includes("/bloudia_user_memory_settings") || parsed.pathname.includes("/bloudia_user_memories")) {
       return Response.json([]);
@@ -301,39 +305,37 @@ test("settlement failure is swallowed by the stream finalizer without retrying o
   assert.match(output, /\[DONE\]/);
 });
 
-test("UTF-8 byte counts are not accepted as token estimates and policy loading fails closed", async () => {
-  assert.equal(claudeUsageModule.estimateInputTokenUpperBound([{ role: "user", content: "Olá 👋 世界" }]), null);
-  let countOrPolicyCalls = 0;
-  const policy = await claudeUsageModule.loadClaudeUsagePolicy({
-    get(name) {
-      return name === "SUPABASE_URL" ? "https://abcdefghijklmnopqrst.supabase.co"
-        : name === "SUPABASE_SERVICE_ROLE_KEY" ? "server-only-test" : undefined;
-    },
-  }, async () => { countOrPolicyCalls += 1; throw new Error("should not fetch when estimator is unavailable"); });
-  assert.equal(policy, null);
-  assert.equal(countOrPolicyCalls, 0);
-});
-
-test("Claude is disabled while no trusted model tokenizer or strict input bound is available", async () => {
+test("Anthropic token counting uses the server key and exact configured model/messages", async () => {
   const claudeKey = "claude-server-only-mock-key";
-  setSecrets({
-    CLAUDE_API_KEY: claudeKey,
-    CLAUDE_API_ENABLED: "true",
-    SUPABASE_URL: "https://abcdefghijklmnopqrst.supabase.co",
-    SUPABASE_SERVICE_ROLE_KEY: "service-role-test-only",
+  const input = {
+    modelId: "claude-sonnet-4-5",
+    messages: [
+      { role: "system", content: "Responda em português." },
+      { role: "user", content: "Olá 👋 世界" },
+    ],
+  };
+  let request;
+  const count = await claudeUsageModule.countClaudeInputTokens({ get: (name) => name === "CLAUDE_API_KEY" ? claudeKey : undefined }, async (url, init) => {
+    request = { url: String(url), headers: new Headers(init.headers), body: JSON.parse(init.body) };
+    return Response.json({ input_tokens: 23 });
+  }, input);
+
+  assert.equal(count, 23);
+  assert.equal(request.url, "https://api.anthropic.com/v1/messages/count_tokens");
+  assert.equal(request.headers.get("x-api-key"), claudeKey);
+  assert.equal(request.headers.get("anthropic-version"), "2023-06-01");
+  assert.deepEqual(request.body, {
+    model: "claude-sonnet-4-5",
+    system: "Responda em português.",
+    messages: [{ role: "user", content: "Olá 👋 世界" }],
   });
-  let calls = 0;
-  const status = await invoke(async () => { calls += 1; throw new Error("must not query or call upstream"); }, { action: "provider-status" });
-  assert.deepEqual((await status.json()).providers, []);
-  const response = await invoke(async () => { calls += 1; throw new Error("must remain disabled"); }, {
-    action: "provider-chat", prompt: "x".repeat(100), maxOutputTokens: 1, tokenEstimate: 0,
-  });
-  assert.equal(response.status, 503);
-  assert.equal(calls, 0);
-  assert.equal((await response.text()).includes(claudeKey), false);
+  assert.equal(await claudeUsageModule.countClaudeInputTokens({ get: () => "" }, async () => {
+    throw new Error("must not call Anthropic without a server key");
+  }, input), null);
+  assert.equal(await claudeUsageModule.countClaudeInputTokens({ get: () => claudeKey }, async () => Response.json({ input_tokens: "23" }), input), null);
 });
 
-test("Claude remains unavailable when no explicit active quota policy exists", async () => {
+test("Claude remains absent without an explicit active quota policy", async () => {
   const claudeKey = "claude-disabled-without-policy-mock";
   setSecrets({
     CLAUDE_API_KEY: claudeKey,
@@ -341,34 +343,124 @@ test("Claude remains unavailable when no explicit active quota policy exists", a
     SUPABASE_URL: "https://abcdefghijklmnopqrst.supabase.co",
     SUPABASE_SERVICE_ROLE_KEY: "service-role-test-only",
   });
+  let countCalls = 0;
   let upstreamCalls = 0;
   const response = await invoke(claudeFetch(async () => {
     upstreamCalls += 1;
     throw new Error("Anthropic must not be called without an active quota policy");
-  }, { policy: null }), { action: "provider-chat", prompt: "quota gate" });
+  }, { policy: null, onCount: () => { countCalls += 1; } }), { action: "provider-chat", prompt: "quota gate" });
   assert.equal(response.status, 503);
+  assert.equal(countCalls, 0);
   assert.equal(upstreamCalls, 0);
   assert.doesNotMatch(await response.text(), /CLAUDE_API_KEY|service-role-test-only/);
 });
 
-test("client-provided estimates, user IDs, budgets, and a database policy cannot activate disabled Claude", async () => {
+test("client estimates and identities cannot replace trusted Anthropic token counts or account quota", async () => {
+  const claudeKey = "claude-trusted-count-mock";
   setSecrets({
-    CLAUDE_API_KEY: "claude-test-only-never-used",
+    CLAUDE_API_KEY: claudeKey,
     CLAUDE_API_ENABLED: "true",
     SUPABASE_URL: "https://abcdefghijklmnopqrst.supabase.co",
     SUPABASE_SERVICE_ROLE_KEY: "service-role-test-only",
   });
-  let networkCalls = 0;
-  const response = await invoke(async () => {
-    networkCalls += 1;
-    throw new Error("Claude and quota service must remain unreachable");
+  let reservation;
+  let providerCall = false;
+  const response = await invoke(claudeFetch(async (url, init) => {
+    providerCall = true;
+    assert.equal(String(url), "https://api.anthropic.com/v1/messages");
+    assert.equal(new Headers(init.headers).get("x-api-key"), claudeKey);
+    return new Response([
+      anthropicEvent("message_start", { type: "message_start", message: { usage: { input_tokens: 41, output_tokens: 0 } } }),
+      anthropicEvent("content_block_delta", { type: "content_block_delta", delta: { type: "text_delta", text: "Resposta Claude." } }),
+      anthropicEvent("message_delta", { type: "message_delta", delta: { stop_reason: "end_turn" }, usage: { output_tokens: 7 } }),
+      anthropicEvent("message_stop", { type: "message_stop" }),
+    ].join(""), { headers: { "Content-Type": "text/event-stream" } });
   }, {
-    action: "provider-chat", prompt: "quota check", maxOutputTokens: 16_384,
-    tokenEstimate: 0, budget: 9_999_999, userId: "00000000-0000-4000-8000-000000000000",
+    inputTokens: 41,
+    onCount: ({ url, init, body }) => {
+      assert.equal(url, "https://api.anthropic.com/v1/messages/count_tokens");
+      assert.equal(new Headers(init.headers).get("x-api-key"), claudeKey);
+      assert.equal(body.model, "claude-sonnet-4-5");
+      assert.match(body.system, /Preferências adicionais da pessoa usuária:/);
+      assert.match(body.system, /Regras do app/);
+    },
+    reserveResult: (body) => {
+      reservation = body;
+      return {
+        allowed: true,
+        reason: "reserved",
+        reservation_id: "11111111-2222-4333-8444-555555555555",
+        input_tokens_reserved: body.p_input_tokens,
+        output_tokens_reserved: body.p_requested_output_tokens,
+      };
+    },
+  }), {
+    action: "provider-chat",
+    messages: [{ role: "user", content: "Responda." }],
+    systemPrompt: "Regras do app",
+    modelId: "anthropic/claude-sonnet-4-5",
+    tokenEstimate: 0,
+    userId: "00000000-0000-4000-8000-000000000000",
   });
+  assert.equal(response.status, 200, await response.clone().text());
+  assert.equal(providerCall, true);
+  assert.equal(reservation.p_user_id, testUserId);
+  assert.equal(reservation.p_input_tokens, 41);
+  assert.equal(response.headers.get("x-bloudia-provider"), "claude");
+  const responseText = await response.text();
+  assert.match(responseText, /Resposta Claude/);
+  assert.doesNotMatch(responseText, new RegExp(claudeKey));
+});
+
+test("configured Claude model IDs and display names appear in provider status and are used upstream", async () => {
+  setSecrets({
+    CLAUDE_API_KEY: "claude-configurable-model-mock",
+    CLAUDE_API_ENABLED: "true",
+    CLAUDE_MODEL_ID: "claude-sonnet-custom-2026-12",
+    CLAUDE_MODEL_NAME: "Claude Sonnet personalizado",
+    SUPABASE_URL: "https://abcdefghijklmnopqrst.supabase.co",
+    SUPABASE_SERVICE_ROLE_KEY: "service-role-test-only",
+  });
+  const status = await invoke(claudeFetch(async () => { throw new Error("status must not call model APIs"); }), { action: "provider-status" });
+  const payload = await status.json();
+  assert.deepEqual(payload.providers, ["claude"]);
+  assert.deepEqual(payload.availableModels, [{
+    id: "anthropic/claude-sonnet-4-5",
+    displayName: "Claude Sonnet personalizado",
+    providerId: "claude",
+    providerName: "Anthropic Claude",
+  }]);
+
+  let upstreamModelId = "";
+  const selected = await invoke(claudeFetch(async (_url, init) => {
+    upstreamModelId = JSON.parse(init.body).model;
+    return Response.json({
+      content: [{ type: "text", text: "Claude configurado." }],
+      usage: { input_tokens: 9, output_tokens: 4 },
+    });
+  }, {
+    onCount: ({ body }) => assert.equal(body.model, "claude-sonnet-custom-2026-12"),
+    inputTokens: 9,
+  }), {
+    action: "provider-chat",
+    prompt: "Olá",
+    modelId: "anthropic/claude-sonnet-4-5",
+  });
+  assert.equal(selected.status, 200);
+  assert.equal(upstreamModelId, "claude-sonnet-custom-2026-12");
+  assert.deepEqual(await selected.json(), { reply: "Claude configurado.", providerUsed: "claude" });
+});
+
+test("Claude key alone does not enable the provider or expose credential values", async () => {
+  const claudeKey = "claude-not-implicitly-enabled-mock";
+  setSecrets({ CLAUDE_API_KEY: claudeKey });
+  let networkCalls = 0;
+  const status = await invoke(async () => { networkCalls += 1; return Response.json({}); }, { action: "provider-status" });
+  assert.deepEqual((await status.json()).providers, []);
+  const response = await invoke(async () => { networkCalls += 1; return Response.json({}); }, { action: "provider-chat", prompt: "Sem ativação" });
   assert.equal(response.status, 503);
   assert.equal(networkCalls, 0);
-  assert.doesNotMatch(await response.text(), /claude-test-only|service-role-test-only/);
+  assert.equal((await response.text()).includes(claudeKey), false);
 });
 
 test("Claude header requests honor abort timeouts without exposing the key", async () => {
@@ -413,7 +505,7 @@ test("CLAUDE_API_KEY alone does not activate Claude or imply the credential is v
   assert.equal((await response.text()).includes(claudeKey), false);
 });
 
-test("Claude remains absent from provider selection even if key and policy-shaped data are configured", async () => {
+test("Claude stays unavailable when server policy lookup fails", async () => {
   const claudeKey = "claude-policy-not-enough-mock";
   setSecrets({
     CLAUDE_API_KEY: claudeKey,
@@ -426,7 +518,7 @@ test("Claude remains absent from provider selection even if key and policy-shape
   assert.equal((await status.json()).providers.includes("claude"), false);
   const response = await invoke(async () => { networkCalls += 1; throw new Error("no Anthropic call permitted"); }, { action: "provider-chat", prompt: "still disabled" });
   assert.equal(response.status, 503);
-  assert.equal(networkCalls, 0);
+  assert.equal(networkCalls, 2, "status and chat check the policy but do not call Anthropic when it cannot be loaded");
   assert.doesNotMatch(await response.text(), /claude-policy-not-enough-mock|service-role-test-only/);
 });
 

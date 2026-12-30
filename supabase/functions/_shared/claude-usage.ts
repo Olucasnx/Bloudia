@@ -1,6 +1,7 @@
-// No model-compatible tokenizer or verified local upper bound is bundled. Keep Claude
-// unavailable until an audited server-side token counter is implemented.
-export const TRUSTED_CLAUDE_TOKEN_ESTIMATOR_AVAILABLE = false;
+// Claude usage is counted through Anthropic's server-side token-count endpoint before
+// the existing per-user reservation. If counting or policy loading fails, fail closed.
+const CLAUDE_TOKEN_COUNT_ENDPOINT = "https://api.anthropic.com/v1/messages/count_tokens";
+const CLAUDE_TOKEN_COUNT_TIMEOUT_MS = 12_000;
 
 export type ClaudeUsagePolicy = Readonly<{
   enabled: true;
@@ -66,7 +67,6 @@ export async function loadClaudeUsagePolicy(
   env: { get(name: string): string | undefined },
   fetchImpl: typeof fetch = fetch,
 ): Promise<ClaudeUsagePolicy | null> {
-  if (!TRUSTED_CLAUDE_TOKEN_ESTIMATOR_AVAILABLE) return null;
   const config = serverConfig(env);
   if (!config) return null;
   const query = new URLSearchParams({
@@ -103,11 +103,63 @@ export async function loadClaudeUsagePolicy(
   }
 }
 
-export function estimateInputTokenUpperBound(_messages: ReadonlyArray<{ role?: string; content: string }>): number | null {
-  // UTF-8 bytes are not a model tokenizer and do not prove a strict upper bound.
-  // Do not reserve against a heuristic; callers must fail closed until a trusted
-  // model-compatible tokenizer or audited count-tokens flow is implemented.
-  return null;
+export async function countClaudeInputTokens(
+  env: { get(name: string): string | undefined },
+  fetchImpl: typeof fetch,
+  input: {
+    modelId: string;
+    messages: ReadonlyArray<{ role?: string; content: string }>;
+    signal?: AbortSignal;
+  },
+): Promise<number | null> {
+  const apiKey = env.get("CLAUDE_API_KEY")?.trim() ?? "";
+  const modelId = input.modelId.trim();
+  const messages = input.messages
+    .filter((message) => (message.role === "user" || message.role === "assistant") && typeof message.content === "string")
+    .map(({ role, content }) => ({ role, content }));
+  const system = input.messages
+    .filter((message) => message.role === "system" && typeof message.content === "string")
+    .map((message) => message.content)
+    .join("\n\n");
+  if (!/^[\x21-\x7E]{1,4096}$/.test(apiKey)
+    || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$/.test(modelId)
+    || messages.length === 0 || !messages.some((message) => message.role === "user")) return null;
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), CLAUDE_TOKEN_COUNT_TIMEOUT_MS);
+  const abortForRequest = () => controller.abort();
+  if (input.signal?.aborted) controller.abort();
+  else input.signal?.addEventListener("abort", abortForRequest, { once: true });
+  try {
+    const response = await fetchImpl(CLAUDE_TOKEN_COUNT_ENDPOINT, {
+      method: "POST",
+      headers: {
+        "x-api-key": apiKey,
+        "anthropic-version": "2023-06-01",
+        "content-type": "application/json",
+        accept: "application/json",
+      },
+      body: JSON.stringify({
+        model: modelId,
+        messages,
+        ...(system ? { system } : {}),
+      }),
+      signal: controller.signal,
+    });
+    if (!response.ok) return null;
+    const payload = await safeJson(response);
+    const inputTokens = payload && typeof payload === "object" && !Array.isArray(payload)
+      ? (payload as Record<string, unknown>).input_tokens
+      : null;
+    return Number.isSafeInteger(inputTokens) && (inputTokens as number) > 0 && (inputTokens as number) <= 2_000_000
+      ? inputTokens as number
+      : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeout);
+    input.signal?.removeEventListener("abort", abortForRequest);
+  }
 }
 
 export async function reserveClaudeUsage(

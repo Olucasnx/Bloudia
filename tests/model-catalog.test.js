@@ -34,6 +34,19 @@ test("static and dynamic model IDs are preserved while malformed values fall bac
   assert.equal(modelIdForProvider("groq"), "groq/llama-3.3-70b-versatile");
 });
 
+test("registered model display metadata can be configured by the server", () => {
+  const options = getAvailableModelOptions([{
+    id: "anthropic/claude-sonnet-4-5",
+    displayName: "Claude Sonnet personalizado",
+    providerId: "claude",
+    providerName: "Anthropic Claude",
+  }]);
+  assert.equal(options[1].id, "anthropic/claude-sonnet-4-5");
+  assert.equal(options[1].label, "Claude Sonnet personalizado");
+  assert.equal(options[1].provider, "Anthropic Claude");
+  assert.equal(options[1].description, "Escrita e análise aprofundadas");
+});
+
 test("NightRouter model discovery exposes sanitized dynamic models without trusting other providers", () => {
   const options = getAvailableModelOptions([
     { id: "anthropic/claude-fable-5", displayName: "Claude Fable 5", providerId: "nightrouter", providerName: "NightRouter · Anthropic" },

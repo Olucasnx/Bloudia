@@ -17,7 +17,7 @@ O registry separa identidade de modelo da implementação de cada provedor. A li
 
 Esses nomes correspondem a adapters existentes; não são modelos próprios da Bloudia. A lista de código não é checagem de disponibilidade upstream.
 
-O adapter Claude foi implementado para ler `CLAUDE_API_KEY` somente por `Deno.env`, enviar a chave pelo header Anthropic `x-api-key` e transformar eventos Messages API em SSE compatível com o gateway. **Chamadas estão bloqueadas por código:** ainda não há tokenizer compatível nem limite superior de input verificado; `CLAUDE_API_ENABLED=true`, uma chave ou uma policy não contornam esse bloqueio. O registro `registered` não valida o secret nem a conta Anthropic. Nunca configure essa chave na Vercel, em `.env`, no browser ou no Registry.
+O adapter Claude lê `CLAUDE_API_KEY` exclusivamente por `Deno.env`, envia-a no header Anthropic `x-api-key` e normaliza a Messages API/stream para o gateway. Antes de reservar tokens na tabela de uso, a Edge Function chama `POST /v1/messages/count_tokens` usando o mesmo model ID e mensagens; nunca confia em estimativas fornecidas pelo cliente e falha fechado se a contagem ou a política de cota estiver indisponível. `CLAUDE_MODEL_ID` e `CLAUDE_MODEL_NAME` são configuráveis apenas no runtime server-side e não mudam o ID interno estável do catálogo. `CLAUDE_API_ENABLED=true`, a chave e uma política aprovada habilitam o provider somente no projeto isolado onde foram configurados. O estado `registered` não valida a chave nem a conta Anthropic. Mantenha esses valores apenas em Supabase Edge Function Secrets — não na Vercel, em `.env`, no browser ou no Registry.
 
 ## Catálogo público e administração
 
