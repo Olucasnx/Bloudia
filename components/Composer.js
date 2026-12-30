@@ -571,12 +571,14 @@ export class Composer {
     }
     const hasContent = Boolean(this.textarea?.value.trim() || this.attachments.length);
     const quotaInsufficient = (this.agentMode || this.siteMode) && this.dailyQuota?.remainingMs === 0;
-    this.submitButton.disabled = !hasContent || (!this.demoMode && !this.canChat) || Boolean(quotaInsufficient);
+    const shouldDisable = !hasContent || (!this.demoMode && !this.canChat) || Boolean(quotaInsufficient);
+    if (this.submitButton.disabled !== shouldDisable) this.submitButton.disabled = shouldDisable;
     this.submitButton.classList.remove("is-stop");
     const submitLabel = quotaInsufficient ? "Saldo diário esgotado" : this.demoMode ? "Entrar para enviar mensagem" : "Enviar mensagem";
-    this.submitButton.setAttribute("aria-label", submitLabel);
-    this.submitButton.setAttribute("title", submitLabel);
-    this.submitButton.innerHTML = icon("arrowUp", 20);
+    if (this.submitButton.getAttribute?.("aria-label") !== submitLabel) this.submitButton.setAttribute("aria-label", submitLabel);
+    if (this.submitButton.getAttribute?.("title") !== submitLabel) this.submitButton.setAttribute("title", submitLabel);
+    const sendIcon = icon("arrowUp", 20);
+    if (this.submitButton.innerHTML !== sendIcon) this.submitButton.innerHTML = sendIcon;
   }
 
   submit() {

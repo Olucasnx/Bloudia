@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Composer } from "../components/Composer.js";
 import { AUTO_MODEL_ID, getAvailableModelOptions } from "../services/modelCatalog.js";
+import { icon } from "../utils/dom.js";
 
 const dailyQuota = {
   dailyLimitMs: 18_000_000,
@@ -228,6 +229,30 @@ test("the local preview invokes the app's safe login gate instead of generating 
   assert.equal(composer.submit(), undefined);
   assert.deepEqual(attemptedSubmission, ["Quero testar o chat", [], "chat"]);
   assert.equal(composer.textarea.value, "Quero testar o chat");
+});
+
+test("typing additional characters does not rewrite or flash the send button", () => {
+  const composer = makeComposer();
+  let innerHtml = icon("arrowUp", 20);
+  let iconWrites = 0;
+  composer.textarea = { value: "O" };
+  composer.attachments = [];
+  composer.canChat = true;
+  composer.submitButton = {
+    disabled: false,
+    classList: { add() {}, remove() {} },
+    getAttribute() { return "Enviar mensagem"; },
+    setAttribute() {},
+    get innerHTML() { return innerHtml; },
+    set innerHTML(value) { iconWrites += 1; innerHtml = value; },
+  };
+
+  composer.updateSubmitButton();
+  composer.textarea.value = "Olá";
+  composer.updateSubmitButton();
+
+  assert.equal(composer.submitButton.disabled, false);
+  assert.equal(iconWrites, 0);
 });
 
 test("the preview submit button stays actionable when text is present and labels the sign-in gate", () => {
