@@ -14,6 +14,28 @@ export class LandingPage {
     this.root.className = "landing-root";
     this.selectedMode = 0;
     this.previewAnimationToken = 0;
+    this.autoplayDelay = 6500;
+    this.autoplayTimer = null;
+    this.pointerInside = false;
+    this.focusInside = false;
+    this.handlePointerEnter = () => {
+      this.pointerInside = true;
+      this.clearAutoplay();
+    };
+    this.handlePointerLeave = () => {
+      this.pointerInside = false;
+      this.scheduleAutoplay();
+    };
+    this.handleFocusIn = () => {
+      this.focusInside = true;
+      this.clearAutoplay();
+    };
+    this.handleFocusOut = (event) => {
+      if (this.root.contains?.(event.relatedTarget)) return;
+      this.focusInside = false;
+      this.scheduleAutoplay();
+    };
+    this.handleVisibilityChange = () => this.scheduleAutoplay();
     this.handleClick = (event) => {
       const start = event.target.closest?.("[data-landing-start]");
       if (start) {
@@ -34,17 +56,43 @@ export class LandingPage {
     };
     this.root.addEventListener("click", this.handleClick);
     this.root.addEventListener("keydown", this.handleKeydown);
+    this.root.addEventListener("pointerenter", this.handlePointerEnter);
+    this.root.addEventListener("pointerleave", this.handlePointerLeave);
+    this.root.addEventListener("focusin", this.handleFocusIn);
+    this.root.addEventListener("focusout", this.handleFocusOut);
+    globalThis.document?.addEventListener?.("visibilitychange", this.handleVisibilityChange);
     this.render();
   }
 
   show() {
     this.root.hidden = false;
-    document.body.classList.add("landing-active");
+    globalThis.document?.body?.classList?.add("landing-active");
+    this.scheduleAutoplay();
   }
 
   hide() {
     this.root.hidden = true;
-    document.body.classList.remove("landing-active");
+    globalThis.document?.body?.classList?.remove("landing-active");
+    this.clearAutoplay();
+  }
+
+  canAutoplay() {
+    return this.root.hidden === false && !this.pointerInside && !this.focusInside && !globalThis.document?.hidden;
+  }
+
+  clearAutoplay() {
+    if (this.autoplayTimer !== null) globalThis.clearTimeout?.(this.autoplayTimer);
+    this.autoplayTimer = null;
+  }
+
+  scheduleAutoplay() {
+    this.clearAutoplay();
+    if (!this.canAutoplay()) return;
+    this.autoplayTimer = globalThis.setTimeout(() => {
+      this.autoplayTimer = null;
+      if (!this.canAutoplay()) return;
+      this.pickMode((this.selectedMode + 1) % modeExamples.length);
+    }, this.autoplayDelay);
   }
 
   pickMode(index, focus = false) {
@@ -81,11 +129,13 @@ export class LandingPage {
       };
       if (globalThis.requestAnimationFrame) globalThis.requestAnimationFrame(updatePreview);
       else updatePreview();
+      this.scheduleAutoplay();
       return;
     }
     if (modeLabel) modeLabel.textContent = example.name;
     if (prompt) prompt.textContent = example.prompt;
     if (response) response.textContent = example.response;
+    this.scheduleAutoplay();
   }
 
   render() {

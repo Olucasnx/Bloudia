@@ -70,7 +70,7 @@ test("touch entry preserves Enter for newlines, adds the slash shortcut, and ref
   assert.ok(html.includes("styles/freebuff.css?v=26"));
   assert.ok(html.includes("styles/model-picker.css?v=3"));
   assert.ok(html.includes("supabaseBootstrap.js?v=3"));
-  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v172"/);
+  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v173"/);
   assert.ok(html.includes("styles/design-system.css?v=2"));
   assert.ok(serviceWorker.includes("./styles/design-system.css"));
   assert.ok(html.includes("styles/landing-concept.css?v=6"));
@@ -126,7 +126,7 @@ test("auth and landing share one solid SVG mark and the login has no doubled fra
   assert.match(landing, /landing-hero-symbol/);
   assert.doesNotMatch(landing, /<canvas|Path2D/);
   assert.match(html, /styles\/auth-responsive\.css\?v=1/);
-  assert.match(html, /styles\/ui-consistency\.css\?v=5/);
+  assert.match(html, /styles\/ui-consistency\.css\?v=6/);
   assert.ok(html.indexOf("styles/chatbot-theme.css") < html.indexOf("styles/auth-responsive.css"));
   assert.ok(html.indexOf("styles/auth-responsive.css") < html.indexOf("styles/ui-consistency.css"));
   assert.match(uiConsistency, /#auth-root \.auth-stage[\s\S]*?border: 0 !important;[\s\S]*?box-shadow: none !important/);

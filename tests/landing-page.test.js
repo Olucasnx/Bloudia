@@ -127,6 +127,47 @@ test("choosing a mode updates the example immediately below the selector", () =>
   }
 });
 
+test("presentation automatically cycles examples and pauses while the visitor interacts", () => {
+  const previousDocument = globalThis.document;
+  const originalSetTimeout = globalThis.setTimeout;
+  const originalClearTimeout = globalThis.clearTimeout;
+  const timers = [];
+  const cleared = [];
+  globalThis.setTimeout = (callback, delay) => {
+    const timer = { id: timers.length + 1, callback, delay };
+    timers.push(timer);
+    return timer.id;
+  };
+  globalThis.clearTimeout = (id) => cleared.push(id);
+  globalThis.document = {
+    hidden: false,
+    body: { classList: { add() {}, remove() {} } },
+    addEventListener() {},
+  };
+  try {
+    const { landing, handlers, tabs } = createLanding();
+    landing.show();
+    assert.equal(timers[0].delay, 6500);
+    timers[0].callback();
+    assert.equal(tabs[1].attributes["aria-selected"], "true", "the Agent example advances without a tab click");
+
+    handlers.pointerenter();
+    timers[1].callback();
+    assert.equal(tabs[1].attributes["aria-selected"], "true", "autoplay pauses while the visitor is interacting");
+    handlers.pointerleave();
+    timers[2].callback();
+    assert.equal(tabs[2].attributes["aria-selected"], "true", "autoplay resumes after interaction ends");
+
+    landing.hide();
+    assert.ok(cleared.includes(timers[3].id), "hiding the presentation clears its autoplay timer");
+  } finally {
+    if (previousDocument === undefined) delete globalThis.document;
+    else globalThis.document = previousDocument;
+    globalThis.setTimeout = originalSetTimeout;
+    globalThis.clearTimeout = originalClearTimeout;
+  }
+});
+
 test("landing brand artwork uses the shared SVG mark without clipping or rasterized dot variants", async () => {
   const source = await readFile(new URL("../components/LandingPage.js", import.meta.url), "utf8");
   const mark = await readFile(new URL("../components/BrandMark.js", import.meta.url), "utf8");
@@ -164,6 +205,6 @@ test("prototype styling remains loaded without replacing the real application mo
   for (const mount of ["landing-root", "chat", "auth-root", "settings-root", "connectors-root", "profile-root", "static-project-root", "voice-root"]) {
     assert.ok(html.includes(`id="${mount}"`), `missing real mount #${mount}`);
   }
-  assert.ok(worker.includes('CACHE_NAME = "bloudia-shell-v172"'));
+  assert.ok(worker.includes('CACHE_NAME = "bloudia-shell-v173"'));
   assert.ok(worker.includes("./styles/editorial-ui.css"));
 });
