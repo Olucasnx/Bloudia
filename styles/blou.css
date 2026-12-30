@@ -45,7 +45,7 @@
   background-size: 24px 24px !important;
 }
 #chat.is-blou-mode .message-scroll { width: 100%; }
-#chat.is-blou-mode .message-column { width: min(100% - 30px, 760px); padding-top: 22px; padding-bottom: 28px; }
+#chat.is-blou-mode .message-column { width: min(calc(100% - 30px), 760px); max-width: 100%; padding-top: 22px; padding-bottom: 28px; }
 #chat.is-blou-mode .blou-welcome-panel {
   display: flex;
   min-height: max(100%, calc(100dvh - 210px));
@@ -225,7 +225,7 @@
   60% { transform: translateY(0) scaleY(1); }
 }
 @media (max-width: 600px) {
-  #chat.is-blou-mode .message-column { width: min(100% - 20px, 760px); }
+  #chat.is-blou-mode .message-column { width: min(calc(100% - 20px), 760px); }
   #chat.is-blou-mode .blou-welcome-panel { min-height: max(100%, calc(100dvh - 190px)); }
   #chat.is-blou-mode .blou-eyebrow { letter-spacing: .16em; }
   .sidebar-blou-link { min-height: 44px; }
