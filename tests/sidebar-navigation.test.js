@@ -46,6 +46,13 @@ test("sidebar and top bar settings controls both invoke the settings panel", asy
   }
 });
 
+test("mobile drawer controls remain clickable above the drawer backdrop", async () => {
+  const styles = await readFile(new URL("../styles/ui-consistency.css", import.meta.url), "utf8");
+  const backdropRule = styles.lastIndexOf("#chat .drawer-backdrop { z-index: 35 !important; }");
+  const sidebarRule = styles.lastIndexOf("#chat #app-shell .sidebar { z-index: 40 !important; pointer-events: auto !important; }");
+  assert.ok(backdropRule >= 0 && sidebarRule > backdropRule, "drawer stacking override must place sidebar above its backdrop");
+});
+
 test("connectors are available as a dedicated category inside settings", async () => {
   const previousDocument = globalThis.document;
   globalThis.document = { getElementById: () => ({ classList: { toggle() {} } }) };

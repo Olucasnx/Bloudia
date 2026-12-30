@@ -686,3 +686,7 @@
   #landing-root .landing-console,
   #landing-root .landing-workspace .tabs button { transition: none !important; }
 }
+
+/* Keep the mobile drawer above its scrim; legacy chat rules lower its stacking level. */
+#chat .drawer-backdrop { z-index: 35 !important; }
+#chat #app-shell .sidebar { z-index: 40 !important; pointer-events: auto !important; }
