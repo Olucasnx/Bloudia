@@ -127,7 +127,7 @@ export class AuthScreen {
     const scale = Math.min(width * .72, height * .82) / 48;
     const offsetX = (width - 48 * scale) / 2;
     const offsetY = (height - 48 * scale) / 2;
-    context.fillStyle = "#fff";
+    context.fillStyle = globalThis.getComputedStyle?.(this.root)?.getPropertyValue("--ui-accent")?.trim() || "#1f5bff";
     for (let y = 2; y < 46; y += 1.7) {
       for (let x = 2; x < 46; x += 1.7) {
         if (!context.isPointInPath(mark, x, y)) continue;

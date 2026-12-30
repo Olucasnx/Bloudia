@@ -150,7 +150,7 @@ export class LandingPage {
   drawCanvas(time, stationary = false) {
     if (!this.context || !this.dots) return;
     this.context.clearRect(0, 0, this.width, this.height);
-    this.context.fillStyle = "#fff";
+    this.context.fillStyle = globalThis.getComputedStyle?.(this.canvas)?.getPropertyValue("--ui-accent")?.trim() || "#1f5bff";
     const reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     for (const dot of this.dots) {
       if (!stationary && !reducedMotion) {

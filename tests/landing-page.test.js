@@ -99,6 +99,7 @@ test("hero canvas supports pointer interaction, reduced motion, and pauses off-s
   const css = await readFile(new URL("../styles/editorial-ui.css", import.meta.url), "utf8");
 
   assert.match(source, /buildCanvas/);
+  assert.match(source, /getComputedStyle\?\.\(this\.canvas\).*--ui-accent/);
   assert.match(source, /onpointermove/);
   assert.match(source, /prefers-reduced-motion: reduce/);
   assert.match(source, /stopCanvas\(\)/);
@@ -118,6 +119,6 @@ test("prototype styling remains loaded without replacing the real application mo
   for (const mount of ["landing-root", "chat", "auth-root", "settings-root", "connectors-root", "profile-root", "static-project-root", "voice-root"]) {
     assert.ok(html.includes(`id="${mount}"`), `missing real mount #${mount}`);
   }
-  assert.ok(worker.includes('CACHE_NAME = "bloudia-shell-v165"'));
+  assert.ok(worker.includes('CACHE_NAME = "bloudia-shell-v166"'));
   assert.ok(worker.includes("./styles/editorial-ui.css"));
 });

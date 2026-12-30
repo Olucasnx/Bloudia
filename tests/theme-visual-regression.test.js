@@ -7,6 +7,7 @@ const css = await readFile(new URL("../styles/freebuff.css", import.meta.url), "
 const landingCss = await readFile(new URL("../styles/product-tone.css", import.meta.url), "utf8");
 const editorialUi = await readFile(new URL("../styles/editorial-ui.css", import.meta.url), "utf8");
 const blouCss = await readFile(new URL("../styles/blou.css", import.meta.url), "utf8");
+const chatbotTheme = await readFile(new URL("../styles/chatbot-theme.css", import.meta.url), "utf8");
 const app = await readFile(new URL("../app.js", import.meta.url), "utf8");
 const auth = await readFile(new URL("../components/AuthScreen.js", import.meta.url), "utf8");
 const composer = await readFile(new URL("../components/Composer.js", import.meta.url), "utf8");
@@ -15,6 +16,21 @@ const chat = await readFile(new URL("../components/ChatArea.js", import.meta.url
 const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
 const appIcon = await readFile(new URL("../assets/app-icon.svg", import.meta.url), "utf8");
 const manifest = await readFile(new URL("../manifest.webmanifest", import.meta.url), "utf8");
+
+test("site-wide screens inherit the conversation palette and cache the same visual layer", () => {
+  assert.ok(html.includes("styles/chatbot-theme.css?v=1"));
+  assert.ok(serviceWorker.includes("./styles/chatbot-theme.css"));
+  assert.match(chatbotTheme, /--ui-canvas:\s*#1e1f21/);
+  assert.match(chatbotTheme, /:root\[data-theme="light"\][\s\S]*?--ui-canvas:\s*#f8f8f6/);
+  assert.match(chatbotTheme, /#chat\s*\{[\s\S]*?--bg:\s*var\(--ui-canvas\)/);
+  assert.match(chatbotTheme, /#landing-root \.landing-page\s*\{[\s\S]*?font-family: "DM Sans"/);
+  assert.match(chatbotTheme, /#landing-root \.landing-footer > a\s*\{[\s\S]*?background: var\(--ui-accent\)/);
+  assert.match(chatbotTheme, /#auth-root \.auth-stage\s*\{[\s\S]*?border-radius: 16px/);
+  assert.match(chatbotTheme, /\.settings-overlay \.settings-dialog[\s\S]*?background: var\(--ui-canvas\)/);
+  assert.match(chatbotTheme, /\.static-project-overlay \.static-project-dialog/);
+  assert.match(chatbotTheme, /\.voice-conversation\s*\{[\s\S]*?background: var\(--ui-canvas\)/);
+  assert.match(chatbotTheme, /@media \(prefers-reduced-motion: reduce\)/);
+});
 
 test("dark and light palettes use the exact shared FreeBuff-inspired semantic colors", () => {
   assert.match(css, /--bg:\s*#121212/);
@@ -51,7 +67,7 @@ test("touch entry preserves Enter for newlines, adds the slash shortcut, and ref
   assert.ok(html.includes("styles/freebuff.css?v=26"));
   assert.ok(html.includes("styles/model-picker.css?v=3"));
   assert.ok(html.includes("supabaseBootstrap.js?v=3"));
-  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v165"/);
+  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v166"/);
   assert.ok(html.includes("styles/design-system.css?v=2"));
   assert.ok(serviceWorker.includes("./styles/design-system.css"));
   assert.ok(html.includes("styles/landing-concept.css?v=6"));
@@ -101,6 +117,7 @@ test("mobile composer uses a compact footprint with layered tactile depth", () =
 
 test("auth keeps its particle mark and the mobile composer fits every control accessibly", () => {
   assert.match(auth, /class="auth-points"/);
+  assert.match(auth, /getComputedStyle\?\.\(this\.root\).*--ui-accent/);
   assert.match(editorialUi, /#auth-root \.auth-points \{[^}]*height: 170px/s);
   assert.match(editorialUi, /@media \(max-width: 600px\)[\s\S]*?grid-template-columns: 36px minmax\(0, 1fr\) 36px 36px 44px/);
   assert.match(editorialUi, /composer-mode-trigger \{[^}]*max-width: 76px/s);
