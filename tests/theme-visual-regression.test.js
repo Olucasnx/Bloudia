@@ -6,6 +6,7 @@ import { brandMarkMarkup } from "../components/BrandMark.js";
 const css = await readFile(new URL("../styles/freebuff.css", import.meta.url), "utf8");
 const landingCss = await readFile(new URL("../styles/product-tone.css", import.meta.url), "utf8");
 const editorialUi = await readFile(new URL("../styles/editorial-ui.css", import.meta.url), "utf8");
+const authResponsive = await readFile(new URL("../styles/auth-responsive.css", import.meta.url), "utf8");
 const blouCss = await readFile(new URL("../styles/blou.css", import.meta.url), "utf8");
 const chatbotTheme = await readFile(new URL("../styles/chatbot-theme.css", import.meta.url), "utf8");
 const app = await readFile(new URL("../app.js", import.meta.url), "utf8");
@@ -67,7 +68,7 @@ test("touch entry preserves Enter for newlines, adds the slash shortcut, and ref
   assert.ok(html.includes("styles/freebuff.css?v=26"));
   assert.ok(html.includes("styles/model-picker.css?v=3"));
   assert.ok(html.includes("supabaseBootstrap.js?v=3"));
-  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v166"/);
+  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v167"/);
   assert.ok(html.includes("styles/design-system.css?v=2"));
   assert.ok(serviceWorker.includes("./styles/design-system.css"));
   assert.ok(html.includes("styles/landing-concept.css?v=6"));
@@ -115,10 +116,16 @@ test("mobile composer uses a compact footprint with layered tactile depth", () =
   assert.match(css, /box-shadow: 0 4px 0 color-mix\(in srgb, var\(--border\) 55%, var\(--bg\)\)/);
 });
 
-test("auth keeps its particle mark and the mobile composer fits every control accessibly", () => {
+test("auth keeps its particle mark and the login layout adapts to narrow and short viewports", () => {
   assert.match(auth, /class="auth-points"/);
   assert.match(auth, /getComputedStyle\?\.\(this\.root\).*--ui-accent/);
   assert.match(editorialUi, /#auth-root \.auth-points \{[^}]*height: 170px/s);
+  assert.match(html, /styles\/auth-responsive\.css\?v=1/);
+  assert.ok(html.indexOf("styles/chatbot-theme.css") < html.indexOf("styles/auth-responsive.css"));
+  assert.match(authResponsive, /@media \(max-width: 480px\)/);
+  assert.match(authResponsive, /@media \(max-height: 700px\)/);
+  assert.match(authResponsive, /@media \(max-height: 560px\)/);
+  assert.match(authResponsive, /font-size: 16px !important/);
   assert.match(editorialUi, /@media \(max-width: 600px\)[\s\S]*?grid-template-columns: 36px minmax\(0, 1fr\) 36px 36px 44px/);
   assert.match(editorialUi, /composer-mode-trigger \{[^}]*max-width: 76px/s);
   assert.match(editorialUi, /composer-model-label \{[^}]*text-overflow: ellipsis/s);

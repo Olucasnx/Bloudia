@@ -45,14 +45,11 @@ test("landing retains the supplied blue-white-black prototype structure and copy
   assert.doesNotMatch(root.innerHTML, /Campanha de lançamento|Plano gratuito|respostas de exemplo/);
 });
 
-test("landing exposes Bloud and opens its local demo from the primary navigation", () => {
-  const { root, handlers, blouOpens } = createLanding();
-  assert.match(root.innerHTML, /data-landing-blou>Bloud/);
-  handlers.click({
-    target: { closest: (selector) => selector === "[data-landing-blou]" ? { dataset: { landingBlou: "" } } : null },
-    preventDefault() {},
-  });
-  assert.deepEqual(blouOpens, [true]);
+test("landing keeps Bloud out of public navigation while preserving account entry points", () => {
+  const { root } = createLanding();
+  assert.doesNotMatch(root.innerHTML, /data-landing-blou|>Bloud</);
+  assert.match(root.innerHTML, /data-landing-start="signin"/);
+  assert.match(root.innerHTML, /data-landing-start="signup"/);
 });
 
 test("landing account actions continue to route to real sign-in and sign-up screens", () => {
@@ -119,6 +116,6 @@ test("prototype styling remains loaded without replacing the real application mo
   for (const mount of ["landing-root", "chat", "auth-root", "settings-root", "connectors-root", "profile-root", "static-project-root", "voice-root"]) {
     assert.ok(html.includes(`id="${mount}"`), `missing real mount #${mount}`);
   }
-  assert.ok(worker.includes('CACHE_NAME = "bloudia-shell-v166"'));
+  assert.ok(worker.includes('CACHE_NAME = "bloudia-shell-v167"'));
   assert.ok(worker.includes("./styles/editorial-ui.css"));
 });

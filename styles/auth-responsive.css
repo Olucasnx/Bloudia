@@ -1,0 +1,56 @@
+/* Authentication layout: keep the full form visible on short screens and comfortable on desktop. */
+#auth-root .auth-overlay {
+  padding: max(20px, env(safe-area-inset-top, 0px)) 20px max(20px, env(safe-area-inset-bottom, 0px));
+}
+#auth-root .auth-stage {
+  width: min(100%, 400px);
+  min-height: calc(100vh - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  min-height: calc(100dvh - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  justify-content: center;
+}
+#auth-root .auth-points {
+  height: clamp(76px, 17vh, 132px);
+  margin: 0 0 8px;
+  object-fit: contain;
+}
+#auth-root .auth-brand { min-height: 62px; }
+#auth-root .auth-brand-word { font-size: clamp(42px, 11vw, 60px); }
+#auth-root .auth-title { font-size: clamp(28px, 7vw, 34px); }
+#auth-root .auth-copy { margin: 8px 0 18px; }
+#auth-root .auth-field input { min-height: 50px; font-size: 16px !important; }
+#auth-root .auth-submit,
+#auth-root .auth-google-button,
+#auth-root .auth-demo-button,
+#auth-root .auth-back-button { min-height: 48px; }
+#auth-root .auth-feedback { overflow-wrap: anywhere; }
+
+@media (max-width: 480px) {
+  #auth-root .auth-overlay { padding-right: 18px; padding-left: 18px; }
+  #auth-root .auth-stage { width: min(100%, 400px); }
+  #auth-root .auth-points { height: clamp(64px, 13vh, 104px); margin-bottom: 4px; }
+  #auth-root .auth-copy { margin-bottom: 14px; }
+  #auth-root .auth-form { gap: 9px; }
+  #auth-root .auth-google-button { margin-top: 8px; }
+}
+
+@media (max-height: 700px) {
+  #auth-root .auth-overlay { padding-top: max(12px, env(safe-area-inset-top, 0px)); padding-bottom: max(12px, env(safe-area-inset-bottom, 0px)); }
+  #auth-root .auth-stage { min-height: calc(100vh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); min-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
+  #auth-root .auth-points { height: clamp(44px, 9vh, 72px); margin-bottom: 2px; }
+  #auth-root .auth-brand { min-height: 48px; }
+  #auth-root .auth-brand-word { font-size: clamp(38px, 9vh, 52px); }
+  #auth-root .auth-copy { margin: 5px 0 10px; }
+  #auth-root .auth-form { gap: 7px; }
+  #auth-root .auth-google-button { margin-top: 6px; }
+  #auth-root .auth-switch-row { margin-top: 8px; }
+  #auth-root .auth-demo-button, #auth-root .auth-back-button { height: 40px; min-height: 40px; }
+}
+
+@media (max-height: 560px) {
+  #auth-root .auth-points { display: none; }
+  #auth-root .auth-stage { justify-content: flex-start; }
+  #auth-root .auth-brand { min-height: 44px; }
+  #auth-root .auth-brand-word { font-size: 38px; }
+  #auth-root .auth-copy { margin-bottom: 8px; }
+  #auth-root .auth-demo-button, #auth-root .auth-back-button { height: 36px; min-height: 36px; margin-top: 4px; }
+}

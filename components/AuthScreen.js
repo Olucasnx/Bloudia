@@ -117,7 +117,7 @@ export class AuthScreen {
     const context = canvas?.getContext?.("2d");
     if (!canvas || !context || typeof Path2D !== "function") return;
     const width = Math.max(1, canvas.clientWidth || 340);
-    const height = 170;
+    const height = Math.max(1, canvas.clientHeight || 170);
     const ratio = Math.min(globalThis.devicePixelRatio || 1, 2);
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);

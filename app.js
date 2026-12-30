@@ -1,5 +1,4 @@
 import { AuthScreen } from "./components/AuthScreen.js";
-import { BlouPet } from "./components/BlouPet.js";
 import { LandingPage } from "./components/LandingPage.js";
 import { Sidebar } from "./components/Sidebar.js";
 import { ChatArea } from "./components/ChatArea.js";
@@ -157,7 +156,6 @@ export class BloudiaApp {
     this.applyDeviceMode(this.settings.deviceMode, { syncDrawer: false });
     this.sidebar = new Sidebar(document.getElementById("drawer-root"), {
       onNewChat: () => this.createNewChat(),
-      onOpenBlou: () => this.openBlouChat(),
       onSelectChat: (id) => this.selectChat(id),
       onOpenSettings: () => this.openSettings(),
       onOpenConnectors: () => this.openConnectors(),
@@ -183,8 +181,6 @@ export class BloudiaApp {
       onAgentAction: (chatId, messageId, actionId, action) => this.handleAgentAction(chatId, messageId, actionId, action),
       onOpenStaticProject: (chatId, messageId) => this.openStaticProject(chatId, messageId),
       onOpenStaticProjects: () => this.openStaticProjectLibrary(),
-      onOpenBlouAnalytics: () => this.blouPet?.setAnalyticsOpen(true),
-      onBackToChat: () => this.leaveBlouRoute(),
       onOpenSettings: () => this.openSettings(),
       onExitDemo: () => this.exitDemoMode(),
     });
@@ -216,16 +212,8 @@ export class BloudiaApp {
       onEnd: () => this.endVoiceConversation(),
       onRetry: () => this.retryVoiceConversation(),
     });
-    this.blouPet = new BlouPet(document.getElementById("blou-root"), {
-      supabaseClient: this.supabaseClient,
-      onSendMessage: (text, personaPrompt) => this.sendBlouMessage(text, personaPrompt),
-      onToast: (message, type) => this.showToast(message, type),
-    });
     this.blouChatId = null;
-    window.addEventListener("popstate", () => {
-      if (window.location.hash === "#bloud") this.openBlouChat({ updateHistory: false });
-      else if (this.activeChatId === this.blouChatId) this.leaveBlouRoute();
-    });
+    window.addEventListener("popstate", () => this.syncScreenRoute());
 
     this.settingsModal = new SettingsModal(document.getElementById("settings-root"), {
       onSave: ({ settings }) => this.saveConfiguration(settings),
@@ -263,7 +251,6 @@ export class BloudiaApp {
 
     this.landingPage = new LandingPage(document.getElementById("landing-root"), {
       onStart: (mode) => this.openAuthentication(mode),
-      onOpenBlou: () => this.openBlouPreview(),
     });
     this.authScreen = new AuthScreen(document.getElementById("auth-root"), {
       onAuthenticate: (request) => this.authenticate(request),
@@ -318,7 +305,11 @@ export class BloudiaApp {
   }
 
   syncScreenRoute() {
-    const route = String(window.location.hash ?? "").slice(1);
+    let route = String(window.location.hash ?? "").slice(1);
+    if (route === "bloud") {
+      route = this.authSession ? "chat" : "";
+      this.setScreenRoute(route, { replace: true });
+    }
     if (["entrar", "cadastro", "auth"].includes(route)) {
       this.setChatScreenVisible(false);
       this.landingPage.hide();
@@ -372,12 +363,6 @@ export class BloudiaApp {
     this.authSession = session;
     void this.blouPet?.setAccount(session?.demo ? null : session?.user?.id);
     this.blouChatId = null;
-    if (session?.user?.id) {
-      try {
-        const savedId = window.localStorage.getItem("bloudia:blou-chat-id:" + session.user.id);
-        this.blouChatId = this.chats.some((chat) => chat.id === savedId) ? savedId : null;
-      } catch { this.blouChatId = null; }
-    }
     this.setScreenRoute("chat", { replace: true });
     this.setChatScreenVisible(true);
     this.landingPage?.hide();
@@ -799,7 +784,7 @@ export class BloudiaApp {
       statusReady: this.assistantStatus?.checked === true,
       canAttemptChat: canAttemptChat(this.authSession),
       demoMode: Boolean(this.authSession?.demo),
-      blouMode: Boolean(chat && chat.id === this.blouChatId),
+      blouMode: false,
     };
     const preferredModelId = state.demoMode ? AUTO_MODEL_ID : normalizeModelId(chat?.modelId ?? this.settings.modelId);
     const modelAvailable = this.availableModelOptions.some((option) => option.id === preferredModelId);
@@ -1054,7 +1039,6 @@ export class BloudiaApp {
 
   startDemoMode() {
     this.onAuthenticated({ demo: true, user: { email: "Demonstração local" } });
-    this.openBlouChat();
   }
 
   openBlouPreview() {

@@ -32,6 +32,25 @@ function withRouteMocks(run) {
   }
 }
 
+test("legacy Bloud links are normalized to the regular signed-out or chat screen", () => {
+  withRouteMocks(({ location }) => {
+    const app = Object.create(BloudiaApp.prototype);
+    app.authSession = null;
+    app.setChatScreenVisible = () => {};
+    app.authScreen = { hide() {} };
+    app.landingPage = { show() {} };
+    app.setScreenRoute = (route, options) => {
+      app.requestedRoute = route;
+      app.routeOptions = options;
+      location.hash = route ? `#${route}` : "";
+    };
+    app.syncScreenRoute();
+    assert.equal(app.requestedRoute, "");
+    assert.equal(app.routeOptions.replace, true);
+    assert.equal(location.hash, "");
+  });
+});
+
 test("Bloud header provides a working return-to-chat action", () => {
   const headerRoot = { innerHTML: "", addEventListener() {} };
   const chatRoot = { addEventListener() {} };

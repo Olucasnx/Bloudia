@@ -21,7 +21,7 @@ function withLocalStorage(run) {
   }
 }
 
-test("the sign-in demo button enters the real Bloud conversation instead of stopping at the presentation screen", () => {
+test("the sign-in demo button opens the regular chat without starting Bloud", () => {
   const listeners = new Map();
   const overlay = { hidden: false };
   const root = {
@@ -47,7 +47,7 @@ test("the sign-in demo button enters the real Bloud conversation instead of stop
 
   assert.equal(overlay.hidden, true);
   assert.equal(app.authSession?.demo, true);
-  assert.equal(opened, true);
+  assert.equal(opened, false);
 });
 
 test("the Bloud preview CTA routes to sign-in after safely ending the local preview", async () => {
@@ -70,18 +70,16 @@ test("the Bloud preview CTA routes to sign-in after safely ending the local prev
   assert.equal(authMode, "signin");
 });
 
-test("the public landing entry opens Bloud in a local demo instead of leaving the click inert", () => {
+test("the local demo starts in the regular chat without opening the retired Bloud route", () => {
   const app = Object.create(BloudiaApp.prototype);
   app.authSession = null;
-  let opened = false;
   app.onAuthenticated = (session) => { app.authSession = session; };
-  app.openBlouChat = () => { opened = true; };
+  app.openBlouChat = () => assert.fail("the demo should not launch the retired Bloud route");
 
-  app.openBlouPreview();
+  app.startDemoMode();
 
   assert.equal(app.authSession.demo, true);
   assert.equal(app.authSession.user.email, "Demonstração local");
-  assert.equal(opened, true);
 });
 
 test("sending to Bloud in the local preview is blocked without creating a guest chat", () => {

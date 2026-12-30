@@ -11,21 +11,14 @@ const markPaths = [
 ];
 
 export class LandingPage {
-  constructor(root, { onStart, onOpenBlou } = {}) {
+  constructor(root, { onStart } = {}) {
     this.root = root;
     this.onStart = onStart;
-    this.onOpenBlou = onOpenBlou;
     this.root.className = "landing-root";
     this.frame = 0;
     this.pointer = { x: -999, y: -999 };
     this.selectedMode = 0;
     this.handleClick = (event) => {
-      const blou = event.target.closest?.("[data-landing-blou]");
-      if (blou) {
-        event.preventDefault();
-        this.onOpenBlou?.();
-        return;
-      }
       const start = event.target.closest?.("[data-landing-start]");
       if (start) {
         event.preventDefault();
@@ -190,7 +183,7 @@ export class LandingPage {
   render() {
     this.root.innerHTML = `
       <div class="landing-page">
-        <header class="pad landing-nav-header"><b>Bloudia</b><nav aria-label="Acesso"><a href="#bloud" data-landing-blou>Bloud</a><a href="#entrar" data-landing-start="signin">Entrar</a></nav></header>
+        <header class="pad landing-nav-header"><b>Bloudia</b><nav aria-label="Acesso"><a href="#entrar" data-landing-start="signin">Entrar</a></nav></header>
         <main>
           <div class="hero">
             <canvas id="landing-points" aria-label="Símbolo do Bloudia em pontos; toque para espalhar" role="img"></canvas>
