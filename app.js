@@ -211,6 +211,13 @@ export class BloudiaApp {
       this.settings = saveSettings({ ...this.settings, voiceMode: false });
     }
     this.composer.setVoiceMode(this.settings.voiceMode);
+    this.handleVisibilityChange = () => {
+      if (document.visibilityState !== "visible"
+        || !this.chatArea?.chatRoot?.classList?.contains?.("is-blou-mode")) return;
+      this.chatArea.refreshVisibleState?.();
+      this.composer?.updateAssistantStatus?.();
+    };
+    document.addEventListener("visibilitychange", this.handleVisibilityChange);
     this.voiceConversationView = new VoiceConversation(document.getElementById("voice-root"), {
       onEnd: () => this.endVoiceConversation(),
       onRetry: () => this.retryVoiceConversation(),

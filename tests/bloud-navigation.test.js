@@ -74,9 +74,33 @@ test("Bloud header provides a working return-to-chat action", () => {
   chat.renderHeader({ demoMode: false, blouMode: true });
 
   assert.match(headerRoot.innerHTML, /data-action="back-to-chat"/);
+  assert.match(headerRoot.innerHTML, /data-action="blou-return-to-avatar"/);
+  assert.match(headerRoot.innerHTML, /aria-label="Voltar ao avatar do Bloud no início da conversa"/);
   assert.doesNotMatch(headerRoot.innerHTML, /data-action="open-blou-chat"/);
   chat.handleHeaderClick({ target: { closest: () => ({ dataset: { action: "back-to-chat" } }) } });
   assert.equal(returned, 1);
+});
+
+test("Bloud avatar visibility collapses after scrolling and its header control returns to it", () => {
+  const headerRoot = { innerHTML: "", addEventListener() {} };
+  let returnedToTop = null;
+  let compact = false;
+  const scroller = {
+    scrollTop: 96,
+    scrollTo: (options) => { returnedToTop = options; },
+    classList: { toggle: (_name, value) => { compact = value; } },
+  };
+  const chatRoot = {
+    addEventListener() {},
+    classList: { contains: (name) => name === "is-blou-mode" },
+    querySelector: () => scroller,
+  };
+  const chat = new ChatArea({ headerRoot, chatRoot });
+  chat.handleScroll({ target: { closest: () => scroller } });
+  assert.equal(compact, true);
+  chat.handleHeaderClick({ target: { closest: () => ({ dataset: { action: "blou-return-to-avatar" } }) } });
+  assert.equal(returnedToTop.top, 0);
+  assert.equal(returnedToTop.behavior, "smooth");
 });
 
 test("renderAll activates Bloud presentation only for its isolated conversation", () => {

@@ -230,7 +230,18 @@ export function mountBloudOrb(canvas, { speaking = false } = {}) {
     drawFace(time);
     context.restore();
 
-    if (!reducedMotion) frameId = globalThis.requestAnimationFrame(draw);
+    if (!reducedMotion && !globalThis.document?.hidden) frameId = globalThis.requestAnimationFrame(draw);
+  };
+
+  const onVisibilityChange = () => {
+    if (globalThis.document?.hidden) {
+      globalThis.cancelAnimationFrame?.(frameId);
+      frameId = 0;
+      return;
+    }
+    lastTime = 0;
+    resize();
+    if (!frameId) frameId = globalThis.requestAnimationFrame(draw);
   };
 
   resize();
@@ -239,13 +250,15 @@ export function mountBloudOrb(canvas, { speaking = false } = {}) {
   canvas.addEventListener("pointerup", onPointerUp);
   canvas.addEventListener("pointercancel", onPointerCancel);
   globalThis.addEventListener?.("resize", resize);
-  frameId = globalThis.requestAnimationFrame(draw);
+  globalThis.document?.addEventListener?.("visibilitychange", onVisibilityChange);
+  if (!globalThis.document?.hidden) frameId = globalThis.requestAnimationFrame(draw);
 
   return () => {
     disposed = true;
     globalThis.cancelAnimationFrame?.(frameId);
     globalThis.clearTimeout(holdTimer);
     globalThis.removeEventListener?.("resize", resize);
+    globalThis.document?.removeEventListener?.("visibilitychange", onVisibilityChange);
     canvas.removeEventListener("pointerdown", onPointerDown);
     canvas.removeEventListener("pointermove", onPointerMove);
     canvas.removeEventListener("pointerup", onPointerUp);

@@ -9,6 +9,17 @@
   gap: 4px;
   font-size: 14px;
 }
+#chat.is-blou-mode .blou-topbar-brand {
+  min-height: 36px;
+  padding: 2px 5px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+#chat.is-blou-mode .blou-topbar-brand:hover { background: rgb(72 167 255 / 10%); }
+#chat.is-blou-mode .blou-topbar-brand:focus-visible { outline: 2px solid #76cfff; outline-offset: 2px; }
 #chat.is-blou-mode .blou-topbar-brand strong {
   min-width: 0;
   color: #f4f7fb;
@@ -16,6 +27,22 @@
   font-weight: 650;
   line-height: 1;
   white-space: nowrap;
+}
+#chat.is-blou-mode .blou-presence {
+  max-height: 240px;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transform-origin: top center;
+  transition: max-height .34s ease, opacity .24s ease, transform .34s ease, margin .34s ease, padding .34s ease;
+}
+#chat.is-blou-mode .message-scroll.is-scrolled .blou-presence {
+  max-height: 0;
+  margin-block: 0;
+  padding-block: 0;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(-16px) scale(.92);
+  pointer-events: none;
 }
 #chat.is-blou-mode .blou-mini-face {
   width: 30px;
@@ -180,9 +207,9 @@
   #chat.is-blou-mode .blou-return-chat { min-height: 34px; margin-left: 0; padding-inline: 8px; font-size: 11px; }
   #chat.is-blou-mode .topbar-settings { width: 36px; height: 36px; flex: 0 0 36px; }
   #chat.is-blou-mode .blou-welcome-panel p {
-    width: calc(100% - 54px);
+    width: min(100%, 360px);
     max-width: 360px;
-    margin-right: 54px;
+    margin: 0;
     font-size: 13px;
     line-height: 1.65;
   }

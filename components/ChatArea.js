@@ -250,6 +250,20 @@ export class ChatArea {
 
     this.headerRoot.addEventListener("click", (event) => this.handleHeaderClick(event));
     this.chatRoot.addEventListener("click", (event) => this.handleChatClick(event));
+    this.handleScroll = (event) => {
+      const scroll = event.currentTarget?.classList?.contains?.("message-scroll")
+        ? event.currentTarget
+        : event.target?.closest?.(".message-scroll");
+      if (!scroll || !this.chatRoot.classList?.contains?.("is-blou-mode")) return;
+      scroll.classList?.toggle?.("is-scrolled", scroll.scrollTop > 64);
+    };
+  }
+
+  refreshVisibleState() {
+    const scroll = this.chatRoot.querySelector?.(".message-scroll");
+    if (scroll && this.chatRoot.classList?.contains?.("is-blou-mode")) {
+      scroll.classList?.toggle?.("is-scrolled", scroll.scrollTop > 64);
+    }
   }
 
   mountSearchSuggestions(root = this.chatRoot) {
@@ -273,7 +287,7 @@ export class ChatArea {
     this.headerRoot.innerHTML = `
       <div class="topbar ${blouMode ? "blou-topbar" : ""}">
         <button class="icon-button topbar-menu" type="button" id="topbar-menu-button" data-action="toggle-drawer" aria-label="Abrir conversas">${icon("menu", 20)}</button>
-        ${blouMode ? `<div class="blou-topbar-brand">${renderBlouFaceMarkup("blou-mini-face")}<strong>Bloud</strong></div><button class="blou-return-chat" type="button" data-action="back-to-chat">Voltar ao chat</button>` : `<span class="topbar-plan">${escapeHtml(plan)}</span><button class="topbar-blou" type="button" data-action="open-blou-chat" aria-label="Conversar com Bloud" title="Conversar com Bloud">${renderBlouFaceMarkup("blou-mini-face", { interactive: false })}<span class="topbar-blou-label">Bloud</span></button>`}
+        ${blouMode ? `<button class="blou-topbar-brand" type="button" data-action="blou-return-to-avatar" aria-label="Voltar ao avatar do Bloud no início da conversa">${renderBlouFaceMarkup("blou-mini-face", { interactive: false })}<strong>Bloud</strong></button><button class="blou-return-chat" type="button" data-action="back-to-chat">Voltar ao chat</button>` : `<span class="topbar-plan">${escapeHtml(plan)}</span><button class="topbar-blou" type="button" data-action="open-blou-chat" aria-label="Conversar com Bloud" title="Conversar com Bloud">${renderBlouFaceMarkup("blou-mini-face", { interactive: false })}<span class="topbar-blou-label">Bloud</span></button>`}
         <span class="topbar-spacer"></span>
         ${blouMode && this.handlers.onOpenBlouAnalytics ? `<button class="blou-analysis-trigger" type="button" data-action="open-blou-analytics">análises</button>` : ""}
         <button class="icon-button topbar-new-chat" type="button" data-action="new-chat" aria-label="Iniciar novo chat" title="Novo chat">${icon("edit", 18)}</button>
@@ -294,6 +308,7 @@ export class ChatArea {
     blouMode = false,
   }) {
     const scroll = this.chatRoot.querySelector(".message-scroll");
+    const previousScrollTop = scroll?.scrollTop ?? 0;
     const wasNearBottom = !scroll || scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 150;
     const messages = chat?.messages ?? [];
     const isWelcome = messages.length === 0;
@@ -315,6 +330,7 @@ export class ChatArea {
         <div class="message-column${isWelcome ? " is-welcome" : ""}">${body}</div>
       </div>
     `;
+    this.chatRoot.querySelector(".message-scroll")?.addEventListener?.("scroll", this.handleScroll, { passive: true });
     if (blouMode) {
       const orbCanvases = this.chatRoot.querySelectorAll?.("[data-blou-orb]") ?? [];
       this.blouOrbCleanup = [...orbCanvases].map((canvas) => (
@@ -322,12 +338,13 @@ export class ChatArea {
       ));
     }
     this.mountSearchSuggestions(this.chatRoot);
-    if (forceScrollToBottom || wasNearBottom || isWelcome) {
-      requestAnimationFrame(() => {
-        const nextScroll = this.chatRoot.querySelector(".message-scroll");
-        if (nextScroll) nextScroll.scrollTop = isWelcome ? 0 : nextScroll.scrollHeight;
-      });
-    }
+    requestAnimationFrame(() => {
+      const nextScroll = this.chatRoot.querySelector(".message-scroll");
+      if (!nextScroll) return;
+      if (forceScrollToBottom || wasNearBottom || isWelcome) nextScroll.scrollTop = isWelcome ? 0 : nextScroll.scrollHeight;
+      else nextScroll.scrollTop = previousScrollTop;
+      this.refreshVisibleState();
+    });
   }
 
   render(state) {
@@ -398,6 +415,11 @@ export class ChatArea {
     if (target.dataset.action === "toggle-drawer") this.handlers.onToggleDrawer?.();
     if (target.dataset.action === "new-chat") this.handlers.onNewChat?.();
     if (target.dataset.action === "open-blou-chat") this.handlers.onOpenBlouChat?.();
+    if (target.dataset.action === "blou-return-to-avatar") {
+      const scroll = this.chatRoot.querySelector?.(".message-scroll");
+      scroll?.scrollTo?.({ top: 0, behavior: globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      if (scroll && !scroll.scrollTo) scroll.scrollTop = 0;
+    }
     if (target.dataset.action === "open-blou-analytics") this.handlers.onOpenBlouAnalytics?.();
     if (target.dataset.action === "back-to-chat") this.handlers.onBackToChat?.();
     if (target.dataset.action === "open-static-projects") this.handlers.onOpenStaticProjects?.();
