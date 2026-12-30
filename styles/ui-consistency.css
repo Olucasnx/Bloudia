@@ -1,0 +1,241 @@
+/* Final visual layer: shared Bloudia mark, quiet surfaces and compact layouts. */
+.app-mark.brand-mark,
+.app-mark.auth-brand-symbol,
+.app-mark.landing-brand-symbol,
+.app-mark.landing-hero-symbol {
+  display: block;
+  flex: none;
+  background: transparent !important;
+  -webkit-mask: none !important;
+  mask: none !important;
+  filter: none !important;
+  animation: none !important;
+}
+.app-mark.brand-mark { --mark-size: 28px; width: 28px; height: 28px; color: var(--ui-accent, #1f5bff) !important; }
+.app-mark.auth-brand-symbol { --mark-size: 38px; width: 38px; height: 38px; color: var(--ui-accent, #1f5bff) !important; }
+.app-mark.landing-brand-symbol { --mark-size: 28px; width: 28px; height: 28px; color: #fff !important; }
+.app-mark.landing-hero-symbol { --mark-size: clamp(76px, 12vw, 132px); width: var(--mark-size); height: var(--mark-size); color: #fff !important; }
+
+#chat .brand-mark .app-mark-glyph,
+#auth-root .auth-brand-symbol .app-mark-glyph,
+#landing-root .landing-brand-symbol .app-mark-glyph,
+#landing-root .landing-hero-symbol .app-mark-glyph { display: block; width: 100%; height: 100%; }
+#chat .brand-lockup { gap: 10px; }
+#chat .brand-name { color: var(--ui-text); }
+#chat .brand-sub { color: var(--ui-muted); }
+
+#landing-root .landing-brand-lockup { display: inline-flex; min-width: 0; align-items: center; gap: 9px; }
+#landing-root .landing-brand-lockup b { color: #fff; font: 700 18px/1 "DM Sans", sans-serif; }
+#landing-root .landing-hero-mark { display: flex; justify-content: center; padding: clamp(24px, 5vh, 48px) 16px 0; }
+#landing-root .hero h1 { padding-top: 10px !important; }
+
+/* Keep auth centered without a card-inside-overlay double frame. */
+#auth-root .auth-overlay { align-items: center; justify-content: center; }
+#auth-root .auth-stage {
+  width: min(100%, 420px);
+  max-width: 420px;
+  min-height: 0;
+  padding: clamp(12px, 3vw, 24px);
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+#auth-root .auth-brand { min-height: 58px; gap: 10px; margin: 0 0 10px; }
+#auth-root .auth-brand-word { font-size: clamp(34px, 9vw, 46px); letter-spacing: -.055em; }
+#auth-root .auth-title { margin-top: 0; }
+#auth-root .auth-copy { margin: 8px 0 20px; }
+#auth-root .auth-form { gap: 12px; }
+#auth-root .auth-field input { min-height: 50px; font-size: 16px !important; }
+#auth-root .auth-submit { min-height: 50px; margin-top: 2px; }
+#auth-root .auth-google-button {
+  min-height: 50px;
+  margin-top: 12px;
+  border: 1px solid color-mix(in srgb, var(--ui-accent, #1f5bff) 32%, transparent) !important;
+  background: color-mix(in srgb, var(--ui-accent, #1f5bff) 10%, var(--ui-surface, #343537)) !important;
+}
+#auth-root .auth-google-button:hover { background: color-mix(in srgb, var(--ui-accent, #1f5bff) 18%, var(--ui-surface, #343537)) !important; }
+#auth-root .auth-demo-button {
+  min-height: 46px;
+  margin-top: 8px;
+  border: 1px solid var(--ui-border, rgb(255 255 255 / 12%)) !important;
+  border-radius: 999px !important;
+  background: var(--ui-surface-soft, #171819) !important;
+  color: var(--ui-text, #f4f4f2) !important;
+  text-decoration: none;
+}
+#auth-root .auth-demo-button:hover { background: var(--ui-surface-raised, #292a2c) !important; }
+
+/* Landing mode tabs are equal cards; their content shares a baseline and rhythm. */
+#landing-root .landing-modes { padding-block: clamp(38px, 7vw, 72px) !important; background: var(--ui-canvas) !important; color: var(--ui-text) !important; }
+#landing-root .landing-modes h2 { margin-bottom: 22px !important; color: var(--ui-text) !important; }
+#landing-root .tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  border: 0 !important;
+}
+#landing-root .tabs button {
+  min-width: 0;
+  min-height: 44px;
+  padding: 9px 8px;
+  border: 1px solid var(--ui-border) !important;
+  border-radius: 12px;
+  background: var(--ui-surface-soft) !important;
+  color: var(--ui-muted) !important;
+  font-size: 13px;
+  line-height: 1.2;
+}
+#landing-root .tabs button[aria-selected="true"] {
+  border-color: color-mix(in srgb, var(--ui-accent) 55%, transparent) !important;
+  background: color-mix(in srgb, var(--ui-accent) 16%, var(--ui-surface)) !important;
+  color: var(--ui-text) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-accent) 20%, transparent);
+}
+#landing-root .demo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 12px;
+  padding-top: 16px;
+}
+#landing-root .ask,
+#landing-root .answer {
+  min-width: 0;
+  min-height: 100%;
+  max-width: none;
+  margin: 0 !important;
+  padding: 16px;
+  border: 1px solid var(--ui-border);
+  border-radius: 14px;
+  background: var(--ui-surface-soft);
+  color: var(--ui-text) !important;
+  font-size: 15px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+#landing-root .ask { font-weight: 600; }
+#landing-root .answer { border-left: 1px solid color-mix(in srgb, var(--ui-accent) 58%, transparent); }
+
+/* Demo notice wraps naturally and keeps its action reachable. */
+#chat .demo-notice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px 12px;
+  width: min(100%, 620px);
+  margin-top: 16px;
+  padding: 12px;
+  border: 1px solid var(--ui-border);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ui-surface) 64%, transparent);
+  color: var(--ui-muted);
+  text-align: left;
+  line-height: 1.5;
+}
+#chat .demo-notice > span { min-width: 0; overflow-wrap: anywhere; }
+#chat .demo-notice > button {
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--ui-accent) 36%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ui-accent) 14%, var(--ui-surface));
+  color: var(--ui-text);
+  white-space: nowrap;
+}
+
+/* One consistent focus treatment on the composer shell, never a second ring on text. */
+#chat .composer-textarea,
+#chat .composer-textarea:focus,
+#chat .composer-textarea:focus-visible { outline: none !important; box-shadow: none !important; }
+#chat .composer-card:focus-within { border-color: color-mix(in srgb, var(--ui-accent) 64%, var(--ui-border)) !important; outline: 1px solid color-mix(in srgb, var(--ui-accent) 42%, transparent) !important; outline-offset: 1px; }
+#chat .composer-toolbar { min-width: 0; }
+#chat .composer-toolbar-controls,
+#chat .composer-mode-picker,
+#chat .composer-model-picker { min-width: 0; }
+#chat .composer-model-trigger { min-width: 0; }
+#chat .composer-model-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Low-contrast surfaces with one radius family for panels, menus and controls. */
+#chat .sidebar,
+#chat .sidebar-account,
+#chat .daily-quota,
+#chat .composer-card,
+#chat .composer-mode-menu,
+#chat .composer-model-menu { border-color: var(--ui-border) !important; }
+#chat .sidebar-account { border: 1px solid var(--ui-border) !important; border-radius: 14px !important; background: color-mix(in srgb, var(--ui-surface) 68%, transparent) !important; }
+#chat .conversation-item.is-active { border-color: color-mix(in srgb, var(--ui-accent) 24%, var(--ui-border)) !important; }
+#chat .composer-mode-menu,
+#chat .composer-model-menu { border-radius: 14px !important; background: var(--ui-surface-raised) !important; }
+
+@media (max-width: 620px) {
+  #auth-root .auth-overlay { padding-inline: max(18px, env(safe-area-inset-left, 0px)) max(18px, env(safe-area-inset-right, 0px)); }
+  #auth-root .auth-stage { width: min(100%, 420px); padding: 10px 0; }
+  #auth-root .auth-brand { min-height: 54px; }
+  #auth-root .auth-brand-symbol { --mark-size: 32px; width: 32px; height: 32px; }
+  #landing-root .landing-modes { padding-inline: 18px !important; }
+  #landing-root .tabs { gap: 6px; }
+  #landing-root .tabs button { min-height: 42px; padding-inline: 5px; font-size: 12px; }
+  #landing-root .demo { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+  #landing-root .ask,
+  #landing-root .answer { min-height: 0; padding: 13px 14px; }
+  #landing-root .landing-hero-symbol { --mark-size: clamp(68px, 20vw, 96px); }
+  #chat .demo-notice { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 11px; }
+  #chat .demo-notice > button { width: 100%; }
+
+  #chat .composer-toolbar {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center;
+    gap: 4px !important;
+    min-width: 0;
+  }
+  #chat .composer-toolbar-primary { flex: 0 0 32px !important; min-width: 32px; }
+  #chat .composer-tool-button { width: 32px !important; min-width: 32px !important; height: 32px !important; padding: 0 !important; }
+  #chat .composer-tool-button .attach-label { display: none !important; }
+  #chat .composer-toolbar-controls {
+    display: flex !important;
+    flex: 1 1 0 !important;
+    width: auto !important;
+    min-width: 0 !important;
+    flex-wrap: nowrap !important;
+    gap: 2px !important;
+  }
+  #chat .composer-mode-picker { flex: 0 0 auto !important; }
+  #chat .composer-mode-trigger { min-width: 0; min-height: 32px !important; padding-inline: 5px !important; gap: 3px !important; font-size: 11px !important; }
+  #chat .composer-model-picker { flex: 1 1 0 !important; min-width: 0 !important; }
+  #chat .composer-model-trigger { display: flex; width: 100%; min-width: 0; min-height: 32px !important; padding-inline: 4px !important; gap: 3px !important; }
+  #chat .composer-model-label { flex: 1 1 auto; }
+  #chat .composer-voice-mode,
+  #chat .composer-mic-button { flex: 0 0 32px !important; width: 32px !important; min-width: 32px !important; height: 32px !important; padding: 0 !important; justify-content: center; }
+  #chat .composer-assistant-status { display: none !important; }
+  #chat .composer-submit { flex: 0 0 36px !important; width: 36px !important; min-width: 36px !important; height: 36px !important; margin: 0 !important; }
+
+  #chat .sidebar {
+    width: min(300px, calc(100vw - 24px)) !important;
+    max-width: calc(100vw - 24px) !important;
+    padding-left: max(16px, env(safe-area-inset-left, 0px)) !important;
+    padding-right: max(16px, env(safe-area-inset-right, 0px)) !important;
+  }
+  #chat .sidebar-footer { gap: 9px !important; padding: 12px 0 max(8px, env(safe-area-inset-bottom, 0px)) !important; }
+  #chat .local-note { min-height: 28px; padding-inline: 10px !important; }
+  #chat .sidebar-account { min-width: 0; gap: 8px !important; padding: 10px !important; }
+  #chat .sidebar-account-identity { flex: 1 1 0; min-width: 0; gap: 8px; }
+  #chat .sidebar-account-avatar { flex: 0 0 34px; width: 34px; height: 34px; }
+  #chat .sidebar-account-copy { flex: 1 1 0; min-width: 0; }
+  #chat .sidebar-account-name,
+  #chat .sidebar-account-email { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #chat .sidebar-signout { flex: 0 0 auto; min-width: 48px; min-height: 38px; padding-inline: 10px; border: 1px solid var(--ui-border); border-radius: 10px; }
+}
+
+@media (max-width: 380px) {
+  #chat .composer-model-label { display: none !important; }
+  #chat .composer-model-trigger { justify-content: center; }
+  #chat .composer-model-trigger > svg:last-child { display: none; }
+  #chat .composer-mode-trigger { padding-inline: 4px !important; }
+  #landing-root .tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-height: 560px) and (max-width: 620px) {
+  #auth-root .auth-stage { justify-content: flex-start; }
+}

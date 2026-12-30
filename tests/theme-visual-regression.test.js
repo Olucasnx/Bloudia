@@ -11,6 +11,8 @@ const blouCss = await readFile(new URL("../styles/blou.css", import.meta.url), "
 const chatbotTheme = await readFile(new URL("../styles/chatbot-theme.css", import.meta.url), "utf8");
 const app = await readFile(new URL("../app.js", import.meta.url), "utf8");
 const auth = await readFile(new URL("../components/AuthScreen.js", import.meta.url), "utf8");
+const landing = await readFile(new URL("../components/LandingPage.js", import.meta.url), "utf8");
+const uiConsistency = await readFile(new URL("../styles/ui-consistency.css", import.meta.url), "utf8");
 const composer = await readFile(new URL("../components/Composer.js", import.meta.url), "utf8");
 const serviceWorker = await readFile(new URL("../service-worker.js", import.meta.url), "utf8");
 const chat = await readFile(new URL("../components/ChatArea.js", import.meta.url), "utf8");
@@ -68,7 +70,7 @@ test("touch entry preserves Enter for newlines, adds the slash shortcut, and ref
   assert.ok(html.includes("styles/freebuff.css?v=26"));
   assert.ok(html.includes("styles/model-picker.css?v=3"));
   assert.ok(html.includes("supabaseBootstrap.js?v=3"));
-  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v167"/);
+  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v168"/);
   assert.ok(html.includes("styles/design-system.css?v=2"));
   assert.ok(serviceWorker.includes("./styles/design-system.css"));
   assert.ok(html.includes("styles/landing-concept.css?v=6"));
@@ -116,21 +118,30 @@ test("mobile composer uses a compact footprint with layered tactile depth", () =
   assert.match(css, /box-shadow: 0 4px 0 color-mix\(in srgb, var\(--border\) 55%, var\(--bg\)\)/);
 });
 
-test("auth keeps its particle mark and the login layout adapts to narrow and short viewports", () => {
-  assert.match(auth, /class="auth-points"/);
-  assert.match(auth, /getComputedStyle\?\.\(this\.root\).*--ui-accent/);
-  assert.match(editorialUi, /#auth-root \.auth-points \{[^}]*height: 170px/s);
+test("auth and landing share one solid SVG mark and the login has no doubled frame", () => {
+  assert.match(auth, /import \{ brandMarkMarkup \} from "\.\/BrandMark\.js"/);
+  assert.match(auth, /auth-brand-symbol/);
+  assert.doesNotMatch(auth, /auth-points|setupPoints/);
+  assert.match(landing, /import \{ brandMarkMarkup \} from "\.\/BrandMark\.js"/);
+  assert.match(landing, /landing-hero-symbol/);
+  assert.doesNotMatch(landing, /<canvas|Path2D/);
   assert.match(html, /styles\/auth-responsive\.css\?v=1/);
+  assert.match(html, /styles\/ui-consistency\.css\?v=1/);
   assert.ok(html.indexOf("styles/chatbot-theme.css") < html.indexOf("styles/auth-responsive.css"));
-  assert.match(authResponsive, /@media \(max-width: 480px\)/);
-  assert.match(authResponsive, /@media \(max-height: 700px\)/);
+  assert.ok(html.indexOf("styles/auth-responsive.css") < html.indexOf("styles/ui-consistency.css"));
+  assert.match(uiConsistency, /#auth-root \.auth-stage[\s\S]*?border: 0 !important;[\s\S]*?box-shadow: none !important/);
+  assert.match(uiConsistency, /#auth-root \.auth-google-button/);
+  assert.match(uiConsistency, /#auth-root \.auth-demo-button/);
   assert.match(authResponsive, /@media \(max-height: 560px\)/);
   assert.match(authResponsive, /font-size: 16px !important/);
-  assert.match(editorialUi, /@media \(max-width: 600px\)[\s\S]*?grid-template-columns: 36px minmax\(0, 1fr\) 36px 36px 44px/);
-  assert.match(editorialUi, /composer-mode-trigger \{[^}]*max-width: 76px/s);
-  assert.match(editorialUi, /composer-model-label \{[^}]*text-overflow: ellipsis/s);
+  assert.match(uiConsistency, /#chat \.demo-notice[\s\S]*?grid-template-columns: minmax\(0, 1fr\) auto/);
+  assert.match(uiConsistency, /#chat \.composer-textarea:focus-visible \{ outline: none !important/);
+  assert.match(uiConsistency, /#chat \.composer-model-label \{[^}]*text-overflow: ellipsis/);
+  assert.match(uiConsistency, /@media \(max-width: 620px\)[\s\S]*?#chat \.composer-toolbar-controls[\s\S]*?min-width: 0 !important/);
+  assert.match(uiConsistency, /@media \(max-width: 380px\)[\s\S]*?#chat \.composer-model-label \{ display: none/);
   assert.match(composer, /composer-assistant-status[^>]*role="status" aria-live="polite"/);
-  assert.match(editorialUi, /#auth-root \*, #auth-root \*::before, #auth-root \*::after/);
+  assert.match(uiConsistency, /#chat \.sidebar-footer/);
+  assert.match(uiConsistency, /#chat \.sidebar-signout[\s\S]*?min-height: 38px/);
 });
 
 test("Bloud particle styling is consolidated, responsive, and respects reduced motion", () => {
@@ -206,7 +217,7 @@ test("public landing, auth hashes, and chat route share real authenticated app s
   assert.match(app, /if \(\["entrar", "cadastro", "auth"\]\.includes\(route\)\)/);
   assert.match(app, /if \(route === "chat"\)/);
   assert.match(auth, /this\.root\.id = "auth-root"/);
-  assert.match(auth, /class="auth-points"/);
+  assert.match(auth, /auth-brand-symbol/);
   assert.match(auth, /data-auth-back/);
   assert.match(app, /this\.setScreenRoute\("chat", \{ replace: true \}\)/);
   assert.match(app, /if \(document\.readyState === "loading"\)[\s\S]*?else \{\s*startBloudiaApp\(\);/);
