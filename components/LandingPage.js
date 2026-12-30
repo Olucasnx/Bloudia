@@ -13,6 +13,7 @@ export class LandingPage {
     this.onStart = onStart;
     this.root.className = "landing-root";
     this.selectedMode = 0;
+    this.previewAnimationToken = 0;
     this.handleClick = (event) => {
       const start = event.target.closest?.("[data-landing-start]");
       if (start) {
@@ -55,12 +56,33 @@ export class LandingPage {
       tab.tabIndex = active ? 0 : -1;
       if (active && focus) tab.focus({ preventScroll: true });
     });
+
     const example = modeExamples[selected];
     const modeLabel = this.root.querySelector?.(".landing-console-mode");
     const prompt = this.root.querySelector?.(".ask");
     const response = this.root.querySelector?.(".answer");
     const panel = this.root.querySelector?.("#landing-example-panel");
-    if (panel) panel.setAttribute("aria-labelledby", `landing-tab-${example.name.toLowerCase()}`);
+    if (panel) {
+      panel.setAttribute("aria-labelledby", `landing-tab-${example.name.toLowerCase()}`);
+      const token = ++this.previewAnimationToken;
+      panel.classList?.add("is-changing");
+      const updatePreview = () => {
+        if (token !== this.previewAnimationToken) return;
+        if (modeLabel) modeLabel.textContent = example.name;
+        if (prompt) prompt.textContent = example.prompt;
+        if (response) response.textContent = example.response;
+        if (globalThis.requestAnimationFrame) {
+          globalThis.requestAnimationFrame(() => {
+            if (token === this.previewAnimationToken) panel.classList?.remove("is-changing");
+          });
+        } else {
+          panel.classList?.remove("is-changing");
+        }
+      };
+      if (globalThis.requestAnimationFrame) globalThis.requestAnimationFrame(updatePreview);
+      else updatePreview();
+      return;
+    }
     if (modeLabel) modeLabel.textContent = example.name;
     if (prompt) prompt.textContent = example.prompt;
     if (response) response.textContent = example.response;
@@ -84,16 +106,10 @@ export class LandingPage {
                 <a class="go" href="#cadastro" data-landing-start="signup">Criar conta</a>
               </div>
             </div>
-            <aside class="landing-console" id="landing-example-panel" role="tabpanel" aria-live="polite" aria-labelledby="landing-tab-chat" aria-label="Exemplo interativo do Bloudia">
-              <p class="landing-console-heading">Exemplo em <strong class="landing-console-mode">Chat</strong></p>
-              <p class="ask">“Me ajuda a organizar a ideia do meu app.”</p>
-              <div class="landing-console-rule" aria-hidden="true"></div>
-              <p class="answer">Tire dúvidas, organize o pensamento e desenvolva ideias conversando.</p>
-            </aside>
           </section>
-          <section class="landing-capabilities" aria-labelledby="landing-modes-title">
+          <section class="landing-workspace" aria-labelledby="landing-modes-title">
             <div class="landing-capabilities-heading">
-              <h2 id="landing-modes-title">Quatro formas de trabalhar.</h2>
+              <h2 id="landing-modes-title">Por onde quer começar?</h2>
             </div>
             <div class="tabs" role="tablist" aria-label="Modos da Bloudia">
               ${modeExamples.map((mode, index) => `
@@ -101,6 +117,12 @@ export class LandingPage {
                   <span class="landing-mode-name">${mode.name}</span><span class="landing-mode-detail">${mode.detail}</span>
                 </button>`).join("")}
             </div>
+            <aside class="landing-console" id="landing-example-panel" role="tabpanel" aria-live="polite" aria-labelledby="landing-tab-chat">
+              <p class="landing-console-heading">Exemplo em <strong class="landing-console-mode">Chat</strong></p>
+              <p class="ask">“Me ajuda a organizar a ideia do meu app.”</p>
+              <div class="landing-console-rule" aria-hidden="true"></div>
+              <p class="answer">Tire dúvidas, organize o pensamento e desenvolva ideias conversando.</p>
+            </aside>
           </section>
         </main>
         <footer class="pad landing-footer"><p>Os exemplos são ilustrativos.</p></footer>
