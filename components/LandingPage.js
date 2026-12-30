@@ -136,10 +136,10 @@ export class LandingPage {
                 <a class="go" href="#cadastro" data-landing-start="signup">Criar conta</a>
               </div>
               <section class="landing-download-options" aria-label="Opções de download do aplicativo Bloudia">
-                <p>Aplicativo para celular <span>disponível no lançamento</span></p>
+                <p><strong>Aplicativo Bloudia</strong><span>Downloads disponíveis no lançamento</span></p>
                 <div class="landing-download-platforms">
-                  <button type="button" disabled aria-label="Baixar Bloudia para Android — disponível no lançamento">Baixar para Android <span>Em breve</span></button>
-                  <button type="button" disabled aria-label="Baixar Bloudia para iOS — disponível no lançamento">Baixar para iOS <span>Em breve</span></button>
+                  <button type="button" disabled aria-label="Baixar Bloudia para Android — disponível no lançamento"><span class="landing-download-platform-name">Baixar Android</span><small>Em breve</small></button>
+                  <button type="button" disabled aria-label="Baixar Bloudia para iOS — disponível no lançamento"><span class="landing-download-platform-name">Baixar iOS</span><small>Em breve</small></button>
                 </div>
               </section>
             </div>

@@ -171,6 +171,8 @@
   margin-top: 5px;
 }
 #chat.is-blou-mode .composer-toolbar-controls { display: none !important; }
+/* The mobile-wide composer rule is intentionally stronger than route styles; win back with a scoped route selector. */
+html:root[data-theme] body:not(.landing-active) #chat.is-blou-mode #app-shell .app-main .composer-shell .composer-toolbar-controls { display: none !important; }
 #chat.is-blou-mode .composer-toolbar-primary { gap: 5px; margin-right: auto; }
 #chat.is-blou-mode .composer-assistant-status { display: none !important; }
 #chat.is-blou-mode .composer-tool-button,

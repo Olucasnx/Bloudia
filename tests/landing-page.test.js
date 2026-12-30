@@ -43,8 +43,8 @@ test("landing uses a distinct editorial hierarchy and one primary sign-up action
   assert.match(root.innerHTML, /landing-console/);
   assert.match(root.innerHTML, /Veja a Bloudia em ação/);
   assert.doesNotMatch(root.innerHTML, /data-landing-mode|role="tablist"|role="tab"/);
-  assert.match(root.innerHTML, /Baixar para Android <span>Em breve<\/span>/);
-  assert.match(root.innerHTML, /Baixar para iOS <span>Em breve<\/span>/);
+  assert.match(root.innerHTML, /<span class="landing-download-platform-name">Baixar Android<\/span><small>Em breve<\/small>/);
+  assert.match(root.innerHTML, /<span class="landing-download-platform-name">Baixar iOS<\/span><small>Em breve<\/small>/);
   assert.match(landingCss, /\.landing-download-platforms button:disabled \{ opacity: 1; cursor: not-allowed; \}/);
   assert.match(root.innerHTML, /“Me ajuda a organizar a ideia do meu app\.”/);
   assert.match(root.innerHTML, /Os exemplos são ilustrativos/);
@@ -81,8 +81,8 @@ test("presentation shows Android and iOS download choices without offering fake 
   const { root } = createLanding();
   assert.match(root.innerHTML, /data-landing-start="signin"/);
   assert.match(root.innerHTML, /data-landing-start="signup"/);
-  assert.match(root.innerHTML, /Baixar para Android[\s\S]*Em breve/);
-  assert.match(root.innerHTML, /Baixar para iOS[\s\S]*Em breve/);
+  assert.match(root.innerHTML, /Baixar Bloudia para Android[\s\S]*Em breve/);
+  assert.match(root.innerHTML, /Baixar Bloudia para iOS[\s\S]*Em breve/);
   assert.equal((root.innerHTML.match(/<button[^>]+disabled[^>]+aria-label="Baixar Bloudia/g) ?? []).length, 2);
   assert.doesNotMatch(root.innerHTML, /href="[^"]+\.(?:apk|ipa)(?:["?#])/i);
   assert.doesNotMatch(root.innerHTML, /data-landing-mode|role="tablist"/);
@@ -183,6 +183,6 @@ test("prototype styling remains loaded without replacing the real application mo
   for (const mount of ["landing-root", "chat", "auth-root", "settings-root", "connectors-root", "profile-root", "static-project-root", "voice-root"]) {
     assert.ok(html.includes(`id="${mount}"`), `missing real mount #${mount}`);
   }
-  assert.ok(worker.includes('CACHE_NAME = "bloudia-shell-v183"'));
+  assert.ok(worker.includes('CACHE_NAME = "bloudia-shell-v184"'));
   assert.ok(worker.includes("./styles/editorial-ui.css"));
 });
