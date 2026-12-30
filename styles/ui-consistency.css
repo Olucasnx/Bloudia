@@ -1,7 +1,6 @@
 /* Final visual layer: shared Bloudia mark, quiet surfaces and compact layouts. */
 .app-mark.brand-mark,
 .app-mark.auth-brand-symbol,
-.app-mark.landing-brand-symbol,
 .app-mark.landing-hero-symbol {
   display: block;
   flex: none;
@@ -13,12 +12,10 @@
 }
 .app-mark.brand-mark { --mark-size: 28px; width: 28px; height: 28px; color: var(--ui-accent, #1f5bff) !important; }
 .app-mark.auth-brand-symbol { --mark-size: 38px; width: 38px; height: 38px; color: var(--ui-accent, #1f5bff) !important; }
-.app-mark.landing-brand-symbol { --mark-size: 28px; width: 28px; height: 28px; color: #fff !important; }
-.app-mark.landing-hero-symbol { --mark-size: clamp(76px, 12vw, 132px); width: var(--mark-size); height: var(--mark-size); color: #fff !important; }
+.app-mark.landing-hero-symbol { --mark-size: clamp(76px, 12vw, 132px); width: var(--mark-size); height: var(--mark-size); color: var(--ui-accent, #1f5bff) !important; }
 
 #chat .brand-mark .app-mark-glyph,
 #auth-root .auth-brand-symbol .app-mark-glyph,
-#landing-root .landing-brand-symbol .app-mark-glyph,
 #landing-root .landing-hero-symbol .app-mark-glyph { display: block; width: 100%; height: 100%; }
 #chat .brand-lockup { gap: 10px; }
 #chat .brand-name { color: var(--ui-text); }
@@ -26,8 +23,8 @@
 
 #landing-root .landing-brand-lockup { display: inline-flex; min-width: 0; align-items: center; gap: 9px; }
 #landing-root .landing-brand-lockup b { color: #fff; font: 700 18px/1 "DM Sans", sans-serif; }
-#landing-root .landing-hero-mark { display: flex; justify-content: center; padding: clamp(24px, 5vh, 48px) 16px 0; }
-#landing-root .hero h1 { padding-top: 10px !important; }
+#landing-root .landing-hero-mark { display: flex; width: 100%; justify-content: center; padding: clamp(24px, 5vh, 48px) 16px 0; }
+#landing-root .hero h1 { padding-top: 10px !important; text-align: center; }
 
 /* Keep auth centered without a card-inside-overlay double frame. */
 #auth-root .auth-overlay { align-items: center; justify-content: center; }
@@ -72,7 +69,7 @@
 #landing-root .tabs {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
+  gap: 10px;
   border: 0 !important;
 }
 #landing-root .tabs button {
@@ -80,17 +77,24 @@
   min-height: 44px;
   padding: 9px 8px;
   border: 1px solid var(--ui-border) !important;
-  border-radius: 12px;
+  border-radius: 14px;
   background: var(--ui-surface-soft) !important;
   color: var(--ui-muted) !important;
   font-size: 13px;
+  font-weight: 600;
   line-height: 1.2;
+  text-align: center;
 }
 #landing-root .tabs button[aria-selected="true"] {
-  border-color: color-mix(in srgb, var(--ui-accent) 55%, transparent) !important;
-  background: color-mix(in srgb, var(--ui-accent) 16%, var(--ui-surface)) !important;
+  border-color: color-mix(in srgb, var(--ui-accent) 72%, transparent) !important;
+  background: color-mix(in srgb, var(--ui-accent) 8%, var(--ui-surface-soft)) !important;
   color: var(--ui-text) !important;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-accent) 20%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-accent) 15%, transparent);
+}
+#landing-root .tabs button[aria-selected="true"]:hover {
+  border-color: color-mix(in srgb, var(--ui-accent) 72%, transparent) !important;
+  background: color-mix(in srgb, var(--ui-accent) 8%, var(--ui-surface-soft)) !important;
+  color: var(--ui-text) !important;
 }
 #landing-root .demo {
   display: grid;
@@ -98,6 +102,7 @@
   align-items: stretch;
   gap: 12px;
   padding-top: 16px;
+  padding-bottom: 8px;
 }
 #landing-root .ask,
 #landing-root .answer {
@@ -173,13 +178,18 @@
   #auth-root .auth-stage { width: min(100%, 420px); padding: 10px 0; }
   #auth-root .auth-brand { min-height: 54px; }
   #auth-root .auth-brand-symbol { --mark-size: 32px; width: 32px; height: 32px; }
-  #landing-root .landing-modes { padding-inline: 18px !important; }
-  #landing-root .tabs { gap: 6px; }
-  #landing-root .tabs button { min-height: 42px; padding-inline: 5px; font-size: 12px; }
-  #landing-root .demo { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+  #landing-root .landing-modes {
+    padding-inline: 18px !important;
+    padding-top: 42px !important;
+    padding-bottom: calc(52px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  #landing-root .tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  #landing-root .tabs button { min-height: 46px; padding: 10px 8px; border-radius: 14px; font-size: 13px; }
+  #landing-root .demo { grid-template-columns: minmax(0, 1fr); gap: 12px; padding-top: 18px; padding-bottom: 14px; }
   #landing-root .ask,
-  #landing-root .answer { min-height: 0; padding: 13px 14px; }
+  #landing-root .answer { min-height: 0; padding: 18px 17px; border-radius: 16px; }
   #landing-root .landing-hero-symbol { --mark-size: clamp(68px, 20vw, 96px); }
+  #landing-root .landing-footer { padding-bottom: calc(32px + env(safe-area-inset-bottom, 0px)) !important; }
   #chat .demo-notice { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 11px; }
   #chat .demo-notice > button { width: 100%; }
 
@@ -233,7 +243,6 @@
   #chat .composer-model-trigger { justify-content: center; }
   #chat .composer-model-trigger > svg:last-child { display: none; }
   #chat .composer-mode-trigger { padding-inline: 4px !important; }
-  #landing-root .tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-height: 560px) and (max-width: 620px) {

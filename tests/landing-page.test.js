@@ -87,6 +87,7 @@ test("landing brand artwork uses the shared SVG mark without clipping or rasteri
 
   assert.match(source, /import \{ brandMarkMarkup \} from "\.\/BrandMark\.js"/);
   assert.match(source, /landing-hero-symbol/);
+  assert.doesNotMatch(source, /landing-brand-symbol/);
   assert.match(mark, /viewBox="0 0 48 48"/);
   assert.doesNotMatch(source, /<canvas|Path2D|markPoints/);
   assert.match(css, /#landing-root \.landing-hero-symbol \.app-mark-glyph/);
@@ -97,8 +98,12 @@ test("landing modes use equal mobile cards and keep one primary plus one closing
   const { root } = createLanding();
   assert.equal((root.innerHTML.match(/data-landing-start="signup"/g) ?? []).length, 2);
   assert.match(css, /grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
+  assert.match(css, /border-radius: 14px/);
+  assert.match(css, /@media \(max-width: 620px\)[\s\S]*?#landing-root \.tabs \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); gap: 12px; \}/);
   assert.match(css, /@media \(max-width: 620px\)[\s\S]*?#landing-root \.demo \{ grid-template-columns: minmax\(0, 1fr\)/);
-  assert.match(css, /@media \(max-width: 380px\)[\s\S]*?#landing-root \.tabs \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+  assert.match(css, /padding-bottom: calc\(52px \+ env\(safe-area-inset-bottom, 0px\)\)/);
+  assert.match(css, /background: color-mix\(in srgb, var\(--ui-accent\) 8%, var\(--ui-surface-soft\)\) !important/);
+  assert.match(css, /\.tabs button\[aria-selected="true"\]:hover[\s\S]*?background: color-mix/);
 });
 
 test("prototype styling remains loaded without replacing the real application mounts", async () => {

@@ -76,7 +76,7 @@ export class LandingPage {
   render() {
     this.root.innerHTML = `
       <div class="landing-page">
-        <header class="pad landing-nav-header"><div class="landing-brand-lockup">${brandMarkMarkup({ className: "landing-brand-symbol", decorative: true })}<b>Bloudia</b></div><nav aria-label="Acesso"><a href="#entrar" data-landing-start="signin">Entrar</a></nav></header>
+        <header class="pad landing-nav-header"><div class="landing-brand-lockup"><b>Bloudia</b></div><nav aria-label="Acesso"><a href="#entrar" data-landing-start="signin">Entrar</a></nav></header>
         <main>
           <div class="hero">
             <div class="landing-hero-mark" aria-hidden="true">${brandMarkMarkup({ className: "landing-hero-symbol", decorative: true })}</div>
