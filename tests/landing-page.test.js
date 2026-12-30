@@ -39,7 +39,8 @@ test("landing uses a distinct editorial hierarchy and one primary sign-up action
   assert.match(root.innerHTML, /Os exemplos são ilustrativos/);
   assert.equal((root.innerHTML.match(/data-landing-start="signup"/g) ?? []).length, 1);
   assert.match(root.innerHTML, /data-landing-start="signin"/);
-  assert.doesNotMatch(root.innerHTML, /Campanha de lançamento|Plano gratuito|respostas de exemplo|landing-footer.*Criar conta/);
+  assert.doesNotMatch(root.innerHTML, /Campanha de lançamento|Plano gratuito|respostas de exemplo|landing-footer.*Criar conta|CONVERSA · PESQUISA|UM COMEÇO POSSÍVEL|01 \/ 04|UMA INTERFACE, QUATRO|↗/);
+  assert.equal((root.innerHTML.match(/landing-hero-symbol/g) ?? []).length, 1);
 });
 
 test("landing keeps Bloud out of public navigation while preserving account entry points", () => {
@@ -98,10 +99,12 @@ test("landing mode selector stays editorial and responsive without competing wit
   const { root } = createLanding();
   assert.equal((root.innerHTML.match(/data-landing-start="signup"/g) ?? []).length, 1);
   assert.match(css, /#landing-root \.landing-editorial[\s\S]*?width: min\(100%, 1260px\)/);
-  assert.match(css, /#landing-root \.tabs button\[aria-selected="true"\][\s\S]*?background: transparent !important/);
-  assert.match(css, /#landing-root \.landing-console[\s\S]*?border-top: 2px solid var\(--ui-accent\)/);
-  assert.match(css, /@media \(max-width: 520px\)[\s\S]*?#landing-root \.tabs \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
-  assert.match(css, /#landing-root \.landing-hero-actions \{ display: flex; flex-wrap: wrap/);
+  assert.match(css, /#landing-root \.landing-capabilities \.tabs button\[aria-selected="true"\],[\s\S]*?border: 1px solid color-mix\(in srgb, var\(--ui-accent\) 76%, transparent\) !important;[\s\S]*?border-radius: 14px !important;[\s\S]*?background: color-mix\(in srgb, var\(--ui-accent\) 7%, var\(--ui-surface-soft\)\) !important/);
+  assert.match(css, /#landing-root \.landing-capabilities \.tabs \{[\s\S]*?gap: 12px/);
+  assert.match(css, /#landing-root \.landing-console \{[\s\S]*?border: 1px solid var\(--ui-border\);[\s\S]*?border-radius: 14px/);
+  assert.match(css, /@media \(max-width: 520px\)[\s\S]*?#landing-root \.landing-capabilities \.tabs \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); gap: 10px/);
+  assert.match(css, /padding: 12px; border-radius: 13px !important/);
+  assert.match(css, /landing-capabilities \{ padding: 19px 0 calc\(39px \+ env\(safe-area-inset-bottom, 0px\)\)/);
   assert.match(root.innerHTML, /aria-live="polite"/);
 });
 
@@ -116,6 +119,6 @@ test("prototype styling remains loaded without replacing the real application mo
   for (const mount of ["landing-root", "chat", "auth-root", "settings-root", "connectors-root", "profile-root", "static-project-root", "voice-root"]) {
     assert.ok(html.includes(`id="${mount}"`), `missing real mount #${mount}`);
   }
-  assert.ok(worker.includes('CACHE_NAME = "bloudia-shell-v169"'));
+  assert.ok(worker.includes('CACHE_NAME = "bloudia-shell-v170"'));
   assert.ok(worker.includes("./styles/editorial-ui.css"));
 });

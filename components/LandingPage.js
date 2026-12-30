@@ -1,10 +1,10 @@
 import { brandMarkMarkup } from "./BrandMark.js";
 
 const modeExamples = [
-  { name: "Chat", prompt: "“Me ajuda a organizar a ideia do meu app.”", response: "Tire dúvidas, organize o pensamento e desenvolva ideias conversando.", note: "Pensar em conjunto" },
-  { name: "Agente", prompt: "“Pesquise o que existe de parecido e compare.”", response: "O Agente pesquisa na web e, com seus apps conectados, prepara ações para você revisar antes de aprovar.", note: "Pesquisar e agir com você" },
-  { name: "Site", prompt: "“Crie um site para a minha cafeteria.”", response: "Descreva o que precisa e receba um projeto web para continuar desenvolvendo.", note: "Transformar ideia em página" },
-  { name: "Voz", prompt: "“Vamos pensar em voz alta sobre o lançamento.”", response: "Fale, ouça a resposta narrada e releia tudo no histórico.", note: "Conversar sem as mãos" },
+  { name: "Chat", detail: "Ideias e conversas", prompt: "“Me ajuda a organizar a ideia do meu app.”", response: "Tire dúvidas, organize o pensamento e desenvolva ideias conversando." },
+  { name: "Agente", detail: "Pesquisa e tarefas", prompt: "“Pesquise o que existe de parecido e compare.”", response: "O Agente pesquisa na web e prepara ações para você revisar antes de aprovar." },
+  { name: "Site", detail: "Páginas e protótipos", prompt: "“Crie um site para a minha cafeteria.”", response: "Descreva o que precisa e receba um projeto web para continuar desenvolvendo." },
+  { name: "Voz", detail: "Fale e escute", prompt: "“Vamos pensar em voz alta sobre o lançamento.”", response: "Fale, ouça a resposta narrada e releia tudo no histórico." },
 ];
 
 export class LandingPage {
@@ -59,15 +59,11 @@ export class LandingPage {
     const modeLabel = this.root.querySelector?.(".landing-console-mode");
     const prompt = this.root.querySelector?.(".ask");
     const response = this.root.querySelector?.(".answer");
-    const note = this.root.querySelector?.(".landing-console-note");
-    const indexLabel = this.root.querySelector?.(".landing-console-index");
     const panel = this.root.querySelector?.("#landing-example-panel");
     if (panel) panel.setAttribute("aria-labelledby", `landing-tab-${example.name.toLowerCase()}`);
     if (modeLabel) modeLabel.textContent = example.name;
     if (prompt) prompt.textContent = example.prompt;
     if (response) response.textContent = example.response;
-    if (note) note.textContent = example.note;
-    if (indexLabel) indexLabel.textContent = `${String(selected + 1).padStart(2, "0")} / 04`;
   }
 
   render() {
@@ -77,45 +73,37 @@ export class LandingPage {
           <a class="landing-brand-lockup" href="./" aria-label="Bloudia, início">
             ${brandMarkMarkup({ className: "landing-hero-symbol", decorative: true })}<b>Bloudia</b>
           </a>
-          <nav aria-label="Acesso"><a href="#entrar" data-landing-start="signin">Entrar <span aria-hidden="true">↗</span></a></nav>
+          <nav aria-label="Acesso"><a href="#entrar" data-landing-start="signin">Entrar</a></nav>
         </header>
         <main class="landing-editorial">
           <section class="hero" aria-labelledby="landing-title">
             <div class="landing-hero-copy">
-              <p class="landing-kicker"><span></span> CONVERSA · PESQUISA · CRIAÇÃO</p>
               <h1 id="landing-title">Do primeiro rascunho ao <em>próximo passo.</em></h1>
-              <p class="intro-copy">Um espaço para pensar com clareza, explorar possibilidades e transformar ideias em algo concreto.</p>
+              <p class="intro-copy">Converse, pesquise e crie sites no mesmo lugar — com espaço para desenvolver suas ideias com clareza.</p>
               <div class="landing-hero-actions">
-                <a class="go" href="#cadastro" data-landing-start="signup">Começar a explorar <span aria-hidden="true">↗</span></a>
-                <span class="landing-action-note">Chat, Agente, Site e Voz — no seu ritmo.</span>
+                <a class="go" href="#cadastro" data-landing-start="signup">Criar conta</a>
               </div>
             </div>
             <aside class="landing-console" id="landing-example-panel" role="tabpanel" aria-live="polite" aria-labelledby="landing-tab-chat" aria-label="Exemplo interativo do Bloudia">
-              <div class="landing-console-head">
-                <span class="landing-console-overline">UM COMEÇO POSSÍVEL</span>
-                <span class="landing-console-index">01 / 04</span>
-              </div>
-              <p class="landing-console-context">MODO <strong class="landing-console-mode">Chat</strong></p>
+              <p class="landing-console-heading">Exemplo em <strong class="landing-console-mode">Chat</strong></p>
               <p class="ask">“Me ajuda a organizar a ideia do meu app.”</p>
-              <div class="landing-console-rule" aria-hidden="true"><span></span></div>
+              <div class="landing-console-rule" aria-hidden="true"></div>
               <p class="answer">Tire dúvidas, organize o pensamento e desenvolva ideias conversando.</p>
-              <p class="landing-console-note">Pensar em conjunto</p>
             </aside>
           </section>
           <section class="landing-capabilities" aria-labelledby="landing-modes-title">
             <div class="landing-capabilities-heading">
-              <div><p class="landing-kicker">UMA INTERFACE, QUATRO CAMINHOS</p><h2 id="landing-modes-title">Escolha por onde começar.</h2></div>
-              <span class="landing-capabilities-aside">Explore os modos</span>
+              <h2 id="landing-modes-title">Quatro formas de trabalhar.</h2>
             </div>
             <div class="tabs" role="tablist" aria-label="Modos da Bloudia">
               ${modeExamples.map((mode, index) => `
                 <button type="button" id="landing-tab-${mode.name.toLowerCase()}" role="tab" aria-controls="landing-example-panel" aria-selected="${index === 0}" tabindex="${index === 0 ? 0 : -1}" data-landing-mode="${index}">
-                  <span class="landing-mode-number">0${index + 1}</span><span class="landing-mode-name">${mode.name}</span><span class="landing-mode-arrow" aria-hidden="true">↗</span>
+                  <span class="landing-mode-name">${mode.name}</span><span class="landing-mode-detail">${mode.detail}</span>
                 </button>`).join("")}
             </div>
           </section>
         </main>
-        <footer class="pad landing-footer"><span class="landing-footer-brand">BLOUDIA<span>.</span></span><p>Os exemplos são ilustrativos. O que você cria é seu.</p><span class="landing-footer-signoff">Pense. Explore. Faça.</span></footer>
+        <footer class="pad landing-footer"><p>Os exemplos são ilustrativos.</p></footer>
       </div>`;
     this.pickMode(0);
   }
