@@ -60,6 +60,8 @@ test("the regular chat topbar opens Bloud through its dedicated action", () => {
 
   assert.match(headerRoot.innerHTML, /data-action="open-blou-chat"/);
   assert.match(headerRoot.innerHTML, /aria-label="Conversar com Bloud"/);
+  assert.match(headerRoot.innerHTML, /class="blou-face-control blou-mini-face" aria-hidden="true"/);
+  assert.match(headerRoot.innerHTML, /class="topbar-blou-label">Bloud<\/span>/);
   chat.handleHeaderClick({ target: { closest: () => ({ dataset: { action: "open-blou-chat" } }) } });
   assert.equal(opened, 1);
 });

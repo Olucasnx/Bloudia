@@ -629,7 +629,7 @@ a:active svg {
 
 @media (max-width: 600px) {
   .topbar-blou { width: 36px; min-height: 36px; padding: 0; }
-  .topbar-blou span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .topbar-blou .topbar-blou-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) {
   .topbar-blou { transition: none; }

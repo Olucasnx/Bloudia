@@ -171,7 +171,7 @@ function renderAssistantMessage(message, chatId, searchSuggestionsHtml = "", blo
   `;
 }
 
-function renderBlouFaceMarkup(extraClass = "") {
+function renderBlouFaceMarkup(extraClass = "", { interactive = true } = {}) {
   const eyeShape = ["0011100", "0111110", "1111111", "1111111", "0111110", "0011100", "0001000"];
   const mouthShape = ["10000000001", "01000000010", "00100000100", "00011111000"];
   const renderEye = () => `
@@ -180,11 +180,15 @@ function renderBlouFaceMarkup(extraClass = "") {
       <span class="blou-eye-pupil">${Array.from({ length: 9 }, () => "<i></i>").join("")}</span>
     </span>`;
   const mouth = `<span class="blou-particle-mouth" aria-hidden="true">${mouthShape.map((row) => [...row].map((bit) => `<i class="${bit === "1" ? "is-lit" : ""}"></i>`).join("")).join("")}</span>`;
+  const tag = interactive ? "button" : "span";
+  const attributes = interactive
+    ? 'type="button" data-action="blou-blink" aria-label="Fazer o Bloud piscar"'
+    : 'aria-hidden="true"';
   return `
-    <button class="blou-face-control ${extraClass}" type="button" data-action="blou-blink" aria-label="Fazer o Blou piscar">
+    <${tag} class="blou-face-control ${extraClass}" ${attributes}>
       <span class="blou-face-eyes">${renderEye()}${renderEye()}</span>
       ${mouth}
-    </button>`;
+    </${tag}>`;
 }
 
 function renderBloudOrbMarkup(extraClass = "") {
@@ -269,7 +273,7 @@ export class ChatArea {
     this.headerRoot.innerHTML = `
       <div class="topbar ${blouMode ? "blou-topbar" : ""}">
         <button class="icon-button topbar-menu" type="button" id="topbar-menu-button" data-action="toggle-drawer" aria-label="Abrir conversas">${icon("menu", 20)}</button>
-        ${blouMode ? `<div class="blou-topbar-brand">${renderBlouFaceMarkup("blou-mini-face")}<strong>Bloud</strong></div><button class="blou-return-chat" type="button" data-action="back-to-chat">Voltar ao chat</button>` : `<span class="topbar-plan">${escapeHtml(plan)}</span><button class="topbar-blou" type="button" data-action="open-blou-chat" aria-label="Conversar com Bloud" title="Conversar com Bloud">${icon("sparkles", 16)}<span>Conversar com Bloud</span></button>`}
+        ${blouMode ? `<div class="blou-topbar-brand">${renderBlouFaceMarkup("blou-mini-face")}<strong>Bloud</strong></div><button class="blou-return-chat" type="button" data-action="back-to-chat">Voltar ao chat</button>` : `<span class="topbar-plan">${escapeHtml(plan)}</span><button class="topbar-blou" type="button" data-action="open-blou-chat" aria-label="Conversar com Bloud" title="Conversar com Bloud">${renderBlouFaceMarkup("blou-mini-face", { interactive: false })}<span class="topbar-blou-label">Bloud</span></button>`}
         <span class="topbar-spacer"></span>
         ${blouMode && this.handlers.onOpenBlouAnalytics ? `<button class="blou-analysis-trigger" type="button" data-action="open-blou-analytics">análises</button>` : ""}
         <button class="icon-button topbar-new-chat" type="button" data-action="new-chat" aria-label="Iniciar novo chat" title="Novo chat">${icon("edit", 18)}</button>
