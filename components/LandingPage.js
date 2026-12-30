@@ -1,10 +1,10 @@
 import { brandMarkMarkup } from "./BrandMark.js";
 
 const modeExamples = [
-  { name: "Chat", detail: "Ideias e conversas", prompt: "“Me ajuda a organizar a ideia do meu app.”", response: "Tire dúvidas, organize o pensamento e desenvolva ideias conversando." },
-  { name: "Agente", detail: "Pesquisa e tarefas", prompt: "“Pesquise o que existe de parecido e compare.”", response: "O Agente pesquisa na web e prepara ações para você revisar antes de aprovar." },
-  { name: "Site", detail: "Páginas e protótipos", prompt: "“Crie um site para a minha cafeteria.”", response: "Descreva o que precisa e receba um projeto web para continuar desenvolvendo." },
-  { name: "Voz", detail: "Fale e escute", prompt: "“Vamos pensar em voz alta sobre o lançamento.”", response: "Fale, ouça a resposta narrada e releia tudo no histórico." },
+  { name: "Chat", prompt: "“Me ajuda a organizar a ideia do meu app.”", response: "Tire dúvidas, organize o pensamento e desenvolva ideias conversando." },
+  { name: "Agente", prompt: "“Pesquise o que existe de parecido e compare.”", response: "O Agente pesquisa na web e prepara ações para você revisar antes de aprovar." },
+  { name: "Site", prompt: "“Crie um site para a minha cafeteria.”", response: "Descreva o que precisa e receba um projeto web para continuar desenvolvendo." },
+  { name: "Voz", prompt: "“Vamos pensar em voz alta sobre o lançamento.”", response: "Fale, ouça a resposta narrada e releia tudo no histórico." },
 ];
 
 export class LandingPage {
@@ -38,24 +38,11 @@ export class LandingPage {
     this.handleVisibilityChange = () => this.scheduleAutoplay();
     this.handleClick = (event) => {
       const start = event.target.closest?.("[data-landing-start]");
-      if (start) {
-        event.preventDefault();
-        this.onStart?.(start.dataset.landingStart === "signin" ? "signin" : "signup");
-        return;
-      }
-      const tab = event.target.closest?.("[data-landing-mode]");
-      if (tab) this.pickMode(Number(tab.dataset.landingMode));
-    };
-    this.handleKeydown = (event) => {
-      const tab = event.target.closest?.("[data-landing-mode]");
-      if (!tab || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      if (!start) return;
       event.preventDefault();
-      const next = event.key === "Home" ? 0 : event.key === "End" ? modeExamples.length - 1
-        : (Number(tab.dataset.landingMode) + (event.key === "ArrowRight" ? 1 : -1) + modeExamples.length) % modeExamples.length;
-      this.pickMode(next, true);
+      this.onStart?.(start.dataset.landingStart === "signin" ? "signin" : "signup");
     };
     this.root.addEventListener("click", this.handleClick);
-    this.root.addEventListener("keydown", this.handleKeydown);
     this.root.addEventListener("pointerenter", this.handlePointerEnter);
     this.root.addEventListener("pointerleave", this.handlePointerLeave);
     this.root.addEventListener("focusin", this.handleFocusIn);
@@ -95,23 +82,16 @@ export class LandingPage {
     }, this.autoplayDelay);
   }
 
-  pickMode(index, focus = false) {
+  pickMode(index) {
     const selected = Math.max(0, Math.min(modeExamples.length - 1, Number(index) || 0));
     this.selectedMode = selected;
-    this.root.querySelectorAll?.("[data-landing-mode]")?.forEach((tab, tabIndex) => {
-      const active = selected === tabIndex;
-      tab.setAttribute("aria-selected", String(active));
-      tab.tabIndex = active ? 0 : -1;
-      if (active && focus) tab.focus({ preventScroll: true });
-    });
-
     const example = modeExamples[selected];
     const modeLabel = this.root.querySelector?.(".landing-console-mode");
     const prompt = this.root.querySelector?.(".ask");
     const response = this.root.querySelector?.(".answer");
     const panel = this.root.querySelector?.("#landing-example-panel");
     if (panel) {
-      panel.setAttribute("aria-labelledby", `landing-tab-${example.name.toLowerCase()}`);
+      panel.setAttribute("aria-label", `Exemplo em ${example.name}`);
       const token = ++this.previewAnimationToken;
       panel.classList?.add("is-changing");
       const updatePreview = () => {
@@ -159,15 +139,9 @@ export class LandingPage {
           </section>
           <section class="landing-workspace" aria-labelledby="landing-modes-title">
             <div class="landing-capabilities-heading">
-              <h2 id="landing-modes-title">Por onde quer começar?</h2>
+              <h2 id="landing-modes-title">Veja a Bloudia em ação.</h2>
             </div>
-            <div class="tabs" role="tablist" aria-label="Modos da Bloudia">
-              ${modeExamples.map((mode, index) => `
-                <button type="button" id="landing-tab-${mode.name.toLowerCase()}" role="tab" aria-controls="landing-example-panel" aria-selected="${index === 0}" tabindex="${index === 0 ? 0 : -1}" data-landing-mode="${index}">
-                  <span class="landing-mode-name">${mode.name}</span><span class="landing-mode-detail">${mode.detail}</span>
-                </button>`).join("")}
-            </div>
-            <aside class="landing-console" id="landing-example-panel" role="tabpanel" aria-live="polite" aria-labelledby="landing-tab-chat">
+            <aside class="landing-console" id="landing-example-panel" role="region" aria-live="polite" aria-label="Exemplo em Chat">
               <p class="landing-console-heading">Exemplo em <strong class="landing-console-mode">Chat</strong></p>
               <p class="ask">“Me ajuda a organizar a ideia do meu app.”</p>
               <div class="landing-console-rule" aria-hidden="true"></div>

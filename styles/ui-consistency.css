@@ -587,7 +587,7 @@
   #landing-root .landing-capabilities .tabs button { transition: none !important; }
 }
 
-/* Landing interaction order: choose a mode first, then read its example underneath. */
+/* Landing presentation: let each example speak for itself, without mode controls. */
 #landing-root .hero {
   display: block;
   min-height: 0;
@@ -600,7 +600,7 @@
   padding: 27px 0 calc(48px + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--ui-border);
 }
-#landing-root .landing-capabilities-heading { margin: 0 0 17px; }
+#landing-root .landing-capabilities-heading { margin: 0; }
 #landing-root .landing-capabilities-heading h2 {
   color: var(--ui-text) !important;
   font-size: clamp(21px, 2.5vw, 28px);
@@ -608,47 +608,10 @@
   line-height: 1.2;
   letter-spacing: -.045em;
 }
-#landing-root .landing-workspace .tabs {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  border: 0 !important;
-}
-#landing-root .landing-workspace .tabs button {
-  display: flex;
-  min-width: 0;
-  min-height: 76px;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 7px;
-  padding: 14px 16px;
-  border: 1px solid var(--ui-border) !important;
-  border-radius: 14px !important;
-  background: var(--ui-surface-soft) !important;
-  color: var(--ui-muted) !important;
-  text-align: left;
-  box-shadow: none;
-  transition: border-color 180ms ease, background-color 180ms ease, color 180ms ease;
-}
-#landing-root .landing-workspace .tabs button:hover {
-  border-color: color-mix(in srgb, var(--ui-accent) 42%, var(--ui-border)) !important;
-  color: var(--ui-text) !important;
-}
-#landing-root .landing-workspace .tabs button[aria-selected="true"],
-#landing-root .landing-workspace .tabs button[aria-selected="true"]:hover {
-  border: 1px solid color-mix(in srgb, var(--ui-accent) 76%, transparent) !important;
-  border-radius: 14px !important;
-  background: color-mix(in srgb, var(--ui-accent) 7%, var(--ui-surface-soft)) !important;
-  color: var(--ui-text) !important;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-accent) 12%, transparent);
-}
-#landing-root .landing-workspace .landing-mode-name { color: inherit; font-size: 16px; font-weight: 600; letter-spacing: -.025em; }
-#landing-root .landing-workspace .landing-mode-detail { max-width: 100%; color: var(--ui-muted); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
 #landing-root .landing-console {
   width: 100%;
   max-width: none;
-  margin-top: 16px;
+  margin-top: 12px;
   padding: clamp(20px, 3vw, 28px);
   border: 1px solid var(--ui-border);
   border-radius: 14px;
@@ -673,18 +636,13 @@
 @media (max-width: 520px) {
   #landing-root .hero { padding-top: 43px; padding-bottom: 30px; }
   #landing-root .landing-workspace { padding-top: 20px; padding-bottom: calc(34px + env(safe-area-inset-bottom, 0px)); }
-  #landing-root .landing-capabilities-heading { margin-bottom: 13px; }
-  #landing-root .landing-workspace .tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  #landing-root .landing-workspace .tabs button { min-height: 68px; padding: 11px 12px; border-radius: 13px !important; }
-  #landing-root .landing-workspace .tabs button[aria-selected="true"],
-  #landing-root .landing-workspace .tabs button[aria-selected="true"]:hover { border-radius: 13px !important; }
-  #landing-root .landing-console { margin-top: 13px; padding: 17px; }
+  #landing-root .landing-capabilities-heading { margin-bottom: 0; }
+  #landing-root .landing-console { margin-top: 10px; padding: 17px; }
   #landing-root .landing-console .ask { font-size: 18px; }
   #landing-root .landing-console .answer { font-size: 13px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  #landing-root .landing-console,
-  #landing-root .landing-workspace .tabs button { transition: none !important; }
+  #landing-root .landing-console { transition: none !important; }
 }
 
 /* Keep the mobile drawer above its scrim; legacy chat rules lower its stacking level. */
