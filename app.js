@@ -37,6 +37,7 @@ import {
 
 const DEFAULT_RESPONSE_STYLE_INSTRUCTION = "Responda primeiro ao que foi perguntado, com clareza, concisão e precisão. Aprofunde quando pedirem detalhes. Não invente fatos, estatísticas, referências ou URLs e explicite incertezas relevantes.";
 const VOICE_RESPONSE_STYLE_INSTRUCTION = "Para esta conversa por voz, responda normalmente em uma a três frases curtas. Aprofunde quando a pergunta pedir detalhes e evite introduções ou listas desnecessárias.";
+const BLOUD_PERSONA_PROMPT = "Você é Bloud, o mascote virtual do Bloudia. Converse em português brasileiro de forma cordial, leve e objetiva. Você é um companheiro digital, não uma pessoa; não alegue consciência, sentimentos humanos ou acesso ao dispositivo. Use somente o contexto que o usuário compartilhar nesta conversa. Não afirme que aprendeu algo permanente sem que a aprendizagem esteja ativada. Preserve limites e privacidade.";
 const MAX_AGENT_MESSAGES = 24;
 const MAX_AGENT_MESSAGE_CHARS = 20_000;
 const MAX_AGENT_CONTEXT_CHARS = 70_000;
@@ -182,6 +183,8 @@ export class BloudiaApp {
       onOpenStaticProject: (chatId, messageId) => this.openStaticProject(chatId, messageId),
       onOpenStaticProjects: () => this.openStaticProjectLibrary(),
       onOpenSettings: () => this.openSettings(),
+      onOpenBlouChat: () => this.openBlouChat(),
+      onBackToChat: () => this.leaveBlouRoute(),
       onExitDemo: () => this.exitDemoMode(),
     });
 
@@ -784,7 +787,7 @@ export class BloudiaApp {
       statusReady: this.assistantStatus?.checked === true,
       canAttemptChat: canAttemptChat(this.authSession),
       demoMode: Boolean(this.authSession?.demo),
-      blouMode: false,
+      blouMode: Boolean(chat && this.blouChatId && chat.id === this.blouChatId),
     };
     const preferredModelId = state.demoMode ? AUTO_MODEL_ID : normalizeModelId(chat?.modelId ?? this.settings.modelId);
     const modelAvailable = this.availableModelOptions.some((option) => option.id === preferredModelId);
@@ -1210,7 +1213,7 @@ export class BloudiaApp {
     return this.beginGeneration(chat, prepared.messages, {
       forceScrollToBottom: true,
       mode: selectedMode,
-      personaPrompt: typeof options?.personaPrompt === "string" ? options.personaPrompt.slice(0, 2200) : (isBlouConversation ? this.blouPet?.getPersonaPrompt?.() ?? "" : ""),
+      personaPrompt: typeof options?.personaPrompt === "string" ? options.personaPrompt.slice(0, 2200) : (isBlouConversation ? this.blouPet?.getPersonaPrompt?.() ?? BLOUD_PERSONA_PROMPT : ""),
     });
   }
 

@@ -66,11 +66,11 @@ test("touch entry preserves Enter for newlines, adds the slash shortcut, and ref
   assert.match(composer, /event\.key === "Enter"[\s\S]*?!isTouch/);
   assert.match(composer, /event\.key !== "\/"[\s\S]*?this\.textarea\.focus\(\)/);
   assert.match(css, /@media \(hover: none\) and \(pointer: coarse\)[\s\S]*?font-size: 16px !important;[\s\S]*?min-width: 44px; min-height: 44px/);
-  assert.ok(html.includes("styles/main.css?v=86"));
+  assert.ok(html.includes("styles/main.css?v=87"));
   assert.ok(html.includes("styles/freebuff.css?v=26"));
   assert.ok(html.includes("styles/model-picker.css?v=3"));
   assert.ok(html.includes("supabaseBootstrap.js?v=3"));
-  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v177"/);
+  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v178"/);
   assert.ok(html.includes("styles/design-system.css?v=2"));
   assert.ok(serviceWorker.includes("./styles/design-system.css"));
   assert.ok(html.includes("styles/landing-concept.css?v=6"));

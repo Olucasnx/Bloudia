@@ -51,6 +51,19 @@ test("legacy Bloud links are normalized to the regular signed-out or chat screen
   });
 });
 
+test("the regular chat topbar opens Bloud through its dedicated action", () => {
+  const headerRoot = { innerHTML: "", addEventListener() {} };
+  const chatRoot = { addEventListener() {} };
+  let opened = 0;
+  const chat = new ChatArea({ headerRoot, chatRoot, onOpenBlouChat: () => { opened += 1; } });
+  chat.renderHeader({ demoMode: false });
+
+  assert.match(headerRoot.innerHTML, /data-action="open-blou-chat"/);
+  assert.match(headerRoot.innerHTML, /aria-label="Conversar com Bloud"/);
+  chat.handleHeaderClick({ target: { closest: () => ({ dataset: { action: "open-blou-chat" } }) } });
+  assert.equal(opened, 1);
+});
+
 test("Bloud header provides a working return-to-chat action", () => {
   const headerRoot = { innerHTML: "", addEventListener() {} };
   const chatRoot = { addEventListener() {} };
@@ -59,8 +72,35 @@ test("Bloud header provides a working return-to-chat action", () => {
   chat.renderHeader({ demoMode: false, blouMode: true });
 
   assert.match(headerRoot.innerHTML, /data-action="back-to-chat"/);
+  assert.doesNotMatch(headerRoot.innerHTML, /data-action="open-blou-chat"/);
   chat.handleHeaderClick({ target: { closest: () => ({ dataset: { action: "back-to-chat" } }) } });
   assert.equal(returned, 1);
+});
+
+test("renderAll activates Bloud presentation only for its isolated conversation", () => {
+  const app = Object.create(BloudiaApp.prototype);
+  app.settings = { modelId: "auto" };
+  app.availableModelOptions = [];
+  app.authSession = { user: { id: "account-1" } };
+  app.assistantStatus = null;
+  app.activeChatId = "blou-chat";
+  app.blouChatId = "blou-chat";
+  app.generations = new Map();
+  app.drawerOpen = false;
+  app.getActiveChat = () => ({ id: "blou-chat", messages: [] });
+  app.hasConfiguredAssistant = () => false;
+  app.composer = {
+    setModelSelection() {},
+    setAssistantStatus() {},
+    setGenerating() {},
+  };
+  app.sidebar = { setOpen() {}, renderChats() {} };
+  app.persistUiState = () => {};
+  app.chatArea = { render: (state) => { app.renderedState = state; } };
+
+  app.renderAll();
+
+  assert.equal(app.renderedState.blouMode, true);
 });
 
 test("leaving Bloud restores the last normal conversation and synchronizes the route", () => {
