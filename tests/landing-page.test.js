@@ -25,21 +25,21 @@ function createLanding() {
   return { root, handlers, starts, tabs, landing };
 }
 
-test("landing retains the supplied blue-white-black prototype structure and copy", () => {
+test("landing uses a distinct editorial hierarchy and one primary sign-up action", () => {
   const { root } = createLanding();
 
   assert.match(root.innerHTML, /class="pad landing-nav-header"/);
   assert.match(root.innerHTML, /landing-hero-symbol[\s\S]*?<svg/);
   assert.doesNotMatch(root.innerHTML, /<canvas/);
-  assert.match(root.innerHTML, /Bloudia/);
-  assert.match(root.innerHTML, /Converse, pesquise e crie sites no mesmo lugar/);
-  assert.match(root.innerHTML, /Escolha como quer trabalhar\./);
+  assert.match(root.innerHTML, /Do primeiro rascunho ao/);
+  assert.match(root.innerHTML, /próximo passo/);
+  assert.match(root.innerHTML, /landing-console/);
   assert.match(root.innerHTML, /role="tablist"/);
-  for (const mode of ["Chat", "Agente", "Site", "Voz"]) assert.ok(root.innerHTML.includes(`>${mode}</button>`));
-  assert.match(root.innerHTML, /Os exemplos desta página são ilustrativos\./);
-  assert.match(root.innerHTML, /data-landing-start="signup"/);
+  for (const mode of ["Chat", "Agente", "Site", "Voz"]) assert.ok(root.innerHTML.includes(`>${mode}</span>`));
+  assert.match(root.innerHTML, /Os exemplos são ilustrativos/);
+  assert.equal((root.innerHTML.match(/data-landing-start="signup"/g) ?? []).length, 1);
   assert.match(root.innerHTML, /data-landing-start="signin"/);
-  assert.doesNotMatch(root.innerHTML, /Campanha de lançamento|Plano gratuito|respostas de exemplo/);
+  assert.doesNotMatch(root.innerHTML, /Campanha de lançamento|Plano gratuito|respostas de exemplo|landing-footer.*Criar conta/);
 });
 
 test("landing keeps Bloud out of public navigation while preserving account entry points", () => {
@@ -93,17 +93,16 @@ test("landing brand artwork uses the shared SVG mark without clipping or rasteri
   assert.match(css, /#landing-root \.landing-hero-symbol \.app-mark-glyph/);
 });
 
-test("landing modes use equal mobile cards and keep one primary plus one closing account action", async () => {
+test("landing mode selector stays editorial and responsive without competing with the primary action", async () => {
   const css = await readFile(new URL("../styles/ui-consistency.css", import.meta.url), "utf8");
   const { root } = createLanding();
-  assert.equal((root.innerHTML.match(/data-landing-start="signup"/g) ?? []).length, 2);
-  assert.match(css, /grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
-  assert.match(css, /border-radius: 14px/);
-  assert.match(css, /@media \(max-width: 620px\)[\s\S]*?#landing-root \.tabs \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); gap: 12px; \}/);
-  assert.match(css, /@media \(max-width: 620px\)[\s\S]*?#landing-root \.demo \{ grid-template-columns: minmax\(0, 1fr\)/);
-  assert.match(css, /padding-bottom: calc\(52px \+ env\(safe-area-inset-bottom, 0px\)\)/);
-  assert.match(css, /background: color-mix\(in srgb, var\(--ui-accent\) 8%, var\(--ui-surface-soft\)\) !important/);
-  assert.match(css, /\.tabs button\[aria-selected="true"\]:hover[\s\S]*?background: color-mix/);
+  assert.equal((root.innerHTML.match(/data-landing-start="signup"/g) ?? []).length, 1);
+  assert.match(css, /#landing-root \.landing-editorial[\s\S]*?width: min\(100%, 1260px\)/);
+  assert.match(css, /#landing-root \.tabs button\[aria-selected="true"\][\s\S]*?background: transparent !important/);
+  assert.match(css, /#landing-root \.landing-console[\s\S]*?border-top: 2px solid var\(--ui-accent\)/);
+  assert.match(css, /@media \(max-width: 520px\)[\s\S]*?#landing-root \.tabs \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+  assert.match(css, /#landing-root \.landing-hero-actions \{ display: flex; flex-wrap: wrap/);
+  assert.match(root.innerHTML, /aria-live="polite"/);
 });
 
 test("prototype styling remains loaded without replacing the real application mounts", async () => {
@@ -117,6 +116,6 @@ test("prototype styling remains loaded without replacing the real application mo
   for (const mount of ["landing-root", "chat", "auth-root", "settings-root", "connectors-root", "profile-root", "static-project-root", "voice-root"]) {
     assert.ok(html.includes(`id="${mount}"`), `missing real mount #${mount}`);
   }
-  assert.ok(worker.includes('CACHE_NAME = "bloudia-shell-v168"'));
+  assert.ok(worker.includes('CACHE_NAME = "bloudia-shell-v169"'));
   assert.ok(worker.includes("./styles/editorial-ui.css"));
 });

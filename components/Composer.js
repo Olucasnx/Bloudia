@@ -456,8 +456,8 @@ export class Composer {
     this.updateAgentModeButton();
   }
 
-  setConversationMode(mode) {
-    const allowed = (this.demoMode || this.canAttemptChat) && !this.voiceConversationActive && !this.isGenerating;
+  setConversationMode(mode, { force = false } = {}) {
+    const allowed = (this.demoMode || this.canAttemptChat) && !this.voiceConversationActive && (force || !this.isGenerating);
     this.agentMode = allowed && mode === "agent";
     this.siteMode = allowed && mode === "site";
     this.updateAgentModeButton();

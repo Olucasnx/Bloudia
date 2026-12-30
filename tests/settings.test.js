@@ -40,6 +40,7 @@ test("legacy preferences migrate to the minimal settings and preserve safe dynam
       systemPrompt: "Seja objetivo.",
       temperature: 1.3,
       deviceMode: "auto",
+      defaultMode: "chat",
       voiceMode: false,
       modelId: "glm-5.3-flash",
     });
@@ -66,7 +67,7 @@ test("saved preferences clamp creativity and reject malformed model or credentia
     assert.equal(settings.temperature, 2);
     assert.equal(settings.systemPrompt.length, 10000);
     assert.equal(settings.modelId, "auto");
-    assert.deepEqual(Object.keys(settings).sort(), ["deviceMode", "modelId", "systemPrompt", "temperature", "theme", "voiceMode"]);
+    assert.deepEqual(Object.keys(settings).sort(), ["defaultMode", "deviceMode", "modelId", "systemPrompt", "temperature", "theme", "voiceMode"]);
     const persisted = entries.get("bloudia:settings:v1");
     assert.equal(persisted.includes("never-store-this"), false);
     assert.equal(persisted.includes("untrusted-route"), false);
@@ -125,6 +126,17 @@ test("the device presentation choice is saved and invalid values fall back to au
     assert.equal(saveSettings({ deviceMode: "mobile" }).deviceMode, "mobile");
     assert.equal(JSON.parse(entries.get("bloudia:settings:v1")).deviceMode, "mobile");
     assert.equal(saveSettings({ deviceMode: "desktop" }).deviceMode, "auto");
+  });
+});
+
+test("default conversation mode persists safely for new chats", () => {
+  withLocalStorage({}, (entries) => {
+    assert.equal(loadSettings().defaultMode, "chat");
+    for (const mode of ["chat", "agent", "site"]) {
+      assert.equal(saveSettings({ defaultMode: mode }).defaultMode, mode);
+      assert.equal(JSON.parse(entries.get("bloudia:settings:v1")).defaultMode, mode);
+    }
+    assert.equal(saveSettings({ defaultMode: "script" }).defaultMode, "chat");
   });
 });
 
@@ -187,4 +199,33 @@ test("settings modal receives every persistent-memory handler from the app", () 
   assert.equal(modal.handlers.onAddMemory, handlers.onAddMemory);
   assert.equal(modal.handlers.onDeleteMemory, handlers.onDeleteMemory);
   assert.equal(modal.handlers.onClearMemory, handlers.onClearMemory);
+});
+
+test("Escape closes the settings panel directly from a detail page", () => {
+  const overlay = { hidden: false };
+  const modal = Object.create(SettingsModal.prototype);
+  modal.root = { querySelector: () => overlay };
+  modal.activeCategory = "appearance";
+  let closed = false;
+  modal.close = () => { closed = true; };
+  const event = { key: "Escape", preventDefault() { this.prevented = true; } };
+  modal.handleKeydown(event);
+  assert.equal(event.prevented, true);
+  assert.equal(closed, true);
+});
+
+test("settings controls update the draft and make local history cleanup reachable", () => {
+  const feedback = { textContent: "" };
+  const root = { className: "", addEventListener() {}, querySelector: (selector) => selector === ".settings-feedback" ? feedback : null };
+  const modal = new SettingsModal(root, {});
+  modal.draftSettings = { defaultMode: "chat", voiceMode: false };
+  modal.handleInput({ target: { dataset: { setting: "defaultMode" }, value: "site" } });
+  modal.handleInput({ target: { dataset: { setting: "voiceMode" }, checked: true } });
+  assert.equal(modal.draftSettings.defaultMode, "site");
+  assert.equal(modal.draftSettings.voiceMode, true);
+  assert.match(feedback.textContent, /Alterações pendentes/);
+  const home = modal.renderHome({ theme: "dark" });
+  assert.match(home, /Dados locais/);
+  modal.activeCategory = "history";
+  assert.match(modal.renderDetail({}, "0.7"), /data-action="clear-history"/);
 });

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { Sidebar } from "../components/Sidebar.js";
+import { ChatArea } from "../components/ChatArea.js";
 
 function createSidebarRoot() {
   const elements = new Map([
@@ -16,6 +17,34 @@ function createSidebarRoot() {
     querySelector(selector) { return elements.get(selector) ?? null; },
   };
 }
+
+test("sidebar and top bar settings controls both invoke the settings panel", async () => {
+  const previousDocument = globalThis.document;
+  globalThis.document = { getElementById: () => ({ classList: { toggle() {} } }) };
+  try {
+    const calls = [];
+    const sidebar = new Sidebar(createSidebarRoot(), {
+      onCloseDrawer: () => calls.push("drawer-closed"),
+      onOpenSettings: () => calls.push("settings-opened"),
+    });
+    sidebar.handleClick({ target: { closest: () => ({ dataset: { action: "open-settings" } }) } });
+
+    const listeners = {};
+    const header = { innerHTML: "", addEventListener: (name, handler) => { listeners[name] = handler; } };
+    const chat = { addEventListener() {} };
+    const chatArea = new ChatArea({ headerRoot: header, chatRoot: chat, onOpenSettings: () => calls.push("settings-opened") });
+    chatArea.renderHeader({ demoMode: false });
+    listeners.click({ target: { closest: () => ({ dataset: { action: "open-settings" } }) } });
+
+    const appSource = await readFile(new URL("../app.js", import.meta.url), "utf8");
+    assert.deepEqual(calls, ["drawer-closed", "settings-opened", "settings-opened"]);
+    assert.match(appSource, /onOpenSettings: \(\) => this\.openSettings\(\)/);
+    assert.match(appSource, /openSettings\(\)\s*\{[\s\S]*?this\.settingsModal\.open\(/);
+  } finally {
+    if (previousDocument === undefined) delete globalThis.document;
+    else globalThis.document = previousDocument;
+  }
+});
 
 test("connectors are available as a dedicated category inside settings", async () => {
   const previousDocument = globalThis.document;

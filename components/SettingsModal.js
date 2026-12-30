@@ -13,13 +13,11 @@ const SETTINGS_ITEMS = [
   { id: "general", label: "Geral", icon: "settings" },
   { id: "integrations", label: "Conectores", icon: "link" },
   { id: "appearance", label: "Aparência", icon: "palette" },
-  { id: "notifications", label: "Notificações", icon: "bell" },
+  { id: "history", label: "Dados locais", icon: "trash" },
   { id: "profile", label: "Perfil", icon: "user" },
   { id: "memory", label: "Memória", icon: "brain" },
   { id: "api", label: "API", icon: "code" },
 ];
-
-const COMING_SOON = new Set(["notifications"]);
 
 export class SettingsModal {
   constructor(root, {
@@ -57,13 +55,15 @@ export class SettingsModal {
     this.previousFocus = null;
     this.root.addEventListener("click", (event) => this.handleClick(event));
     this.root.addEventListener("input", (event) => this.handleInput(event));
+    this.root.addEventListener("change", (event) => this.handleInput(event));
     this.root.addEventListener("keydown", (event) => this.handleKeydown(event));
   }
 
-  open({ settings, hasAccount = false, profile = null }) {
+  open({ settings, hasAccount = false, profile = null, voiceAvailable = true }) {
     this.previousFocus = document.activeElement;
     this.draftSettings = clone(settings);
     this.hasAccount = Boolean(hasAccount);
+    this.voiceAvailable = Boolean(voiceAvailable);
     this.profile = profile;
     this.connections = normalizeIntegrationConnections();
     this.integrationsLoading = false;
@@ -110,7 +110,7 @@ export class SettingsModal {
       general: "Como o Bloudia responde e trabalha",
       integrations: "Serviços e contas conectadas",
       appearance: "Tema e adaptação da interface",
-      notifications: "Avisos e atualizações",
+      history: "Conversas salvas neste dispositivo",
       profile: "Seus dados e informações da conta",
       memory: "Informações que o Bloudia pode lembrar",
       api: "Chaves, uso e integração para desenvolvedores",
@@ -148,6 +148,19 @@ export class SettingsModal {
               <label for="settings-instructions">Instruções personalizadas</label>
               <textarea class="textarea-large" id="settings-instructions" maxlength="10000" data-setting="systemPrompt" placeholder="Ex.: Seja direto, claro e use exemplos simples.">${escapeHtml(settings.systemPrompt)}</textarea>
             </div>
+            <div class="settings-choice-field">
+              <label for="settings-default-mode">Modo padrão para novas conversas</label>
+              <select id="settings-default-mode" data-setting="defaultMode">
+                <option value="chat" ${settings.defaultMode === "chat" ? "selected" : ""}>Chat</option>
+                <option value="agent" ${settings.defaultMode === "agent" ? "selected" : ""}>Agente</option>
+                <option value="site" ${settings.defaultMode === "site" ? "selected" : ""}>Site</option>
+              </select>
+            </div>
+            <label class="settings-toggle-row">
+              <span class="settings-toggle-copy"><strong>Respostas faladas</strong><span>${this.voiceAvailable ? "Ative a leitura em voz alta quando estiver disponível para sua conta." : "Este navegador não oferece suporte à leitura em voz alta."}</span></span>
+              <input type="checkbox" data-setting="voiceMode" ${settings.voiceMode ? "checked" : ""} ${this.voiceAvailable ? "" : "disabled"} aria-label="Ativar respostas faladas por padrão" />
+            </label>
+            <p class="settings-feedback" role="status" aria-live="polite"></p>
           </section>
           <section class="settings-section">
             <div class="settings-section-intro">
@@ -376,8 +389,8 @@ export class SettingsModal {
       return `
         <div class="settings-detail-page" data-settings-page="history">
           <section class="settings-section settings-history-section">
-            <div class="settings-history-copy"><h3 class="settings-section-title">Histórico de conversas</h3><p class="settings-section-copy">Apague todas as conversas salvas neste dispositivo.</p></div>
-            <button class="settings-clear-history" type="button" data-action="clear-history">${icon("trash", 16)}<span>Limpar histórico</span></button>
+            <div class="settings-history-copy"><h3 class="settings-section-title">Histórico de conversas</h3><p class="settings-section-copy">Apague as conversas salvas neste dispositivo. Suas preferências e conexões não serão alteradas.</p></div>
+            <button class="settings-clear-history" type="button" data-action="clear-history">${icon("trash", 16)}<span>Apagar conversas</span></button>
           </section>
         </div>`;
     }
@@ -387,7 +400,7 @@ export class SettingsModal {
         <section class="settings-section settings-coming-soon">
           <span class="settings-coming-icon">${icon(SETTINGS_ITEMS.find((item) => item.id === this.activeCategory)?.icon ?? "settings", 24)}</span>
           <h3 class="settings-section-title">${labels[this.activeCategory] ?? "Configuração"}</h3>
-          <p class="settings-section-copy">${COMING_SOON.has(this.activeCategory) ? "Esta área ainda está sendo preparada e ficará disponível em uma atualização futura." : "Configuração selecionada."}</p>
+          <p class="settings-section-copy">Não há opções adicionais disponíveis nesta categoria.</p>
           <span class="settings-coming-label">Em desenvolvimento</span>
         </section>
       </div>`;
@@ -773,17 +786,20 @@ export class SettingsModal {
         output.textContent = formatTemperature(target.value);
       }
     }
+    if (target.dataset.setting === "defaultMode") {
+      this.draftSettings.defaultMode = ["chat", "agent", "site"].includes(target.value) ? target.value : "chat";
+    }
+    if (target.dataset.setting === "voiceMode") this.draftSettings.voiceMode = target.checked === true;
+    if (target.dataset.setting) {
+      const feedback = this.root.querySelector(".settings-feedback");
+      if (feedback) feedback.textContent = "Alterações pendentes — salve para aplicar.";
+    }
   }
 
   handleKeydown(event) {
     if (event.key === "Escape" && !this.root.querySelector(".settings-overlay")?.hidden) {
       event.preventDefault();
-      if (this.activeCategory !== "home") {
-        this.activeCategory = "home";
-        this.render();
-      } else {
-        this.close();
-      }
+      this.close();
     }
   }
 

@@ -960,6 +960,7 @@ export class BloudiaApp {
       document.getElementById("chat")?.setAttribute("data-route", "chat");
     }
     this.createChat();
+    this.composer.setConversationMode(this.settings.defaultMode, { force: true });
   }
 
   selectChat(id) {
@@ -1820,7 +1821,7 @@ export class BloudiaApp {
   openSettings() {
     this.closeDrawerOnMobile();
     this.drawerOpenBeforeSettings = this.drawerOpen;
-    this.settingsModal.open({ settings: this.settings, hasAccount: Boolean(this.authSession && !this.authSession.demo), profile: this.authSession });
+    this.settingsModal.open({ settings: this.settings, hasAccount: Boolean(this.authSession && !this.authSession.demo), profile: this.authSession, voiceAvailable: Boolean(this.voiceChat?.supportsOutput) });
   }
 
   onSettingsModalClose(saved) {
@@ -1866,6 +1867,7 @@ export class BloudiaApp {
     this.settings = saveSettings({ ...this.settings, ...settings, modelId: this.selectedModelId });
     this.applyTheme(this.settings.theme);
     this.applyDeviceMode(this.settings.deviceMode);
+    this.composer?.setVoiceMode(this.settings.voiceMode);
     this.persist();
     this.renderAll();
     this.showToast("Preferências salvas neste dispositivo.");
