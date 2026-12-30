@@ -4,16 +4,18 @@ import { mountBloudOrb } from "../components/BloudOrb.js";
 
 function makeCanvas() {
   const listeners = new Map();
+  const translations = [];
   let arcs = 0;
   const gradient = { addColorStop() {} };
   const context = {
-    setTransform() {}, clearRect() {}, save() {}, restore() {}, translate() {},
+    setTransform() {}, clearRect() {}, save() {}, restore() {}, translate(...point) { translations.push(point); },
     beginPath() {}, fill() {}, stroke() {}, lineTo() {},
     arc() { arcs += 1; }, ellipse() { arcs += 1; },
     createRadialGradient() { return gradient; },
   };
   return {
     get arcs() { return arcs; },
+    translations,
     getContext: () => context,
     getBoundingClientRect: () => ({ width: 320, height: 300, left: 0, top: 0 }),
     addEventListener(type, listener) { listeners.set(type, listener); },
@@ -41,6 +43,11 @@ test("Bloud's particle orb draws the supplied interactive sphere and cleans up i
     scheduled(1000);
     assert.ok(canvas.arcs > 1400, "the rendered orb should include its particle surface and orbital rings");
     assert.ok(canvas.listeners.has("pointerdown"));
+    canvas.listeners.get("pointerdown")({ pointerId: 1, clientX: 160, clientY: 150 });
+    canvas.listeners.get("pointermove")({ pointerId: 1, clientX: 480, clientY: 640 });
+    canvas.listeners.get("pointerup")({ pointerId: 1 });
+    scheduled(1050);
+    assert.deepEqual(canvas.translations.at(-1), [160, 150], "dragging or scrolling must never displace the mascot outside its center");
     assert.ok(globalListeners.has("resize"));
 
     cleanup();

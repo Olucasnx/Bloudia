@@ -192,7 +192,7 @@ function renderBlouFaceMarkup(extraClass = "", { interactive = true } = {}) {
 }
 
 function renderBloudOrbMarkup(extraClass = "") {
-  return `<div class="bloud-orb-stage ${extraClass}"><canvas data-blou-orb role="img" aria-label="Bloud, um companheiro de partículas azuis. Toque ou arraste para interagir."></canvas></div>`;
+  return `<div class="bloud-orb-stage ${extraClass}"><canvas data-blou-orb role="img" aria-label="Bloud, um companheiro de partículas azuis. Toque ou clique para interagir; ele permanece centralizado."></canvas></div>`;
 }
 
 function renderBlouPresence(isSpeaking = false) {

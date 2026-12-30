@@ -217,6 +217,16 @@ html[data-theme] .landing-hero-copy > p {
   line-height: 1.8 !important;
 }
 html[data-theme] .landing-hero-actions { display: flex !important; flex-wrap: wrap !important; align-items: center !important; gap: 24px !important; margin-top: 25px !important; }
+html[data-theme] .landing-download-options { display: grid; width: min(100%, 480px); gap: 10px; margin-top: 23px; color: #aab4c1; font: 12px/1.4 "DM Sans", sans-serif; }
+html[data-theme] .landing-download-options > p { display: flex; flex-wrap: wrap; gap: 7px 10px; align-items: baseline; margin: 0; color: #e5edf5; font-size: 13px; font-weight: 600; }
+html[data-theme] .landing-download-options > p span { color: #8292a2; font-size: 11px; font-weight: 400; }
+html[data-theme] .landing-download-platforms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+html[data-theme] .landing-download-platforms button { display: flex; min-height: 48px; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px; border: 1px solid #293747; border-radius: 12px; background: #111923; color: #dce7f2; font: 600 12px/1 "DM Sans", sans-serif; text-align: left; }
+html[data-theme] .landing-download-platforms button:disabled { opacity: 1; cursor: not-allowed; }
+html[data-theme] .landing-download-platforms button span { color: #78bdea; font-size: 10px; font-weight: 500; white-space: nowrap; }
+@media (max-width: 600px) {
+  html[data-theme] .landing-download-platforms { grid-template-columns: 1fr; }
+}
 html[data-theme] .landing-primary-cta {
   display: inline-flex !important;
   min-height: 48px !important;

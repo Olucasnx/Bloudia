@@ -3,6 +3,8 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { LandingPage } from "../components/LandingPage.js";
 
+const landingCss = await readFile(new URL("../styles/landing-concept.css", import.meta.url), "utf8");
+
 function createLanding() {
   const handlers = {};
   const panelAttributes = {};
@@ -41,6 +43,9 @@ test("landing uses a distinct editorial hierarchy and one primary sign-up action
   assert.match(root.innerHTML, /landing-console/);
   assert.match(root.innerHTML, /Veja a Bloudia em ação/);
   assert.doesNotMatch(root.innerHTML, /data-landing-mode|role="tablist"|role="tab"/);
+  assert.match(root.innerHTML, /Baixar para Android <span>Em breve<\/span>/);
+  assert.match(root.innerHTML, /Baixar para iOS <span>Em breve<\/span>/);
+  assert.match(landingCss, /\.landing-download-platforms button:disabled \{ opacity: 1; cursor: not-allowed; \}/);
   assert.match(root.innerHTML, /“Me ajuda a organizar a ideia do meu app\.”/);
   assert.match(root.innerHTML, /Os exemplos são ilustrativos/);
   assert.equal((root.innerHTML.match(/data-landing-start="signup"/g) ?? []).length, 1);
@@ -72,11 +77,15 @@ test("landing account actions continue to route to real sign-in and sign-up scre
   assert.deepEqual(starts, ["signin", "signup"]);
 });
 
-test("presentation keeps the primary account links and has no mode selector buttons", () => {
+test("presentation shows Android and iOS download choices without offering fake files", () => {
   const { root } = createLanding();
   assert.match(root.innerHTML, /data-landing-start="signin"/);
   assert.match(root.innerHTML, /data-landing-start="signup"/);
-  assert.doesNotMatch(root.innerHTML, /<button|data-landing-mode|role="tablist"/);
+  assert.match(root.innerHTML, /Baixar para Android[\s\S]*Em breve/);
+  assert.match(root.innerHTML, /Baixar para iOS[\s\S]*Em breve/);
+  assert.equal((root.innerHTML.match(/<button[^>]+disabled[^>]+aria-label="Baixar Bloudia/g) ?? []).length, 2);
+  assert.doesNotMatch(root.innerHTML, /href="[^"]+\.(?:apk|ipa)(?:["?#])/i);
+  assert.doesNotMatch(root.innerHTML, /data-landing-mode|role="tablist"/);
   assert.match(root.innerHTML, /role="region" aria-live="polite" aria-label="Exemplo em Chat"/);
 });
 
@@ -174,6 +183,6 @@ test("prototype styling remains loaded without replacing the real application mo
   for (const mount of ["landing-root", "chat", "auth-root", "settings-root", "connectors-root", "profile-root", "static-project-root", "voice-root"]) {
     assert.ok(html.includes(`id="${mount}"`), `missing real mount #${mount}`);
   }
-  assert.ok(worker.includes('CACHE_NAME = "bloudia-shell-v182"'));
+  assert.ok(worker.includes('CACHE_NAME = "bloudia-shell-v183"'));
   assert.ok(worker.includes("./styles/editorial-ui.css"));
 });

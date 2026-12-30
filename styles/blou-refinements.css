@@ -44,6 +44,23 @@
   transform: translateY(-16px) scale(.92);
   pointer-events: none;
 }
+#chat.is-blou-mode .blou-welcome-panel .blou-hero-orb {
+  max-height: 420px;
+  overflow: hidden;
+  opacity: 1;
+  transform: scale(1);
+  transition: max-height .36s ease, opacity .24s ease, transform .36s ease, margin .36s ease;
+}
+#chat.is-blou-mode .message-scroll.is-scrolled .blou-welcome-panel .blou-hero-orb {
+  max-height: 0;
+  margin-block: 0;
+  opacity: 0;
+  transform: scale(.9);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  #chat.is-blou-mode .blou-welcome-panel .blou-hero-orb { transition: none; }
+}
 #chat.is-blou-mode .blou-mini-face {
   width: 30px;
   height: 28px;

@@ -30,19 +30,12 @@ export function mountBloudOrb(canvas, { speaking = false } = {}) {
   let width = 0;
   let height = 0;
   let radius = 0;
-  let x = 0;
-  let y = 0;
-  let targetX = 0;
-  let targetY = 0;
-  let velocityX = 0;
-  let velocityY = 0;
   let pointer = null;
   let mood = speaking ? "happy" : "calm";
   let moodUntil = 0;
   let frameId = 0;
   let holdTimer = 0;
   let disposed = false;
-  let lastTime = 0;
 
   const resize = () => {
     const bounds = canvas.getBoundingClientRect();
@@ -52,9 +45,8 @@ export function mountBloudOrb(canvas, { speaking = false } = {}) {
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    radius = Math.min(width, height) * 0.34;
-    x = targetX = width / 2;
-    y = targetY = height / 2;
+    // Keep a generous safe margin for the glow and rotating rings, even on narrow screens.
+    radius = Math.min(width, height) * 0.27;
   };
 
   const setMood = (nextMood, duration = 2200) => {
@@ -62,24 +54,10 @@ export function mountBloudOrb(canvas, { speaking = false } = {}) {
     moodUntil = performance.now() + duration;
   };
 
-  const localPoint = (event) => {
-    const bounds = canvas.getBoundingClientRect();
-    return { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
-  };
-
   const onPointerDown = (event) => {
-    const point = localPoint(event);
-    const centerX = pointer?.x ?? x;
-    const centerY = pointer?.y ?? y;
-    if (Math.hypot(point.x - centerX, point.y - centerY) > radius * 1.35) {
-      targetX = point.x;
-      targetY = point.y;
-      setMood("thinking", 1200);
-      return;
-    }
-    event.preventDefault();
+    if (pointer) return;
     canvas.setPointerCapture?.(event.pointerId);
-    pointer = { id: event.pointerId, x: point.x, y: point.y, startX: point.x, startY: point.y, moved: false, pet: false };
+    pointer = { id: event.pointerId, startX: event.clientX, startY: event.clientY, moved: false, pet: false };
     holdTimer = globalThis.setTimeout(() => {
       if (!pointer?.moved) {
         pointer.pet = true;
@@ -90,29 +68,16 @@ export function mountBloudOrb(canvas, { speaking = false } = {}) {
 
   const onPointerMove = (event) => {
     if (!pointer || pointer.id !== event.pointerId) return;
-    const point = localPoint(event);
-    if (Math.hypot(point.x - pointer.startX, point.y - pointer.startY) > 4) {
+    if (Math.hypot(event.clientX - pointer.startX, event.clientY - pointer.startY) > 8) {
       pointer.moved = true;
       globalThis.clearTimeout(holdTimer);
     }
-    if (pointer.moved) {
-      velocityX = point.x - pointer.x;
-      velocityY = point.y - pointer.y;
-      x = targetX = point.x;
-      y = targetY = point.y;
-    }
-    pointer.x = point.x;
-    pointer.y = point.y;
   };
 
   const onPointerUp = (event) => {
     if (!pointer || pointer.id !== event.pointerId) return;
     globalThis.clearTimeout(holdTimer);
     if (!pointer.moved && !pointer.pet) setMood("surprised", 900);
-    if (pointer.moved) {
-      targetX = x + velocityX * 5;
-      targetY = y + velocityY * 5;
-    }
     pointer = null;
   };
 
@@ -168,27 +133,14 @@ export function mountBloudOrb(canvas, { speaking = false } = {}) {
 
   const draw = (time) => {
     if (disposed) return;
-    const delta = Math.min(48, Math.max(0, time - lastTime));
-    lastTime = time;
     if (time > moodUntil) mood = speaking ? "happy" : "calm";
     const color = MOODS[mood] ?? MOODS.calm;
     for (let channel = 0; channel < 3; channel += 1) palette[channel] += (color[channel] - palette[channel]) * 0.075;
 
-    if (!pointer?.moved) {
-      targetX = Math.max(radius * 0.9, Math.min(width - radius * 0.9, targetX));
-      targetY = Math.max(radius * 0.9, Math.min(height - radius * 0.9, targetY));
-      const follow = reducedMotion ? 1 : 0.014;
-      const drag = reducedMotion ? 0 : 0.82;
-      velocityX = (velocityX + (targetX - x) * follow) * drag;
-      velocityY = (velocityY + (targetY - y) * follow) * drag;
-      x += velocityX;
-      y += velocityY;
-    }
-
-    const pulse = reducedMotion ? 0 : Math.sin(time / 520) * 0.012;
-    const breathingY = reducedMotion ? 0 : Math.sin(time / 760) * 3;
-    const orbX = x;
-    const orbY = y + breathingY;
+    // The mascot is anchored at the center; pointer gestures change its expression, never its position.
+    const pulse = reducedMotion ? 0 : Math.sin(time / 900) * 0.003;
+    const orbX = width / 2;
+    const orbY = height / 2;
     const activeColor = colorString(palette);
     context.clearRect(0, 0, width, height);
     context.save();
@@ -205,13 +157,13 @@ export function mountBloudOrb(canvas, { speaking = false } = {}) {
 
     context.globalCompositeOperation = "lighter";
     context.lineCap = "round";
-    drawRing(time, 1900, 0.58, 1.28, 70);
-    drawRing(time, -2200, -0.55, 1.43, 70);
+    drawRing(reducedMotion ? 0 : time, 7200, 0.58, 1.28, 70);
+    drawRing(reducedMotion ? 0 : time, -8200, -0.55, 1.43, 70);
     context.globalCompositeOperation = "source-over";
 
     for (let index = 0; index < SPHERE_POINTS.length; index += 1) {
       const point = SPHERE_POINTS[index];
-      const rotation = time / (reducedMotion ? 12000 : 4300);
+      const rotation = reducedMotion ? 0 : time / 18000;
       const rotatedX = point.x * Math.cos(rotation) - point.z * Math.sin(rotation);
       const rotatedZ = point.x * Math.sin(rotation) + point.z * Math.cos(rotation);
       const distortion = 1 + pulse * Math.sin(point.y * 5 + time / 450 + rotatedX * 3);
@@ -239,7 +191,6 @@ export function mountBloudOrb(canvas, { speaking = false } = {}) {
       frameId = 0;
       return;
     }
-    lastTime = 0;
     resize();
     if (!frameId) frameId = globalThis.requestAnimationFrame(draw);
   };

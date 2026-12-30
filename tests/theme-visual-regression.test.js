@@ -8,6 +8,7 @@ const landingCss = await readFile(new URL("../styles/product-tone.css", import.m
 const editorialUi = await readFile(new URL("../styles/editorial-ui.css", import.meta.url), "utf8");
 const authResponsive = await readFile(new URL("../styles/auth-responsive.css", import.meta.url), "utf8");
 const blouCss = await readFile(new URL("../styles/blou.css", import.meta.url), "utf8");
+const blouOrb = await readFile(new URL("../components/BloudOrb.js", import.meta.url), "utf8");
 const blouRefinements = await readFile(new URL("../styles/blou-refinements.css", import.meta.url), "utf8");
 const chatbotTheme = await readFile(new URL("../styles/chatbot-theme.css", import.meta.url), "utf8");
 const app = await readFile(new URL("../app.js", import.meta.url), "utf8");
@@ -94,10 +95,10 @@ test("touch entry preserves Enter for newlines, adds the slash shortcut, and ref
   assert.ok(html.includes("styles/freebuff.css?v=26"));
   assert.ok(html.includes("styles/model-picker.css?v=3"));
   assert.ok(html.includes("supabaseBootstrap.js?v=3"));
-  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v182"/);
+  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v183"/);
   assert.ok(html.includes("styles/design-system.css?v=2"));
   assert.ok(serviceWorker.includes("./styles/design-system.css"));
-  assert.ok(html.includes("styles/landing-concept.css?v=6"));
+  assert.ok(html.includes("styles/landing-concept.css?v=7"));
   assert.ok(serviceWorker.includes("./styles/landing-concept.css"));
   assert.ok(html.includes("styles/auth-entry.css?v=1"));
   assert.ok(serviceWorker.includes("./styles/auth-entry.css"));
@@ -200,6 +201,12 @@ test("Bloud particle styling is consolidated, responsive, and respects reduced m
   assert.match(chat, /data-blou-orb role="img" aria-label=/);
   assert.match(chat, /open-blou-analytics/);
   assert.match(blouCss, /\.bloud-orb-stage/);
+  assert.match(blouCss, /\.bloud-orb-stage\s*\{[^}]*overflow:\s*hidden/s);
+  assert.match(blouCss, /touch-action:\s*pan-y/);
+  assert.match(blouOrb, /radius = Math\.min\(width, height\) \* 0\.27/);
+  assert.match(blouOrb, /const orbX = width \/ 2;[\s\S]*?const orbY = height \/ 2;/);
+  assert.doesNotMatch(blouOrb, /targetX = point\.x|x = targetX = point\.x/);
+  assert.match(blouRefinements, /message-scroll\.is-scrolled \.blou-welcome-panel \.blou-hero-orb/);
   assert.match(blouCss, /\.blou-analytics/);
   assert.doesNotMatch(blouCss, /\\\\n/);
 });
