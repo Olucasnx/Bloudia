@@ -70,7 +70,7 @@ test("touch entry preserves Enter for newlines, adds the slash shortcut, and ref
   assert.ok(html.includes("styles/freebuff.css?v=26"));
   assert.ok(html.includes("styles/model-picker.css?v=3"));
   assert.ok(html.includes("supabaseBootstrap.js?v=3"));
-  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v175"/);
+  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v176"/);
   assert.ok(html.includes("styles/design-system.css?v=2"));
   assert.ok(serviceWorker.includes("./styles/design-system.css"));
   assert.ok(html.includes("styles/landing-concept.css?v=6"));
@@ -126,7 +126,7 @@ test("auth and landing share one solid SVG mark and the login has no doubled fra
   assert.match(landing, /landing-hero-symbol/);
   assert.doesNotMatch(landing, /<canvas|Path2D/);
   assert.match(html, /styles\/auth-responsive\.css\?v=1/);
-  assert.match(html, /styles\/ui-consistency\.css\?v=8/);
+  assert.match(html, /styles\/ui-consistency\.css\?v=9/);
   assert.ok(html.indexOf("styles/chatbot-theme.css") < html.indexOf("styles/auth-responsive.css"));
   assert.ok(html.indexOf("styles/auth-responsive.css") < html.indexOf("styles/ui-consistency.css"));
   assert.match(uiConsistency, /#auth-root \.auth-stage[\s\S]*?border: 0 !important;[\s\S]*?box-shadow: none !important/);
@@ -148,6 +148,15 @@ test("chat and model pickers remain visible above the composer on touch screens"
   const pickerRules = uiConsistency.slice(uiConsistency.lastIndexOf("/* Keep composer pickers"));
   assert.match(pickerRules, /\.composer-mode-menu:not\(\[hidden\]\)[\s\S]*?display: grid !important; visibility: visible !important/);
   assert.match(pickerRules, /@media \(max-width: 620px\)[\s\S]*?\.composer-mode-menu,[\s\S]*?\.composer-model-menu \{[\s\S]*?position: fixed !important;[\s\S]*?z-index: 120 !important/);
+});
+
+test("shared interface motion is consistent and respects reduced-motion preference", () => {
+  assert.match(uiConsistency, /--ui-motion-ease: cubic-bezier\(\.2, \.75, \.25, 1\)/);
+  assert.match(uiConsistency, /composer-picker-enter 210ms var\(--ui-motion-ease\) both/);
+  assert.match(uiConsistency, /landing-console \{\s*transition: opacity 220ms var\(--ui-motion-ease\), transform 220ms var\(--ui-motion-ease\)/);
+  const reduceMotionRules = uiConsistency.slice(uiConsistency.lastIndexOf("@media (prefers-reduced-motion: reduce)"));
+  assert.match(reduceMotionRules, /composer-model-menu:not\(\[hidden\]\) \{ animation: none !important/);
+  assert.match(reduceMotionRules, /landing-console \{ transition: none !important/);
 });
 
 test("Bloud particle styling is consolidated, responsive, and respects reduced motion", () => {

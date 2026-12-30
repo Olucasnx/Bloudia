@@ -677,3 +677,27 @@
     width: min(320px, calc(100vw - 24px)) !important;
   }
 }
+
+/* Consistent, lightweight motion across the most-used interactive surfaces. */
+:root[data-theme] { --ui-motion-ease: cubic-bezier(.2, .75, .25, 1); }
+:root[data-theme] :where(button, a) { transition-timing-function: var(--ui-motion-ease); }
+@media (prefers-reduced-motion: no-preference) {
+  #chat .composer-mode-menu:not([hidden]),
+  #chat .composer-model-menu:not([hidden]) {
+    transform-origin: bottom center;
+    animation: composer-picker-enter 210ms var(--ui-motion-ease) both;
+  }
+  #landing-root .landing-console {
+    transition: opacity 220ms var(--ui-motion-ease), transform 220ms var(--ui-motion-ease);
+  }
+}
+@keyframes composer-picker-enter {
+  from { opacity: 0; transform: translateY(7px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme] :where(button, a) { transition-duration: .01ms !important; }
+  #chat .composer-mode-menu:not([hidden]),
+  #chat .composer-model-menu:not([hidden]) { animation: none !important; }
+  #landing-root .landing-console { transition: none !important; }
+}
