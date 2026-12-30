@@ -154,6 +154,32 @@ test("the composer offers only configured models and clearly marks the active ch
   assert.equal(providerSelectionCalls, 0);
 });
 
+test("mode and model picker triggers reveal one menu at a time", () => {
+  const composer = makeComposer();
+  const trigger = () => ({
+    disabled: false,
+    attributes: new Map(),
+    setAttribute(name, value) { this.attributes.set(name, value); },
+  });
+  composer.modeTrigger = trigger();
+  composer.modelTrigger = trigger();
+  composer.modeMenu = { hidden: true };
+  composer.modelMenu = { hidden: true };
+  const click = (action) => composer.handleClick({
+    target: { closest: () => ({ disabled: false, dataset: { action } }) },
+  });
+
+  click("toggle-mode-menu");
+  assert.equal(composer.modeMenu.hidden, false);
+  assert.equal(composer.modeTrigger.attributes.get("aria-expanded"), "true");
+
+  click("toggle-model-menu");
+  assert.equal(composer.modeMenu.hidden, true);
+  assert.equal(composer.modelMenu.hidden, false);
+  assert.equal(composer.modeTrigger.attributes.get("aria-expanded"), "false");
+  assert.equal(composer.modelTrigger.attributes.get("aria-expanded"), "true");
+});
+
 test("the local preview keeps Chat, Agent, and Site controls interactive without calling a model", () => {
   const composer = makeComposer();
   const active = { chat: true, agent: false, site: false };

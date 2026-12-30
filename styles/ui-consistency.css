@@ -648,3 +648,32 @@
 /* Keep the mobile drawer above its scrim; legacy chat rules lower its stacking level. */
 #chat .drawer-backdrop { z-index: 35 !important; }
 #chat #app-shell .sidebar { z-index: 40 !important; pointer-events: auto !important; }
+
+/* Keep composer pickers visible and above the compact composer stack on touch layouts. */
+#chat .composer-mode-menu,
+#chat .composer-model-menu { z-index: 120 !important; pointer-events: auto !important; }
+#chat .composer-mode-menu:not([hidden]),
+#chat .composer-model-menu:not([hidden]) { display: grid !important; visibility: visible !important; }
+#chat .composer-mode-menu[hidden],
+#chat .composer-model-menu[hidden] { display: none !important; }
+@media (max-width: 620px) {
+  #chat .composer-mode-menu,
+  #chat .composer-model-menu {
+    position: fixed !important;
+    top: auto !important;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 148px) !important;
+    max-height: min(64dvh, calc(100dvh - 180px)) !important;
+    overflow-y: auto !important;
+    z-index: 120 !important;
+  }
+  #chat .composer-mode-menu {
+    right: auto !important;
+    left: max(12px, env(safe-area-inset-left, 0px)) !important;
+    width: min(240px, calc(100vw - 24px)) !important;
+  }
+  #chat .composer-model-menu {
+    right: max(12px, env(safe-area-inset-right, 0px)) !important;
+    left: auto !important;
+    width: min(320px, calc(100vw - 24px)) !important;
+  }
+}
