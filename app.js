@@ -1080,7 +1080,6 @@ export class BloudiaApp {
     }
     this.closeDrawerOnMobile();
     this.renderAll();
-    requestAnimationFrame(() => this.composer?.textarea?.focus({ preventScroll: true }));
   }
 
   leaveBlouRoute() {

@@ -72,7 +72,7 @@ export class Composer {
                 </div>
                 <div class="composer-model-picker" id="composer-model-picker">
                   <button class="composer-model-trigger" type="button" id="composer-model-trigger" data-action="toggle-model-menu" aria-haspopup="menu" aria-expanded="false" aria-controls="composer-model-menu" aria-label="Escolher modelo">
-                    ${icon("settings", 15)}<span class="composer-model-label" id="composer-model-label">Automático</span>${icon("chevron", 13)}
+                    ${icon("sparkles", 15)}<span class="composer-model-label" id="composer-model-label">Automático</span>${icon("chevron", 13)}
                   </button>
                   <div class="composer-model-menu" id="composer-model-menu" role="menu" aria-label="Escolher modelo" hidden></div>
                 </div>
@@ -236,13 +236,15 @@ export class Composer {
       button.setAttribute("aria-checked", String(active));
       button.classList.toggle("is-active", active);
     }
-    this.textarea.placeholder = this.demoMode
-      ? "Entre para enviar uma mensagem ao Bloudia…"
-      : this.agentMode
-        ? "Peça ao agente para pesquisar na web ou consultar apps conectados…"
-        : this.siteMode
-          ? "Descreva o site, o público e o estilo visual desejado…"
-          : "Escreva uma pergunta ou descreva sua ideia...";
+    this.textarea.placeholder = this.agentMode
+      ? "Peça ao agente para pesquisar na web ou consultar apps conectados…"
+      : this.siteMode
+        ? "Descreva o site, o público e o estilo visual desejado…"
+        : this.blouMode
+          ? this.demoMode ? "Entre para enviar uma mensagem ao Bloud…" : "Escreva para o Bloud…"
+          : this.demoMode
+            ? "Entre para enviar uma mensagem ao Bloudia…"
+            : "Escreva uma pergunta ou descreva sua ideia...";
     this.textarea.disabled = false;
     const attachButton = this.root?.querySelector?.("[data-action='attach-file']");
     if (attachButton) attachButton.disabled = false;
@@ -285,8 +287,9 @@ export class Composer {
     if (restoreFocus) this.modelTrigger?.focus({ preventScroll: true });
   }
 
-  setAssistantStatus({ assistantConfigured = false, statusReady = false, canAttemptChat = false, demoMode = false } = {}) {
+  setAssistantStatus({ assistantConfigured = false, statusReady = false, canAttemptChat = false, demoMode = false, blouMode = false } = {}) {
     this.demoMode = Boolean(demoMode);
+    this.blouMode = Boolean(blouMode);
     this.canAttemptChat = Boolean(canAttemptChat && !this.demoMode);
     this.canChat = this.canAttemptChat;
     if (this.modePreviewNote) this.modePreviewNote.hidden = !this.demoMode;

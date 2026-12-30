@@ -202,12 +202,12 @@ function renderBlouPresence(isSpeaking = false) {
 
 function renderBlouWelcome(canAttemptChat, demoMode) {
   const notice = demoMode
-    ? `<div class="blou-welcome-notice" role="status">Prévia local. As mensagens não são enviadas nem recebem respostas inventadas.<button type="button" data-action="exit-demo">Entrar para conversar</button></div>`
+    ? `<div class="blou-welcome-notice" role="status"><span>Prévia local. As mensagens não são enviadas nem recebem respostas inventadas.</span><button type="button" data-action="exit-demo">Entrar para conversar</button></div>`
     : canAttemptChat
       ? ""
       : `<div class="blou-welcome-notice" role="status">Entre na sua conta para começar a conversar comigo.</div>`;
   return `
-    <section class="blou-welcome-panel" aria-label="Conversa com Blou">
+    <section class="blou-welcome-panel" aria-label="Conversa com Bloud">
       ${renderBloudOrbMarkup("blou-hero-orb")}
       <span class="blou-eyebrow">UM ESPAÇO SÓ NOSSO</span>
       <h1>Oi, eu sou o Bloud.</h1>

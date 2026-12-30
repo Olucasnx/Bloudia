@@ -101,6 +101,23 @@ test("Chat and Agente mode controls stay in sync with the submitted mode", () =>
   assert.equal(composer.setAgentMode(false), false);
 });
 
+test("Bloud composer uses matching copy in preview and authenticated states", () => {
+  const composer = makeComposer();
+  composer.textarea = { placeholder: "" };
+  composer.updateAssistantStatus = () => {};
+  composer.updateModelLabel = () => {};
+  composer.updateSubmitButton = () => {};
+  composer.updateVoiceControls = () => {};
+  composer.renderDailyQuotaStatus = () => {};
+
+  composer.setAssistantStatus({ blouMode: true, demoMode: true });
+  assert.equal(composer.textarea.placeholder, "Entre para enviar uma mensagem ao Bloud…");
+  composer.setAssistantStatus({ blouMode: true, demoMode: false });
+  assert.equal(composer.textarea.placeholder, "Escreva para o Bloud…");
+  composer.setAssistantStatus({ blouMode: false, demoMode: true });
+  assert.equal(composer.textarea.placeholder, "Entre para enviar uma mensagem ao Bloudia…");
+});
+
 test("the composer offers only configured models and clearly marks the active choice", () => {
   const composer = makeComposer();
   composer.updateModelLabel();

@@ -8,6 +8,7 @@ const landingCss = await readFile(new URL("../styles/product-tone.css", import.m
 const editorialUi = await readFile(new URL("../styles/editorial-ui.css", import.meta.url), "utf8");
 const authResponsive = await readFile(new URL("../styles/auth-responsive.css", import.meta.url), "utf8");
 const blouCss = await readFile(new URL("../styles/blou.css", import.meta.url), "utf8");
+const blouRefinements = await readFile(new URL("../styles/blou-refinements.css", import.meta.url), "utf8");
 const chatbotTheme = await readFile(new URL("../styles/chatbot-theme.css", import.meta.url), "utf8");
 const app = await readFile(new URL("../app.js", import.meta.url), "utf8");
 const auth = await readFile(new URL("../components/AuthScreen.js", import.meta.url), "utf8");
@@ -24,9 +25,16 @@ test("Bloud mode loads its scoped responsive layout and includes it in the offli
   assert.ok(html.includes("styles/blou.css?v=1"));
   assert.ok(serviceWorker.includes("./styles/blou.css"));
   assert.ok(html.indexOf("styles/blou.css?v=1") > html.indexOf("styles/ui-consistency.css?v=10"));
+  assert.ok(html.includes("styles/blou-refinements.css?v=1"));
+  assert.ok(serviceWorker.includes("./styles/blou-refinements.css"));
+  assert.ok(html.indexOf("styles/blou-refinements.css?v=1") > html.indexOf("styles/blou.css?v=1"));
   assert.match(blouCss, /#chat\.is-blou-mode \.blou-topbar-brand\s*\{[^}]*display:\s*flex/s);
   assert.match(blouCss, /#chat\.is-blou-mode \.blou-welcome-panel\s*\{[^}]*align-items:\s*center[^}]*text-align:\s*center/s);
   assert.match(blouCss, /@media \(max-width: 600px\)[\s\S]*?\.blou-return-chat[^}]*white-space:\s*nowrap/);
+  assert.match(blouRefinements, /\.blou-topbar-brand strong\s*\{[^}]*white-space:\s*nowrap/s);
+  assert.match(blouRefinements, /@media \(max-width: 600px\)[\s\S]*?\.blou-welcome-panel p\s*\{[^}]*margin-right:\s*54px/s);
+  assert.match(blouRefinements, /\.blou-welcome-notice\s*\{[^}]*display:\s*grid/s);
+  assert.match(blouRefinements, /\.composer-model-trigger > svg:first-child \{ color: #72c8ff; \}/);
 });
 
 test("site-wide screens inherit the conversation palette and cache the same visual layer", () => {
@@ -79,7 +87,7 @@ test("touch entry preserves Enter for newlines, adds the slash shortcut, and ref
   assert.ok(html.includes("styles/freebuff.css?v=26"));
   assert.ok(html.includes("styles/model-picker.css?v=3"));
   assert.ok(html.includes("supabaseBootstrap.js?v=3"));
-  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v179"/);
+  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v180"/);
   assert.ok(html.includes("styles/design-system.css?v=2"));
   assert.ok(serviceWorker.includes("./styles/design-system.css"));
   assert.ok(html.includes("styles/landing-concept.css?v=6"));
