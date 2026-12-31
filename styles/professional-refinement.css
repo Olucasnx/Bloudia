@@ -1,11 +1,11 @@
 /* Bloudia visual standard: restrained, editorial, and consistent across screens. */
 :root[data-theme="dark"],
 :root:not([data-theme]) {
-  --ui-canvas: #121216;
-  --ui-surface: #1c1b22;
-  --ui-surface-soft: #17171e;
-  --ui-surface-raised: #23222b;
-  --ui-border: #39343e;
+  --ui-canvas: #121212;
+  --ui-surface: #1c1c1c;
+  --ui-surface-soft: #181818;
+  --ui-surface-raised: #222222;
+  --ui-border: #353535;
   --ui-text: #f5f5f5;
   --ui-muted: #a0a0a0;
   --ui-accent: #3b82f6;
@@ -13,8 +13,7 @@
   --ui-wine: #db7088;
   --ui-wine-soft: rgb(219 112 136 / 13%);
   --ui-wine-border: rgb(219 112 136 / 42%);
-  --ui-brand-gradient: linear-gradient(112deg, #3b82f6 0%, #815d9e 52%, #a73d5c 100%);
-  --ui-focus: color-mix(in srgb, #7eafff 68%, #db7088);
+  --ui-focus: #7eafff;
   --ui-scrim: rgb(0 0 0 / 62%);
   --ui-shadow: 0 12px 32px rgb(0 0 0 / 24%);
   --bg: var(--ui-canvas);
@@ -60,10 +59,10 @@
 :root[data-theme="light"] {
   color-scheme: light;
   --ui-canvas: #fff;
-  --ui-surface: #f8f5f7;
-  --ui-surface-soft: #fcf9fb;
-  --ui-surface-raised: #f1edf3;
-  --ui-border: #ded7e1;
+  --ui-surface: #f5f5f5;
+  --ui-surface-soft: #fafafa;
+  --ui-surface-raised: #f0f0f0;
+  --ui-border: #dedede;
   --ui-text: #171717;
   --ui-muted: #626262;
   --ui-accent: #2563eb;
@@ -71,8 +70,7 @@
   --ui-wine: #8f1d40;
   --ui-wine-soft: rgb(143 29 64 / 8%);
   --ui-wine-border: rgb(143 29 64 / 28%);
-  --ui-brand-gradient: linear-gradient(112deg, #2563eb 0%, #75416c 52%, #8f1d40 100%);
-  --ui-focus: color-mix(in srgb, #2563eb 64%, #8f1d40);
+  --ui-focus: #2563eb;
   --ui-scrim: rgb(0 0 0 / 40%);
   --ui-shadow: 0 12px 32px rgb(0 0 0 / 14%);
   --bg: var(--ui-canvas);
@@ -440,7 +438,7 @@
   #landing-root .landing-capability-copy { max-width: none; font-size: 14px; }
 }
 
-/* Carry the wine + blue identity through shared surfaces and high-value actions. */
+/* Wine-red is a secondary product accent in both themes; Bloud's blue orb stays intact. */
 :root[data-theme] #landing-root .hero h1 em { color: var(--ui-wine) !important; }
 #landing-root .landing-capabilities-kicker { color: var(--ui-wine) !important; }
 #landing-root .landing-download-platform small {
@@ -452,34 +450,6 @@
 }
 #landing-root .landing-capability-item { transition: border-color 160ms ease; }
 #landing-root .landing-capability-item:hover { border-top-color: var(--ui-wine-border) !important; }
-
-:root[data-theme] :is(
-  .button-primary,
-  .auth-primary-button,
-  .static-project-button-primary,
-  .landing-primary-cta,
-  .landing-header-cta
-):not(:disabled),
-:root[data-theme] .auth-submit:not(:disabled),
-:root[data-theme] .settings-dialog button.button-primary:not(:disabled),
-:root[data-theme] .connectors-dialog button.button-primary:not(:disabled),
-:root[data-theme] .profile-dialog button.button-primary:not(:disabled),
-:root[data-theme] #landing-root .go,
-:root[data-theme] #chat .composer-submit:not(:disabled) {
-  border-color: color-mix(in srgb, var(--ui-accent) 56%, var(--ui-wine)) !important;
-  background: var(--ui-brand-gradient) !important;
-  color: #fff !important;
-}
-:root[data-theme] body:not(.landing-active) #app-shell .sidebar .sidebar-primary > .button-primary:not(:disabled) {
-  border-color: color-mix(in srgb, var(--ui-accent) 56%, var(--ui-wine)) !important;
-  background: var(--ui-brand-gradient) !important;
-  color: #fff !important;
-}
-:root[data-theme] #chat .composer-submit:hover:not(:disabled),
-:root[data-theme] #auth-root .auth-submit:hover:not(:disabled),
-:root[data-theme] #landing-root :is(.go, .landing-primary-cta, .landing-header-cta):hover {
-  filter: brightness(1.08) saturate(1.04);
-}
 
 /* Model-menu contrast is explicit so theme or cascade changes cannot wash out labels. */
 #chat .composer-model-menu {

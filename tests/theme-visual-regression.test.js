@@ -39,11 +39,11 @@ test("Bloud mode loads its scoped responsive layout and includes it in the offli
   assert.ok(html.includes("styles/blou-professional.css?v=1"));
   assert.ok(serviceWorker.includes("./styles/blou-professional.css"));
   assert.ok(serviceWorker.includes("./styles/professional-refinement.css"));
-  assert.ok(serviceWorker.includes('CACHE_NAME = "bloudia-shell-v200"'));
+  assert.ok(serviceWorker.includes('CACHE_NAME = "bloudia-shell-v199"'));
   assert.ok(serviceWorker.includes("./services/blouStyleProfile.js"));
   assert.ok(html.indexOf("styles/blou-professional.css?v=1") > html.indexOf("styles/blou-refinements.css?v=5"));
-  assert.ok(html.includes("styles/professional-refinement.css?v=9"));
-  assert.ok(html.indexOf("styles/professional-refinement.css?v=9") > html.indexOf("styles/blou-professional.css?v=1"));
+  assert.ok(html.includes("styles/professional-refinement.css?v=8"));
+  assert.ok(html.indexOf("styles/professional-refinement.css?v=8") > html.indexOf("styles/blou-professional.css?v=1"));
   assert.match(blouCss, /#chat\.is-blou-mode \.blou-topbar-brand\s*\{[^}]*display:\s*flex/s);
   assert.match(blouCss, /#chat\.is-blou-mode \.blou-welcome-panel\s*\{[^}]*align-items:\s*center[^}]*text-align:\s*center/s);
   assert.match(blouCss, /@media \(max-width: 600px\)[\s\S]*?\.blou-return-chat[^}]*white-space:\s*nowrap/);
@@ -76,9 +76,9 @@ test("Bloud mode loads its scoped responsive layout and includes it in the offli
   assert.doesNotMatch(composer, /icon\("sparkles", 15\)/);
 });
 
-test("professional visual layer uses lightly tinted theme surfaces and removes decorative AI motifs", () => {
-  assert.match(professionalRefinement, /--ui-canvas: #121216/);
-  assert.match(professionalRefinement, /--ui-surface: #1c1b22/);
+test("professional visual layer standardizes neutral colors and removes decorative AI motifs", () => {
+  assert.match(professionalRefinement, /--ui-canvas: #121212/);
+  assert.match(professionalRefinement, /--ui-surface: #1c1c1c/);
   assert.match(professionalRefinement, /--ui-accent: #3b82f6/);
   assert.match(professionalRefinement, /:root\[data-theme="light"\][\s\S]*?--ui-canvas: #fff/);
   assert.match(professionalRefinement, /\.landing-art-orbit/);
@@ -141,18 +141,14 @@ test("dark and light palettes use the exact shared FreeBuff-inspired semantic co
   assert.match(css, /:root\[data-theme="light"\][\s\S]*?--accent-soft:\s*#EFF6FF/);
 });
 
-test("wine and blue combine across the light and dark site palettes", () => {
-  assert.match(professionalRefinement, /--ui-canvas: #121216;/);
-  assert.match(professionalRefinement, /--ui-surface: #1c1b22;/);
+test("wine-red accents have theme-specific contrast while Bloudia keeps its blue brand color", () => {
   assert.match(professionalRefinement, /--ui-wine: #db7088;/);
-  assert.match(professionalRefinement, /--ui-brand-gradient: linear-gradient\(112deg, #3b82f6 0%, #815d9e 52%, #a73d5c 100%\);/);
-  assert.match(professionalRefinement, /:root\[data-theme="light"\][\s\S]*?--ui-canvas: #fff;[\s\S]*?--ui-surface: #f8f5f7;[\s\S]*?--ui-wine: #8f1d40;/);
-  assert.match(professionalRefinement, /:root\[data-theme="light"\][\s\S]*?--ui-brand-gradient: linear-gradient\(112deg, #2563eb 0%, #75416c 52%, #8f1d40 100%\);/);
+  assert.match(professionalRefinement, /--ui-wine-soft: rgb\(219 112 136 \/ 13%\);/);
+  assert.match(professionalRefinement, /:root\[data-theme="light"\][\s\S]*?--ui-wine: #8f1d40;/);
+  assert.match(professionalRefinement, /:root\[data-theme="light"\][\s\S]*?--ui-wine-soft: rgb\(143 29 64 \/ 8%\);/);
   assert.match(professionalRefinement, /#landing-root \.hero h1 em \{ color: var\(--ui-wine\) !important; \}/);
   assert.match(professionalRefinement, /#landing-root \.landing-download-platform small[\s\S]*?background: var\(--ui-wine-soft\);[\s\S]*?color: var\(--ui-wine\) !important/);
   assert.match(professionalRefinement, /\.landing-capability-item:hover \{ border-top-color: var\(--ui-wine-border\) !important; \}/);
-  assert.match(professionalRefinement, /#chat \.composer-submit:not\(:disabled\)[\s\S]*?background: var\(--ui-brand-gradient\) !important/);
-  assert.match(professionalRefinement, /#auth-root \.auth-submit:hover:not\(:disabled\)/);
   assert.match(professionalRefinement, /--ui-accent: #3b82f6;/);
 });
 
@@ -175,7 +171,7 @@ test("touch entry preserves Enter for newlines, adds the slash shortcut, and ref
   assert.ok(html.includes("styles/freebuff.css?v=26"));
   assert.ok(html.includes("styles/model-picker.css?v=3"));
   assert.ok(html.includes("supabaseBootstrap.js?v=3"));
-  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v200"/);
+  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v199"/);
   assert.ok(html.includes("styles/design-system.css?v=2"));
   assert.ok(serviceWorker.includes("./styles/design-system.css"));
   assert.ok(html.includes("styles/landing-concept.css?v=8"));
