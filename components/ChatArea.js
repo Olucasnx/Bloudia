@@ -3,6 +3,7 @@ import { renderMarkdown } from "../utils/markdown.js";
 import { normalizeSources } from "../utils/sourceLinks.js";
 import { getModelOption } from "../services/modelCatalog.js";
 import { brandMarkMarkup } from "./BrandMark.js";
+import { mountBloudOrb } from "./BloudOrb.js";
 
 const CHAT_PROVIDER_LABELS = Object.freeze({ nvidia: "NVIDIA NIM", groq: "Groq", gemini: "Gemini", claude: "Anthropic", nightrouter: "NightRouter" });
 const GENERATION_MARK = brandMarkMarkup({ className: "generation-brand-mark", decorative: true });
@@ -191,7 +192,7 @@ function renderBlouFaceMarkup(extraClass = "", { interactive = true } = {}) {
 }
 
 function renderBloudOrbMarkup(extraClass = "") {
-  return `<div class="bloud-orb-stage ${extraClass}">${renderBlouFaceMarkup("blou-avatar-face", { interactive: true })}</div>`;
+  return `<div class="bloud-orb-stage ${extraClass}"><canvas data-blou-orb role="img" aria-label="Bloud, um companheiro de partículas azuis. Toque ou clique para interagir; ele permanece centralizado."></canvas></div>`;
 }
 
 function renderBlouPresence(isSpeaking = false) {
@@ -243,6 +244,7 @@ export class ChatArea {
   constructor({ headerRoot, chatRoot, onToggleDrawer, onNewChat, onCopyMessage, onCopyCode, onRegenerate, onStop, onAgentAction, onOpenSettings, onExitDemo, onOpenStaticProject, onOpenStaticProjects, onOpenBlouAnalytics, onOpenBlouChat, onBackToChat }) {
     this.headerRoot = headerRoot;
     this.chatRoot = chatRoot;
+    this.blouOrbCleanup = [];
     this.handlers = { onToggleDrawer, onNewChat, onCopyMessage, onCopyCode, onRegenerate, onStop, onAgentAction, onOpenSettings, onExitDemo, onOpenStaticProject, onOpenStaticProjects, onOpenBlouAnalytics, onOpenBlouChat, onBackToChat };
 
     this.headerRoot.addEventListener("click", (event) => this.handleHeaderClick(event));
@@ -320,12 +322,20 @@ export class ChatArea {
         ? renderUserMessage(message)
         : renderAssistantMessage(message, chat.id, searchSuggestionsByMessage.get(message.id), blouMode)).join("")}`;
 
+    this.blouOrbCleanup.forEach((cleanup) => cleanup());
+    this.blouOrbCleanup = [];
     this.chatRoot.innerHTML = `
       <div class="message-scroll" id="message-scroll" role="log" aria-label="Mensagens da conversa" aria-live="off">
         <div class="message-column${isWelcome ? " is-welcome" : ""}">${body}</div>
       </div>
     `;
     this.chatRoot.querySelector(".message-scroll")?.addEventListener?.("scroll", this.handleScroll, { passive: true });
+    if (blouMode) {
+      const orbCanvases = this.chatRoot.querySelectorAll?.("[data-blou-orb]") ?? [];
+      this.blouOrbCleanup = [...orbCanvases].map((canvas) => (
+        mountBloudOrb(canvas, { speaking: canvas.closest?.(".blou-presence")?.classList.contains("is-speaking") === true })
+      ));
+    }
     this.mountSearchSuggestions(this.chatRoot);
     requestAnimationFrame(() => {
       const nextScroll = this.chatRoot.querySelector(".message-scroll");

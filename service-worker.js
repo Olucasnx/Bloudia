@@ -1,4 +1,4 @@
-const CACHE_NAME = "bloudia-shell-v190";
+const CACHE_NAME = "bloudia-shell-v191";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -36,6 +36,7 @@ const APP_SHELL = [
   "./services/blouNeuralCore.js",
   "./components/AuthScreen.js",
   "./components/BlouPet.js",
+  "./components/BloudOrb.js",
   "./components/LandingPage.js",
   "./components/ProfileModal.js",
   "./components/Sidebar.js",
