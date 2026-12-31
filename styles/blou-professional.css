@@ -263,6 +263,40 @@
 #blou-root .blou-performance-grid span { color: #98a6b6; }
 #blou-root .blou-performance-grid strong { color: #e6edf5; font-size: 17px; font-weight: 600; }
 #blou-root .blou-analytics-preferences { border-bottom-color: rgb(230 237 245 / 10%); }
+#blou-root .blou-style-insights { display: grid; gap: 11px; }
+#blou-root .blou-style-summary {
+  margin: 0;
+  padding: 11px 12px;
+  border: 1px solid rgb(230 237 245 / 10%);
+  border-left: 2px solid #6092c6;
+  border-radius: 6px;
+  background: rgb(230 237 245 / 3%);
+  color: #d3deea;
+  font-size: 12px;
+  line-height: 1.5;
+}
+#blou-root .blou-style-toggle {
+  width: fit-content;
+  min-height: 36px;
+  padding-inline: 12px;
+  border: 1px solid rgb(115 169 232 / 32%);
+  border-radius: 8px;
+  background: rgb(115 169 232 / 8%);
+  color: #b6d2f1;
+  font: 550 12px/1 "DM Sans", Inter, system-ui, sans-serif;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
+}
+#blou-root .blou-style-toggle:hover {
+  border-color: rgb(115 169 232 / 52%);
+  background: rgb(115 169 232 / 13%);
+  color: #e6edf5;
+}
+#blou-root .blou-style-toggle[aria-pressed="true"] {
+  border-color: rgb(230 237 245 / 16%);
+  background: transparent;
+  color: #c0cbd8;
+}
 #blou-root .blou-analytics-preferences summary {
   width: fit-content;
   color: #c0cbd8;

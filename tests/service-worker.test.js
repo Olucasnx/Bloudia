@@ -14,6 +14,9 @@ test("the shell cache uses the current files without retired provider assets", (
   assert.match(serviceWorkerSource, /\.\/styles\/button-system\.css/);
   assert.doesNotMatch(serviceWorkerSource, /provider-logos\//);
   assert.match(serviceWorkerSource, /\.\/services\/voiceChat\.js/);
+  assert.match(serviceWorkerSource, /\.\/services\/blouStyleProfile\.js/);
+  assert.match(serviceWorkerSource, /\.\/services\/blouNeuralCore\.js/);
+  assert.match(serviceWorkerSource, /\.\/components\/BlouPet\.js/);
   assert.match(serviceWorkerSource, /\.\/components\/VoiceConversation\.js/);
   assert.match(serviceWorkerSource, /\.\/components\/ConnectorsModal\.js/);
   assert.match(serviceWorkerSource, /\.\/services\/supabaseClient\.js/);

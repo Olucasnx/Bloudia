@@ -1,5 +1,6 @@
 import { BlouNeuralCore } from "../services/blouNeuralCore.js";
 import { icon } from "../utils/dom.js";
+import { BlouStyleProfile } from "../services/blouStyleProfile.js";
 
 const LOCAL_STATE_KEY = "bloudia:blou-state:v1";
 const PERSONA_PROMPT = "Você é Bloud, o mascote virtual do Bloudia. Converse em português brasileiro de forma cordial, leve e objetiva. Você é um companheiro digital, não uma pessoa; não alegue consciência, sentimentos humanos ou acesso ao dispositivo. Use somente o contexto que o usuário compartilhar nesta conversa. Não afirme que aprendeu algo permanente sem que a aprendizagem esteja ativada. Preserve limites e privacidade.";
@@ -33,6 +34,8 @@ export class BlouPet {
     this.onToast = onToast;
     this.accountId = null;
     this.storageKey = LOCAL_STATE_KEY;
+    this.styleStorageKey = `${this.storageKey}:style`;
+    this.styleProfile = new BlouStyleProfile(this.readLocalStyle());
     this.visible = false;
     this.panelOpen = false;
     this.analyticsOpen = false;
@@ -65,6 +68,23 @@ export class BlouPet {
       };
     } catch {
       return defaultState();
+    }
+  }
+
+  readLocalStyle() {
+    try {
+      const stored = safeParse(window.localStorage.getItem(this.styleStorageKey));
+      return stored && typeof stored === "object" ? stored : null;
+    } catch {
+      return null;
+    }
+  }
+
+  persistStyle() {
+    try {
+      window.localStorage.setItem(this.styleStorageKey, JSON.stringify(this.styleProfile.exportState()));
+    } catch {
+      this.onToast("Não foi possível salvar o perfil de estilo local do Bloud.", "error");
     }
   }
 
@@ -128,6 +148,8 @@ export class BlouPet {
     this.syncStatus = "local";
     this.accountId = nextAccountId;
     this.storageKey = this.accountId ? LOCAL_STATE_KEY + ":" + this.accountId : LOCAL_STATE_KEY;
+    this.styleStorageKey = `${this.storageKey}:style`;
+    this.styleProfile = new BlouStyleProfile(this.readLocalStyle());
     this.state = this.readLocalState();
     this.neural = new BlouNeuralCore(this.state.neural);
     this.neural.setEnabled(this.state.learningEnabled);
@@ -205,19 +227,25 @@ export class BlouPet {
     }
   }
 
-  record(eventName) {
+  record(eventName, userText = "") {
     if (!this.state.learningEnabled) return;
     const result = this.neural.recordEvent(eventName);
     if (result.behavior) this.currentBehavior = result.behavior;
+    const learnedStyle = eventName === "message_sent" && this.styleProfile.recordMessage(userText);
     this.persist();
+    if (learnedStyle) this.persistStyle();
     this.render();
   }
+
+  getStyleSummary() { return this.styleProfile.getSummary(); }
 
   get voiceEnabled() { return this.state.voiceEnabled === true; }
 
   getPersonaPrompt() {
     const behavior = this.currentBehavior;
-    return PERSONA_PROMPT + " Tendência comportamental atual do mascote: " + behavior + ". Não descreva o mecanismo interno de aprendizagem, a menos que o usuário pergunte.";
+    const behaviorPrompt = PERSONA_PROMPT + " Tendência comportamental atual do mascote: " + behavior + ". Não descreva o mecanismo interno de aprendizagem, a menos que o usuário pergunte.";
+    const learnedStylePrompt = this.state.learningEnabled ? this.styleProfile.getPrompt() : "";
+    return [behaviorPrompt, learnedStylePrompt].filter(Boolean).join(" ");
   }
 
   speak(text) {
@@ -277,7 +305,7 @@ export class BlouPet {
       this.neural.setEnabled(this.state.learningEnabled);
       this.persist();
       if (this.state.learningEnabled && this.accountId) void this.syncFromCloud();
-      this.onToast(this.state.learningEnabled ? "Aprendizagem do Blou ativada." : "Aprendizagem do Blou pausada.");
+      this.onToast(this.state.learningEnabled ? "Aprendizagem do estilo do Bloud ativada." : "Aprendizagem do estilo do Bloud pausada.");
       this.render();
     } else if (action === "voice") {
       this.state.voiceEnabled = !this.state.voiceEnabled;
@@ -296,13 +324,14 @@ export class BlouPet {
       }
     } else if (action === "reset") {
       const confirmed = typeof window.confirm === "function"
-        && window.confirm("Reiniciar as associações aprendidas pelo Bloud? A alteração também será sincronizada se sua conta estiver conectada.");
+        && window.confirm("Apagar as tendências e o estilo de escrita aprendidos pelo Bloud? As tendências comportamentais podem ser sincronizadas; o perfil de escrita é local.");
       if (!confirmed) return;
       this.neural.reset();
       this.neural.setEnabled(this.state.learningEnabled);
-      this.state.updatedAt = Date.now();
+      this.styleProfile.reset();
       this.persist();
-      this.onToast("As associações aprendidas pelo Blou foram reiniciadas.");
+      this.persistStyle();
+      this.onToast("As tendências e o estilo de escrita aprendidos foram apagados.");
       this.render();
     }
   }
@@ -314,9 +343,8 @@ export class BlouPet {
     const input = form.querySelector("[data-blou-input]");
     const message = String(input?.value ?? "").trim();
     if (!message) return;
-    const sent = this.onSendMessage(message, this.getPersonaPrompt());
+    const sent = this.onSendMessage(message);
     if (sent) {
-      this.record("message_sent");
       input.value = "";
       this.panelOpen = false;
       this.render();
@@ -334,7 +362,8 @@ export class BlouPet {
     const focusedAction = globalThis.document?.activeElement?.dataset?.blouAction;
     const stats = this.neural.getStats();
     const voiceSupported = "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
-    const syncLabel = !this.accountId ? "A aprendizagem fica neste dispositivo." : this.syncStatus === "synced" ? "Aprendizagem sincronizada." : this.syncStatus === "unavailable" ? "Sincronização indisponível; os dados ficam neste dispositivo." : this.syncStatus === "syncing" ? "Sincronizando…" : "A aprendizagem fica neste dispositivo.";
+    const syncLabel = !this.accountId ? "Tendências e perfil de escrita ficam neste dispositivo." : this.syncStatus === "synced" ? "Tendências comportamentais sincronizadas; o perfil de escrita fica neste dispositivo." : this.syncStatus === "unavailable" ? "Sincronização indisponível; tendências e perfil permanecem neste dispositivo." : this.syncStatus === "syncing" ? "Sincronizando tendências comportamentais… O perfil de escrita permanece local." : "Tendências e perfil de escrita ficam neste dispositivo.";
+    const styleSummary = this.styleProfile.getSummary();
     const behaviorLabels = { curious: "Curioso", attentive: "Atento", playful: "Brincalhão", calm: "Calmo" };
     const behaviors = Object.keys(behaviorLabels);
     const counts = Object.fromEntries(behaviors.map((behavior) => [behavior, Number(this.neural.state.behaviorCounts?.[behavior]) || 0]));
@@ -354,12 +383,18 @@ export class BlouPet {
             <div class="blou-analytics-bars" aria-label="Expressões registradas durante as interações">${behaviors.map((behavior) => `<div class="blou-analytics-bar"><span>${behaviorLabels[behavior]}</span><i><b style="--bar-width:${counts[behavior] / maxCount * 100}%"></b></i><small>${counts[behavior]}</small></div>`).join("")}</div>
             ${this.state.learningEnabled ? `<p class="blou-insights-footnote">${stats.eventCount} interações usadas para formar estas tendências.</p>` : `<p class="blou-insights-footnote">Ative a aprendizagem nas preferências para registrar tendências. Ela fica desativada até você permitir.</p>`}
           </section>
+          <section class="blou-insights-section blou-style-insights" aria-labelledby="blou-style-title">
+            <div class="blou-insights-section-heading"><div><h3 id="blou-style-title">Seu jeito de conversar</h3><p>Bloud pode ajustar o tom e o nível de detalhe usando sinais gerais da sua escrita.</p></div></div>
+            <p class="blou-style-summary">${escapeHtml(styleSummary)}</p>
+            <p class="blou-insights-footnote">${this.state.learningEnabled ? "Aprendizagem ativa. O perfil guarda médias e contagens, não o texto das mensagens." : "Aprendizagem desligada. Ative-a para permitir a adaptação; nada é analisado enquanto estiver pausada."}</p>
+            <button type="button" class="blou-style-toggle" data-blou-action="learning" aria-pressed="${this.state.learningEnabled}">${this.state.learningEnabled ? "Pausar aprendizagem" : "Aprender meu estilo"}</button>
+          </section>
           <section class="blou-insights-section" aria-labelledby="blou-performance-title">
             <div class="blou-insights-section-heading"><div><h3 id="blou-performance-title">Desempenho</h3><p>Métricas desta conversa, calculadas neste dispositivo.</p></div></div>
             <div class="blou-performance-grid"><div><span>Mensagens suas</span><strong>${this.conversationStats.userMessages}</strong></div><div><span>Respostas concluídas</span><strong>${this.conversationStats.completedResponses}</strong></div><div><span>Tempo médio</span><strong>${responseTime}</strong></div></div>
           </section>
-          <details class="blou-analytics-preferences"><summary>Preferências e privacidade</summary><div class="blou-preference-actions"><button type="button" data-blou-action="learning" aria-pressed="${this.state.learningEnabled}">${this.state.learningEnabled ? "Pausar aprendizagem" : "Ativar aprendizagem"}</button><button type="button" data-blou-action="voice" aria-pressed="${this.state.voiceEnabled}" ${voiceSupported ? "" : "disabled"}>${this.state.voiceEnabled ? "Desativar voz" : "Ativar voz"}</button><button type="button" class="blou-analytics-reset" data-blou-action="reset">Reiniciar tendências</button></div><p>${syncLabel}</p></details>
-          <p class="blou-analytics-disclaimer">As estatísticas de desempenho usam apenas dados desta conversa. O Bloud não lê sua tela nem mede sentimentos.</p>
+          <details class="blou-analytics-preferences"><summary>Privacidade e outras preferências</summary><div class="blou-preference-actions"><button type="button" data-blou-action="voice" aria-pressed="${this.state.voiceEnabled}" ${voiceSupported ? "" : "disabled"}>${this.state.voiceEnabled ? "Desativar voz" : "Ativar voz"}</button><button type="button" class="blou-analytics-reset" data-blou-action="reset">Apagar tendências e estilo</button></div><p>${syncLabel}</p><p>O perfil agregado fica neste dispositivo; apenas orientações resumidas de estilo acompanham a mensagem enviada ao modelo. Não detecta gestos físicos, câmera ou tela.</p></details>
+          <p class="blou-analytics-disclaimer">As métricas usam somente esta conversa. As tendências comportamentais não representam sentimentos humanos.</p>
         </div>
       </section>
     `;

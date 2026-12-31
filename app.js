@@ -1243,8 +1243,9 @@ export class BloudiaApp {
     };
     const isBlouConversation = chat.id === this.blouChatId;
     const isFirstMessage = chat.messages.length === 0;
+    const customPersonaPrompt = typeof options?.personaPrompt === "string" ? options.personaPrompt.trim() : "";
     chat.messages.push(userMessage);
-    if (isBlouConversation) this.blouPet?.record("message_sent");
+    if (isBlouConversation) this.blouPet?.record("message_sent", cleanText);
     if (isFirstMessage) chat.title = isBlouConversation ? "Blou" : this.makeConversationTitle(cleanText || safeAttachments[0].name);
     chat.updatedAt = Date.now();
 
@@ -1252,7 +1253,7 @@ export class BloudiaApp {
     return this.beginGeneration(chat, prepared.messages, {
       forceScrollToBottom: true,
       mode: selectedMode,
-      personaPrompt: typeof options?.personaPrompt === "string" ? options.personaPrompt.slice(0, 2200) : (isBlouConversation ? this.blouPet?.getPersonaPrompt?.() ?? BLOUD_PERSONA_PROMPT : ""),
+      personaPrompt: customPersonaPrompt ? customPersonaPrompt.slice(0, 2200) : (isBlouConversation ? this.blouPet?.getPersonaPrompt?.() ?? BLOUD_PERSONA_PROMPT : ""),
     });
   }
 

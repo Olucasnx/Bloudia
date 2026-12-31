@@ -47,13 +47,42 @@ test("Bloudia does not render an unrelated floating launcher; analytics open fro
     assert.match(root.innerHTML, /não sentimentos humanos/);
     assert.match(root.innerHTML, /Curioso/);
     assert.match(root.innerHTML, /Brincalhão/);
-    assert.match(root.innerHTML, /Ative a aprendizagem nas preferências/);
+    assert.match(root.innerHTML, /Aprendizagem desligada/);
+    assert.match(root.innerHTML, /gestos físicos/);
+    assert.match(root.innerHTML, /Aprender meu estilo/);
     assert.doesNotMatch(root.innerHTML, /blou-launcher/);
 
     root.dispatch("click", {
       target: { closest: () => ({ dataset: { blouAction: "analytics-close" } }) },
     });
     assert.equal(root.hidden, true);
+  });
+});
+
+test("approved style learning uses anonymous local summaries and only affects Bloud replies while enabled", () => {
+  withBrowser(() => {
+    const root = makeRoot();
+    const pet = new BlouPet(root);
+    pet.state.learningEnabled = true;
+    pet.neural.setEnabled(true);
+
+    pet.record("message_sent", "Oi, vc tá aí? 😊 frase privada Horizonte-123");
+    pet.record("message_sent", "Tô sim, valeu!");
+    pet.record("message_sent", "Pode resumir pra mim?");
+
+    assert.match(pet.getStyleSummary(), /Direto/);
+    assert.match(pet.getStyleSummary(), /Tom informal/);
+    assert.match(pet.getPersonaPrompt(), /respostas concisas e diretas/);
+    const savedStyle = window.localStorage.getItem("bloudia:blou-state:v1:style");
+    const savedLearningState = window.localStorage.getItem("bloudia:blou-state:v1");
+    assert.ok(savedStyle);
+    assert.doesNotMatch(savedStyle, /frase privada|Horizonte-123/);
+    assert.doesNotMatch(savedLearningState, /frase privada|Horizonte-123|styleProfile/);
+
+    pet.state.learningEnabled = false;
+    pet.neural.setEnabled(false);
+    assert.doesNotMatch(pet.getPersonaPrompt(), /respostas concisas e diretas/);
+    assert.match(pet.getStyleSummary(), /Direto/);
   });
 });
 

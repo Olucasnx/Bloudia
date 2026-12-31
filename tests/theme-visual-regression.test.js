@@ -11,6 +11,7 @@ const blouCss = await readFile(new URL("../styles/blou.css", import.meta.url), "
 const blouOrb = await readFile(new URL("../components/BloudOrb.js", import.meta.url), "utf8");
 const blouRefinements = await readFile(new URL("../styles/blou-refinements.css", import.meta.url), "utf8");
 const blouProfessional = await readFile(new URL("../styles/blou-professional.css", import.meta.url), "utf8");
+const blouStyleProfile = await readFile(new URL("../services/blouStyleProfile.js", import.meta.url), "utf8");
 const blouPet = await readFile(new URL("../components/BlouPet.js", import.meta.url), "utf8");
 const buttonSystem = await readFile(new URL("../styles/button-system.css", import.meta.url), "utf8");
 const experiencePolish = await readFile(new URL("../styles/experience-polish.css", import.meta.url), "utf8");
@@ -35,6 +36,7 @@ test("Bloud mode loads its scoped responsive layout and includes it in the offli
   assert.ok(html.indexOf("styles/blou-refinements.css?v=5") > html.indexOf("styles/blou.css?v=1"));
   assert.ok(html.includes("styles/blou-professional.css?v=1"));
   assert.ok(serviceWorker.includes("./styles/blou-professional.css"));
+  assert.ok(serviceWorker.includes("./services/blouStyleProfile.js"));
   assert.ok(html.indexOf("styles/blou-professional.css?v=1") > html.indexOf("styles/blou-refinements.css?v=5"));
   assert.match(blouCss, /#chat\.is-blou-mode \.blou-topbar-brand\s*\{[^}]*display:\s*flex/s);
   assert.match(blouCss, /#chat\.is-blou-mode \.blou-welcome-panel\s*\{[^}]*align-items:\s*center[^}]*text-align:\s*center/s);
@@ -58,6 +60,10 @@ test("Bloud mode loads its scoped responsive layout and includes it in the offli
   assert.match(blouProfessional, /\.blou-analysis-trigger[\s\S]*?border-radius: 8px !important/);
   assert.match(blouProfessional, /\.blou-eye-dot-grid i\.is-lit[\s\S]*?box-shadow: none/);
   assert.match(app, /onOpenBlouAnalytics:[\s\S]*?setAnalyticsOpen\(true\)/);
+  assert.match(app, /record\("message_sent", cleanText\)/);
+  assert.ok(app.indexOf('record("message_sent", cleanText)') < app.indexOf("this.blouPet?.getPersonaPrompt?.()"));
+  assert.match(blouStyleProfile, /exportState\(\)/);
+  assert.match(blouProfessional, /\.blou-style-toggle/);
   const openBlou = app.match(/\n  openBlouChat\([\s\S]*?\n  leaveBlouRoute\(\)/)?.[0] ?? "";
   assert.doesNotMatch(openBlou, /textarea[^\n]*focus/);
   assert.match(composer, /icon\("sparkles", 15\)/);
@@ -136,7 +142,7 @@ test("touch entry preserves Enter for newlines, adds the slash shortcut, and ref
   assert.ok(html.includes("styles/freebuff.css?v=26"));
   assert.ok(html.includes("styles/model-picker.css?v=3"));
   assert.ok(html.includes("supabaseBootstrap.js?v=3"));
-  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v188"/);
+  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v189"/);
   assert.ok(html.includes("styles/design-system.css?v=2"));
   assert.ok(serviceWorker.includes("./styles/design-system.css"));
   assert.ok(html.includes("styles/landing-concept.css?v=8"));
