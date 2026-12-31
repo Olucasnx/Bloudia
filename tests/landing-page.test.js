@@ -111,6 +111,9 @@ test("capability list uses a quiet editorial layout and reflows on mobile", () =
   const { root } = createLanding();
   assert.equal((root.innerHTML.match(/data-landing-start="signup"/g) ?? []).length, 1);
   assert.doesNotMatch(root.innerHTML, /data-landing-mode|role="tablist"|role="tab"|aria-live=|landing-console/);
+  assert.match(professionalRefinement, /#landing-root \.landing-capabilities-intro\s*\{[\s\S]*?display: grid;[\s\S]*?height: auto;[\s\S]*?background: transparent !important/);
+  assert.match(professionalRefinement, /#landing-root \.landing-capabilities-kicker \{ grid-column: 1 \/ -1; \}/);
+  assert.match(professionalRefinement, /@media \(max-width: 680px\)[\s\S]*?\.landing-capabilities-intro \{[\s\S]*?grid-template-columns: minmax\(0, 1fr\)/);
   assert.match(professionalRefinement, /\.landing-capabilities-list\s*\{[\s\S]*?display: grid/);
   assert.match(professionalRefinement, /\.landing-capability-item\s*\{[\s\S]*?border-top: 1px solid var\(--ui-border\)/);
   assert.match(professionalRefinement, /\.landing-capabilities-list\s*\{[\s\S]*?margin-top: 38px !important/);
@@ -132,6 +135,6 @@ test("prototype styling remains loaded without replacing the real application mo
   for (const mount of ["landing-root", "chat", "auth-root", "settings-root", "connectors-root", "profile-root", "static-project-root", "voice-root"]) {
     assert.ok(html.includes(`id="${mount}"`), `missing real mount #${mount}`);
   }
-  assert.ok(worker.includes('CACHE_NAME = "bloudia-shell-v196"'));
+  assert.ok(worker.includes('CACHE_NAME = "bloudia-shell-v197"'));
   assert.ok(worker.includes("./styles/editorial-ui.css"));
 });

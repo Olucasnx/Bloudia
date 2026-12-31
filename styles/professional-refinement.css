@@ -329,7 +329,18 @@
 }
 
 /* A clear, editorial capability grid with enough detail to explain real workflows. */
-#landing-root .landing-capabilities-intro { max-width: 760px; }
+#landing-root .landing-capabilities-intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(220px, .85fr);
+  align-items: end;
+  gap: 10px 40px;
+  width: 100%;
+  max-width: none;
+  height: auto;
+  min-height: 0;
+  background: transparent !important;
+  color: var(--ui-text) !important;
+}
 #landing-root .landing-capabilities-kicker {
   margin: 0 0 10px !important;
   color: var(--ui-accent) !important;
@@ -337,7 +348,9 @@
   font-weight: 600;
   letter-spacing: .02em;
 }
+#landing-root .landing-capabilities-kicker { grid-column: 1 / -1; }
 #landing-root .landing-capabilities-intro h2 {
+  grid-column: 1;
   margin: 0 !important;
   color: var(--ui-text) !important;
   font-size: clamp(27px, 3.2vw, 38px);
@@ -347,6 +360,7 @@
   text-wrap: balance;
 }
 #landing-root .landing-capabilities-lead {
+  grid-column: 2;
   max-width: 58ch;
   margin: 12px 0 0 !important;
   color: var(--ui-muted) !important;
@@ -390,6 +404,13 @@
   #landing-root .landing-capabilities-list { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
 }
 @media (max-width: 680px) {
+  #landing-root .landing-capabilities-intro {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  #landing-root .landing-capabilities-kicker,
+  #landing-root .landing-capabilities-intro h2,
+  #landing-root .landing-capabilities-lead { grid-column: 1; }
   #landing-root .hero h1 {
     max-width: 100%;
     font-size: clamp(38px, 11vw, 52px);
