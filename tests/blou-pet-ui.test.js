@@ -39,6 +39,8 @@ test("Bloudia does not render an unrelated floating launcher; analytics open fro
     pet.setAnalyticsOpen(true);
     assert.equal(root.hidden, false);
     assert.match(root.innerHTML, /role="dialog" aria-modal="true" aria-label="Estatísticas do Bloud"/);
+    assert.match(root.innerHTML, /sprite\.svg#lucide-x/);
+    assert.doesNotMatch(root.innerHTML, />×<\/button>/);
     assert.match(root.innerHTML, /Expressões registradas/);
     assert.match(root.innerHTML, /Desempenho/);
     assert.match(root.innerHTML, /Tempo médio/);

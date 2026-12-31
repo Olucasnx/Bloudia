@@ -1,4 +1,5 @@
 import { BlouNeuralCore } from "../services/blouNeuralCore.js";
+import { icon } from "../utils/dom.js";
 
 const LOCAL_STATE_KEY = "bloudia:blou-state:v1";
 const PERSONA_PROMPT = "Você é Bloud, o mascote virtual do Bloudia. Converse em português brasileiro de forma cordial, leve e objetiva. Você é um companheiro digital, não uma pessoa; não alegue consciência, sentimentos humanos ou acesso ao dispositivo. Use somente o contexto que o usuário compartilhar nesta conversa. Não afirme que aprendeu algo permanente sem que a aprendizagem esteja ativada. Preserve limites e privacidade.";
@@ -347,7 +348,7 @@ export class BlouPet {
     this.root.innerHTML = `
       <section class="blou-analytics" role="dialog" aria-modal="true" aria-label="Estatísticas do Bloud">
         <div class="blou-analytics-inner">
-          <header class="blou-analytics-header"><div><h2>Resumo</h2><p>Expressões e desempenho da sua conversa.</p></div><button type="button" class="blou-analytics-close" data-blou-action="analytics-close" aria-label="Voltar à conversa">×</button></header>
+          <header class="blou-analytics-header"><div><h2>Resumo</h2><p>Expressões e desempenho da sua conversa.</p></div><button type="button" class="blou-analytics-close" data-blou-action="analytics-close" aria-label="Voltar à conversa">${icon("close", 18)}</button></header>
           <section class="blou-insights-section" aria-labelledby="blou-expression-title">
             <div class="blou-insights-section-heading"><div><h3 id="blou-expression-title">Expressões registradas</h3><p>Estados comportamentais, não sentimentos humanos.</p></div><span class="blou-current-expression">${currentBehavior}</span></div>
             <div class="blou-analytics-bars" aria-label="Expressões registradas durante as interações">${behaviors.map((behavior) => `<div class="blou-analytics-bar"><span>${behaviorLabels[behavior]}</span><i><b style="--bar-width:${counts[behavior] / maxCount * 100}%"></b></i><small>${counts[behavior]}</small></div>`).join("")}</div>

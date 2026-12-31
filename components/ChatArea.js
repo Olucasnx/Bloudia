@@ -159,7 +159,7 @@ function renderAssistantMessage(message, chatId, searchSuggestionsHtml = "", blo
   return `
     <article class="message message-assistant" data-message-id="${escapeHtml(message.id)}">
       <div class="message-head">
-        <span class="message-avatar">${icon(blouMode ? "sparkles" : message.siteMode ? "file" : message.agentMode ? "search" : "chat", 13)}</span><span>${blouMode ? "Bloud" : message.siteMode ? "Bloudia · criador de sites" : message.agentMode ? "Bloudia · agente" : "Bloudia"}</span>${providerBadge}${formatStatus(message)}
+        <span class="message-avatar">${icon(blouMode ? "chat" : message.siteMode ? "file" : message.agentMode ? "search" : "chat", 13)}</span><span>${blouMode ? "Bloud" : message.siteMode ? "Bloudia · criador de sites" : message.agentMode ? "Bloudia · agente" : "Bloudia"}</span>${providerBadge}${formatStatus(message)}
       </div>
       <div class="assistant-message-body">${body}${streamingIndicator}${error}</div>
       ${(Array.isArray(message.pendingActions) ? message.pendingActions : []).map((action) => renderPendingAgentAction(action, chatId, message.id)).join("")}
@@ -286,9 +286,9 @@ export class ChatArea {
     this.headerRoot.innerHTML = `
       <div class="topbar ${blouMode ? "blou-topbar" : ""}">
         <button class="icon-button topbar-menu" type="button" id="topbar-menu-button" data-action="toggle-drawer" aria-label="Abrir conversas">${icon("menu", 20)}</button>
-        ${blouMode ? `<button class="blou-topbar-brand" type="button" data-action="blou-return-to-avatar" aria-label="Voltar ao avatar do Bloud no início da conversa">${renderBlouFaceMarkup("blou-mini-face", { interactive: false })}<strong>Bloud</strong></button><button class="blou-return-chat" type="button" data-action="back-to-chat">Voltar ao chat</button>` : `<span class="topbar-plan">${escapeHtml(plan)}</span><button class="topbar-blou" type="button" data-action="open-blou-chat" aria-label="Conversar com Bloud" title="Conversar com Bloud">${renderBlouFaceMarkup("blou-mini-face", { interactive: false })}<span class="topbar-blou-label">Bloud</span></button>`}
+        ${blouMode ? `<button class="blou-topbar-brand" type="button" data-action="blou-return-to-avatar" aria-label="Voltar ao avatar do Bloud no início da conversa">${renderBlouFaceMarkup("blou-mini-face", { interactive: false })}<strong>Bloud</strong></button><button class="blou-return-chat" type="button" data-action="back-to-chat">${icon("arrowLeft", 15)}<span>Voltar ao chat</span></button>` : `<span class="topbar-plan">${escapeHtml(plan)}</span><button class="topbar-blou" type="button" data-action="open-blou-chat" aria-label="Conversar com Bloud" title="Conversar com Bloud">${renderBlouFaceMarkup("blou-mini-face", { interactive: false })}<span class="topbar-blou-label">Bloud</span></button>`}
         <span class="topbar-spacer"></span>
-        ${blouMode && this.handlers.onOpenBlouAnalytics ? `<button class="blou-analysis-trigger" type="button" data-action="open-blou-analytics" aria-label="Abrir estatísticas do Bloud" title="Estatísticas do Bloud"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 15V9m6 6V5m6 10v-4" /></svg><span>Estatísticas</span></button>` : ""}
+        ${blouMode && this.handlers.onOpenBlouAnalytics ? `<button class="blou-analysis-trigger" type="button" data-action="open-blou-analytics" aria-label="Abrir estatísticas do Bloud" title="Estatísticas do Bloud">${icon("gauge", 16)}<span>Estatísticas</span></button>` : ""}
         <button class="icon-button topbar-new-chat" type="button" data-action="new-chat" aria-label="Iniciar novo chat" title="Novo chat">${icon("edit", 18)}</button>
         <button class="icon-button topbar-projects" type="button" data-action="open-static-projects" aria-label="Sites salvos" title="Abrir sites salvos">${icon("folder", 18)}</button>
         <button class="icon-button topbar-settings" type="button" data-action="open-settings" aria-label="Configurações" title="Configurações">${icon("settings", 18)}</button>

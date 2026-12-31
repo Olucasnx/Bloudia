@@ -1,0 +1,315 @@
+/* Bloud: retain the blue particle face, remove ornamental AI-style effects. */
+#chat.is-blou-mode {
+  --bg: #0b111b;
+  --box: #111a26;
+  --soft: #182332;
+  --ink: #e6edf5;
+  --mut: #98a6b6;
+  --surface: #111a26;
+  --surface-2: #182332;
+  --text: #e6edf5;
+  --muted: #98a6b6;
+  --accent: #73a9e8;
+  --accent-line: #73a9e8;
+  --accent-text: #a9cdf3;
+}
+:root[data-theme="light"] #chat.is-blou-mode {
+  --bg: #f5f7fa;
+  --box: #fff;
+  --soft: #edf2f7;
+  --ink: #1d2938;
+  --mut: #637184;
+  --surface: #fff;
+  --surface-2: #edf2f7;
+  --text: #1d2938;
+  --muted: #637184;
+  --accent: #376da8;
+  --accent-line: #376da8;
+  --accent-text: #315f91;
+}
+#chat.is-blou-mode .app-main { background-image: none !important; }
+#chat.is-blou-mode .chat-area {
+  background-image: none !important;
+  background-color: transparent !important;
+}
+#chat.is-blou-mode .topbar {
+  min-height: 58px;
+  border-bottom-color: color-mix(in srgb, var(--ink) 9%, transparent);
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
+  backdrop-filter: blur(10px);
+}
+:root[data-theme="light"] #chat.is-blou-mode .topbar {
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
+}
+
+/* The familiar particle eyes stay recognizable, but behave like a product mark. */
+#chat.is-blou-mode .blou-particle-eye,
+#chat.is-blou-mode .blou-eye-pupil,
+#chat.is-blou-mode .sidebar-blou-eyes i {
+  animation: none !important;
+}
+#chat.is-blou-mode .sidebar-blou-eyes i { filter: none; }
+#chat.is-blou-mode .blou-eye-dot-grid i.is-lit,
+#chat.is-blou-mode .blou-particle-mouth i.is-lit {
+  background: #83b9ed;
+  box-shadow: none;
+}
+#chat.is-blou-mode .blou-eye-pupil i {
+  background: #dcecff;
+  box-shadow: none;
+}
+#chat.is-blou-mode .blou-presence-caption strong { color: var(--ink); }
+#chat.is-blou-mode .message-assistant .message-avatar {
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  color: var(--accent-text);
+}
+
+/* A compact toolbar: consistent symbols, neutral utility controls, one restrained accent. */
+#chat.is-blou-mode .blou-topbar-brand {
+  min-height: 36px;
+  border-radius: 8px;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+#chat.is-blou-mode .blou-topbar-brand:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+#chat.is-blou-mode .blou-topbar-brand strong {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -.01em;
+}
+#chat.is-blou-mode .blou-analysis-trigger {
+  min-height: 34px !important;
+  gap: 7px;
+  padding-inline: 10px;
+  border: 1px solid color-mix(in srgb, var(--ink) 13%, transparent);
+  border-radius: 8px !important;
+  background: transparent;
+  color: var(--mut);
+  font-size: 12px;
+  font-weight: 550;
+  transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
+}
+#chat.is-blou-mode .blou-analysis-trigger:hover {
+  border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  color: var(--ink);
+}
+#chat.is-blou-mode .blou-analysis-trigger .bloudia-icon {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.7;
+}
+#chat.is-blou-mode .blou-return-chat {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px !important;
+  gap: 6px;
+  padding-inline: 10px;
+  border: 1px solid color-mix(in srgb, var(--ink) 13%, transparent);
+  border-radius: 8px !important;
+  background: transparent;
+  color: var(--mut);
+  font-size: 12px;
+  font-weight: 550;
+  transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
+}
+#chat.is-blou-mode .blou-return-chat:hover {
+  border-color: color-mix(in srgb, var(--ink) 22%, transparent);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  color: var(--ink);
+}
+#chat.is-blou-mode .blou-return-chat .bloudia-icon { width: 15px; height: 15px; }
+#chat.is-blou-mode :is(.blou-topbar-brand, .blou-analysis-trigger, .blou-return-chat):focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 2px;
+}
+
+/* Make the conversation composer read as a precise tool, not a glowing AI widget. */
+#chat.is-blou-mode .composer-shell { background: var(--bg) !important; }
+#chat.is-blou-mode .composer-card {
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent) !important;
+  border-radius: 13px !important;
+  background: var(--surface) !important;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 12%) !important;
+}
+#chat.is-blou-mode .composer-card:focus-within {
+  outline: 2px solid color-mix(in srgb, var(--accent) 44%, transparent);
+  outline-offset: 1px;
+}
+#chat.is-blou-mode :is(.composer-tool-button, .composer-voice-mode, .composer-mic-button, .composer-mode-trigger, .composer-model-trigger) {
+  border-radius: 8px !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+#chat.is-blou-mode .composer-tool-button,
+#chat.is-blou-mode .composer-voice-mode,
+#chat.is-blou-mode .composer-mic-button { color: var(--mut) !important; }
+#chat.is-blou-mode .composer-tool-button:hover:not(:disabled),
+#chat.is-blou-mode .composer-voice-mode:hover:not(:disabled),
+#chat.is-blou-mode .composer-mic-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ink) 7%, transparent) !important;
+  color: var(--ink) !important;
+}
+#chat.is-blou-mode .composer-mode-trigger {
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent) !important;
+  background: var(--surface-2) !important;
+  color: var(--ink) !important;
+}
+#chat.is-blou-mode .composer-model-trigger:hover { background: color-mix(in srgb, var(--ink) 6%, transparent) !important; }
+#chat.is-blou-mode .composer-model-trigger > svg:first-child { color: var(--mut) !important; }
+#chat.is-blou-mode .composer-voice-mode.is-active {
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent) !important;
+  background: color-mix(in srgb, var(--accent) 11%, transparent) !important;
+  color: var(--accent-text) !important;
+}
+#chat.is-blou-mode .composer-submit {
+  border: 1px solid color-mix(in srgb, var(--accent) 75%, #1b2635) !important;
+  border-radius: 9px !important;
+  background: #477fb9 !important;
+  color: #fff !important;
+  box-shadow: none !important;
+}
+#chat.is-blou-mode .composer-submit:hover:not(:disabled) { background: #568fc9 !important; }
+#chat.is-blou-mode .composer-submit:disabled {
+  border-color: color-mix(in srgb, var(--ink) 8%, transparent) !important;
+  background: var(--surface-2) !important;
+  color: var(--mut) !important;
+}
+#chat.is-blou-mode .composer-hint { color: var(--mut); }
+
+/* Convert the welcome notice and insights into restrained, readable product UI. */
+#chat.is-blou-mode .blou-welcome-notice {
+  border-color: color-mix(in srgb, var(--ink) 12%, transparent);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--mut);
+  box-shadow: none;
+}
+#chat.is-blou-mode .blou-welcome-notice > button {
+  min-height: 38px;
+  border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent);
+  border-radius: 8px !important;
+  background: #376da8;
+  color: #fff;
+  font-weight: 600;
+}
+#chat.is-blou-mode .blou-welcome-notice > button:hover {
+  border-color: var(--accent);
+  background: #477fb9;
+}
+#chat.is-blou-mode .blou-welcome-panel h1 { letter-spacing: -.025em; }
+#chat.is-blou-mode .blou-welcome-panel p { color: var(--mut); }
+
+/* Statistics use the same line icon, square controls, and measured blue accents. */
+#blou-root .blou-analytics {
+  background: #0b111b;
+  color: #e6edf5;
+  font-family: "DM Sans", Inter, ui-sans-serif, system-ui, sans-serif;
+}
+#blou-root .blou-analytics-header { padding-bottom: 16px; border-bottom-color: rgb(230 237 245 / 10%); }
+#blou-root .blou-analytics-header h2 {
+  font-size: clamp(27px, 7vw, 34px);
+  font-weight: 600;
+  letter-spacing: -.035em;
+}
+#blou-root .blou-analytics-header p { color: #98a6b6; font-size: 12px; }
+#blou-root .blou-analytics-close {
+  width: 36px;
+  height: 36px;
+  border-color: rgb(230 237 245 / 13%);
+  border-radius: 8px;
+  background: transparent;
+  color: #bac6d4;
+  font-size: 0;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+#blou-root .blou-analytics-close:hover {
+  border-color: rgb(230 237 245 / 22%);
+  background: rgb(230 237 245 / 5%);
+  color: #fff;
+}
+#blou-root .blou-analytics-close .bloudia-icon { width: 18px; height: 18px; }
+#blou-root .blou-insights-section { border-bottom-color: rgb(230 237 245 / 10%); }
+#blou-root .blou-insights-section-heading h3 { color: #e6edf5; font-weight: 600; }
+#blou-root .blou-insights-section-heading p,
+#blou-root .blou-insights-footnote,
+#blou-root .blou-analytics-disclaimer { color: #98a6b6; }
+#blou-root .blou-current-expression {
+  padding: 4px 8px;
+  border-color: rgb(230 237 245 / 13%);
+  border-radius: 7px;
+  color: #c4d2e1;
+  font-variant-numeric: tabular-nums;
+}
+#blou-root .blou-analytics-bars { gap: 12px; }
+#blou-root .blou-analytics-bar { color: #c0cbd8; }
+#blou-root .blou-analytics-bar > i { border-radius: 2px; background: #202b39; }
+#blou-root .blou-analytics-bar > i b { border-radius: 2px; background: #6092c6; }
+#blou-root .blou-analytics-bar small { color: #aab7c6; font-variant-numeric: tabular-nums; }
+#blou-root .blou-performance-grid { gap: 0; }
+#blou-root .blou-performance-grid > div {
+  min-height: 70px;
+  padding: 10px 12px;
+  border: 1px solid rgb(230 237 245 / 10%);
+  border-right: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+#blou-root .blou-performance-grid > div:first-child { border-radius: 8px 0 0 8px; }
+#blou-root .blou-performance-grid > div:last-child { border-right: 1px solid rgb(230 237 245 / 10%); border-radius: 0 8px 8px 0; }
+#blou-root .blou-performance-grid span { color: #98a6b6; }
+#blou-root .blou-performance-grid strong { color: #e6edf5; font-size: 17px; font-weight: 600; }
+#blou-root .blou-analytics-preferences { border-bottom-color: rgb(230 237 245 / 10%); }
+#blou-root .blou-analytics-preferences summary {
+  width: fit-content;
+  color: #c0cbd8;
+  text-underline-offset: 3px;
+  transition: color 150ms ease;
+}
+#blou-root .blou-analytics-preferences summary:hover { color: #fff; }
+#blou-root .blou-analytics-preferences button,
+#blou-root .blou-analytics-reset {
+  min-height: 36px;
+  border: 1px solid rgb(230 237 245 / 14%);
+  border-radius: 8px !important;
+  background: transparent;
+  color: #c0cbd8;
+  font-size: 12px;
+  font-weight: 550;
+  transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
+}
+#blou-root .blou-analytics-preferences button:hover:not(:disabled) {
+  border-color: rgb(230 237 245 / 26%);
+  background: rgb(230 237 245 / 5%);
+  color: #fff;
+}
+#blou-root .blou-analytics-preferences button[aria-pressed="true"] {
+  border-color: rgb(115 169 232 / 42%);
+  background: rgb(115 169 232 / 9%);
+  color: #b6d2f1;
+}
+#blou-root .blou-analytics-preferences .blou-analytics-reset {
+  border-color: rgb(209 128 128 / 25%);
+  color: #d99b9b;
+}
+#blou-root .blou-analytics-preferences .blou-analytics-reset:hover:not(:disabled) {
+  border-color: rgb(209 128 128 / 45%);
+  background: rgb(209 128 128 / 7%);
+  color: #efb1b1;
+}
+#blou-root .blou-analytics button:focus-visible,
+#blou-root .blou-analytics summary:focus-visible {
+  outline: 2px solid #73a9e8;
+  outline-offset: 2px;
+}
+@media (max-width: 600px) {
+  #blou-root .blou-performance-grid > div { min-height: 64px; padding: 9px 7px; }
+  #blou-root .blou-performance-grid span { font-size: 9px; }
+  #blou-root .blou-performance-grid strong { font-size: 15px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #chat.is-blou-mode *, #blou-root .blou-analytics * { transition: none !important; }
+}
