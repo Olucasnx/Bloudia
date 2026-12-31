@@ -81,6 +81,22 @@ test("Bloud header provides a working return-to-chat action", () => {
   assert.equal(returned, 1);
 });
 
+test("Bloud header surfaces a compact statistics action only when the route is active", () => {
+  const headerRoot = { innerHTML: "", addEventListener() {} };
+  const chatRoot = { addEventListener() {} };
+  let opened = 0;
+  const chat = new ChatArea({ headerRoot, chatRoot, onOpenBlouAnalytics: () => { opened += 1; } });
+  chat.renderHeader({ demoMode: false, blouMode: true });
+
+  assert.match(headerRoot.innerHTML, /aria-label="Abrir estatísticas do Bloud"/);
+  assert.match(headerRoot.innerHTML, />Estatísticas<\/span>/);
+  chat.handleHeaderClick({ target: { closest: () => ({ dataset: { action: "open-blou-analytics" } }) } });
+  assert.equal(opened, 1);
+
+  chat.renderHeader({ demoMode: false, blouMode: false });
+  assert.doesNotMatch(headerRoot.innerHTML, /open-blou-analytics/);
+});
+
 test("Bloud avatar visibility collapses after scrolling and its header control returns to it", () => {
   const headerRoot = { innerHTML: "", addEventListener() {} };
   let returnedToTop = null;
@@ -127,6 +143,24 @@ test("renderAll activates Bloud presentation only for its isolated conversation"
   app.renderAll();
 
   assert.equal(app.renderedState.blouMode, true);
+});
+
+test("Bloud performance statistics only average successful responses with timestamps", () => {
+  const app = Object.create(BloudiaApp.prototype);
+  app.blouChatId = "blou-chat";
+  app.chats = [{ id: "blou-chat", messages: [
+    { role: "user", status: undefined },
+    { role: "assistant", status: "complete", startedAt: 1000, completedAt: 2500 },
+    { role: "assistant", status: "complete", startedAt: 4000, completedAt: 5000 },
+    { role: "assistant", status: "error", startedAt: 6000, completedAt: 9000 },
+    { role: "assistant", status: "complete", createdAt: 10000 },
+  ] }];
+
+  assert.deepEqual(app.getBlouPerformanceStats(), {
+    userMessages: 1,
+    completedResponses: 3,
+    averageResponseMs: 1250,
+  });
 });
 
 test("leaving Bloud restores the last normal conversation and synchronizes the route", () => {

@@ -141,6 +141,8 @@ function normalizeMessage(message) {
     ...(CHAT_PROVIDERS.has(message.providerUsed) ? { providerUsed: message.providerUsed } : {}),
     ...(isSelectableModelId(message.modelId) && message.modelId !== "auto" ? { modelId: message.modelId } : {}),
     createdAt: Number(message.createdAt) || Date.now(),
+    ...(Number.isFinite(Number(message.startedAt)) && Number(message.startedAt) > 0 ? { startedAt: Number(message.startedAt) } : {}),
+    ...(Number.isFinite(Number(message.completedAt)) && Number(message.completedAt) > 0 ? { completedAt: Number(message.completedAt) } : {}),
     ...(status ? { status: status === "streaming" ? "stopped" : status } : {}),
     ...(message.error ? { error: String(message.error) } : {}),
     ...(message.agentMode === true ? { agentMode: true } : {}),

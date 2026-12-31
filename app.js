@@ -2,6 +2,7 @@ import { AuthScreen } from "./components/AuthScreen.js";
 import { LandingPage } from "./components/LandingPage.js";
 import { Sidebar } from "./components/Sidebar.js";
 import { ChatArea } from "./components/ChatArea.js";
+import { BlouPet } from "./components/BlouPet.js";
 import { Composer } from "./components/Composer.js";
 import { VoiceConversation } from "./components/VoiceConversation.js";
 import { SettingsModal } from "./components/SettingsModal.js";
@@ -155,6 +156,10 @@ export class BloudiaApp {
       if (this.settings.theme === "system") this.applyTheme("system");
     });
     this.applyDeviceMode(this.settings.deviceMode, { syncDrawer: false });
+    this.blouPet = new BlouPet(document.getElementById("blou-root"), {
+      supabaseClient: this.supabaseClient,
+      onToast: (message, type) => this.showToast(message, type),
+    });
     this.sidebar = new Sidebar(document.getElementById("drawer-root"), {
       onNewChat: () => this.createNewChat(),
       onSelectChat: (id) => this.selectChat(id),
@@ -183,6 +188,10 @@ export class BloudiaApp {
       onOpenStaticProject: (chatId, messageId) => this.openStaticProject(chatId, messageId),
       onOpenStaticProjects: () => this.openStaticProjectLibrary(),
       onOpenSettings: () => this.openSettings(),
+      onOpenBlouAnalytics: () => {
+        this.blouPet?.setConversationStats(this.getBlouPerformanceStats());
+        this.blouPet?.setAnalyticsOpen(true);
+      },
       onOpenBlouChat: () => this.openBlouChat(),
       onBackToChat: () => this.leaveBlouRoute(),
       onExitDemo: () => this.exitDemoMode(),
@@ -352,6 +361,28 @@ export class BloudiaApp {
 
   getActiveChat() {
     return this.chats.find((chat) => chat.id === this.activeChatId) ?? null;
+  }
+
+  getBlouPerformanceStats() {
+    const chat = this.chats.find((item) => item.id === this.blouChatId);
+    const messages = Array.isArray(chat?.messages) ? chat.messages : [];
+    const responseTimes = messages
+      .filter((message) => message.role === "assistant" && message.status === "complete")
+      .map((message) => {
+        const startedAt = Number(message.startedAt ?? message.createdAt);
+        const completedAt = Number(message.completedAt);
+        return Number.isFinite(startedAt) && Number.isFinite(completedAt) && completedAt >= startedAt
+          ? completedAt - startedAt
+          : null;
+      })
+      .filter((duration) => duration !== null);
+    return {
+      userMessages: messages.filter((message) => message.role === "user").length,
+      completedResponses: messages.filter((message) => message.role === "assistant" && message.status === "complete").length,
+      averageResponseMs: responseTimes.length
+        ? responseTimes.reduce((total, duration) => total + duration, 0) / responseTimes.length
+        : null,
+    };
   }
 
   async initializeAuthentication() {
@@ -1059,6 +1090,7 @@ export class BloudiaApp {
 
   openBlouChat({ updateHistory = true } = {}) {
     // O Bloud tem uma rota própria dentro do Bloudia, mantendo a conversa isolada.
+    this.blouPet?.record("chat_open");
     if (this.activeChatId && this.activeChatId !== this.blouChatId) this.lastNonBlouChatId = this.activeChatId;
     if (updateHistory && window.location.hash !== "#bloud") {
       window.history.pushState({ bloudiaRoute: "bloud" }, "", "#bloud");
@@ -1212,6 +1244,7 @@ export class BloudiaApp {
     const isBlouConversation = chat.id === this.blouChatId;
     const isFirstMessage = chat.messages.length === 0;
     chat.messages.push(userMessage);
+    if (isBlouConversation) this.blouPet?.record("message_sent");
     if (isFirstMessage) chat.title = isBlouConversation ? "Blou" : this.makeConversationTitle(cleanText || safeAttachments[0].name);
     chat.updatedAt = Date.now();
 
@@ -1366,6 +1399,7 @@ export class BloudiaApp {
         assistantMessage.error = "O assistente não retornou uma resposta. Tente novamente.";
       } else {
         assistantMessage.status = "complete";
+        assistantMessage.completedAt = Date.now();
       }
     } catch (error) {
       if (controller.signal.aborted || error?.name === "AbortError") {

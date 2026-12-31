@@ -39,6 +39,7 @@ export class BlouPet {
     this.syncWarningShown = false;
     this.syncStatus = "local";
     this.currentBehavior = "curious";
+    this.conversationStats = { userMessages: 0, completedResponses: 0, averageResponseMs: null };
     this.state = this.readLocalState();
     this.neural = new BlouNeuralCore(this.state.neural);
     this.neural.setEnabled(this.state.learningEnabled);
@@ -86,6 +87,18 @@ export class BlouPet {
       }
     }
     this.render();
+  }
+
+  setConversationStats(stats = {}) {
+    this.conversationStats = {
+      userMessages: Math.max(0, Math.floor(Number(stats.userMessages) || 0)),
+      completedResponses: Math.max(0, Math.floor(Number(stats.completedResponses) || 0)),
+      averageResponseMs: stats.averageResponseMs !== null && stats.averageResponseMs !== undefined
+        && Number.isFinite(Number(stats.averageResponseMs)) && Number(stats.averageResponseMs) >= 0
+        ? Number(stats.averageResponseMs)
+        : null,
+    };
+    if (this.analyticsOpen) this.render();
   }
 
   setAnalyticsOpen(open) {
@@ -323,16 +336,29 @@ export class BlouPet {
     const syncLabel = !this.accountId ? "A aprendizagem fica neste dispositivo." : this.syncStatus === "synced" ? "Aprendizagem sincronizada." : this.syncStatus === "unavailable" ? "Sincronização indisponível; os dados ficam neste dispositivo." : this.syncStatus === "syncing" ? "Sincronizando…" : "A aprendizagem fica neste dispositivo.";
     const behaviorLabels = { curious: "Curioso", attentive: "Atento", playful: "Brincalhão", calm: "Calmo" };
     const behaviors = Object.keys(behaviorLabels);
-    const maxCount = Math.max(1, ...behaviors.map((behavior) => Number(this.neural.state.behaviorCounts?.[behavior]) || 0));
+    const counts = Object.fromEntries(behaviors.map((behavior) => [behavior, Number(this.neural.state.behaviorCounts?.[behavior]) || 0]));
+    const maxCount = Math.max(1, ...Object.values(counts));
+    const currentBehavior = stats.eventCount > 0 ? behaviorLabels[this.currentBehavior] ?? "Calmo" : "Sem dados";
+    const responseTime = this.conversationStats.averageResponseMs === null
+      ? "—"
+      : this.conversationStats.averageResponseMs < 1000
+        ? `${Math.round(this.conversationStats.averageResponseMs)} ms`
+        : `${(this.conversationStats.averageResponseMs / 1000).toFixed(1).replace(".", ",")} s`;
     this.root.innerHTML = `
-      <section class="blou-analytics" role="dialog" aria-modal="true" aria-label="Análises do Blou">
+      <section class="blou-analytics" role="dialog" aria-modal="true" aria-label="Estatísticas do Bloud">
         <div class="blou-analytics-inner">
-          <header class="blou-analytics-header"><div><h2>Análises</h2><p>Um resumo da aprendizagem do Blou.</p></div><button type="button" class="blou-analytics-close" data-blou-action="analytics-close" aria-label="Voltar à conversa">×</button></header>
-          <div class="blou-analytics-level"><div><span>Nível de interação</span><strong>${Math.floor(Math.sqrt(stats.eventCount)) + 1}</strong></div><p>${stats.eventCount} eventos registrados</p></div>
-          <div class="blou-analytics-bars" aria-label="Atividade por comportamento">${behaviors.map((behavior) => `<div class="blou-analytics-bar"><span>${behaviorLabels[behavior]}</span><i><b style="--bar-width:${Math.max(5, (Number(this.neural.state.behaviorCounts?.[behavior]) || 0) / maxCount * 100)}%"></b></i><small>${Number(this.neural.state.behaviorCounts?.[behavior]) || 0}</small></div>`).join("")}</div>
-          <dl class="blou-analytics-stats"><div><dt>Eventos aprendidos</dt><dd>${stats.eventCount}</dd></div><div><dt>Conexões ajustadas</dt><dd>${stats.learnedConnections}</dd></div><div><dt>Feedbacks recebidos</dt><dd>${stats.feedbackCount}</dd></div></dl>
-          <section class="blou-analytics-preferences"><h3>Preferências</h3><button type="button" data-blou-action="learning" aria-pressed="${this.state.learningEnabled}">${this.state.learningEnabled ? "Pausar aprendizagem" : "Ativar aprendizagem"}</button><button type="button" data-blou-action="voice" aria-pressed="${this.state.voiceEnabled}" ${voiceSupported ? "" : "disabled"}>${this.state.voiceEnabled ? "Desativar voz" : "Ativar voz"}</button><p>${syncLabel}</p></section>
-          <button type="button" class="blou-analytics-reset" data-blou-action="reset">Reiniciar aprendizagem</button>
+          <header class="blou-analytics-header"><div><h2>Resumo</h2><p>Expressões e desempenho da sua conversa.</p></div><button type="button" class="blou-analytics-close" data-blou-action="analytics-close" aria-label="Voltar à conversa">×</button></header>
+          <section class="blou-insights-section" aria-labelledby="blou-expression-title">
+            <div class="blou-insights-section-heading"><div><h3 id="blou-expression-title">Expressões registradas</h3><p>Estados comportamentais, não sentimentos humanos.</p></div><span class="blou-current-expression">${currentBehavior}</span></div>
+            <div class="blou-analytics-bars" aria-label="Expressões registradas durante as interações">${behaviors.map((behavior) => `<div class="blou-analytics-bar"><span>${behaviorLabels[behavior]}</span><i><b style="--bar-width:${counts[behavior] / maxCount * 100}%"></b></i><small>${counts[behavior]}</small></div>`).join("")}</div>
+            ${this.state.learningEnabled ? `<p class="blou-insights-footnote">${stats.eventCount} interações usadas para formar estas tendências.</p>` : `<p class="blou-insights-footnote">Ative a aprendizagem nas preferências para registrar tendências. Ela fica desativada até você permitir.</p>`}
+          </section>
+          <section class="blou-insights-section" aria-labelledby="blou-performance-title">
+            <div class="blou-insights-section-heading"><div><h3 id="blou-performance-title">Desempenho</h3><p>Métricas desta conversa, calculadas neste dispositivo.</p></div></div>
+            <div class="blou-performance-grid"><div><span>Mensagens suas</span><strong>${this.conversationStats.userMessages}</strong></div><div><span>Respostas concluídas</span><strong>${this.conversationStats.completedResponses}</strong></div><div><span>Tempo médio</span><strong>${responseTime}</strong></div></div>
+          </section>
+          <details class="blou-analytics-preferences"><summary>Preferências e privacidade</summary><div class="blou-preference-actions"><button type="button" data-blou-action="learning" aria-pressed="${this.state.learningEnabled}">${this.state.learningEnabled ? "Pausar aprendizagem" : "Ativar aprendizagem"}</button><button type="button" data-blou-action="voice" aria-pressed="${this.state.voiceEnabled}" ${voiceSupported ? "" : "disabled"}>${this.state.voiceEnabled ? "Desativar voz" : "Ativar voz"}</button><button type="button" class="blou-analytics-reset" data-blou-action="reset">Reiniciar tendências</button></div><p>${syncLabel}</p></details>
+          <p class="blou-analytics-disclaimer">As estatísticas de desempenho usam apenas dados desta conversa. O Bloud não lê sua tela nem mede sentimentos.</p>
         </div>
       </section>
     `;

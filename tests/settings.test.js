@@ -173,6 +173,28 @@ test("chat-specific model choices and the actual response model survive local pe
   });
 });
 
+test("Bloud response timestamps persist so local performance averages remain available", () => {
+  withLocalStorage({}, () => {
+    saveChats([{
+      id: "bloud-timing",
+      title: "Bloud",
+      messages: [{
+        id: "reply-1",
+        role: "assistant",
+        content: "Oi",
+        status: "complete",
+        createdAt: 1000,
+        startedAt: 1000,
+        completedAt: 1420,
+      }],
+    }]);
+
+    const [chat] = loadChats();
+    assert.equal(chat.messages[0].startedAt, 1000);
+    assert.equal(chat.messages[0].completedAt, 1420);
+  });
+});
+
 test("clearing chat storage leaves an empty local history", () => {
   withLocalStorage({}, () => {
     saveChats([{ id: "chat-1", title: "Teste", messages: [] }]);

@@ -261,3 +261,69 @@ html:root[data-theme] body:not(.landing-active) #chat.is-blou-mode #app-shell .a
 @media (prefers-reduced-motion: reduce) {
   #chat.is-blou-mode .blou-welcome-notice > button { transition: none; }
 }
+
+/* Minimal Bloud surface: primary actions stay visible; utilities live in the regular chat. */
+#chat.is-blou-mode .blou-analysis-trigger {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 11px;
+  border: 1px solid rgb(91 175 239 / 22%);
+  border-radius: 999px;
+  background: transparent;
+  color: #b8d9f2;
+  font: 500 12px "DM Sans", system-ui, sans-serif;
+  cursor: pointer;
+}
+#chat.is-blou-mode .blou-analysis-trigger svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-width: 1.6; }
+#chat.is-blou-mode .blou-analysis-trigger:hover { border-color: rgb(91 175 239 / 52%); background: rgb(55 143 211 / 9%); color: #eff9ff; }
+#chat.is-blou-mode .blou-analysis-trigger:focus-visible { outline: 2px solid #76cfff; outline-offset: 2px; }
+#chat.is-blou-mode .topbar-menu,
+#chat.is-blou-mode .topbar-settings { display: none !important; }
+#chat.is-blou-mode .blou-welcome-panel { gap: 10px; }
+#chat.is-blou-mode .blou-welcome-panel .blou-eyebrow { display: none; }
+#chat.is-blou-mode .blou-welcome-panel h1 { margin: 0; font-size: clamp(26px, 4.7vw, 38px); }
+#chat.is-blou-mode .blou-welcome-panel p { max-width: 300px; color: #8e9aaa; font-size: 13px; line-height: 1.55; }
+
+/* Compact, scannable statistics stay separate from the quiet conversation screen. */
+#blou-root .blou-analytics { background: #080d16; color: #e8f5ff; }
+#blou-root .blou-analytics-inner { width: min(100%, 560px); }
+#blou-root .blou-analytics-header { padding-bottom: 20px; border-bottom: 1px solid rgb(111 167 211 / 14%); }
+#blou-root .blou-analytics-header h2 { font-size: clamp(30px, 8vw, 38px); letter-spacing: -.045em; }
+#blou-root .blou-analytics-header p { color: #91a5bb; }
+#blou-root .blou-analytics-close { border-color: rgb(112 184 238 / 18%); background: #101a27; color: #dceeff; }
+#blou-root .blou-insights-section { margin-top: 24px; padding-bottom: 22px; border-bottom: 1px solid rgb(111 167 211 / 14%); }
+#blou-root .blou-insights-section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+#blou-root .blou-insights-section-heading h3 { color: #eaf6ff; font-size: 15px; font-weight: 600; }
+#blou-root .blou-insights-section-heading p { margin-top: 4px; color: #8498ad; font-size: 11px; line-height: 1.5; }
+#blou-root .blou-current-expression { padding: 5px 9px; border: 1px solid rgb(77 166 233 / 22%); border-radius: 999px; color: #a8dcff; font-size: 11px; white-space: nowrap; }
+#blou-root .blou-analytics-bars { gap: 10px; margin-top: 18px; }
+#blou-root .blou-analytics-bar { grid-template-columns: 86px minmax(0, 1fr) 24px; color: #b0bfd0; font-size: 11px; }
+#blou-root .blou-analytics-bar > i { height: 5px; background: #172333; }
+#blou-root .blou-analytics-bar > i b { background: linear-gradient(90deg, #3286ff, #57c8ff); }
+#blou-root .blou-insights-footnote { margin-top: 14px; color: #8294a8; font-size: 11px; line-height: 1.5; }
+#blou-root .blou-performance-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin-top: 16px; }
+#blou-root .blou-performance-grid > div { display: grid; min-height: 76px; align-content: space-between; gap: 12px; padding: 11px; border: 1px solid rgb(112 184 238 / 12%); border-radius: 12px; background: rgb(17 29 44 / 58%); }
+#blou-root .blou-performance-grid span { color: #92a7bc; font-size: 10px; line-height: 1.3; }
+#blou-root .blou-performance-grid strong { color: #e9f7ff; font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#blou-root .blou-analytics-preferences { margin-top: 20px; border-bottom: 1px solid rgb(111 167 211 / 14%); }
+#blou-root .blou-analytics-preferences summary { padding: 0 0 14px; color: #b9cfe2; font-size: 12px; cursor: pointer; }
+#blou-root .blou-preference-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+#blou-root .blou-analytics-preferences button,
+#blou-root .blou-analytics-reset { min-height: 34px; border-color: rgb(112 184 238 / 18%); border-radius: 10px; background: #101a27; color: #cfdfef; font-size: 11px; }
+#blou-root .blou-analytics-preferences button[aria-pressed="true"] { border-color: #398bd0; color: #9cdaff; }
+#blou-root .blou-analytics-preferences .blou-analytics-reset { margin: 0; border-color: rgb(184 100 100 / 38%); color: #e4a3a3; }
+#blou-root .blou-analytics-preferences p { padding: 12px 0 15px; color: #8194a8; font-size: 11px; }
+#blou-root .blou-analytics-disclaimer { margin-top: 16px; color: #74889d; font-size: 10px; line-height: 1.55; }
+#blou-root .blou-analytics button:focus-visible,
+#blou-root .blou-analytics summary:focus-visible { outline: 2px solid #76cfff; outline-offset: 3px; }
+@media (max-width: 380px) {
+  #blou-root .blou-performance-grid { grid-template-columns: 1fr; }
+  #blou-root .blou-performance-grid > div { min-height: 62px; }
+}
+@media (max-width: 600px) {
+  #chat.is-blou-mode .blou-analysis-trigger { width: 36px; min-width: 36px; padding: 0; }
+  #chat.is-blou-mode .blou-analysis-trigger span { display: none; }
+}

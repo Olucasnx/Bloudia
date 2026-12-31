@@ -213,9 +213,8 @@ function renderBlouWelcome(canAttemptChat, demoMode) {
   return `
     <section class="blou-welcome-panel" aria-label="Conversa com Bloud">
       ${renderBloudOrbMarkup("blou-hero-orb")}
-      <span class="blou-eyebrow">UM ESPAÇO SÓ NOSSO</span>
       <h1>Oi, eu sou o Bloud.</h1>
-      <p>Pode falar comigo normalmente. Estou aqui para conversar, ouvir suas ideias e ajudar no que você estiver pensando.</p>
+      <p>Um espaço tranquilo para pensar em voz alta.</p>
       ${notice}
     </section>
   `;
@@ -289,7 +288,7 @@ export class ChatArea {
         <button class="icon-button topbar-menu" type="button" id="topbar-menu-button" data-action="toggle-drawer" aria-label="Abrir conversas">${icon("menu", 20)}</button>
         ${blouMode ? `<button class="blou-topbar-brand" type="button" data-action="blou-return-to-avatar" aria-label="Voltar ao avatar do Bloud no início da conversa">${renderBlouFaceMarkup("blou-mini-face", { interactive: false })}<strong>Bloud</strong></button><button class="blou-return-chat" type="button" data-action="back-to-chat">Voltar ao chat</button>` : `<span class="topbar-plan">${escapeHtml(plan)}</span><button class="topbar-blou" type="button" data-action="open-blou-chat" aria-label="Conversar com Bloud" title="Conversar com Bloud">${renderBlouFaceMarkup("blou-mini-face", { interactive: false })}<span class="topbar-blou-label">Bloud</span></button>`}
         <span class="topbar-spacer"></span>
-        ${blouMode && this.handlers.onOpenBlouAnalytics ? `<button class="blou-analysis-trigger" type="button" data-action="open-blou-analytics">análises</button>` : ""}
+        ${blouMode && this.handlers.onOpenBlouAnalytics ? `<button class="blou-analysis-trigger" type="button" data-action="open-blou-analytics" aria-label="Abrir estatísticas do Bloud" title="Estatísticas do Bloud"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 15V9m6 6V5m6 10v-4" /></svg><span>Estatísticas</span></button>` : ""}
         <button class="icon-button topbar-new-chat" type="button" data-action="new-chat" aria-label="Iniciar novo chat" title="Novo chat">${icon("edit", 18)}</button>
         <button class="icon-button topbar-projects" type="button" data-action="open-static-projects" aria-label="Sites salvos" title="Abrir sites salvos">${icon("folder", 18)}</button>
         <button class="icon-button topbar-settings" type="button" data-action="open-settings" aria-label="Configurações" title="Configurações">${icon("settings", 18)}</button>
