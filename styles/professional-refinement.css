@@ -284,6 +284,50 @@
 #blou-root .blou-analytics .blou-analytics-bar > i { background: var(--ui-surface-raised) !important; }
 #blou-root .blou-analytics .blou-analytics-bar > i b { background: var(--ui-accent) !important; }
 
+/* Availability is informational, not a disabled download action. */
+#landing-root .landing-download-options {
+  display: grid;
+  width: min(100%, 540px);
+  gap: 9px;
+  margin-top: 25px !important;
+  color: var(--ui-muted);
+}
+#landing-root .landing-download-options > p {
+  display: grid;
+  gap: 3px;
+}
+#landing-root .landing-download-options > p strong {
+  color: var(--ui-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+#landing-root .landing-download-options > p span {
+  color: var(--ui-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+#landing-root .landing-download-platforms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+#landing-root .landing-download-platform {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  color: var(--ui-text);
+  font-size: 12px;
+  font-weight: 500;
+}
+#landing-root .landing-download-platform small {
+  color: var(--ui-muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+@media (max-width: 520px) {
+  #landing-root .landing-download-options { margin-top: 22px !important; }
+}
+
 
 @media (prefers-reduced-motion: reduce) {
   :root[data-theme] :is(button, a, input, textarea, select) { transition-duration: .01ms !important; }

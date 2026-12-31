@@ -38,11 +38,11 @@ test("Bloud mode loads its scoped responsive layout and includes it in the offli
   assert.ok(html.includes("styles/blou-professional.css?v=1"));
   assert.ok(serviceWorker.includes("./styles/blou-professional.css"));
   assert.ok(serviceWorker.includes("./styles/professional-refinement.css"));
-  assert.ok(serviceWorker.includes('CACHE_NAME = "bloudia-shell-v191"'));
+  assert.ok(serviceWorker.includes('CACHE_NAME = "bloudia-shell-v192"'));
   assert.ok(serviceWorker.includes("./services/blouStyleProfile.js"));
   assert.ok(html.indexOf("styles/blou-professional.css?v=1") > html.indexOf("styles/blou-refinements.css?v=5"));
-  assert.ok(html.includes("styles/professional-refinement.css?v=1"));
-  assert.ok(html.indexOf("styles/professional-refinement.css?v=1") > html.indexOf("styles/blou-professional.css?v=1"));
+  assert.ok(html.includes("styles/professional-refinement.css?v=2"));
+  assert.ok(html.indexOf("styles/professional-refinement.css?v=2") > html.indexOf("styles/blou-professional.css?v=1"));
   assert.match(blouCss, /#chat\.is-blou-mode \.blou-topbar-brand\s*\{[^}]*display:\s*flex/s);
   assert.match(blouCss, /#chat\.is-blou-mode \.blou-welcome-panel\s*\{[^}]*align-items:\s*center[^}]*text-align:\s*center/s);
   assert.match(blouCss, /@media \(max-width: 600px\)[\s\S]*?\.blou-return-chat[^}]*white-space:\s*nowrap/);
@@ -159,7 +159,7 @@ test("touch entry preserves Enter for newlines, adds the slash shortcut, and ref
   assert.ok(html.includes("styles/freebuff.css?v=26"));
   assert.ok(html.includes("styles/model-picker.css?v=3"));
   assert.ok(html.includes("supabaseBootstrap.js?v=3"));
-  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v191"/);
+  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v192"/);
   assert.ok(html.includes("styles/design-system.css?v=2"));
   assert.ok(serviceWorker.includes("./styles/design-system.css"));
   assert.ok(html.includes("styles/landing-concept.css?v=8"));
@@ -250,10 +250,10 @@ test("streamed Markdown and code stay readable on narrow screens", () => {
 test("shared interface motion is consistent and respects reduced-motion preference", () => {
   assert.match(uiConsistency, /--ui-motion-ease: cubic-bezier\(\.2, \.75, \.25, 1\)/);
   assert.match(uiConsistency, /composer-picker-enter 210ms var\(--ui-motion-ease\) both/);
-  assert.match(uiConsistency, /landing-console \{\s*transition: opacity 220ms var\(--ui-motion-ease\), transform 220ms var\(--ui-motion-ease\)/);
+  assert.doesNotMatch(uiConsistency, /landing-console \{\s*transition: opacity 220ms var\(--ui-motion-ease\), transform 220ms var\(--ui-motion-ease\)/);
   const reduceMotionRules = uiConsistency.slice(uiConsistency.lastIndexOf("@media (prefers-reduced-motion: reduce)"));
   assert.match(reduceMotionRules, /composer-model-menu:not\(\[hidden\]\) \{ animation: none !important/);
-  assert.match(reduceMotionRules, /landing-console \{ transition: none !important/);
+  assert.doesNotMatch(reduceMotionRules, /landing-console \{ transition: none !important/);
 });
 
 test("Bloud particle styling is consolidated, responsive, and respects reduced motion", () => {

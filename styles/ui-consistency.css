@@ -617,11 +617,7 @@
   border-radius: 14px;
   background: var(--ui-surface-soft);
   box-shadow: none;
-  opacity: 1;
-  transform: translateY(0);
-  transition: opacity 160ms ease, transform 160ms ease;
 }
-#landing-root .landing-console.is-changing { opacity: .35; transform: translateY(5px); }
 #landing-root .landing-console-heading { margin-bottom: 16px !important; color: var(--ui-muted) !important; font-size: 12px; }
 #landing-root .landing-console-heading strong { color: var(--ui-text); font-weight: 600; }
 #landing-root .landing-console .ask { margin: 0 !important; font-size: clamp(18px, 2vw, 22px); }
@@ -641,10 +637,6 @@
   #landing-root .landing-console .ask { font-size: 18px; }
   #landing-root .landing-console .answer { font-size: 13px; }
 }
-@media (prefers-reduced-motion: reduce) {
-  #landing-root .landing-console { transition: none !important; }
-}
-
 /* Keep the mobile drawer above its scrim; legacy chat rules lower its stacking level. */
 #chat .drawer-backdrop { z-index: 35 !important; }
 #chat #app-shell .sidebar { z-index: 40 !important; pointer-events: auto !important; }
@@ -687,9 +679,6 @@
     transform-origin: bottom center;
     animation: composer-picker-enter 210ms var(--ui-motion-ease) both;
   }
-  #landing-root .landing-console {
-    transition: opacity 220ms var(--ui-motion-ease), transform 220ms var(--ui-motion-ease);
-  }
 }
 @keyframes composer-picker-enter {
   from { opacity: 0; transform: translateY(7px) scale(.985); }
@@ -699,7 +688,6 @@
   :root[data-theme] :where(button, a) { transition-duration: .01ms !important; }
   #chat .composer-mode-menu:not([hidden]),
   #chat .composer-model-menu:not([hidden]) { animation: none !important; }
-  #landing-root .landing-console { transition: none !important; }
 }
 
 /* Keep streamed Markdown and code comfortable without changing the existing palette. */
