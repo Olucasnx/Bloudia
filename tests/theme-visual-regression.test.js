@@ -8,7 +8,7 @@ const landingCss = await readFile(new URL("../styles/product-tone.css", import.m
 const editorialUi = await readFile(new URL("../styles/editorial-ui.css", import.meta.url), "utf8");
 const authResponsive = await readFile(new URL("../styles/auth-responsive.css", import.meta.url), "utf8");
 const blouCss = await readFile(new URL("../styles/blou.css", import.meta.url), "utf8");
-const blouOrb = await readFile(new URL("../components/BloudOrb.js", import.meta.url), "utf8");
+const professionalRefinement = await readFile(new URL("../styles/professional-refinement.css", import.meta.url), "utf8");
 const blouRefinements = await readFile(new URL("../styles/blou-refinements.css", import.meta.url), "utf8");
 const blouProfessional = await readFile(new URL("../styles/blou-professional.css", import.meta.url), "utf8");
 const blouStyleProfile = await readFile(new URL("../services/blouStyleProfile.js", import.meta.url), "utf8");
@@ -36,8 +36,12 @@ test("Bloud mode loads its scoped responsive layout and includes it in the offli
   assert.ok(html.indexOf("styles/blou-refinements.css?v=5") > html.indexOf("styles/blou.css?v=1"));
   assert.ok(html.includes("styles/blou-professional.css?v=1"));
   assert.ok(serviceWorker.includes("./styles/blou-professional.css"));
+  assert.ok(serviceWorker.includes("./styles/professional-refinement.css"));
+  assert.ok(serviceWorker.includes('CACHE_NAME = "bloudia-shell-v190"'));
   assert.ok(serviceWorker.includes("./services/blouStyleProfile.js"));
   assert.ok(html.indexOf("styles/blou-professional.css?v=1") > html.indexOf("styles/blou-refinements.css?v=5"));
+  assert.ok(html.includes("styles/professional-refinement.css?v=1"));
+  assert.ok(html.indexOf("styles/professional-refinement.css?v=1") > html.indexOf("styles/blou-professional.css?v=1"));
   assert.match(blouCss, /#chat\.is-blou-mode \.blou-topbar-brand\s*\{[^}]*display:\s*flex/s);
   assert.match(blouCss, /#chat\.is-blou-mode \.blou-welcome-panel\s*\{[^}]*align-items:\s*center[^}]*text-align:\s*center/s);
   assert.match(blouCss, /@media \(max-width: 600px\)[\s\S]*?\.blou-return-chat[^}]*white-space:\s*nowrap/);
@@ -66,7 +70,20 @@ test("Bloud mode loads its scoped responsive layout and includes it in the offli
   assert.match(blouProfessional, /\.blou-style-toggle/);
   const openBlou = app.match(/\n  openBlouChat\([\s\S]*?\n  leaveBlouRoute\(\)/)?.[0] ?? "";
   assert.doesNotMatch(openBlou, /textarea[^\n]*focus/);
-  assert.match(composer, /icon\("sparkles", 15\)/);
+  assert.match(composer, /icon\("grid", 15\)/);
+  assert.doesNotMatch(composer, /icon\("sparkles", 15\)/);
+});
+
+test("professional visual layer standardizes neutral colors and removes decorative AI motifs", () => {
+  assert.match(professionalRefinement, /--ui-canvas: #121212/);
+  assert.match(professionalRefinement, /--ui-surface: #1c1c1c/);
+  assert.match(professionalRefinement, /--ui-accent: #3b82f6/);
+  assert.match(professionalRefinement, /:root\[data-theme="light"\][\s\S]*?--ui-canvas: #fff/);
+  assert.match(professionalRefinement, /\.landing-art-orbit/);
+  assert.match(professionalRefinement, /\.landing-glow/);
+  assert.match(professionalRefinement, /\.blou-avatar-face \.blou-eye-dot-grid i\.is-lit \{ background: #5794e6/);
+  assert.match(professionalRefinement, /\.blou-avatar-face \.blou-particle-eye[\s\S]*?animation: none !important/);
+  assert.match(professionalRefinement, /box-shadow: none !important/);
 });
 
 test("action buttons share a consistent size, radius, focus ring, and offline stylesheet cache", () => {
@@ -142,7 +159,7 @@ test("touch entry preserves Enter for newlines, adds the slash shortcut, and ref
   assert.ok(html.includes("styles/freebuff.css?v=26"));
   assert.ok(html.includes("styles/model-picker.css?v=3"));
   assert.ok(html.includes("supabaseBootstrap.js?v=3"));
-  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v189"/);
+  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v190"/);
   assert.ok(html.includes("styles/design-system.css?v=2"));
   assert.ok(serviceWorker.includes("./styles/design-system.css"));
   assert.ok(html.includes("styles/landing-concept.css?v=8"));
@@ -244,15 +261,13 @@ test("Bloud particle styling is consolidated, responsive, and respects reduced m
   assert.match(blouCss, /#chat\.is-blou-mode \.blou-presence\.is-speaking \.blou-particle-mouth/);
   assert.match(blouCss, /@media \(max-width: 600px\)/);
   assert.match(blouCss, /@media \(prefers-reduced-motion: reduce\)/);
-  assert.match(chat, /import \{ mountBloudOrb \} from "\.\/BloudOrb\.js"/);
-  assert.match(chat, /data-blou-orb role="img" aria-label=/);
+  assert.doesNotMatch(chat, /mountBloudOrb|data-blou-orb/);
+  assert.match(chat, /renderBlouFaceMarkup\("blou-avatar-face", \{ interactive: true \}\)/);
   assert.match(chat, /open-blou-analytics/);
   assert.match(blouCss, /\.bloud-orb-stage/);
-  assert.match(blouCss, /\.bloud-orb-stage\s*\{[^}]*overflow:\s*hidden/s);
-  assert.match(blouCss, /touch-action:\s*pan-y/);
-  assert.match(blouOrb, /radius = Math\.min\(width, height\) \* 0\.27/);
-  assert.match(blouOrb, /const orbX = width \/ 2;[\s\S]*?const orbY = height \/ 2;/);
-  assert.doesNotMatch(blouOrb, /targetX = point\.x|x = targetX = point\.x/);
+  assert.match(professionalRefinement, /point-face, not by a glowing AI orb/);
+  assert.match(professionalRefinement, /\.blou-avatar-face \.blou-particle-eye/);
+  assert.match(professionalRefinement, /box-shadow: none !important/);
   assert.match(blouRefinements, /message-scroll\.is-scrolled \.blou-welcome-panel \.blou-hero-orb/);
   assert.match(blouCss, /\.blou-analytics/);
   assert.doesNotMatch(blouCss, /\\\\n/);

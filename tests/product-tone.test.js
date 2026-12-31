@@ -13,7 +13,7 @@ test("in-product copy and progress indicators use the Bloudia voice, not generic
   assert.match(chatArea, /Preparando resposta/);
   assert.doesNotMatch(chatArea, /icon\("spark"|message\.agentMode \? "bot"|>Pensando</);
   assert.match(composer, /Escreva uma pergunta ou descreva sua ideia/);
-  assert.match(composer, /icon\("sparkles", 15\)/);
-  assert.doesNotMatch(composer, /icon\("settings", 15\)/);
+  assert.match(composer, /icon\("grid", 15\)/);
+  assert.doesNotMatch(composer, /icon\("sparkles", 15\)|icon\("settings", 15\)/);
   assert.doesNotMatch(settings, /Prévia para desenvolvedores|A API ainda está em preparação/);
 });

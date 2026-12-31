@@ -72,7 +72,7 @@ export class Composer {
                 </div>
                 <div class="composer-model-picker" id="composer-model-picker">
                   <button class="composer-model-trigger" type="button" id="composer-model-trigger" data-action="toggle-model-menu" aria-haspopup="menu" aria-expanded="false" aria-controls="composer-model-menu" aria-label="Escolher modelo">
-                    ${icon("sparkles", 15)}<span class="composer-model-label" id="composer-model-label">Automático</span>${icon("chevron", 13)}
+                    ${icon("grid", 15)}<span class="composer-model-label" id="composer-model-label">Automático</span>${icon("chevron", 13)}
                   </button>
                   <div class="composer-model-menu" id="composer-model-menu" role="menu" aria-label="Escolher modelo" hidden></div>
                 </div>
