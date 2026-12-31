@@ -52,29 +52,35 @@ export class LandingPage {
             </div>
           </section>
           <section class="landing-workspace" aria-labelledby="landing-capabilities-title">
-            <div class="landing-capabilities-heading">
+            <header class="landing-capabilities-intro">
+              <p class="landing-capabilities-kicker">Recursos</p>
               <h2 id="landing-capabilities-title">O que você pode fazer com a Bloudia</h2>
-            </div>
+              <p class="landing-capabilities-lead">Comece com uma ideia, escolha a ferramenta certa e mantenha as decisões importantes nas suas mãos.</p>
+            </header>
             <div class="landing-capabilities-list">
               <article class="landing-capability-item">
-                <h3 class="landing-capability-title">Conversa</h3>
-                <p class="landing-capability-copy">Converse usando os modelos disponíveis e desenvolva suas ideias no seu ritmo.</p>
+                <h3 class="landing-capability-title">Chat e modelos</h3>
+                <p class="landing-capability-copy">Escolha entre os modelos disponíveis na sua conta. Tire dúvidas, desenvolva ideias ou trabalhe em textos dentro da mesma conversa.</p>
               </article>
               <article class="landing-capability-item">
-                <h3 class="landing-capability-title">Bloud</h3>
-                <p class="landing-capability-copy">Entre em uma conversa dedicada com o assistente Bloud.</p>
+                <h3 class="landing-capability-title">Conversa com Bloud</h3>
+                <p class="landing-capability-copy">Abra um espaço próprio para conversar com o Bloud. Essa conversa mantém seu histórico separado do chat principal.</p>
               </article>
               <article class="landing-capability-item">
-                <h3 class="landing-capability-title">Agente</h3>
-                <p class="landing-capability-copy">Pesquise na web e consulte serviços conectados. Ações externas pedem sua aprovação.</p>
+                <h3 class="landing-capability-title">Pesquisa com o Agente</h3>
+                <p class="landing-capability-copy">Consulte a web e os serviços conectados para reunir informações e preparar tarefas. Você revisa e aprova ações externas antes que sejam executadas.</p>
               </article>
               <article class="landing-capability-item">
                 <h3 class="landing-capability-title">Criação de sites</h3>
-                <p class="landing-capability-copy">Crie e revise páginas web; confira a proposta antes de aprovar qualquer alteração.</p>
+                <p class="landing-capability-copy">Descreva o objetivo e o estilo do site. Receba uma proposta em HTML, CSS e JavaScript para revisar antes de aprovar e salvar.</p>
               </article>
               <article class="landing-capability-item">
-                <h3 class="landing-capability-title">Voz</h3>
-                <p class="landing-capability-copy">Dite mensagens e ouça respostas, conforme o suporte do seu aparelho e navegador.</p>
+                <h3 class="landing-capability-title">Conversa por voz</h3>
+                <p class="landing-capability-copy">Fale pelo microfone, revise uma transcrição em modo de ditado ou ouça respostas narradas. A disponibilidade depende do navegador e do serviço de voz.</p>
+              </article>
+              <article class="landing-capability-item">
+                <h3 class="landing-capability-title">Arquivos e referências</h3>
+                <p class="landing-capability-copy">Anexe textos, código ou imagens para dar contexto ao pedido. As referências visuais acompanham a tarefa sem serem adicionadas ao histórico local.</p>
               </article>
             </div>
           </section>

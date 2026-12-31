@@ -328,44 +328,107 @@
   #landing-root .landing-download-options { margin-top: 22px !important; }
 }
 
-/* Clear feature list: describe real actions without another simulated chat card. */
+/* A clear, editorial capability grid with enough detail to explain real workflows. */
+#landing-root .landing-capabilities-intro { max-width: 760px; }
+#landing-root .landing-capabilities-kicker {
+  margin: 0 0 10px !important;
+  color: var(--ui-accent) !important;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .02em;
+}
+#landing-root .landing-capabilities-intro h2 {
+  margin: 0 !important;
+  color: var(--ui-text) !important;
+  font-size: clamp(27px, 3.2vw, 38px);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -.04em;
+  text-wrap: balance;
+}
+#landing-root .landing-capabilities-lead {
+  max-width: 58ch;
+  margin: 12px 0 0 !important;
+  color: var(--ui-muted) !important;
+  font-size: 15px;
+  line-height: 1.65;
+}
 #landing-root .landing-capabilities-list {
   display: grid;
-  margin-top: 22px;
-  border-bottom: 1px solid var(--ui-border);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 30px;
+  margin-top: 38px;
 }
 #landing-root .landing-capability-item {
-  display: grid;
-  grid-template-columns: minmax(140px, .34fr) minmax(0, 1fr);
-  gap: 24px;
-  align-items: baseline;
-  padding: 15px 0;
+  min-width: 0;
+  padding: 18px 0 24px;
   border-top: 1px solid var(--ui-border);
 }
 #landing-root .landing-capability-title {
   margin: 0;
   color: var(--ui-text);
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
-  line-height: 1.4;
-  letter-spacing: -.01em;
+  line-height: 1.35;
+  letter-spacing: -.015em;
 }
 #landing-root .landing-capability-copy {
-  max-width: 62ch;
-  margin: 0;
-  color: var(--ui-muted);
-  font-size: 13px;
-  line-height: 1.6;
+  max-width: 38ch;
+  margin: 9px 0 0 !important;
+  color: var(--ui-muted) !important;
+  font-size: 14px;
+  line-height: 1.7;
+  text-wrap: pretty;
+}
+@media (max-width: 860px) {
+  #landing-root .landing-capabilities-list { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
 }
 @media (max-width: 520px) {
-  #landing-root .landing-capabilities-list { margin-top: 18px; }
-  #landing-root .landing-capability-item {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 4px;
-    padding: 13px 0;
-  }
-  #landing-root .landing-capability-copy { font-size: 13px; }
+  #landing-root .landing-capabilities-intro h2 { font-size: clamp(26px, 8vw, 32px); }
+  #landing-root .landing-capabilities-lead { font-size: 14px; }
+  #landing-root .landing-capabilities-list { grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 26px; }
+  #landing-root .landing-capability-item { padding: 15px 0 19px; }
+  #landing-root .landing-capability-copy { max-width: none; font-size: 14px; }
 }
+
+/* Model-menu contrast is explicit so theme or cascade changes cannot wash out labels. */
+#chat .composer-model-menu {
+  border-color: var(--ui-border) !important;
+  background: var(--ui-surface) !important;
+  color: var(--ui-text) !important;
+  box-shadow: 0 14px 34px rgb(0 0 0 / 28%) !important;
+}
+#chat .composer-model-option {
+  min-height: 62px;
+  border-color: transparent !important;
+  color: var(--ui-text) !important;
+}
+#chat .composer-model-option:hover,
+#chat .composer-model-option:focus-visible {
+  border-color: var(--ui-border) !important;
+  background: var(--ui-surface-raised) !important;
+}
+#chat .composer-model-option.is-active,
+#chat .composer-model-option.is-active:hover {
+  border-color: color-mix(in srgb, var(--ui-accent) 42%, var(--ui-border)) !important;
+  background: color-mix(in srgb, var(--ui-accent) 12%, var(--ui-surface)) !important;
+}
+#chat .composer-model-option-copy strong {
+  color: var(--ui-text) !important;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+#chat .composer-model-option-copy small,
+#chat .composer-model-provider {
+  color: var(--ui-muted) !important;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.45;
+  letter-spacing: 0;
+}
+#chat .composer-model-provider { max-width: 104px; }
+#chat .composer-model-option[aria-checked="true"]::after { color: var(--ui-accent); }
 
 @media (prefers-reduced-motion: reduce) {
   :root[data-theme] :is(button, a, input, textarea, select) { transition-duration: .01ms !important; }

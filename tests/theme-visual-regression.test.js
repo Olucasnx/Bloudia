@@ -10,6 +10,7 @@ const authResponsive = await readFile(new URL("../styles/auth-responsive.css", i
 const blouCss = await readFile(new URL("../styles/blou.css", import.meta.url), "utf8");
 const blouOrb = await readFile(new URL("../components/BloudOrb.js", import.meta.url), "utf8");
 const professionalRefinement = await readFile(new URL("../styles/professional-refinement.css", import.meta.url), "utf8");
+const modelPicker = await readFile(new URL("../styles/model-picker.css", import.meta.url), "utf8");
 const blouRefinements = await readFile(new URL("../styles/blou-refinements.css", import.meta.url), "utf8");
 const blouProfessional = await readFile(new URL("../styles/blou-professional.css", import.meta.url), "utf8");
 const blouStyleProfile = await readFile(new URL("../services/blouStyleProfile.js", import.meta.url), "utf8");
@@ -38,11 +39,11 @@ test("Bloud mode loads its scoped responsive layout and includes it in the offli
   assert.ok(html.includes("styles/blou-professional.css?v=1"));
   assert.ok(serviceWorker.includes("./styles/blou-professional.css"));
   assert.ok(serviceWorker.includes("./styles/professional-refinement.css"));
-  assert.ok(serviceWorker.includes('CACHE_NAME = "bloudia-shell-v193"'));
+  assert.ok(serviceWorker.includes('CACHE_NAME = "bloudia-shell-v194"'));
   assert.ok(serviceWorker.includes("./services/blouStyleProfile.js"));
   assert.ok(html.indexOf("styles/blou-professional.css?v=1") > html.indexOf("styles/blou-refinements.css?v=5"));
-  assert.ok(html.includes("styles/professional-refinement.css?v=3"));
-  assert.ok(html.indexOf("styles/professional-refinement.css?v=3") > html.indexOf("styles/blou-professional.css?v=1"));
+  assert.ok(html.includes("styles/professional-refinement.css?v=4"));
+  assert.ok(html.indexOf("styles/professional-refinement.css?v=4") > html.indexOf("styles/blou-professional.css?v=1"));
   assert.match(blouCss, /#chat\.is-blou-mode \.blou-topbar-brand\s*\{[^}]*display:\s*flex/s);
   assert.match(blouCss, /#chat\.is-blou-mode \.blou-welcome-panel\s*\{[^}]*align-items:\s*center[^}]*text-align:\s*center/s);
   assert.match(blouCss, /@media \(max-width: 600px\)[\s\S]*?\.blou-return-chat[^}]*white-space:\s*nowrap/);
@@ -159,7 +160,7 @@ test("touch entry preserves Enter for newlines, adds the slash shortcut, and ref
   assert.ok(html.includes("styles/freebuff.css?v=26"));
   assert.ok(html.includes("styles/model-picker.css?v=3"));
   assert.ok(html.includes("supabaseBootstrap.js?v=3"));
-  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v193"/);
+  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v194"/);
   assert.ok(html.includes("styles/design-system.css?v=2"));
   assert.ok(serviceWorker.includes("./styles/design-system.css"));
   assert.ok(html.includes("styles/landing-concept.css?v=8"));
@@ -245,6 +246,15 @@ test("streamed Markdown and code stay readable on narrow screens", () => {
   assert.match(uiConsistency, /@media \(max-width: 620px\)[\s\S]*?assistant-message-body table \{ display: block; max-width: 100%; overflow-x: auto/);
   assert.match(chat, /class="typing-indicator" role="status"/);
   assert.match(chat, /class="typing-dots" aria-hidden="true"/);
+});
+
+test("model choices keep readable type and contrast in both themes", () => {
+  assert.match(modelPicker, /\.composer-model-option-copy strong \{ font-size: 12px; font-weight: 650/);
+  assert.match(composer, /<strong>\$\{escapeHtml\(option\.label\)\}<\/strong>[\s\S]*?<small>\$\{escapeHtml\(option\.description\)\}<\/small>/);
+  assert.match(professionalRefinement, /#chat \.composer-model-menu \{[\s\S]*?background: var\(--ui-surface\) !important;[\s\S]*?color: var\(--ui-text\) !important;/);
+  assert.match(professionalRefinement, /#chat \.composer-model-option-copy strong \{[\s\S]*?color: var\(--ui-text\) !important;[\s\S]*?font-size: 14px/);
+  assert.match(professionalRefinement, /#chat \.composer-model-option-copy small,[\s\S]*?color: var\(--ui-muted\) !important;[\s\S]*?font-size: 12px/);
+  assert.match(professionalRefinement, /\.composer-model-option\.is-active/);
 });
 
 test("shared interface motion is consistent and respects reduced-motion preference", () => {

@@ -28,7 +28,7 @@ test("landing uses a distinct editorial hierarchy and one primary sign-up action
   assert.match(root.innerHTML, /próximo passo/);
   assert.match(root.innerHTML, /O que você pode fazer com a Bloudia/);
   assert.match(root.innerHTML, /landing-capabilities-list/);
-  for (const capability of ["Conversa", "Bloud", "Agente", "Criação de sites", "Voz"]) {
+  for (const capability of ["Chat e modelos", "Conversa com Bloud", "Pesquisa com o Agente", "Criação de sites", "Conversa por voz", "Arquivos e referências"]) {
     assert.match(root.innerHTML, new RegExp(`landing-capability-title">${capability}<`));
   }
   assert.doesNotMatch(root.innerHTML, /landing-console|Exemplo de conversa|Me ajuda a organizar a ideia|data-landing-mode|role="tablist"|role="tab"/);
@@ -37,8 +37,9 @@ test("landing uses a distinct editorial hierarchy and one primary sign-up action
   assert.doesNotMatch(root.innerHTML, /<button[^>]*landing-download/);
   assert.match(root.innerHTML, /class="landing-download-platform"[\s\S]*?Android[\s\S]*?Em breve/);
   assert.match(professionalRefinement, /Availability is informational, not a disabled download action/);
-  assert.match(root.innerHTML, /Ações externas pedem sua aprovação/);
-  assert.match(root.innerHTML, /conforme o suporte do seu aparelho e navegador/);
+  assert.match(root.innerHTML, /Você revisa e aprova ações externas antes que sejam executadas/);
+  assert.match(root.innerHTML, /A disponibilidade depende do navegador e do serviço de voz/);
+  assert.match(root.innerHTML, /Anexe textos, código ou imagens/);
   assert.match(root.innerHTML, /Converse, pesquise e crie no seu ritmo/);
   assert.equal((root.innerHTML.match(/data-landing-start="signup"/g) ?? []).length, 1);
   assert.match(root.innerHTML, /data-landing-start="signin"/);
@@ -127,6 +128,6 @@ test("prototype styling remains loaded without replacing the real application mo
   for (const mount of ["landing-root", "chat", "auth-root", "settings-root", "connectors-root", "profile-root", "static-project-root", "voice-root"]) {
     assert.ok(html.includes(`id="${mount}"`), `missing real mount #${mount}`);
   }
-  assert.ok(worker.includes('CACHE_NAME = "bloudia-shell-v193"'));
+  assert.ok(worker.includes('CACHE_NAME = "bloudia-shell-v194"'));
   assert.ok(worker.includes("./styles/editorial-ui.css"));
 });
