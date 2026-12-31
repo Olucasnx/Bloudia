@@ -357,7 +357,8 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0 30px;
-  margin-top: 38px;
+  /* editorial-ui resets descendant margins with !important; preserve this section rhythm. */
+  margin-top: 38px !important;
 }
 #landing-root .landing-capability-item {
   min-width: 0;
@@ -386,7 +387,7 @@
 @media (max-width: 520px) {
   #landing-root .landing-capabilities-intro h2 { font-size: clamp(26px, 8vw, 32px); }
   #landing-root .landing-capabilities-lead { font-size: 14px; }
-  #landing-root .landing-capabilities-list { grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 26px; }
+  #landing-root .landing-capabilities-list { grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 26px !important; }
   #landing-root .landing-capability-item { padding: 15px 0 19px; }
   #landing-root .landing-capability-copy { max-width: none; font-size: 14px; }
 }
