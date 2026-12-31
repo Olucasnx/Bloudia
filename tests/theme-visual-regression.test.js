@@ -10,6 +10,7 @@ const authResponsive = await readFile(new URL("../styles/auth-responsive.css", i
 const blouCss = await readFile(new URL("../styles/blou.css", import.meta.url), "utf8");
 const blouOrb = await readFile(new URL("../components/BloudOrb.js", import.meta.url), "utf8");
 const blouRefinements = await readFile(new URL("../styles/blou-refinements.css", import.meta.url), "utf8");
+const buttonSystem = await readFile(new URL("../styles/button-system.css", import.meta.url), "utf8");
 const chatbotTheme = await readFile(new URL("../styles/chatbot-theme.css", import.meta.url), "utf8");
 const app = await readFile(new URL("../app.js", import.meta.url), "utf8");
 const auth = await readFile(new URL("../components/AuthScreen.js", import.meta.url), "utf8");
@@ -48,6 +49,17 @@ test("Bloud mode loads its scoped responsive layout and includes it in the offli
   const openBlou = app.match(/\n  openBlouChat\([\s\S]*?\n  leaveBlouRoute\(\)/)?.[0] ?? "";
   assert.doesNotMatch(openBlou, /textarea[^\n]*focus/);
   assert.match(composer, /icon\("sparkles", 15\)/);
+});
+
+test("action buttons share a consistent size, radius, focus ring, and offline stylesheet cache", () => {
+  assert.ok(html.includes("styles/button-system.css?v=1"));
+  assert.ok(serviceWorker.includes("./styles/button-system.css"));
+  assert.ok(html.indexOf("styles/button-system.css?v=1") > html.indexOf("styles/blou-refinements.css?v=5"));
+  assert.match(buttonSystem, /--control-height:\s*40px/);
+  assert.match(buttonSystem, /--control-height-compact:\s*34px/);
+  assert.match(buttonSystem, /\.button-primary,[\s\S]*?\.static-project-button-primary/);
+  assert.match(buttonSystem, /:focus-visible\s*\{\s*outline:\s*2px solid/);
+  assert.match(buttonSystem, /\.icon-button,[\s\S]*?\.settings-back-button/);
 });
 
 test("site-wide screens inherit the conversation palette and cache the same visual layer", () => {
@@ -100,7 +112,7 @@ test("touch entry preserves Enter for newlines, adds the slash shortcut, and ref
   assert.ok(html.includes("styles/freebuff.css?v=26"));
   assert.ok(html.includes("styles/model-picker.css?v=3"));
   assert.ok(html.includes("supabaseBootstrap.js?v=3"));
-  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v185"/);
+  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v186"/);
   assert.ok(html.includes("styles/design-system.css?v=2"));
   assert.ok(serviceWorker.includes("./styles/design-system.css"));
   assert.ok(html.includes("styles/landing-concept.css?v=8"));
