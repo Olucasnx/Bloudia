@@ -1,0 +1,287 @@
+/* Site-wide finish: careful spacing, readable hierarchy, and one restrained blue accent. */
+:root[data-theme] {
+  --detail-ease: cubic-bezier(.2, .72, .25, 1);
+  --detail-fast: 150ms var(--detail-ease);
+  --detail-ring: color-mix(in srgb, var(--ui-accent) 18%, transparent);
+}
+
+:root[data-theme] ::selection {
+  background: color-mix(in srgb, var(--ui-accent) 28%, transparent);
+  color: var(--ui-text);
+}
+:root[data-theme] :is(button, a, input, textarea, select, summary) {
+  -webkit-tap-highlight-color: transparent;
+}
+:root[data-theme] :is(button, a, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--ui-focus) !important;
+  outline-offset: 2px;
+}
+:root[data-theme] :is(button, a, input, textarea, select) {
+  transition-timing-function: var(--detail-ease);
+}
+:root[data-theme] :is(button, a):disabled,
+:root[data-theme] [aria-disabled="true"] { cursor: not-allowed; }
+
+:root[data-theme] :is(.settings-content, .connectors-content, .profile-content, .conversation-list, .message-scroll, .static-project-library-content) {
+  scrollbar-color: color-mix(in srgb, var(--ui-muted) 38%, transparent) transparent;
+  scrollbar-width: thin;
+}
+:root[data-theme] :is(.settings-content, .connectors-content, .profile-content, .conversation-list, .message-scroll, .static-project-library-content)::-webkit-scrollbar { width: 8px; height: 8px; }
+:root[data-theme] :is(.settings-content, .connectors-content, .profile-content, .conversation-list, .message-scroll, .static-project-library-content)::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ui-muted) 32%, transparent);
+  background-clip: padding-box;
+}
+
+/* App frame and navigation */
+:root[data-theme] #chat .topbar {
+  min-height: 58px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ui-border) 76%, transparent) !important;
+}
+:root[data-theme] #chat .sidebar {
+  border-right-color: color-mix(in srgb, var(--ui-border) 88%, transparent) !important;
+}
+:root[data-theme] #chat .sidebar-header {
+  min-height: 44px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ui-border) 72%, transparent);
+}
+:root[data-theme] #chat .brand-lockup { gap: 11px; }
+:root[data-theme] #chat .brand-name { font-size: 15px; letter-spacing: -.035em; }
+:root[data-theme] #chat .brand-sub { margin-top: 3px; font-size: 10px; }
+:root[data-theme] #chat .sidebar-primary { padding-top: 4px; }
+:root[data-theme] #chat .sidebar-primary .button {
+  min-height: 42px !important;
+  border-radius: 10px !important;
+  background: var(--ui-accent) !important;
+  color: #fff !important;
+}
+:root[data-theme] #chat .sidebar-primary .button:hover:not(:disabled) { background: var(--ui-accent-hover) !important; }
+:root[data-theme] #chat .sidebar-search {
+  min-height: 38px;
+  border-radius: 10px !important;
+  background: color-mix(in srgb, var(--ui-surface) 64%, transparent);
+}
+:root[data-theme] #chat .sidebar-search:focus-within {
+  border-color: var(--ui-accent) !important;
+  box-shadow: 0 0 0 3px var(--detail-ring);
+}
+:root[data-theme] #chat .conversation-group-title {
+  padding-top: 5px;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: .075em;
+}
+:root[data-theme] #chat .conversation-item {
+  min-height: 40px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  transition: background-color var(--detail-fast), border-color var(--detail-fast), color var(--detail-fast);
+}
+:root[data-theme] #chat .conversation-item:hover { border-color: var(--ui-border); }
+:root[data-theme] #chat .conversation-item.is-active {
+  border-color: color-mix(in srgb, var(--ui-accent) 28%, var(--ui-border));
+  background: color-mix(in srgb, var(--ui-accent) 9%, var(--ui-surface));
+}
+:root[data-theme] #chat .conversation-item.is-active .conversation-title { font-weight: 600; }
+:root[data-theme] #chat .sidebar-settings { min-height: 42px; }
+:root[data-theme] #chat .local-note { padding-inline: 9px; }
+
+/* Reading rhythm for assistant replies and generated code */
+:root[data-theme] #chat .assistant-message-body {
+  font-size: 15px;
+  line-height: 1.72;
+  letter-spacing: -.006em;
+  overflow-wrap: anywhere;
+}
+:root[data-theme] #chat .assistant-message-body :is(h1, h2, h3) {
+  margin-top: 1.65em;
+  margin-bottom: .55em;
+  line-height: 1.3;
+  letter-spacing: -.025em;
+}
+:root[data-theme] #chat .assistant-message-body :is(ul, ol) { padding-left: 1.45em; }
+:root[data-theme] #chat .assistant-message-body a {
+  color: var(--ui-accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+:root[data-theme] #chat .assistant-message-body blockquote {
+  border-left: 2px solid var(--ui-accent);
+  border-radius: 0 8px 8px 0;
+  background: color-mix(in srgb, var(--ui-accent) 5%, transparent);
+  padding: 10px 14px;
+}
+:root[data-theme] #chat .assistant-message-body pre {
+  border: 1px solid var(--ui-border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ui-canvas) 66%, var(--ui-surface)) !important;
+}
+:root[data-theme] #chat .assistant-message-body :not(pre) > code {
+  border: 1px solid color-mix(in srgb, var(--ui-border) 80%, transparent);
+  border-radius: 5px;
+  padding: .12em .38em;
+}
+:root[data-theme] #chat .assistant-message-body table { border-radius: 9px; overflow: hidden; }
+:root[data-theme] #chat .assistant-message-body th { font-weight: 650; }
+:root[data-theme] #chat .message-action {
+  min-width: 34px;
+  min-height: 34px;
+  border-radius: 8px !important;
+}
+
+/* Composer: clearer focus and more breathing room without adding visual noise. */
+:root[data-theme] #chat .composer-card {
+  border-radius: 16px !important;
+  transition: border-color var(--detail-fast), background-color var(--detail-fast), outline-color var(--detail-fast) !important;
+}
+:root[data-theme] #chat .composer-card:focus-within {
+  border-color: color-mix(in srgb, var(--ui-accent) 58%, var(--ui-border)) !important;
+  outline: 2px solid var(--detail-ring) !important;
+  outline-offset: 2px;
+}
+:root[data-theme] #chat .composer-textarea {
+  font-size: 15px;
+  line-height: 1.55;
+}
+:root[data-theme] #chat .composer-toolbar { column-gap: 8px; }
+:root[data-theme] #chat .composer-submit:not(.is-stop) {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px !important;
+  background: var(--ui-accent) !important;
+  color: #fff !important;
+}
+:root[data-theme] #chat .composer-submit:not(.is-stop):hover:not(:disabled) { background: var(--ui-accent-hover) !important; }
+:root[data-theme] #chat .composer-hint { line-height: 1.5; }
+:root[data-theme] #chat .composer-mode-trigger,
+:root[data-theme] #chat .composer-model-trigger { min-height: 36px; }
+
+/* Dialogs and form controls share a precise border, title, and focus treatment. */
+:root[data-theme] :is(.settings-dialog, .connectors-dialog, .profile-dialog, .static-project-dialog) {
+  border-color: var(--ui-border) !important;
+}
+:root[data-theme] :is(.settings-header, .connectors-header, .profile-header, .static-project-header) {
+  border-bottom-color: color-mix(in srgb, var(--ui-border) 82%, transparent) !important;
+}
+:root[data-theme] :is(.settings-heading, .connectors-heading, .profile-heading, .static-project-header h2) {
+  letter-spacing: -.035em;
+}
+:root[data-theme] :is(.settings-hub-card, .settings-list-row, .integration-card, .integration-list .integration-card, .settings-integration-row, .settings-memory-row, .settings-api-key-row, .static-project-library-card) {
+  border-radius: 12px;
+}
+:root[data-theme] :is(.settings-hub-card, .settings-list-row, .settings-nav-item, .integration-card, .static-project-library-card) {
+  transition: background-color var(--detail-fast), border-color var(--detail-fast), color var(--detail-fast), transform var(--detail-fast);
+}
+:root[data-theme] :is(.settings-hub-card, .settings-list-row, .settings-nav-item, .static-project-file-option):focus-visible {
+  outline: 2px solid var(--ui-focus) !important;
+  outline-offset: 2px;
+}
+:root[data-theme] :is(.settings-dialog input, .settings-dialog textarea, .settings-dialog select, .connectors-dialog input, .connectors-dialog select, .profile-dialog input, .auth-field input) {
+  border-radius: 9px;
+  transition: border-color var(--detail-fast), box-shadow var(--detail-fast), background-color var(--detail-fast);
+}
+:root[data-theme] :is(.settings-dialog input, .settings-dialog textarea, .settings-dialog select, .connectors-dialog input, .connectors-dialog select, .profile-dialog input, .auth-field input):focus-visible {
+  border-color: var(--ui-accent) !important;
+  box-shadow: 0 0 0 3px var(--detail-ring) !important;
+  outline: 0 !important;
+}
+:root[data-theme] .settings-footer .button-primary,
+:root[data-theme] .static-project-button-primary,
+:root[data-theme] #auth-root .auth-submit {
+  min-height: 43px !important;
+  border-radius: 10px !important;
+  background: var(--ui-accent) !important;
+  color: #fff !important;
+}
+:root[data-theme] .settings-footer .button-primary:hover:not(:disabled),
+:root[data-theme] .static-project-button-primary:hover:not(:disabled),
+:root[data-theme] #auth-root .auth-submit:hover:not(:disabled) { background: var(--ui-accent-hover) !important; }
+
+/* Sign-in is framed once, with a quieter field/action hierarchy. */
+:root[data-theme] #auth-root .auth-stage {
+  max-width: 420px;
+  gap: 15px;
+  padding: clamp(24px, 5vw, 38px);
+  border: 1px solid var(--ui-border);
+  border-radius: 18px;
+  background: var(--ui-surface);
+}
+:root[data-theme] #auth-root .auth-title {
+  margin: 2px 0 0;
+  font-size: clamp(25px, 5vw, 30px);
+  font-weight: 650;
+  letter-spacing: -.045em;
+  line-height: 1.15;
+}
+:root[data-theme] #auth-root .auth-copy { margin-top: -8px; color: var(--ui-muted); line-height: 1.55; }
+:root[data-theme] #auth-root .auth-form { width: 100%; gap: 10px; }
+:root[data-theme] #auth-root .auth-field input { min-height: 46px; padding-inline: 13px; }
+:root[data-theme] #auth-root .auth-google-button,
+:root[data-theme] #auth-root .auth-demo-button { width: 100%; min-height: 42px !important; border-radius: 10px !important; }
+:root[data-theme] #auth-root .auth-switch-row { margin-top: 2px; }
+
+/* Landing page detail: align small labels and give the feature grid a deliberate cadence. */
+:root[data-theme] #landing-root .landing-nav-header {
+  min-height: 72px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ui-border) 76%, transparent);
+}
+:root[data-theme] #landing-root .landing-brand-lockup { gap: 10px; text-decoration: none; }
+:root[data-theme] #landing-root .landing-brand-lockup b { font-size: 16px; font-weight: 650; letter-spacing: -.04em; }
+:root[data-theme] #landing-root .landing-nav-header nav a {
+  border-radius: 9px;
+  text-decoration: none;
+  transition: color var(--detail-fast), background-color var(--detail-fast), border-color var(--detail-fast);
+}
+:root[data-theme] #landing-root .landing-nav-header nav a:hover { color: var(--ui-accent); }
+:root[data-theme] #landing-root .landing-hero-actions .go {
+  min-height: 46px;
+  padding-inline: 21px;
+  border-radius: 10px !important;
+  background: var(--ui-accent) !important;
+  color: #fff !important;
+  font-size: 14px !important;
+}
+:root[data-theme] #landing-root .landing-hero-actions .go:hover { background: var(--ui-accent-hover) !important; }
+:root[data-theme] #landing-root .landing-capability-item { transition: border-color var(--detail-fast); }
+:root[data-theme] #landing-root .landing-capability-item:hover { border-color: color-mix(in srgb, var(--ui-accent) 56%, var(--ui-border)); }
+:root[data-theme] #landing-root .landing-capability-title { line-height: 1.4; }
+:root[data-theme] #landing-root .landing-capability-copy { line-height: 1.7; }
+:root[data-theme] #landing-root .landing-footer {
+  border-top: 1px solid color-mix(in srgb, var(--ui-border) 76%, transparent);
+}
+
+/* Voice, Bloud, and notices receive the same quiet edge and readable status type. */
+:root[data-theme] :is(.voice-conversation-indicator, .blou-analysis-trigger, .blou-welcome-notice, .toast) {
+  border-color: var(--ui-border);
+}
+:root[data-theme] .voice-conversation-indicator { min-height: 34px; letter-spacing: .045em; }
+:root[data-theme] .blou-welcome-notice { line-height: 1.55; }
+:root[data-theme] .toast { border-radius: 12px; }
+:root[data-theme] .toast-viewport { gap: 9px; }
+
+@media (min-width: 760px) {
+  :root[data-theme] .settings-overlay { align-items: center; padding: 24px; }
+  :root[data-theme] .settings-dialog { width: min(100%, 860px); max-height: min(86dvh, 760px); border: 1px solid var(--ui-border); border-radius: 18px; }
+  :root[data-theme] #auth-root .auth-stage { margin-block: 20px; }
+}
+@media (max-width: 520px) {
+  :root[data-theme] #chat .topbar { min-height: 54px; }
+  :root[data-theme] #chat .assistant-message-body { font-size: 14.5px; line-height: 1.68; }
+  :root[data-theme] #auth-root .auth-stage { padding: 24px 20px; border-radius: 16px; }
+  :root[data-theme] #landing-root .landing-nav-header { min-height: 62px; }
+}
+@media (hover: none) {
+  :root[data-theme] #chat .conversation-item:hover { border-color: transparent; }
+  :root[data-theme] #landing-root .landing-capability-item:hover { border-color: var(--ui-border); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme] *,
+  :root[data-theme] *::before,
+  :root[data-theme] *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}

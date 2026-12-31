@@ -10,6 +10,7 @@ const authResponsive = await readFile(new URL("../styles/auth-responsive.css", i
 const blouCss = await readFile(new URL("../styles/blou.css", import.meta.url), "utf8");
 const blouOrb = await readFile(new URL("../components/BloudOrb.js", import.meta.url), "utf8");
 const professionalRefinement = await readFile(new URL("../styles/professional-refinement.css", import.meta.url), "utf8");
+const detailPolish = await readFile(new URL("../styles/sitewide-detail-polish.css", import.meta.url), "utf8");
 const modelPicker = await readFile(new URL("../styles/model-picker.css", import.meta.url), "utf8");
 const blouRefinements = await readFile(new URL("../styles/blou-refinements.css", import.meta.url), "utf8");
 const blouProfessional = await readFile(new URL("../styles/blou-professional.css", import.meta.url), "utf8");
@@ -39,11 +40,11 @@ test("Bloud mode loads its scoped responsive layout and includes it in the offli
   assert.ok(html.includes("styles/blou-professional.css?v=1"));
   assert.ok(serviceWorker.includes("./styles/blou-professional.css"));
   assert.ok(serviceWorker.includes("./styles/professional-refinement.css"));
-  assert.ok(serviceWorker.includes('CACHE_NAME = "bloudia-shell-v198"'));
+  assert.ok(serviceWorker.includes('CACHE_NAME = "bloudia-shell-v199"'));
   assert.ok(serviceWorker.includes("./services/blouStyleProfile.js"));
   assert.ok(html.indexOf("styles/blou-professional.css?v=1") > html.indexOf("styles/blou-refinements.css?v=5"));
-  assert.ok(html.includes("styles/professional-refinement.css?v=7"));
-  assert.ok(html.indexOf("styles/professional-refinement.css?v=7") > html.indexOf("styles/blou-professional.css?v=1"));
+  assert.ok(html.includes("styles/professional-refinement.css?v=8"));
+  assert.ok(html.indexOf("styles/professional-refinement.css?v=8") > html.indexOf("styles/blou-professional.css?v=1"));
   assert.match(blouCss, /#chat\.is-blou-mode \.blou-topbar-brand\s*\{[^}]*display:\s*flex/s);
   assert.match(blouCss, /#chat\.is-blou-mode \.blou-welcome-panel\s*\{[^}]*align-items:\s*center[^}]*text-align:\s*center/s);
   assert.match(blouCss, /@media \(max-width: 600px\)[\s\S]*?\.blou-return-chat[^}]*white-space:\s*nowrap/);
@@ -74,6 +75,18 @@ test("Bloud mode loads its scoped responsive layout and includes it in the offli
   assert.doesNotMatch(openBlou, /textarea[^\n]*focus/);
   assert.match(composer, /icon\("grid", 15\)/);
   assert.doesNotMatch(composer, /icon\("sparkles", 15\)/);
+});
+
+test("site-wide detail polish is loaded online and in the offline shell", () => {
+  assert.ok(html.includes("styles/sitewide-detail-polish.css?v=1"));
+  assert.ok(serviceWorker.includes("./styles/sitewide-detail-polish.css"));
+  assert.match(detailPolish, /conversation-item\.is-active/);
+  assert.match(detailPolish, /assistant-message-body/);
+  assert.match(detailPolish, /composer-card:focus-within/);
+  assert.match(detailPolish, /auth-stage/);
+  assert.match(detailPolish, /landing-capability-item/);
+  assert.match(detailPolish, /prefers-reduced-motion: reduce/);
+  assert.doesNotMatch(detailPolish, /(?:burgundy|wine-red|\bwine\b)/i);
 });
 
 test("professional visual layer standardizes neutral colors and removes decorative AI motifs", () => {
@@ -160,7 +173,7 @@ test("touch entry preserves Enter for newlines, adds the slash shortcut, and ref
   assert.ok(html.includes("styles/freebuff.css?v=26"));
   assert.ok(html.includes("styles/model-picker.css?v=3"));
   assert.ok(html.includes("supabaseBootstrap.js?v=3"));
-  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v198"/);
+  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v199"/);
   assert.ok(html.includes("styles/design-system.css?v=2"));
   assert.ok(serviceWorker.includes("./styles/design-system.css"));
   assert.ok(html.includes("styles/landing-concept.css?v=8"));
