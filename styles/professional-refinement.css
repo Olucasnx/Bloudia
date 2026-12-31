@@ -10,6 +10,9 @@
   --ui-muted: #a0a0a0;
   --ui-accent: #3b82f6;
   --ui-accent-hover: #2563eb;
+  --ui-wine: #db7088;
+  --ui-wine-soft: rgb(219 112 136 / 13%);
+  --ui-wine-border: rgb(219 112 136 / 42%);
   --ui-focus: #7eafff;
   --ui-scrim: rgb(0 0 0 / 62%);
   --ui-shadow: 0 12px 32px rgb(0 0 0 / 24%);
@@ -64,6 +67,9 @@
   --ui-muted: #626262;
   --ui-accent: #2563eb;
   --ui-accent-hover: #1d4ed8;
+  --ui-wine: #8f1d40;
+  --ui-wine-soft: rgb(143 29 64 / 8%);
+  --ui-wine-border: rgb(143 29 64 / 28%);
   --ui-focus: #2563eb;
   --ui-scrim: rgb(0 0 0 / 40%);
   --ui-shadow: 0 12px 32px rgb(0 0 0 / 14%);
@@ -431,6 +437,19 @@
   #landing-root .landing-capability-item { padding: 15px 0 19px; }
   #landing-root .landing-capability-copy { max-width: none; font-size: 14px; }
 }
+
+/* Wine-red is a secondary product accent in both themes; Bloud's blue orb stays intact. */
+:root[data-theme] #landing-root .hero h1 em { color: var(--ui-wine) !important; }
+#landing-root .landing-capabilities-kicker { color: var(--ui-wine) !important; }
+#landing-root .landing-download-platform small {
+  display: inline-flex;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--ui-wine-soft);
+  color: var(--ui-wine) !important;
+}
+#landing-root .landing-capability-item { transition: border-color 160ms ease; }
+#landing-root .landing-capability-item:hover { border-top-color: var(--ui-wine-border) !important; }
 
 /* Model-menu contrast is explicit so theme or cascade changes cannot wash out labels. */
 #chat .composer-model-menu {
