@@ -115,6 +115,8 @@ test("capability list uses a quiet editorial layout and reflows on mobile", () =
   assert.match(professionalRefinement, /\.landing-capability-item\s*\{[\s\S]*?border-top: 1px solid var\(--ui-border\)/);
   assert.match(professionalRefinement, /\.landing-capabilities-list\s*\{[\s\S]*?margin-top: 38px !important/);
   assert.match(professionalRefinement, /\.landing-capabilities-list \{ grid-template-columns: minmax\(0, 1fr\); gap: 0; margin-top: 26px !important; \}/);
+  assert.match(professionalRefinement, /@media \(max-width: 680px\)[\s\S]*?\.hero h1 \{[\s\S]*?line-height: 1\.08;[\s\S]*?\.landing-capabilities-list \{[\s\S]*?grid-template-columns: minmax\(0, 1fr\)/);
+  assert.match(professionalRefinement, /\.landing-capability-title \{[\s\S]*?overflow-wrap: anywhere/);
   assert.match(professionalRefinement, /@media \(max-width: 520px\)[\s\S]*?\.landing-capability-item/);
   assert.match(root.innerHTML, /class="landing-capabilities-list"/);
 });
@@ -130,6 +132,6 @@ test("prototype styling remains loaded without replacing the real application mo
   for (const mount of ["landing-root", "chat", "auth-root", "settings-root", "connectors-root", "profile-root", "static-project-root", "voice-root"]) {
     assert.ok(html.includes(`id="${mount}"`), `missing real mount #${mount}`);
   }
-  assert.ok(worker.includes('CACHE_NAME = "bloudia-shell-v195"'));
+  assert.ok(worker.includes('CACHE_NAME = "bloudia-shell-v196"'));
   assert.ok(worker.includes("./styles/editorial-ui.css"));
 });

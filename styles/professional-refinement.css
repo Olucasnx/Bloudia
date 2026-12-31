@@ -360,6 +360,10 @@
   /* editorial-ui resets descendant margins with !important; preserve this section rhythm. */
   margin-top: 38px !important;
 }
+#landing-root .hero h1 {
+  line-height: 1.04;
+  letter-spacing: -.055em;
+}
 #landing-root .landing-capability-item {
   min-width: 0;
   padding: 18px 0 24px;
@@ -372,6 +376,7 @@
   font-weight: 600;
   line-height: 1.35;
   letter-spacing: -.015em;
+  overflow-wrap: anywhere;
 }
 #landing-root .landing-capability-copy {
   max-width: 38ch;
@@ -383,6 +388,20 @@
 }
 @media (max-width: 860px) {
   #landing-root .landing-capabilities-list { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
+}
+@media (max-width: 680px) {
+  #landing-root .hero h1 {
+    max-width: 100%;
+    font-size: clamp(38px, 11vw, 52px);
+    line-height: 1.08;
+    letter-spacing: -.055em;
+    text-wrap: balance;
+  }
+  #landing-root .landing-capabilities-list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    margin-top: 28px !important;
+  }
 }
 @media (max-width: 520px) {
   #landing-root .landing-capabilities-intro h2 { font-size: clamp(26px, 8vw, 32px); }
