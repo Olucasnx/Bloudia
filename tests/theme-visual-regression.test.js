@@ -11,6 +11,7 @@ const blouCss = await readFile(new URL("../styles/blou.css", import.meta.url), "
 const blouOrb = await readFile(new URL("../components/BloudOrb.js", import.meta.url), "utf8");
 const blouRefinements = await readFile(new URL("../styles/blou-refinements.css", import.meta.url), "utf8");
 const buttonSystem = await readFile(new URL("../styles/button-system.css", import.meta.url), "utf8");
+const experiencePolish = await readFile(new URL("../styles/experience-polish.css", import.meta.url), "utf8");
 const chatbotTheme = await readFile(new URL("../styles/chatbot-theme.css", import.meta.url), "utf8");
 const app = await readFile(new URL("../app.js", import.meta.url), "utf8");
 const auth = await readFile(new URL("../components/AuthScreen.js", import.meta.url), "utf8");
@@ -60,6 +61,18 @@ test("action buttons share a consistent size, radius, focus ring, and offline st
   assert.match(buttonSystem, /\.button-primary,[\s\S]*?\.static-project-button-primary/);
   assert.match(buttonSystem, /:focus-visible\s*\{\s*outline:\s*2px solid/);
   assert.match(buttonSystem, /\.icon-button,[\s\S]*?\.settings-back-button/);
+});
+
+test("settings, history, and project surfaces receive smooth modern interaction polish", () => {
+  assert.ok(html.includes("styles/experience-polish.css?v=1"));
+  assert.ok(serviceWorker.includes("./styles/experience-polish.css"));
+  assert.ok(html.indexOf("styles/experience-polish.css?v=1") > html.indexOf("styles/button-system.css?v=1"));
+  assert.ok(experiencePolish.includes(".conversation-item:hover"));
+  assert.ok(experiencePolish.includes("transform: translateX(2px)"));
+  assert.match(experiencePolish, /\.settings-nav-item\.is-active/);
+  assert.match(experiencePolish, /\.integration-card:hover/);
+  assert.match(experiencePolish, /experience-panel-in/);
+  assert.match(experiencePolish, /prefers-reduced-motion: reduce/);
 });
 
 test("site-wide screens inherit the conversation palette and cache the same visual layer", () => {
@@ -112,7 +125,7 @@ test("touch entry preserves Enter for newlines, adds the slash shortcut, and ref
   assert.ok(html.includes("styles/freebuff.css?v=26"));
   assert.ok(html.includes("styles/model-picker.css?v=3"));
   assert.ok(html.includes("supabaseBootstrap.js?v=3"));
-  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v186"/);
+  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v187"/);
   assert.ok(html.includes("styles/design-system.css?v=2"));
   assert.ok(serviceWorker.includes("./styles/design-system.css"));
   assert.ok(html.includes("styles/landing-concept.css?v=8"));

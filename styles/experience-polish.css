@@ -1,0 +1,163 @@
+/* Quiet, responsive motion and surfaces for interface areas outside the button system. */
+:root[data-theme] {
+  --experience-ease: cubic-bezier(.22, .72, .24, 1);
+  --experience-fast: 170ms var(--experience-ease);
+  --experience-surface: color-mix(in srgb, var(--surface-1) 92%, var(--accent) 8%);
+}
+
+/* Drawer and history: keep selection changes perceptible without shifting the list. */
+:root[data-theme] #chat .conversation-list {
+  scroll-behavior: smooth;
+  overscroll-behavior: contain;
+}
+:root[data-theme] #chat .conversation-item {
+  border: 1px solid transparent;
+  transition: background-color var(--experience-fast), border-color var(--experience-fast), color var(--experience-fast), transform var(--experience-fast);
+}
+:root[data-theme] #chat .conversation-item:hover {
+  border-color: var(--line-soft);
+  transform: translateX(2px);
+}
+:root[data-theme] #chat .conversation-item.is-active {
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--line));
+}
+:root[data-theme] #chat .sidebar-search {
+  transition: background-color var(--experience-fast), border-color var(--experience-fast), box-shadow var(--experience-fast);
+}
+:root[data-theme] #chat .sidebar-search:focus-within {
+  border-color: var(--accent-line);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+/* Settings home and category navigation get clearer hover and selected states. */
+:root[data-theme] .settings-list-row,
+:root[data-theme] .settings-nav-item,
+:root[data-theme] .static-project-file-option,
+:root[data-theme] .static-project-pane-switch button {
+  transition: background-color var(--experience-fast), border-color var(--experience-fast), color var(--experience-fast), box-shadow var(--experience-fast), transform var(--experience-fast);
+}
+:root[data-theme] .settings-list-row:hover {
+  border-color: color-mix(in srgb, var(--accent) 24%, var(--line)) !important;
+  background: var(--experience-surface) !important;
+}
+:root[data-theme] .settings-list-row:hover .settings-list-icon,
+:root[data-theme] .settings-list-row:hover .settings-list-arrow {
+  color: var(--accent-text);
+}
+:root[data-theme] .settings-list-row:active,
+:root[data-theme] .settings-nav-item:active,
+:root[data-theme] .static-project-file-option:active {
+  transform: scale(.99);
+}
+:root[data-theme] .settings-nav-item.is-active {
+  border-color: color-mix(in srgb, var(--accent) 25%, var(--line));
+  background: color-mix(in srgb, var(--accent) 11%, var(--surface-2));
+  color: var(--accent-text);
+}
+:root[data-theme] .settings-content,
+:root[data-theme] .settings-pages,
+:root[data-theme] .connectors-content,
+:root[data-theme] .static-project-library-content {
+  overscroll-behavior: contain;
+  scrollbar-color: var(--line-strong) transparent;
+  scrollbar-width: thin;
+}
+:root[data-theme] .settings-section + .settings-section {
+  scroll-margin-top: 16px;
+}
+
+/* Secondary cards, integrations and local project file rows gain a tactile hover cue. */
+:root[data-theme] :is(.integration-card, .settings-integration-row, .settings-memory-row, .settings-api-key-row, .static-project-library-card) {
+  transition: border-color var(--experience-fast), background-color var(--experience-fast), box-shadow var(--experience-fast), transform var(--experience-fast);
+}
+:root[data-theme] .integration-card:hover,
+:root[data-theme] .static-project-library-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--line)) !important;
+  background: var(--experience-surface) !important;
+  transform: translateY(-1px);
+}
+:root[data-theme] .settings-integration-row:hover,
+:root[data-theme] .settings-memory-row:hover,
+:root[data-theme] .settings-api-key-row:hover {
+  border-color: color-mix(in srgb, var(--accent) 24%, var(--line)) !important;
+}
+:root[data-theme] .static-project-file-option:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+:root[data-theme] .static-project-file-option.is-active {
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line));
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface-1));
+}
+:root[data-theme] .static-project-pane-switch button.is-active {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, var(--line));
+  color: var(--accent-text);
+}
+
+/* One smooth opening treatment for the app's existing dialogs and bottom sheets. */
+:root[data-theme] :is(.settings-overlay, .connectors-overlay, .profile-overlay, .static-project-overlay):not([hidden]) {
+  animation: experience-scrim-in 180ms ease-out both;
+}
+:root[data-theme] .settings-overlay:not([hidden]) > .settings-dialog,
+:root[data-theme] .connectors-overlay:not([hidden]) > .connectors-dialog,
+:root[data-theme] .profile-overlay:not([hidden]) > .profile-dialog,
+:root[data-theme] .static-project-overlay:not([hidden]) > .static-project-dialog {
+  animation: experience-panel-in 240ms var(--experience-ease) both !important;
+  transform-origin: center;
+}
+:root[data-theme] .settings-content > :is(.settings-home, .settings-detail-page) {
+  animation: experience-content-in 210ms var(--experience-ease) both;
+}
+
+/* Form controls have a consistent focus affordance and smoother state changes. */
+:root[data-theme] :is(
+  .settings-dialog input:not([type="range"]), .settings-dialog textarea, .settings-dialog select,
+  .connectors-dialog input, .connectors-dialog select, .profile-dialog input,
+  .static-project-editor, .auth-field input
+) {
+  transition: border-color var(--experience-fast), background-color var(--experience-fast), box-shadow var(--experience-fast) !important;
+}
+:root[data-theme] :is(
+  .settings-dialog input:not([type="range"]), .settings-dialog textarea, .settings-dialog select,
+  .connectors-dialog input, .connectors-dialog select, .profile-dialog input,
+  .static-project-editor, .auth-field input
+):focus-visible {
+  border-color: var(--accent-line) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent) !important;
+  outline: none !important;
+}
+
+/* Reduce layout movement on touch and keep all motion optional. */
+@media (max-width: 700px) {
+  :root[data-theme] #chat .conversation-item:hover { transform: none; }
+  :root[data-theme] .integration-card:hover,
+  :root[data-theme] .static-project-library-card:hover { transform: none; }
+  :root[data-theme] .settings-overlay:not([hidden]) > .settings-dialog,
+  :root[data-theme] .connectors-overlay:not([hidden]) > .connectors-dialog,
+  :root[data-theme] .profile-overlay:not([hidden]) > .profile-dialog,
+  :root[data-theme] .static-project-overlay:not([hidden]) > .static-project-dialog {
+    transform-origin: bottom center;
+  }
+}
+@keyframes experience-scrim-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes experience-panel-in {
+  from { opacity: 0; transform: translateY(9px) scale(.992); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes experience-content-in {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme] *,
+  :root[data-theme] *::before,
+  :root[data-theme] *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
