@@ -79,6 +79,9 @@ test("Bloud header provides a working return-to-chat action", () => {
   assert.match(headerRoot.innerHTML, /data-action="back-to-chat"/);
   assert.match(headerRoot.innerHTML, /data-action="blou-return-to-avatar"/);
   assert.match(headerRoot.innerHTML, /aria-label="Voltar ao avatar do Bloud no início da conversa"/);
+  const brandButton = headerRoot.innerHTML.match(/<button class="blou-topbar-brand"[\s\S]*?<\/button>/)?.[0] ?? "";
+  assert.equal((brandButton.match(/class="blou-particle-eye"/g) ?? []).length, 2);
+  assert.doesNotMatch(brandButton, /blou-particle-mouth/);
   assert.doesNotMatch(headerRoot.innerHTML, /data-action="open-blou-chat"/);
   chat.handleHeaderClick({ target: { closest: () => ({ dataset: { action: "back-to-chat" } }) } });
   assert.equal(returned, 1);
