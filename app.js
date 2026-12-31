@@ -597,6 +597,10 @@ export class BloudiaApp {
       this.openAuthentication("signin");
       return false;
     }
+    if (this.authSession?.demo) {
+      this.showToast("A conversa por voz exige uma conta conectada. Entre na sua conta para usar o microfone.", "error");
+      return false;
+    }
     if (!this.voiceChat?.supportsInput) {
       this.handleVoiceError("unsupported");
       return false;

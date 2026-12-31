@@ -355,13 +355,14 @@ export class Composer {
     if (this.voiceInputButton) {
       const unsupported = !this.voiceCapabilities.recognition;
       const label = this.voiceConversationActive ? "Encerrar conversa por voz" : "Iniciar conversa por voz";
-      this.voiceInputButton.disabled = unsupported || !this.canAttemptChat || this.demoMode || this.isGenerating;
+      // Keep unavailable actions clickable so they can explain the next step instead of silently doing nothing.
+      this.voiceInputButton.disabled = this.isGenerating;
       this.voiceInputButton.classList.toggle("is-listening", this.voiceListening);
       this.voiceInputButton.classList.toggle("is-conversation-active", this.voiceConversationActive);
       this.voiceInputButton.setAttribute("aria-pressed", String(this.voiceConversationActive));
       this.voiceInputButton.setAttribute("aria-label", this.voiceConversationActive ? label : this.voiceListening ? "Microfone ativo" : label);
       this.voiceInputButton.setAttribute("title", unsupported
-        ? "O reconhecimento de voz não é compatível com este navegador"
+        ? "O reconhecimento de voz não é compatível com este navegador. Clique para ver alternativas."
         : this.demoMode || !this.canAttemptChat
           ? "Entre na sua conta para usar a conversa por voz."
           : this.isGenerating

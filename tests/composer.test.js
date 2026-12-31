@@ -45,6 +45,27 @@ function attachQuotaStatus(composer) {
   composer.quotaRetryButton = { hidden: true, disabled: false };
 }
 
+test("voice input stays actionable on unsupported browsers and tells users why", () => {
+  const attributes = new Map();
+  const classes = new Set();
+  const composer = makeComposer();
+  composer.demoMode = false;
+  composer.voiceCapabilities = { recognition: false, speech: true };
+  composer.voiceConversationActive = false;
+  composer.voiceListening = false;
+  composer.voiceInputButton = {
+    disabled: false,
+    classList: { toggle: (name, enabled) => enabled ? classes.add(name) : classes.delete(name) },
+    setAttribute: (name, value) => attributes.set(name, value),
+  };
+
+  composer.updateVoiceControls();
+
+  assert.equal(composer.voiceInputButton.disabled, false);
+  assert.equal(attributes.get("aria-label"), "Iniciar conversa por voz");
+  assert.match(attributes.get("title"), /não é compatível com este navegador/i);
+});
+
 test("Chat and Agente mode controls stay in sync with the submitted mode", () => {
   const composer = makeComposer();
   const pressed = { chat: "true", agent: "false", site: "false" };
