@@ -26,29 +26,34 @@ test("landing uses a distinct editorial hierarchy and one primary sign-up action
   assert.doesNotMatch(root.innerHTML, /<canvas/);
   assert.match(root.innerHTML, /Do primeiro rascunho ao/);
   assert.match(root.innerHTML, /próximo passo/);
-  assert.match(root.innerHTML, /landing-console/);
-  assert.match(root.innerHTML, /Veja a Bloudia em ação/);
-  assert.doesNotMatch(root.innerHTML, /data-landing-mode|role="tablist"|role="tab"/);
+  assert.match(root.innerHTML, /O que você pode fazer com a Bloudia/);
+  assert.match(root.innerHTML, /landing-capabilities-list/);
+  for (const capability of ["Conversa", "Bloud", "Agente", "Criação de sites", "Voz"]) {
+    assert.match(root.innerHTML, new RegExp(`landing-capability-title">${capability}<`));
+  }
+  assert.doesNotMatch(root.innerHTML, /landing-console|Exemplo de conversa|Me ajuda a organizar a ideia|data-landing-mode|role="tablist"|role="tab"/);
   assert.match(root.innerHTML, /<span class="landing-download-platform"><span>Android<\/span><small>Em breve<\/small><\/span>/);
   assert.match(root.innerHTML, /<span class="landing-download-platform"><span>iOS<\/span><small>Em breve<\/small><\/span>/);
   assert.doesNotMatch(root.innerHTML, /<button[^>]*landing-download/);
   assert.match(root.innerHTML, /class="landing-download-platform"[\s\S]*?Android[\s\S]*?Em breve/);
   assert.match(professionalRefinement, /Availability is informational, not a disabled download action/);
-  assert.match(root.innerHTML, /“Me ajuda a organizar a ideia do meu app\.”/);
-  assert.match(root.innerHTML, /Os exemplos são ilustrativos/);
+  assert.match(root.innerHTML, /Ações externas pedem sua aprovação/);
+  assert.match(root.innerHTML, /conforme o suporte do seu aparelho e navegador/);
+  assert.match(root.innerHTML, /Converse, pesquise e crie no seu ritmo/);
   assert.equal((root.innerHTML.match(/data-landing-start="signup"/g) ?? []).length, 1);
   assert.match(root.innerHTML, /data-landing-start="signin"/);
   assert.doesNotMatch(root.innerHTML, /Campanha de lançamento|Plano gratuito|respostas de exemplo|landing-footer.*Criar conta|CONVERSA · PESQUISA|UM COMEÇO POSSÍVEL|01 \/ 04|UMA INTERFACE, QUATRO|↗/);
   assert.equal((root.innerHTML.match(/landing-hero-symbol/g) ?? []).length, 1);
   const hero = root.innerHTML.indexOf('<section class="hero"');
   const workspace = root.innerHTML.indexOf('<section class="landing-workspace"');
-  const example = root.innerHTML.indexOf('id="landing-example-panel"');
-  assert.ok(hero < workspace && workspace < example, "the headline should lead directly into the conversation example");
+  const capabilities = root.innerHTML.indexOf("landing-capabilities-list");
+  assert.ok(hero < workspace && workspace < capabilities, "the headline should lead into a concrete capability list");
 });
 
-test("landing keeps Bloud out of public navigation while preserving account entry points", () => {
+test("landing keeps public navigation focused on account entry points", () => {
   const { root } = createLanding();
-  assert.doesNotMatch(root.innerHTML, /data-landing-blou|>Bloud</);
+  const navigation = root.innerHTML.match(/<nav[\s\S]*?<\/nav>/)?.[0] ?? "";
+  assert.doesNotMatch(navigation, /Bloud/);
   assert.match(root.innerHTML, /data-landing-start="signin"/);
   assert.match(root.innerHTML, /data-landing-start="signup"/);
 });
@@ -74,17 +79,18 @@ test("presentation shows Android and iOS download choices without offering fake 
   assert.doesNotMatch(root.innerHTML, /<button[^>]*landing-download/);
   assert.doesNotMatch(root.innerHTML, /href="[^"]+\.(?:apk|ipa)(?:["?#])/i);
   assert.doesNotMatch(root.innerHTML, /data-landing-mode|role="tablist"/);
-  assert.match(root.innerHTML, /class="landing-console"[^>]*aria-label="Exemplo de conversa"/);
-  assert.doesNotMatch(root.innerHTML, /aria-live=/);
+  assert.match(root.innerHTML, /class="landing-capabilities-list"/);
+  assert.doesNotMatch(root.innerHTML, /landing-console|Exemplo de conversa|aria-live=/);
 });
 
-test("landing preview stays still until the visitor chooses to start", () => {
+test("landing describes product capabilities instead of simulating a chat exchange", () => {
   const { root, landing } = createLanding();
   const original = root.innerHTML;
   landing.show();
   landing.hide();
   assert.equal(root.innerHTML, original);
-  assert.doesNotMatch(root.innerHTML, /aria-live=|data-landing-mode|role="tablist"/);
+  assert.match(root.innerHTML, /landing-capabilities-list/);
+  assert.doesNotMatch(root.innerHTML, /landing-console|Exemplo de conversa|aria-live=|data-landing-mode/);
 });
 
 test("landing brand artwork uses the shared SVG mark without clipping or rasterized dot variants", async () => {
@@ -100,16 +106,14 @@ test("landing brand artwork uses the shared SVG mark without clipping or rasteri
   assert.match(css, /#landing-root \.landing-hero-symbol \.app-mark-glyph/);
 });
 
-test("static product preview keeps its rhythm and uses compact informational labels", async () => {
-  const css = await readFile(new URL("../styles/ui-consistency.css", import.meta.url), "utf8");
+test("capability list uses a quiet editorial layout and reflows on mobile", () => {
   const { root } = createLanding();
   assert.equal((root.innerHTML.match(/data-landing-start="signup"/g) ?? []).length, 1);
-  assert.doesNotMatch(root.innerHTML, /data-landing-mode|role="tablist"|role="tab"|aria-live=/);
-  assert.match(css, /#landing-root \.landing-console \{[\s\S]*?margin-top: 12px;[\s\S]*?border-radius: 14px/);
-  assert.doesNotMatch(css, /landing-console\.is-changing|landing-console \{\s*transition:/);
-  assert.match(css, /@media \(max-width: 520px\)[\s\S]*?#landing-root \.landing-console \{ margin-top: 10px/);
-  assert.match(css, /padding-bottom: calc\(34px \+ env\(safe-area-inset-bottom, 0px\)\)/);
-  assert.match(root.innerHTML, /class="landing-console"[^>]*aria-label="Exemplo de conversa"/);
+  assert.doesNotMatch(root.innerHTML, /data-landing-mode|role="tablist"|role="tab"|aria-live=|landing-console/);
+  assert.match(professionalRefinement, /\.landing-capabilities-list\s*\{[\s\S]*?display: grid/);
+  assert.match(professionalRefinement, /\.landing-capability-item\s*\{[\s\S]*?border-top: 1px solid var\(--ui-border\)/);
+  assert.match(professionalRefinement, /@media \(max-width: 520px\)[\s\S]*?\.landing-capability-item/);
+  assert.match(root.innerHTML, /class="landing-capabilities-list"/);
 });
 
 test("prototype styling remains loaded without replacing the real application mounts", async () => {
@@ -123,6 +127,6 @@ test("prototype styling remains loaded without replacing the real application mo
   for (const mount of ["landing-root", "chat", "auth-root", "settings-root", "connectors-root", "profile-root", "static-project-root", "voice-root"]) {
     assert.ok(html.includes(`id="${mount}"`), `missing real mount #${mount}`);
   }
-  assert.ok(worker.includes('CACHE_NAME = "bloudia-shell-v192"'));
+  assert.ok(worker.includes('CACHE_NAME = "bloudia-shell-v193"'));
   assert.ok(worker.includes("./styles/editorial-ui.css"));
 });

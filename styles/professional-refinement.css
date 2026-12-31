@@ -328,6 +328,44 @@
   #landing-root .landing-download-options { margin-top: 22px !important; }
 }
 
+/* Clear feature list: describe real actions without another simulated chat card. */
+#landing-root .landing-capabilities-list {
+  display: grid;
+  margin-top: 22px;
+  border-bottom: 1px solid var(--ui-border);
+}
+#landing-root .landing-capability-item {
+  display: grid;
+  grid-template-columns: minmax(140px, .34fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: baseline;
+  padding: 15px 0;
+  border-top: 1px solid var(--ui-border);
+}
+#landing-root .landing-capability-title {
+  margin: 0;
+  color: var(--ui-text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -.01em;
+}
+#landing-root .landing-capability-copy {
+  max-width: 62ch;
+  margin: 0;
+  color: var(--ui-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+@media (max-width: 520px) {
+  #landing-root .landing-capabilities-list { margin-top: 18px; }
+  #landing-root .landing-capability-item {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    padding: 13px 0;
+  }
+  #landing-root .landing-capability-copy { font-size: 13px; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   :root[data-theme] :is(button, a, input, textarea, select) { transition-duration: .01ms !important; }

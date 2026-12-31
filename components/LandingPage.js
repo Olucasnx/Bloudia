@@ -51,19 +51,35 @@ export class LandingPage {
               </section>
             </div>
           </section>
-          <section class="landing-workspace" aria-labelledby="landing-example-title">
+          <section class="landing-workspace" aria-labelledby="landing-capabilities-title">
             <div class="landing-capabilities-heading">
-              <h2 id="landing-example-title">Veja a Bloudia em ação.</h2>
+              <h2 id="landing-capabilities-title">O que você pode fazer com a Bloudia</h2>
             </div>
-            <section class="landing-console" id="landing-example-panel" aria-label="Exemplo de conversa">
-              <p class="landing-console-heading">Exemplo de conversa</p>
-              <p class="ask">“Me ajuda a organizar a ideia do meu app.”</p>
-              <div class="landing-console-rule" aria-hidden="true"></div>
-              <p class="answer">Tire dúvidas, organize o pensamento e desenvolva ideias conversando.</p>
-            </section>
+            <div class="landing-capabilities-list">
+              <article class="landing-capability-item">
+                <h3 class="landing-capability-title">Conversa</h3>
+                <p class="landing-capability-copy">Converse usando os modelos disponíveis e desenvolva suas ideias no seu ritmo.</p>
+              </article>
+              <article class="landing-capability-item">
+                <h3 class="landing-capability-title">Bloud</h3>
+                <p class="landing-capability-copy">Entre em uma conversa dedicada com o assistente Bloud.</p>
+              </article>
+              <article class="landing-capability-item">
+                <h3 class="landing-capability-title">Agente</h3>
+                <p class="landing-capability-copy">Pesquise na web e consulte serviços conectados. Ações externas pedem sua aprovação.</p>
+              </article>
+              <article class="landing-capability-item">
+                <h3 class="landing-capability-title">Criação de sites</h3>
+                <p class="landing-capability-copy">Crie e revise páginas web; confira a proposta antes de aprovar qualquer alteração.</p>
+              </article>
+              <article class="landing-capability-item">
+                <h3 class="landing-capability-title">Voz</h3>
+                <p class="landing-capability-copy">Dite mensagens e ouça respostas, conforme o suporte do seu aparelho e navegador.</p>
+              </article>
+            </div>
           </section>
         </main>
-        <footer class="pad landing-footer"><p>Os exemplos são ilustrativos.</p></footer>
+        <footer class="pad landing-footer"><p>Converse, pesquise e crie no seu ritmo.</p></footer>
       </div>`;
   }
 }
