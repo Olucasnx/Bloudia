@@ -33,35 +33,57 @@
 .composer-model-section-heading:not(:first-child) { margin-top: 5px; border-top: 1px solid var(--border); }
 .composer-model-section-heading span { font-size: 9px; font-weight: 600; letter-spacing: 0; text-transform: none; }
 .composer-model-option {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  width: 100%; min-height: 56px; padding: 9px 10px;
-  border: 1px solid transparent; border-radius: 10px; text-align: left;
+  display: flex; align-items: center; gap: 11px;
+  width: 100%; min-height: 68px; padding: 10px;
+  border: 1px solid transparent; border-radius: 12px; text-align: left;
   background: transparent; color: var(--text); cursor: pointer;
-  transition: background 140ms ease, border-color 140ms ease;
+  transition: background 140ms ease, border-color 140ms ease, transform 140ms ease;
 }
 .composer-model-option:hover,
-.composer-model-option.is-active { background: var(--accent-soft); }
-.composer-model-option.is-active { border-color: color-mix(in srgb, var(--accent) 26%, transparent); }
-.composer-model-option-copy { display: grid; min-width: 0; gap: 4px; }
-.composer-model-option-copy strong { font-size: 12px; font-weight: 650; line-height: 1.2; }
-.composer-model-option-copy small { color: var(--muted); font-size: 10px; line-height: 1.35; }
-.composer-model-provider {
-  flex: 0 0 auto; max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  color: var(--muted); font-size: 9px; font-weight: 650; letter-spacing: .025em;
+.composer-model-option.is-active { background: color-mix(in srgb, var(--accent-soft) 74%, var(--surface-2)); }
+.composer-model-option:hover { transform: translateY(-1px); }
+.composer-model-option.is-active { border-color: color-mix(in srgb, var(--accent) 28%, transparent); }
+.model-company-mark {
+  --company-color: var(--accent);
+  display: grid; flex: 0 0 36px; width: 36px; height: 36px; place-items: center;
+  border: 1px solid color-mix(in srgb, var(--company-color) 20%, var(--border));
+  border-radius: 12px;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--company-color) 14%, var(--surface-1)), var(--surface-2));
+  color: var(--company-color); font-size: 14px; font-weight: 800; letter-spacing: -.04em;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 35%);
 }
-.composer-media-model-option .composer-model-provider {
-  padding: 4px 6px; border-radius: 6px; background: var(--accent-soft); color: var(--accent);
-  font-size: 8px; letter-spacing: .04em;
+.model-company-mark.is-anthropic { --company-color: #c46a42; }
+.model-company-mark.is-openai { --company-color: #18856f; }
+.model-company-mark.is-google { --company-color: #4285f4; }
+.model-company-mark.is-meta { --company-color: #1677f2; font-size: 20px; }
+.model-company-mark.is-nvidia { --company-color: #76b900; }
+.model-company-mark.is-groq { --company-color: #d15c2d; }
+.model-company-mark.is-mistral { --company-color: #ef8354; }
+.model-company-mark.is-deepseek { --company-color: #2478db; }
+.model-company-mark.is-xai { --company-color: #a8a8b4; }
+.model-company-mark.is-cohere { --company-color: #396d54; }
+.model-company-mark.is-alibaba { --company-color: #f28c28; }
+.model-company-mark.is-moonshot { --company-color: #7169e8; }
+.model-company-mark.is-tencent { --company-color: #4b7ee8; }
+.model-company-mark.is-bytedance { --company-color: #ec506b; }
+.model-company-mark.is-zhipu { --company-color: #3277e2; }
+.composer-model-option-copy { display: grid; flex: 1 1 auto; min-width: 0; gap: 3px; }
+.composer-model-option-copy strong { overflow: hidden; font-size: 12px; font-weight: 680; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+.composer-model-company { color: var(--text); font-size: 10px; font-weight: 650; line-height: 1.2; }
+.composer-model-option-detail { overflow: hidden; color: var(--muted); font-size: 9px; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.composer-model-type-tag {
+  flex: 0 0 auto; padding: 5px 7px; border: 1px solid var(--border); border-radius: 7px;
+  background: var(--surface-2); color: var(--muted); font-size: 8px; font-weight: 750; letter-spacing: .055em;
 }
 .composer-model-catalog-empty { padding: 10px; color: var(--muted); font-size: 11px; }
 .composer-picker-preview-note {
-  margin: 2px 2px 5px; padding: 9px 10px; border-radius: 9px;
-  background: var(--accent-soft); color: var(--text); font-size: 10px; line-height: 1.45;
+  margin: 2px 2px 7px; padding: 10px 11px; border: 1px solid color-mix(in srgb, var(--accent) 14%, transparent); border-radius: 10px;
+  background: linear-gradient(110deg, color-mix(in srgb, var(--accent-soft) 78%, var(--surface-1)), var(--surface-2)); color: var(--text); font-size: 10px; line-height: 1.45;
 }
 .composer-model-option[aria-checked="true"]::after {
-  content: "✓"; order: 2; flex: 0 0 auto; margin-left: -6px; color: var(--accent); font-size: 12px; font-weight: 700;
+  content: "✓"; order: 2; display: grid; flex: 0 0 20px; width: 20px; height: 20px; place-items: center;
+  margin-left: auto; border-radius: 50%; background: var(--accent); color: var(--surface-1); font-size: 11px; font-weight: 800;
 }
-.composer-model-option[aria-checked="true"] .composer-model-provider { margin-left: auto; }
 .composer-model-option:disabled { cursor: not-allowed; opacity: .86; }
 @keyframes model-menu-in {
   from { opacity: 0; transform: translateY(5px) scale(.985); }
@@ -84,7 +106,7 @@
   .composer-model-trigger, .composer-model-option { transition: none; }
 }
 .composer-model-menu {
-  max-height: min(62vh, 520px);
+  max-height: min(62dvh, 520px);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;

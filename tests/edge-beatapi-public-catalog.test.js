@@ -34,7 +34,7 @@ test("public catalog exposes chat and media catalogs without requiring a user se
     }] });
     const mediaType = parsed.searchParams.get("media_type");
     return Response.json({ data: { data: [{
-      id: `${mediaType}-model-a`, name: `${mediaType} Model A`, media_type: mediaType,
+      id: `${mediaType}-model-a`, name: `${mediaType} Model A`, media_type: mediaType, provider: "Acme Labs",
       input_modes: ["text"], input_schema: { type: "object", required: ["model", "prompt"], properties: { model: { type: "string" }, prompt: { type: "string" } } },
     }] } });
   };
@@ -46,8 +46,9 @@ test("public catalog exposes chat and media catalogs without requiring a user se
     assert.deepEqual(payload.chatModels.map((model) => model.id), ["night/chat-model", "beat/chat-model"]);
     assert.equal(payload.chatModels[0].providerId, "nightrouter");
     assert.equal(payload.chatModels[1].providerId, "beatapi");
-    assert.equal(payload.chatModels[1].providerName, "BeatAPI · Provider B");
+    assert.equal(payload.chatModels[1].providerName, "Provider B");
     assert.equal(payload.imageModels[0].id, "image-model-a");
+    assert.equal(payload.imageModels[0].providerName, "Acme Labs");
     assert.equal(payload.videoModels[0].id, "video-model-a");
     assert.deepEqual(payload.catalogStatus, {
       chat: { nightrouter: "available", beatapi: "available" }, image: "available", video: "available",

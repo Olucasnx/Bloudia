@@ -65,7 +65,7 @@ test("provider status accepts the configured BEATAPI_API_KEY alias without expos
   assert.equal(response.status, 200);
   const payload = await response.json();
   assert.deepEqual(payload.providers, ["beatapi"]);
-  assert.deepEqual(payload.availableModels, [{ id: "claude-4.5-sonnet", displayName: "Claude 4.5 Sonnet", providerId: "beatapi", providerName: "BeatAPI · Anthropic" }]);
+  assert.deepEqual(payload.availableModels, [{ id: "claude-4.5-sonnet", displayName: "Claude 4.5 Sonnet", providerId: "beatapi", providerName: "Anthropic" }]);
   assert.deepEqual(payload.genericChatSelection, { mode: "beatapi-model", model: "claude-4.5-sonnet" });
   assert.equal(JSON.stringify(payload).includes(testKey), false);
 });

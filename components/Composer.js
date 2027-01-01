@@ -6,7 +6,7 @@ import {
   MAX_SITE_IMAGE_REFERENCE_CHARS,
   prepareSiteImageReference,
 } from "../utils/siteImageReference.js";
-import { AUTO_MODEL_ID, AUTO_MODEL_OPTION, getModelOption, normalizeModelId } from "../services/modelCatalog.js";
+import { AUTO_MODEL_ID, AUTO_MODEL_OPTION, formatModelCompanyName, getModelOption, normalizeModelId } from "../services/modelCatalog.js";
 
 const MAX_FILE_BYTES = 80 * 1024;
 const TEXT_FILE_EXTENSIONS = new Set(["txt", "md", "markdown", "csv", "json", "log", "xml", "yaml", "yml", "ini", "js", "ts", "css", "html", "py", "java", "sql"]);
@@ -14,6 +14,32 @@ const TEXT_FILE_EXTENSIONS = new Set(["txt", "md", "markdown", "csv", "json", "l
 function isTextFile(file) {
   const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
   return file.type.startsWith("text/") || file.type === "application/json" || file.type === "application/xml" || TEXT_FILE_EXTENSIONS.has(extension);
+}
+
+const COMPANY_MARKS = [
+  { id: "anthropic", match: /anthropic/i, mark: "A" },
+  { id: "openai", match: /openai/i, mark: "O" },
+  { id: "google", match: /google|deepmind/i, mark: "G" },
+  { id: "meta", match: /meta/i, mark: "∞" },
+  { id: "nvidia", match: /nvidia/i, mark: "N" },
+  { id: "groq", match: /groq/i, mark: "G" },
+  { id: "mistral", match: /mistral/i, mark: "M" },
+  { id: "deepseek", match: /deepseek/i, mark: "D" },
+  { id: "xai", match: /xai/i, mark: "X" },
+  { id: "cohere", match: /cohere/i, mark: "C" },
+  { id: "alibaba", match: /alibaba|qwen/i, mark: "A" },
+  { id: "moonshot", match: /moonshot|kimi/i, mark: "K" },
+  { id: "tencent", match: /tencent/i, mark: "T" },
+  { id: "bytedance", match: /bytedance/i, mark: "B" },
+  { id: "zhipu", match: /zhipu|\bglm\b/i, mark: "Z" },
+];
+
+function companyMarkMarkup(company) {
+  const displayName = formatModelCompanyName(company);
+  const brand = COMPANY_MARKS.find((candidate) => candidate.match.test(displayName));
+  const initials = displayName.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
+  const mark = brand?.mark ?? (initials.slice(0, 2) || "AI");
+  return `<span class="model-company-mark${brand ? ` is-${brand.id}` : " is-generic"}" role="img" aria-label="${escapeHtml(displayName)}">${escapeHtml(mark)}</span>`;
 }
 
 export class Composer {
@@ -270,8 +296,9 @@ export class Composer {
     const mediaOptionsMarkup = this.mediaModelOptions.length
       ? `<div class="composer-model-section-heading">Imagem e vídeo <span>${this.mediaModelOptions.length} modelos</span></div>${this.mediaModelOptions.map((option) => `
         <button type="button" class="composer-model-option composer-media-model-option" data-action="open-media-model" data-model-id="${escapeHtml(option.id)}">
-          <span class="composer-model-option-copy"><strong>${escapeHtml(option.label)}</strong><small>${escapeHtml(option.description)}</small></span>
-          <span class="composer-model-provider">${option.mediaType === "video" ? "VÍDEO" : "IMAGEM"}</span>
+          ${companyMarkMarkup(option.provider)}
+          <span class="composer-model-option-copy"><strong>${escapeHtml(option.label)}</strong><small class="composer-model-company">${escapeHtml(formatModelCompanyName(option.provider))}</small><small class="composer-model-option-detail">${escapeHtml(option.description)}</small></span>
+          <span class="composer-model-type-tag">${option.mediaType === "video" ? "VÍDEO" : "IMAGEM"}</span>
         </button>
       `).join("")}`
       : '<div class="composer-model-catalog-empty" role="status">Catálogo de mídia indisponível no momento.</div>';
@@ -279,8 +306,8 @@ export class Composer {
         <button type="button" role="menuitemradio" aria-checked="${option.id === this.selectedModelId}"
         class="composer-model-option${option.id === this.selectedModelId ? " is-active" : ""}"
         data-action="select-chat-model" data-model-id="${escapeHtml(option.id)}">
-        <span class="composer-model-option-copy"><strong>${escapeHtml(option.label)}</strong><small>${escapeHtml(option.description)}</small></span>
-        <span class="composer-model-provider">${escapeHtml(option.provider)}</span>
+        ${companyMarkMarkup(option.provider)}
+        <span class="composer-model-option-copy"><strong>${escapeHtml(option.label)}</strong><small class="composer-model-company">${escapeHtml(formatModelCompanyName(option.provider))}</small><small class="composer-model-option-detail">${escapeHtml(option.description)}</small></span>
       </button>
     `).join("")}${mediaOptionsMarkup}`;
   }

@@ -136,7 +136,7 @@ export async function fetchBeatTextModels({ apiKey, signal, fetchImpl = globalTh
     if (!MODEL_ID_PATTERN.test(id) || unique.has(id)) continue;
     const displayName = typeof model.name === "string" && model.name.trim() ? model.name.trim().slice(0, 120) : id;
     const provider = typeof model.provider === "string" && model.provider.trim() ? model.provider.trim().slice(0, 80) : "";
-    unique.set(id, { id, displayName, providerId: "beatapi", providerName: provider ? `BeatAPI · ${provider}` : "BeatAPI" });
+    unique.set(id, { id, displayName, providerId: "beatapi", providerName: provider || "Empresa do modelo" });
     if (unique.size >= 500) break;
   }
   return [...unique.values()];
@@ -196,9 +196,12 @@ function normalizeMediaModel(model, expectedType) {
   const availability = typeof model.availability === "string" ? model.availability.slice(0, 80)
     : typeof model.availability?.status === "string" ? model.availability.status.slice(0, 80)
       : "available";
+  const providerValue = model.provider ?? model.provider_name ?? model.owned_by;
+  const providerName = typeof providerValue === "string" && providerValue.trim() ? providerValue.trim().slice(0, 80) : "Empresa do modelo";
   return {
     id,
     name: typeof model.name === "string" && model.name.trim() ? model.name.trim().slice(0, 120) : id,
+    providerName,
     mediaType,
     inputModes,
     requiresTopup: model.requires_topup === true,

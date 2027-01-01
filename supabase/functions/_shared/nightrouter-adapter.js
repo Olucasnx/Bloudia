@@ -182,10 +182,10 @@ export async function fetchNightRouterModels(apiKey, options = {}) {
       id: item.id,
       displayName: label,
       providerId: "nightrouter",
-      providerName: owner ? `NightRouter · ${owner}` : "NightRouter",
+      providerName: owner || "Empresa do modelo",
       description: typeof item.description === "string" && item.description.trim()
         ? item.description.trim().slice(0, 180)
-        : `Disponível via NightRouter${owner ? ` · ${owner}` : ""}`,
+        : "Modelo de conversa disponível",
     });
     if (models.length >= 500) break;
   }

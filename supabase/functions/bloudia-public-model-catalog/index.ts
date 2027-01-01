@@ -44,9 +44,12 @@ function normalizeMediaModel(model: any, expectedType: "image" | "video") {
     : [];
   const availability = typeof model.availability === "string" ? model.availability.slice(0, 80)
     : typeof model.availability?.status === "string" ? model.availability.status.slice(0, 80) : "available";
+  const providerValue = model.provider ?? model.provider_name ?? model.owned_by;
+  const providerName = typeof providerValue === "string" && providerValue.trim() ? providerValue.trim().slice(0, 80) : "Empresa do modelo";
   return {
     id,
     name: typeof model.name === "string" && model.name.trim() ? model.name.trim().slice(0, 120) : id,
+    providerName,
     mediaType: expectedType,
     inputModes,
     requiresTopup: model.requires_topup === true,
@@ -88,10 +91,10 @@ async function fetchChatModels(apiKey: string, providerId: "nightrouter" | "beat
         id,
         displayName,
         providerId,
-        providerName: providerId === "nightrouter" ? (owner ? `NightRouter · ${owner}` : "NightRouter") : (owner ? `BeatAPI · ${owner}` : "BeatAPI"),
+        providerName: owner || "Empresa do modelo",
         description: typeof raw.description === "string" && raw.description.trim()
           ? raw.description.trim().slice(0, 180)
-          : `Modelo de conversa e criação via ${providerId === "nightrouter" ? "NightRouter" : "BeatAPI"}${owner ? ` · ${owner}` : ""}`,
+          : "Modelo de conversa e criação disponível",
       });
       if (unique.size >= 500) break;
     }

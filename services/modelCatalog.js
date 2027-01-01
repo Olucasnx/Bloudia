@@ -29,6 +29,24 @@ const MODEL_OPTIONS = Object.freeze([
   }),
 ]);
 
+const COMPANY_DISPLAY_NAMES = new Map([
+  ["anthropic", "Anthropic"], ["openai", "OpenAI"], ["google", "Google"], ["google ai", "Google"], ["google gemini", "Google"], ["google deepmind", "Google DeepMind"],
+  ["meta", "Meta"], ["mistral", "Mistral AI"], ["deepseek", "DeepSeek"], ["nvidia", "NVIDIA"], ["nvidia nim", "NVIDIA"],
+  ["groq", "Groq"], ["xai", "xAI"], ["x.ai", "xAI"], ["cohere", "Cohere"], ["amazon", "Amazon"],
+  ["alibaba", "Alibaba Cloud"], ["alibaba cloud", "Alibaba Cloud"], ["moonshot", "Moonshot AI"],
+  ["tencent", "Tencent"], ["bytedance", "ByteDance"], ["zhipu", "Zhipu AI"], ["01.ai", "01.AI"],
+  ["anthropic claude", "Anthropic"], ["empresa do modelo", "Empresa do modelo"],
+]);
+
+export function formatModelCompanyName(value) {
+  let company = typeof value === "string" ? value.trim() : "";
+  company = company.replace(/^(?:NightRouter|BeatAPI)\s*[·:]\s*/i, "").trim();
+  if (!company || /^(?:NightRouter|BeatAPI)$/i.test(company)) return "Empresa do modelo";
+  const known = COMPANY_DISPLAY_NAMES.get(company.toLowerCase());
+  if (known) return known;
+  return company.replace(/\b([a-z])/g, (letter) => letter.toUpperCase());
+}
+
 export const AUTO_MODEL_ID = "auto";
 export const AUTO_MODEL_OPTION = Object.freeze({
   id: AUTO_MODEL_ID,
@@ -59,8 +77,8 @@ export function getModelOption(modelId) {
     id: modelId,
     providerId: "nightrouter",
     label: modelId,
-    provider: "NightRouter",
-    description: "Modelo disponível pela API NightRouter",
+    provider: "Empresa do modelo",
+    description: "Modelo de conversa e criação disponível",
   });
 }
 
@@ -86,7 +104,7 @@ export function getAvailableModelOptions(providerData = []) {
         providers.add(providerId);
         registeredMetadata.set(id, {
           label: typeof entry.displayName === "string" && entry.displayName.trim() ? entry.displayName.trim().slice(0, 96) : registeredModel.label,
-          provider: typeof entry.providerName === "string" && entry.providerName.trim() ? entry.providerName.trim().slice(0, 96) : registeredModel.provider,
+          provider: typeof entry.providerName === "string" && entry.providerName.trim() ? formatModelCompanyName(entry.providerName).slice(0, 96) : registeredModel.provider,
           description: typeof entry.description === "string" && entry.description.trim() ? entry.description.trim().slice(0, 180) : registeredModel.description,
         });
       }
@@ -96,8 +114,8 @@ export function getAvailableModelOptions(providerData = []) {
           id,
           providerId,
           label: typeof entry.displayName === "string" && entry.displayName.trim() ? entry.displayName.trim().slice(0, 160) : id,
-          provider: typeof entry.providerName === "string" && entry.providerName.trim() ? entry.providerName.trim().slice(0, 96) : (providerId === "beatapi" ? "BeatAPI" : "NightRouter"),
-          description: typeof entry.description === "string" && entry.description.trim() ? entry.description.trim().slice(0, 180) : `Modelo disponível pela API ${providerId === "beatapi" ? "BeatAPI" : "NightRouter"}`,
+          provider: formatModelCompanyName(entry.providerName),
+          description: typeof entry.description === "string" && entry.description.trim() ? entry.description.trim().slice(0, 180) : "Modelo de conversa e criação disponível",
         }));
       }
     }

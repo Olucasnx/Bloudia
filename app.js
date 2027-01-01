@@ -62,7 +62,7 @@ function getMediaPickerOptions(catalog = {}) {
     .map((model) => ({
       id: `beatapi-media:${model.mediaType}:${model.id}`,
       label: model.name || model.id,
-      provider: "BeatAPI",
+      provider: model.providerName || "Empresa do modelo",
       description: `${model.mediaType === "video" ? "Vídeo" : "Imagem"} · ${Array.isArray(model.inputModes) && model.inputModes.length ? model.inputModes.join(" · ") : "parâmetros do modelo"}`,
       mediaType: model.mediaType,
       mediaModelId: model.id,

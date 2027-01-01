@@ -16,6 +16,7 @@ function modelCatalog() {
     id: "nano-banana-2",
     name: "Nano Banana 2",
     media_type: "image",
+    provider: "Google",
     input_modes: ["text", "image"],
     requires_topup: false,
     input_schema: {
@@ -46,8 +47,8 @@ test("BeatAPI text discovery uses authorized data[].id entries and sanitizes met
   } });
   assert.equal(requestedUrl, "https://direct.beatapi.io/v1/models");
   assert.deepEqual(models, [
-    { id: "claude-4.5-sonnet", displayName: "Claude 4.5 Sonnet", providerId: "beatapi", providerName: "BeatAPI · Anthropic" },
-    { id: "gemini-4.1-pro", displayName: "Gemini 4.1 Pro", providerId: "beatapi", providerName: "BeatAPI" },
+    { id: "claude-4.5-sonnet", displayName: "Claude 4.5 Sonnet", providerId: "beatapi", providerName: "Anthropic" },
+    { id: "gemini-4.1-pro", displayName: "Gemini 4.1 Pro", providerId: "beatapi", providerName: "Empresa do modelo" },
   ]);
 });
 
@@ -84,6 +85,7 @@ test("media catalog preserves the full model schema for the model-specific form"
     return modelCatalog();
   } });
   assert.equal(models.length, 1);
+  assert.equal(models[0].providerName, "Google");
   assert.deepEqual(models[0].inputSchema.properties.aspect_ratio.enum, ["1:1", "16:9"]);
   assert.deepEqual(models[0].inputSchema.properties.raw_payload.type, "object");
   assert.deepEqual(models[0].required, ["model", "prompt"]);

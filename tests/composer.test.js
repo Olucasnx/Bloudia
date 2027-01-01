@@ -205,14 +205,17 @@ test("model picker lists public media catalog entries separately and opens the s
     mediaModelId: "image-model-id",
   };
   const liveChatModels = getAvailableModelOptions([
-    { id: "night/chat-model", displayName: "Night Chat Model", providerId: "nightrouter", providerName: "NightRouter" },
-    { id: "beat/chat-model", displayName: "Beat Chat Model", providerId: "beatapi", providerName: "BeatAPI" },
+    { id: "night/chat-model", displayName: "Night Chat Model", providerId: "nightrouter", providerName: "Anthropic" },
+    { id: "beat/chat-model", displayName: "Beat Chat Model", providerId: "beatapi", providerName: "Google" },
   ]).filter((option) => option.id !== AUTO_MODEL_ID);
   let opened = null;
   composer.handlers.onOpenMediaModel = (model) => { opened = model; };
   composer.setModelSelection({ options: [...composer.modelOptions, ...liveChatModels], mediaOptions: [imageModel] });
   assert.match(composer.modelMenu.innerHTML, /Night Chat Model/);
   assert.match(composer.modelMenu.innerHTML, /Beat Chat Model/);
+  assert.match(composer.modelMenu.innerHTML, /is-anthropic/);
+  assert.match(composer.modelMenu.innerHTML, /is-google/);
+  assert.doesNotMatch(composer.modelMenu.innerHTML, /NightRouter|BeatAPI/);
   assert.match(composer.modelMenu.innerHTML, /Imagem e vídeo/);
   assert.match(composer.modelMenu.innerHTML, /Image Model/);
   assert.match(composer.modelMenu.innerHTML, /data-action="open-media-model"/);
