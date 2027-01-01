@@ -1102,7 +1102,6 @@ export class BloudiaApp {
   openBlouChat({ updateHistory = true } = {}) {
     // O Bloud tem uma rota própria dentro do Bloudia, mantendo a conversa isolada.
     this.blouPet?.record("chat_open");
-    if (this.activeChatId && this.activeChatId !== this.blouChatId) this.lastNonBlouChatId = this.activeChatId;
     if (updateHistory && window.location.hash !== "#bloud") {
       window.history.pushState({ bloudiaRoute: "bloud" }, "", "#bloud");
     }
@@ -1118,6 +1117,7 @@ export class BloudiaApp {
         chatId = this.chats.some((chat) => chat.id === savedId) ? savedId : null;
       } catch { chatId = null; }
     }
+    if (this.activeChatId && this.activeChatId !== chatId) this.lastNonBlouChatId = this.activeChatId;
     if (!chatId || !this.chats.some((chat) => chat.id === chatId)) {
       const chat = this.createChat();
       chat.title = "Bloud";
@@ -1138,7 +1138,7 @@ export class BloudiaApp {
     }
     document.getElementById("chat")?.setAttribute("data-route", "chat");
     if (this.activeChatId === this.blouChatId) {
-      const fallback = this.chats.find((chat) => chat.id === this.lastNonBlouChatId)
+      const fallback = this.chats.find((chat) => chat.id === this.lastNonBlouChatId && chat.id !== this.blouChatId)
         ?? this.chats.find((chat) => chat.id !== this.blouChatId);
       if (fallback) {
         this.activeChatId = fallback.id;

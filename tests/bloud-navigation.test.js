@@ -169,6 +169,48 @@ test("browser Back from Bloud restores the previous normal conversation", () => 
   });
 });
 
+test("reopening an already selected Bloud conversation does not mark it as the normal chat", () => {
+  withRouteMocks(({ chatRoot, location }) => {
+    window.localStorage = { getItem: () => "blou-chat", setItem() {} };
+    window.history.pushState = (_state, _title, url) => {
+      location.hash = String(url).includes("#") ? `#${String(url).split("#").at(-1)}` : "";
+    };
+    const app = Object.create(BloudiaApp.prototype);
+    app.chats = [{ id: "regular-chat" }, { id: "blou-chat" }];
+    app.authSession = { user: { id: "account-1" } };
+    app.activeChatId = "blou-chat";
+    app.blouChatId = null;
+    app.lastNonBlouChatId = null;
+    app.selectChat = (id) => { app.activeChatId = id; };
+    app.closeDrawerOnMobile = () => {};
+    app.renderAll = () => {};
+
+    app.openBlouChat();
+    assert.equal(app.lastNonBlouChatId, null);
+    app.leaveBlouRoute();
+
+    assert.equal(app.activeChatId, "regular-chat");
+    assert.equal(location.hash, "#chat");
+    assert.equal(chatRoot.attributes.get("data-route"), "chat");
+  });
+});
+
+test("leaving Bloud ignores a stale last-normal-chat id that points back to Bloud", () => {
+  withRouteMocks(({ chatRoot }) => {
+    const app = Object.create(BloudiaApp.prototype);
+    app.chats = [{ id: "regular-chat" }, { id: "blou-chat" }];
+    app.activeChatId = "blou-chat";
+    app.blouChatId = "blou-chat";
+    app.lastNonBlouChatId = "blou-chat";
+    app.renderAll = () => {};
+
+    app.leaveBlouRoute();
+
+    assert.equal(app.activeChatId, "regular-chat");
+    assert.equal(chatRoot.attributes.get("data-route"), "chat");
+  });
+});
+
 test("leaving Bloud restores the last normal conversation and synchronizes the route", () => {
   withRouteMocks((state) => {
     const { chatRoot, location } = state;
