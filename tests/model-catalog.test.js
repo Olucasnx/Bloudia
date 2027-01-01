@@ -4,11 +4,23 @@ import {
   AUTO_MODEL_ID,
   formatModelCompanyName,
   getAvailableModelOptions,
+  getNightRouterModelOptions,
   getModelOption,
   isSelectableModelId,
   modelIdForProvider,
   normalizeModelId,
 } from "../services/modelCatalog.js";
+
+test("NightRouter picker options exclude BeatAPI and other provider chat models", () => {
+  const options = getNightRouterModelOptions([
+    { id: "anthropic/claude-sonnet", providerId: "nightrouter", displayName: "Claude Sonnet", providerName: "Anthropic" },
+    { id: "beat/limited-chat", providerId: "beatapi", displayName: "Beat Chat" },
+    { id: "gemini/gemini-3.5-flash-lite", providerId: "gemini" },
+  ]);
+
+  assert.deepEqual(options.map(({ id }) => id), [AUTO_MODEL_ID, "anthropic/claude-sonnet"]);
+  assert.equal(options[1].provider, "Anthropic");
+});
 
 test("provider labels use model-company metadata instead of gateway names", () => {
   assert.equal(formatModelCompanyName("NightRouter · Anthropic"), "Anthropic");

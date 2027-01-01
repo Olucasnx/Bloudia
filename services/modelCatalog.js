@@ -200,6 +200,13 @@ export function sortModelOptions(options = []) {
     : [];
 }
 
+export function getNightRouterModelOptions(modelData = []) {
+  const nightRouterModels = Array.isArray(modelData)
+    ? modelData.filter((entry) => entry && typeof entry === "object" && entry.providerId === "nightrouter")
+    : [];
+  return getAvailableModelOptions(nightRouterModels);
+}
+
 export function getAvailableModelOptions(providerData = []) {
   const providers = new Set();
   const registeredMetadata = new Map();

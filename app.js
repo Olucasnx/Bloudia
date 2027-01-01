@@ -15,7 +15,7 @@ import { VoiceChat } from "./services/voiceChat.js";
 import { SupabaseClient } from "./services/supabaseClient.js";
 import { canAttemptChat, isAssistantConfigured, normalizeDailyQuota } from "./services/assistantStatus.js";
 import { DEFAULT_GROQ_MODEL_ID } from "./services/modelUsage.js";
-import { AUTO_MODEL_ID, getAvailableModelOptions, getModelOption, normalizeModelId } from "./services/modelCatalog.js";
+import { AUTO_MODEL_ID, getAvailableModelOptions, getNightRouterModelOptions, normalizeModelId } from "./services/modelCatalog.js";
 import { normalizeDeviceMode, resolveDeviceLayout } from "./services/deviceMode.js";
 import {
   clearLegacyRegistry,
@@ -47,11 +47,9 @@ const MAX_AGENT_REQUEST_BYTES = 650_000;
 // Deixa espaço no corpo de 700 KB para instruções e outros campos, mesmo com escapes JSON.
 const MAX_CHAT_CONTEXT_BYTES = 625_000;
 const SITE_IMAGE_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
-const DEMO_CHAT_PROVIDERS = Object.freeze(["nvidia", "groq", "gemini", "claude"]);
-
 function getPublicChatPickerOptions(catalog = {}) {
   const entries = Array.isArray(catalog.chatModels) ? catalog.chatModels : [];
-  return getAvailableModelOptions(entries).filter((option) => option.id !== AUTO_MODEL_ID);
+  return getNightRouterModelOptions(entries).filter((option) => option.id !== AUTO_MODEL_ID);
 }
 
 function getMediaPickerOptions(catalog = {}) {
@@ -542,7 +540,7 @@ export class BloudiaApp {
       const payload = response.ok ? await response.json() : null;
       if (this.authSession !== authenticatedSession) return;
 
-      this.availableModelOptions = getAvailableModelOptions(response.ok ? (payload?.availableModels ?? payload?.providers) : []);
+      this.availableModelOptions = getNightRouterModelOptions(response.ok ? (payload?.availableModels ?? payload?.providers) : []);
       this.assistantStatus = {
         configured: Boolean(response.ok && payload?.configured === true),
         checked: true,
@@ -924,10 +922,11 @@ export class BloudiaApp {
     const selectedModelId = state.statusReady && !state.demoMode && !modelAvailable
       ? AUTO_MODEL_ID
       : preferredModelId;
+    const publicChatModelOptions = Array.isArray(this.publicChatModelOptions) ? this.publicChatModelOptions : [];
     const modelOptions = state.demoMode
-      ? [...getAvailableModelOptions(DEMO_CHAT_PROVIDERS), ...this.publicChatModelOptions.filter((option) => option.id !== AUTO_MODEL_ID)]
-      : !state.statusReady && selectedModelId !== AUTO_MODEL_ID
-        ? [...this.availableModelOptions, getModelOption(selectedModelId)].filter(Boolean)
+      ? publicChatModelOptions.filter((option) => option.id !== AUTO_MODEL_ID)
+      : !state.statusReady
+        ? [...this.availableModelOptions, ...publicChatModelOptions.filter((option) => option.id === selectedModelId)]
         : this.availableModelOptions;
     this.selectedModelId = selectedModelId;
     this.composer.setModelSelection({ options: modelOptions, selectedModelId, mediaOptions: this.mediaModelOptions });
