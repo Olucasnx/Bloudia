@@ -33,8 +33,10 @@ const COMPANY_DISPLAY_NAMES = new Map([
   ["anthropic", "Anthropic"], ["openai", "OpenAI"], ["google", "Google"], ["google ai", "Google"], ["google gemini", "Google"], ["google deepmind", "Google DeepMind"],
   ["meta", "Meta"], ["mistral", "Mistral AI"], ["deepseek", "DeepSeek"], ["nvidia", "NVIDIA"], ["nvidia nim", "NVIDIA"],
   ["groq", "Groq"], ["xai", "xAI"], ["x.ai", "xAI"], ["cohere", "Cohere"], ["amazon", "Amazon"],
-  ["alibaba", "Alibaba Cloud"], ["alibaba cloud", "Alibaba Cloud"], ["moonshot", "Moonshot AI"],
-  ["tencent", "Tencent"], ["bytedance", "ByteDance"], ["zhipu", "Zhipu AI"], ["01.ai", "01.AI"],
+  ["alibaba", "Alibaba Cloud"], ["alibaba cloud", "Alibaba Cloud"], ["qwen", "Alibaba Cloud"],
+  ["moonshot", "Moonshot AI"], ["moonshot ai", "Moonshot AI"], ["moonshotai", "Moonshot AI"],
+  ["meta ai", "Meta"], ["deepseek ai", "DeepSeek"],
+  ["tencent", "Tencent"], ["bytedance", "ByteDance"], ["zhipu", "Zhipu AI"], ["zhipu ai", "Zhipu AI"], ["01.ai", "01.AI"],
   ["anthropic claude", "Anthropic"], ["empresa do modelo", "Empresa do modelo"],
 ]);
 

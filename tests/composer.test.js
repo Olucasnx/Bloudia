@@ -201,12 +201,18 @@ test("model picker lists public media catalog entries separately and opens the s
     id: "beatapi-media:image:image-model-id",
     label: "Image Model",
     description: "Imagem · text · image",
+    provider: "Alibaba Cloud",
     mediaType: "image",
     mediaModelId: "image-model-id",
   };
   const liveChatModels = getAvailableModelOptions([
     { id: "night/chat-model", displayName: "Night Chat Model", providerId: "nightrouter", providerName: "Anthropic" },
     { id: "beat/chat-model", displayName: "Beat Chat Model", providerId: "beatapi", providerName: "Google" },
+    { id: "groq/chat-model", displayName: "Groq Chat Model", providerId: "beatapi", providerName: "Groq" },
+    { id: "cohere/chat-model", displayName: "Cohere Chat Model", providerId: "beatapi", providerName: "Cohere" },
+    { id: "xai/chat-model", displayName: "xAI Chat Model", providerId: "beatapi", providerName: "xAI" },
+    { id: "tencent/chat-model", displayName: "Tencent Chat Model", providerId: "beatapi", providerName: "Tencent" },
+    { id: "openai/chat-model", displayName: "OpenAI Chat Model", providerId: "beatapi", providerName: "OpenAI" },
   ]).filter((option) => option.id !== AUTO_MODEL_ID);
   let opened = null;
   composer.handlers.onOpenMediaModel = (model) => { opened = model; };
@@ -215,9 +221,17 @@ test("model picker lists public media catalog entries separately and opens the s
   assert.match(composer.modelMenu.innerHTML, /Beat Chat Model/);
   assert.match(composer.modelMenu.innerHTML, /is-anthropic/);
   assert.match(composer.modelMenu.innerHTML, /is-google/);
+  assert.match(composer.modelMenu.innerHTML, /sprite\.svg#brand-anthropic/);
+  assert.match(composer.modelMenu.innerHTML, /sprite\.svg#brand-google/);
+  assert.match(composer.modelMenu.innerHTML, /viewBox="0 0 512 512"[\s\S]*?sprite\.svg#brand-openai/);
+  assert.match(composer.modelMenu.innerHTML, /sprite\.svg#brand-groq/);
+  assert.match(composer.modelMenu.innerHTML, /sprite\.svg#brand-cohere/);
+  assert.match(composer.modelMenu.innerHTML, /sprite\.svg#brand-x-ai/);
+  assert.match(composer.modelMenu.innerHTML, /model-company-mark-letters[^>]*>TE<\/span>/);
   assert.doesNotMatch(composer.modelMenu.innerHTML, /NightRouter|BeatAPI/);
   assert.match(composer.modelMenu.innerHTML, /Imagem e vídeo/);
   assert.match(composer.modelMenu.innerHTML, /Image Model/);
+  assert.match(composer.modelMenu.innerHTML, /sprite\.svg#brand-alibabacloud/);
   assert.match(composer.modelMenu.innerHTML, /data-action="open-media-model"/);
   composer.closeModelMenu = () => {};
   composer.handleClick({ target: { closest: () => ({

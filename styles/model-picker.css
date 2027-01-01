@@ -46,30 +46,45 @@
 .model-company-mark {
   --company-color: var(--accent);
   display: grid; flex: 0 0 36px; width: 36px; height: 36px; place-items: center;
-  border: 1px solid color-mix(in srgb, var(--company-color) 20%, var(--border));
+  overflow: hidden; border: 1px solid color-mix(in srgb, var(--company-color) 20%, var(--border));
   border-radius: 12px;
   background: linear-gradient(145deg, color-mix(in srgb, var(--company-color) 14%, var(--surface-1)), var(--surface-2));
-  color: var(--company-color); font-size: 14px; font-weight: 800; letter-spacing: -.04em;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 35%);
+  color: var(--company-color); box-shadow: inset 0 1px 0 rgb(255 255 255 / 35%);
 }
-.model-company-mark.is-anthropic { --company-color: #c46a42; }
-.model-company-mark.is-openai { --company-color: #18856f; }
+.model-company-mark > svg { display: block; width: 22px; height: 22px; }
+.model-company-mark > svg:not(.bloudia-icon) { fill: currentColor; }
+.model-company-mark.is-anthropic,
+.model-company-mark.is-openai,
+.model-company-mark.is-moonshot,
+.model-company-mark.is-xai { --company-color: #242424; }
+.model-company-mark.is-groq { --company-color: #f43e01; }
+.model-company-mark.is-cohere { --company-color: #355146; background: #fff; }
+.model-company-mark.is-groq > svg,
+.model-company-mark.is-xai > svg { width: 29px; height: auto; }
+.model-company-mark.is-cohere > svg { width: 23px; height: auto; }
 .model-company-mark.is-google { --company-color: #4285f4; }
-.model-company-mark.is-meta { --company-color: #1677f2; font-size: 20px; }
+.model-company-mark.is-meta { --company-color: #0467df; }
 .model-company-mark.is-nvidia { --company-color: #76b900; }
-.model-company-mark.is-groq { --company-color: #d15c2d; }
-.model-company-mark.is-mistral { --company-color: #ef8354; }
-.model-company-mark.is-deepseek { --company-color: #2478db; }
-.model-company-mark.is-xai { --company-color: #a8a8b4; }
-.model-company-mark.is-cohere { --company-color: #396d54; }
-.model-company-mark.is-alibaba { --company-color: #f28c28; }
-.model-company-mark.is-moonshot { --company-color: #7169e8; }
-.model-company-mark.is-tencent { --company-color: #4b7ee8; }
-.model-company-mark.is-bytedance { --company-color: #ec506b; }
-.model-company-mark.is-zhipu { --company-color: #3277e2; }
+.model-company-mark.is-mistral { --company-color: #fa520f; }
+.model-company-mark.is-deepseek { --company-color: #5786fe; }
+.model-company-mark.is-alibaba { --company-color: #ff6a00; }
+.model-company-mark.is-bytedance { --company-color: #3c8cff; }
+.model-company-mark.is-monogram { --company-color: color-mix(in srgb, var(--accent) 78%, var(--text)); }
+.model-company-mark-letters { font-size: 10px; font-weight: 800; letter-spacing: .035em; line-height: 1; }
+:root[data-theme="dark"] .model-company-mark.is-anthropic,
+:root[data-theme="dark"] .model-company-mark.is-openai,
+:root[data-theme="dark"] .model-company-mark.is-moonshot,
+:root[data-theme="dark"] .model-company-mark.is-xai { --company-color: #f1f3f6; }
+:root[data-theme="dark"] .model-company-mark.is-google { --company-color: #8ab4f8; }
+:root[data-theme="dark"] .model-company-mark.is-meta { --company-color: #6aa7ff; }
+:root[data-theme="dark"] .model-company-mark.is-nvidia { --company-color: #9bd334; }
+:root[data-theme="dark"] .model-company-mark.is-mistral { --company-color: #ff835a; }
+:root[data-theme="dark"] .model-company-mark.is-deepseek { --company-color: #82a7ff; }
+:root[data-theme="dark"] .model-company-mark.is-alibaba { --company-color: #ff9a48; }
+:root[data-theme="dark"] .model-company-mark.is-bytedance { --company-color: #82b5ff; }
 .composer-model-option-copy { display: grid; flex: 1 1 auto; min-width: 0; gap: 3px; }
 .composer-model-option-copy strong { overflow: hidden; font-size: 12px; font-weight: 680; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
-.composer-model-company { color: var(--text); font-size: 10px; font-weight: 650; line-height: 1.2; }
+.composer-model-company { overflow: hidden; color: var(--text); font-size: 10px; font-weight: 650; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
 .composer-model-option-detail { overflow: hidden; color: var(--muted); font-size: 9px; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
 .composer-model-type-tag {
   flex: 0 0 auto; padding: 5px 7px; border: 1px solid var(--border); border-radius: 7px;

@@ -17,29 +17,45 @@ function isTextFile(file) {
 }
 
 const COMPANY_MARKS = [
-  { id: "anthropic", match: /anthropic/i, mark: "A" },
-  { id: "openai", match: /openai/i, mark: "O" },
-  { id: "google", match: /google|deepmind/i, mark: "G" },
-  { id: "meta", match: /meta/i, mark: "∞" },
-  { id: "nvidia", match: /nvidia/i, mark: "N" },
-  { id: "groq", match: /groq/i, mark: "G" },
-  { id: "mistral", match: /mistral/i, mark: "M" },
-  { id: "deepseek", match: /deepseek/i, mark: "D" },
-  { id: "xai", match: /xai/i, mark: "X" },
-  { id: "cohere", match: /cohere/i, mark: "C" },
-  { id: "alibaba", match: /alibaba|qwen/i, mark: "A" },
-  { id: "moonshot", match: /moonshot|kimi/i, mark: "K" },
-  { id: "tencent", match: /tencent/i, mark: "T" },
-  { id: "bytedance", match: /bytedance/i, mark: "B" },
-  { id: "zhipu", match: /zhipu|\bglm\b/i, mark: "Z" },
+  { id: "anthropic", match: /anthropic/i, symbol: "anthropic" },
+  { id: "openai", match: /openai/i, symbol: "openai", viewBox: "0 0 512 512" },
+  { id: "google", match: /google|deepmind|gemini/i, symbol: "google" },
+  { id: "meta", match: /meta/i, symbol: "meta" },
+  { id: "nvidia", match: /nvidia/i, symbol: "nvidia" },
+  { id: "groq", match: /groq/i, symbol: "groq", viewBox: "0 0 512 146" },
+  { id: "mistral", match: /mistral/i, symbol: "mistralai" },
+  { id: "deepseek", match: /deepseek/i, symbol: "deepseek" },
+  { id: "xai", match: /xai/i, symbol: "x-ai", viewBox: "0 0 512 196" },
+  { id: "cohere", match: /cohere/i, symbol: "cohere", viewBox: "0 0 512 263" },
+  { id: "alibaba", match: /alibaba|qwen/i, symbol: "alibabacloud" },
+  { id: "moonshot", match: /moonshot|kimi/i, symbol: "moonshotai" },
+  { id: "bytedance", match: /bytedance/i, symbol: "bytedance" },
 ];
+const GENERIC_COMPANY_SUFFIXES = new Set(["ai", "inc", "llc", "ltd", "limited", "corporation", "corp", "company", "co"]);
+
+function companyMonogram(company) {
+  const words = company
+    .replace(/&/g, " ")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()
+    .split(/\s+/)
+    .filter((word) => word && !GENERIC_COMPANY_SUFFIXES.has(word.toLowerCase()));
+  if (!words.length) return "AI";
+  const initials = words.length > 1
+    ? words.slice(0, 2).map((word) => Array.from(word)[0]).join("")
+    : Array.from(words[0]).slice(0, 2).join("");
+  return initials.toLocaleUpperCase("pt-BR");
+}
 
 function companyMarkMarkup(company) {
   const displayName = formatModelCompanyName(company);
   const brand = COMPANY_MARKS.find((candidate) => candidate.match.test(displayName));
-  const initials = displayName.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
-  const mark = brand?.mark ?? (initials.slice(0, 2) || "AI");
-  return `<span class="model-company-mark${brand ? ` is-${brand.id}` : " is-generic"}" role="img" aria-label="${escapeHtml(displayName)}">${escapeHtml(mark)}</span>`;
+  const mark = brand
+    ? `<svg viewBox="${brand.viewBox ?? "0 0 24 24"}" focusable="false" aria-hidden="true"><use href="./assets/icons/sprite.svg#brand-${brand.symbol}"></use></svg>`
+    : displayName === "Empresa do modelo"
+      ? icon("sparkles", 18)
+      : `<span class="model-company-mark-letters" aria-hidden="true">${escapeHtml(companyMonogram(displayName))}</span>`;
+  return `<span class="model-company-mark${brand ? ` is-${brand.id}` : displayName === "Empresa do modelo" ? " is-generic" : " is-monogram"}" aria-hidden="true">${mark}</span>`;
 }
 
 export class Composer {
