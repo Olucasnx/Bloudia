@@ -49,6 +49,11 @@ const MAX_CHAT_CONTEXT_BYTES = 625_000;
 const SITE_IMAGE_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const DEMO_CHAT_PROVIDERS = Object.freeze(["nvidia", "groq", "gemini", "claude"]);
 
+function getPublicChatPickerOptions(catalog = {}) {
+  const entries = Array.isArray(catalog.chatModels) ? catalog.chatModels : [];
+  return getAvailableModelOptions(entries).filter((option) => option.id !== AUTO_MODEL_ID);
+}
+
 function getMediaPickerOptions(catalog = {}) {
   return [
     ...(Array.isArray(catalog.imageModels) ? catalog.imageModels.map((model) => ({ ...model, mediaType: "image" })) : []),
@@ -136,6 +141,7 @@ export class BloudiaApp {
     this.settings = loadSettings();
     this.selectedModelId = normalizeModelId(this.settings.modelId);
     this.availableModelOptions = getAvailableModelOptions([]);
+    this.publicChatModelOptions = [];
     this.mediaModelOptions = [];
     this.chats = loadChats();
     this.staticProjects = loadStaticProjects();
@@ -322,6 +328,7 @@ export class BloudiaApp {
   async loadPublicMediaCatalog() {
     try {
       const catalog = await this.supabaseClient.requestPublicModelCatalog();
+      this.publicChatModelOptions = getPublicChatPickerOptions(catalog);
       this.mediaModelOptions = getMediaPickerOptions(catalog);
     } catch {
       this.mediaModelOptions = [];
@@ -918,7 +925,7 @@ export class BloudiaApp {
       ? AUTO_MODEL_ID
       : preferredModelId;
     const modelOptions = state.demoMode
-      ? getAvailableModelOptions(DEMO_CHAT_PROVIDERS)
+      ? [...getAvailableModelOptions(DEMO_CHAT_PROVIDERS), ...this.publicChatModelOptions.filter((option) => option.id !== AUTO_MODEL_ID)]
       : !state.statusReady && selectedModelId !== AUTO_MODEL_ID
         ? [...this.availableModelOptions, getModelOption(selectedModelId)].filter(Boolean)
         : this.availableModelOptions;

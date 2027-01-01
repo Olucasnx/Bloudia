@@ -56,6 +56,52 @@ function normalizeMediaModel(model: any, expectedType: "image" | "video") {
   };
 }
 
+async function fetchChatModels(apiKey: string, providerId: "nightrouter" | "beatapi"): Promise<unknown[]> {
+  const url = providerId === "nightrouter"
+    ? "https://api.nightrouter.ai/v1/models"
+    : "https://direct.beatapi.io/v1/models";
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20_000);
+  try {
+    const response = await fetch(url, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${apiKey}`, Accept: "application/json" },
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new Error(`${providerId}_upstream_unavailable`);
+    const text = await response.text();
+    if (text.length > 2_000_000) throw new Error(`${providerId}_response_too_large`);
+    let payload: any;
+    try { payload = JSON.parse(text); } catch { throw new Error(`${providerId}_invalid_response`); }
+    const rawModels = Array.isArray(payload?.data) ? payload.data : [];
+    const unique = new Map<string, Record<string, unknown>>();
+    for (const raw of rawModels) {
+      const id = typeof raw?.id === "string" ? raw.id.trim() : "";
+      if (!MODEL_ID_PATTERN.test(id) || unique.has(id)) continue;
+      if (providerId === "nightrouter" && Array.isArray(raw.endpoints)
+        && !raw.endpoints.some((endpoint: unknown) => typeof endpoint === "string"
+          && (endpoint === "/v1/chat/completions" || endpoint.endsWith("/chat/completions")))) continue;
+      const displayName = typeof raw.name === "string" && raw.name.trim() ? raw.name.trim().slice(0, 160) : id;
+      const rawOwner = providerId === "nightrouter" ? raw.owned_by : raw.provider;
+      const owner = typeof rawOwner === "string" && rawOwner.trim() ? rawOwner.trim().slice(0, 80) : "";
+      unique.set(id, {
+        id,
+        displayName,
+        providerId,
+        providerName: providerId === "nightrouter" ? (owner ? `NightRouter · ${owner}` : "NightRouter") : (owner ? `BeatAPI · ${owner}` : "BeatAPI"),
+        description: typeof raw.description === "string" && raw.description.trim()
+          ? raw.description.trim().slice(0, 180)
+          : `Modelo de conversa e criação via ${providerId === "nightrouter" ? "NightRouter" : "BeatAPI"}${owner ? ` · ${owner}` : ""}`,
+      });
+      if (unique.size >= 500) break;
+    }
+    if (!unique.size) throw new Error(`${providerId}_catalog_empty`);
+    return [...unique.values()];
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function fetchMediaModels(apiKey: string, mediaType: "image" | "video"): Promise<unknown[]> {
   const url = new URL("https://api.beatapi.io/v1/media/models");
   url.searchParams.set("media_type", mediaType);
@@ -90,15 +136,26 @@ function errorCode(error: unknown): string {
   return /^[a-z0-9_]{3,64}$/.test(code) ? code : "catalog_unavailable";
 }
 
-async function loadCatalog(apiKey: string): Promise<Record<string, unknown>> {
-  const [image, video] = await Promise.allSettled([
-    fetchMediaModels(apiKey, "image"),
-    fetchMediaModels(apiKey, "video"),
+async function loadCatalog(keys: { beatApi: string; nightRouter: string }): Promise<Record<string, unknown>> {
+  const [image, video, nightRouterChat, beatApiChat] = await Promise.allSettled([
+    keys.beatApi ? fetchMediaModels(keys.beatApi, "image") : Promise.reject(new Error("not_configured")),
+    keys.beatApi ? fetchMediaModels(keys.beatApi, "video") : Promise.reject(new Error("not_configured")),
+    keys.nightRouter ? fetchChatModels(keys.nightRouter, "nightrouter") : Promise.reject(new Error("not_configured")),
+    keys.beatApi ? fetchChatModels(keys.beatApi, "beatapi") : Promise.reject(new Error("not_configured")),
   ]);
+  const chatModels = [
+    ...(nightRouterChat.status === "fulfilled" ? nightRouterChat.value : []),
+    ...(beatApiChat.status === "fulfilled" ? beatApiChat.value : []),
+  ];
   return {
+    chatModels,
     imageModels: image.status === "fulfilled" ? image.value : [],
     videoModels: video.status === "fulfilled" ? video.value : [],
     catalogStatus: {
+      chat: {
+        nightrouter: nightRouterChat.status === "fulfilled" ? "available" : errorCode(nightRouterChat.reason),
+        beatapi: beatApiChat.status === "fulfilled" ? "available" : errorCode(beatApiChat.reason),
+      },
       image: image.status === "fulfilled" ? "available" : errorCode(image.reason),
       video: video.status === "fulfilled" ? "available" : errorCode(video.reason),
     },
@@ -112,18 +169,24 @@ Deno.serve(async (request: Request): Promise<Response> => {
     return jsonResponse({ error: { code: "METHOD_NOT_ALLOWED", message: "Use GET." } }, 405);
   }
 
-  const apiKey = Deno.env.get("BEAT_API_KEY")?.trim() || Deno.env.get("BEATAPI_API_KEY")?.trim() || "";
-  if (!/^[\x21-\x7E]{1,4096}$/.test(apiKey)) {
-    return jsonResponse({ error: { code: "BEATAPI_CONFIGURATION_MISSING", message: "O catálogo não está configurado neste ambiente." } }, 503);
+  const beatApiKey = Deno.env.get("BEAT_API_KEY")?.trim() || Deno.env.get("BEATAPI_API_KEY")?.trim() || "";
+  const nightRouterKey = Deno.env.get("BLOUDIA_API_KEY")?.trim() || "";
+  const validKey = (value: string) => /^[\x21-\x7E]{1,4096}$/.test(value);
+  const keys = {
+    beatApi: validKey(beatApiKey) ? beatApiKey : "",
+    nightRouter: validKey(nightRouterKey) ? nightRouterKey : "",
+  };
+  if (!keys.beatApi && !keys.nightRouter) {
+    return jsonResponse({ error: { code: "MODEL_CATALOG_CONFIGURATION_MISSING", message: "Os catálogos de modelos não estão configurados neste ambiente." } }, 503);
   }
 
   if (catalogCache && catalogCache.expiresAt > Date.now()) return jsonResponse(catalogCache.payload);
-  if (!pendingCatalog) pendingCatalog = loadCatalog(apiKey).finally(() => { pendingCatalog = null; });
+  if (!pendingCatalog) pendingCatalog = loadCatalog(keys).finally(() => { pendingCatalog = null; });
   try {
     const payload = await pendingCatalog;
     catalogCache = { payload, expiresAt: Date.now() + CACHE_TTL_MS };
     return jsonResponse(payload);
   } catch {
-    return jsonResponse({ error: { code: "BEATAPI_CATALOG_UNAVAILABLE", message: "Não foi possível carregar os catálogos da BeatAPI." } }, 502);
+    return jsonResponse({ error: { code: "MODEL_CATALOG_UNAVAILABLE", message: "Não foi possível carregar os catálogos de modelos." } }, 502);
   }
 });

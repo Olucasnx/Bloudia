@@ -39,7 +39,7 @@ A cota interna compartilhada de **5 horas por usuário/dia**, renovada à meia-n
 
 ## Catálogo de modelos de mídia
 
-O seletor do compositor exibe os modelos de imagem e vídeo publicados pela BeatAPI, inclusive na prévia local sem sessão. A lista é carregada por `bloudia-public-model-catalog`, uma Edge Function somente de leitura, com cache curto e `verify_jwt = false`; os schemas são filtrados pelo adapter do servidor. Cadastre `BEAT_API_KEY` ou `BEATAPI_API_KEY` somente nas secrets do Supabase de staging para popular o catálogo. A chave nunca vai ao navegador. Escolher um item na prévia só abre o login; a entrada no estúdio e qualquer geração continuam exigindo uma conta autenticada através do proxy protegido.
+O seletor do compositor reúne os modelos de conversa do NightRouter e da BeatAPI com os modelos de imagem e vídeo da BeatAPI, inclusive na prévia local sem sessão. A lista é carregada por `bloudia-public-model-catalog`, uma Edge Function somente de leitura, com cache curto e `verify_jwt = false`; os schemas são sanitizados no servidor. Configure `BLOUDIA_API_KEY` e `BEAT_API_KEY` ou `BEATAPI_API_KEY` somente nas secrets do Supabase de staging para popular os catálogos. As chaves nunca vão ao navegador. Escolher um modelo na prévia é apenas local; enviar mensagens ou gerar mídia continua exigindo uma conta autenticada e usa os endpoints protegidos.
 
 ## Apps conectados e modo Agente
 

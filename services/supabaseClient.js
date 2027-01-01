@@ -639,7 +639,7 @@ export class SupabaseClient {
     try { payload = await response.json(); } catch { /* resposta sem JSON */ }
     if (!response.ok) {
       const error = new Error(response.status === 503
-        ? "O catálogo BeatAPI ainda não está configurado neste ambiente."
+        ? "Os catálogos de modelos ainda não estão configurados neste ambiente."
         : "Não foi possível carregar o catálogo de modelos agora.");
       error.code = typeof payload?.error?.code === "string" ? payload.error.code : "MODEL_CATALOG_UNAVAILABLE";
       throw error;
