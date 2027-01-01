@@ -44,6 +44,7 @@ const COMPANY_MARKS = [
   { id: "naver", match: /naver|hyperclova/i, symbol: "naver" },
   { id: "lg", match: /(?:^|\b)lg(?:\b|\s|[-])/i, symbol: "lg" },
   { id: "tencent", match: /tencent/i, symbol: "tencenthy" },
+  { id: "zhipu", match: /zhipu|z\.ai/i, symbol: "zdotai" },
 ];
 const GENERIC_COMPANY_SUFFIXES = new Set(["ai", "inc", "llc", "ltd", "limited", "corporation", "corp", "company", "co"]);
 
@@ -65,11 +66,12 @@ function companyMarkMarkup(company, modelLabel = "") {
   const displayName = formatModelCompanyName(company);
   const brand = COMPANY_MARKS.find((candidate) => candidate.match.test(displayName));
   const isGeneric = ["Empresa do modelo", "Fabricante não identificado"].includes(displayName);
-  const monogramSource = isGeneric ? modelLabel || displayName : displayName;
   const mark = brand
     ? `<svg viewBox="${brand.viewBox ?? "0 0 24 24"}" focusable="false" aria-hidden="true"><use href="./assets/icons/sprite.svg#brand-${brand.symbol}"></use></svg>`
-    : `<span class="model-company-mark-letters" aria-hidden="true">${escapeHtml(companyMonogram(monogramSource))}</span>`;
-  return `<span class="model-company-mark${brand ? ` is-${brand.id}` : isGeneric ? " is-model-monogram" : " is-monogram"}" aria-hidden="true">${mark}</span>`;
+    : isGeneric
+      ? icon("spark", 20, "model-company-generic-icon")
+      : `<span class="model-company-mark-letters" aria-hidden="true">${escapeHtml(companyMonogram(displayName))}</span>`;
+  return `<span class="model-company-mark${brand ? ` is-${brand.id}` : isGeneric ? " is-model-generic is-model-monogram" : " is-monogram"}" aria-hidden="true">${mark}</span>`;
 }
 
 export class Composer {

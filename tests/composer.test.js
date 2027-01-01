@@ -230,6 +230,14 @@ test("model picker lists public media catalog entries separately and opens the s
     { id: "custom/hyperclova-x", displayName: "HyperCLOVA X", providerId: "beatapi", providerName: "Custom" },
     { id: "custom/exaone-4", displayName: "EXAONE 4", providerId: "beatapi", providerName: "Custom" },
     { id: "custom/hunyuan-turbo", displayName: "Hunyuan Turbo", providerId: "beatapi", providerName: "Custom" },
+    { id: "stepfun/step-2", displayName: "Step 2", providerId: "beatapi", providerName: "StepFun" },
+    { id: "upstage/solar-pro", displayName: "Solar Pro", providerId: "beatapi", providerName: "Upstage" },
+    { id: "ibm/granite-3", displayName: "Granite 3", providerId: "beatapi", providerName: "IBM" },
+    { id: "ai21/jamba-1.5", displayName: "Jamba 1.5", providerId: "beatapi", providerName: "AI21 Labs" },
+    { id: "tii/falcon-3", displayName: "Falcon 3", providerId: "beatapi", providerName: "TII" },
+    { id: "allenai/olmo-2", displayName: "OLMo 2", providerId: "beatapi", providerName: "Allen Institute for AI" },
+    { id: "zhipu/glm-4", displayName: "GLM 4", providerId: "beatapi", providerName: "Zhipu AI" },
+    { id: "01-ai/yi-large", displayName: "Yi Large", providerId: "beatapi", providerName: "01.AI" },
   ]).filter((option) => option.id !== AUTO_MODEL_ID);
   let opened = null;
   composer.handlers.onOpenMediaModel = (model) => { opened = model; };
@@ -251,11 +259,16 @@ test("model picker lists public media catalog entries separately and opens the s
   for (const company of ["perplexity", "baidu", "xiaomi", "minimax", "huawei", "huggingface", "databricks", "amazon", "microsoft", "snowflake", "naver", "lg", "tencenthy"]) {
     assert.match(composer.modelMenu.innerHTML, new RegExp(`sprite\\.svg#brand-${company}`));
   }
-  assert.match(composer.modelMenu.innerHTML, /model-company-mark-letters[^>]*>UV<\/span>/);
-  assert.match(composer.modelMenu.innerHTML, /is-model-monogram[^>]*>[\s\S]*?model-company-mark-letters[^>]*>GC<\/span>/);
-  const visibleModelCount = (composer.modelMenu.innerHTML.match(/class="composer-model-option(?: |")/g) ?? []).length;
+  assert.match(composer.modelMenu.innerHTML, /sprite\.svg#brand-zdotai/);
+  for (const initials of ["ST", "UP", "IB", "AL", "TI", "AI", "01"]) {
+    assert.match(composer.modelMenu.innerHTML, new RegExp(`model-company-mark-letters[^>]*>${initials}<\\/span>`));
+  }
+  assert.match(composer.modelMenu.innerHTML, /is-model-generic[^>]*>[\s\S]*?model-company-generic-icon/);
+  const modelRows = composer.modelMenu.innerHTML.match(/<button[^>]*class="composer-model-option[\s\S]*?<\/button>/g) ?? [];
+  const visibleModelCount = modelRows.length;
   const renderedMarkCount = (composer.modelMenu.innerHTML.match(/class="model-company-mark(?: |")/g) ?? []).length;
-  assert.equal(renderedMarkCount, visibleModelCount, "every chat and media model row has a brand mark or model monogram");
+  assert.equal(renderedMarkCount, visibleModelCount, "every model row receives a mark container");
+  assert.ok(modelRows.every((row) => /<svg|model-company-mark-letters/.test(row)), "every model row displays a logo, generic icon, or manufacturer monogram");
   assert.doesNotMatch(composer.modelMenu.innerHTML, /NightRouter|BeatAPI/);
   assert.match(composer.modelMenu.innerHTML, /Imagem e vídeo/);
   assert.match(composer.modelMenu.innerHTML, /Image Model/);

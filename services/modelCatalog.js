@@ -44,7 +44,7 @@ const COMPANY_DISPLAY_NAMES = new Map([
 
 const GENERIC_COMPANY_NAMES = new Set([
   "", "custom", "unknown", "other", "unspecified", "unlisted", "n/a", "na", "none", "null", "provider",
-  "empresa do modelo", "nightrouter", "beatapi",
+  "empresa do modelo", "nightrouter", "beatapi", "unknown vendor", "custom engine", "unidentified company",
 ]);
 const MODEL_NAMESPACE_COMPANIES = new Map([
   ["anthropic", "Anthropic"], ["openai", "OpenAI"], ["google", "Google"], ["google-deepmind", "Google DeepMind"], ["meta", "Meta"], ["meta-llama", "Meta"],

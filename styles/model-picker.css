@@ -53,6 +53,7 @@
 }
 .model-company-mark > svg { display: block; width: 22px; height: 22px; }
 .model-company-mark > svg:not(.bloudia-icon) { fill: currentColor; }
+.model-company-mark.is-model-generic > .model-company-generic-icon { fill: none; stroke: currentColor; }
 .model-company-mark.is-anthropic,
 .model-company-mark.is-openai,
 .model-company-mark.is-moonshot,
@@ -84,6 +85,7 @@
 .model-company-mark.is-naver { --company-color: #03c75a; }
 .model-company-mark.is-lg { --company-color: #a50034; }
 .model-company-mark.is-tencent { --company-color: #0052d9; }
+.model-company-mark.is-zhipu { --company-color: #1745d1; }
 .model-company-mark.is-amazon > svg,
 .model-company-mark.is-microsoft > svg { width: 20px; height: 20px; }
 .model-company-mark.is-monogram,
@@ -108,6 +110,7 @@
 :root[data-theme="dark"] .model-company-mark.is-naver { --company-color: #2ee07a; }
 :root[data-theme="dark"] .model-company-mark.is-lg { --company-color: #ff6a9d; }
 :root[data-theme="dark"] .model-company-mark.is-tencent { --company-color: #6ea5ff; }
+:root[data-theme="dark"] .model-company-mark.is-zhipu { --company-color: #829bff; }
 .composer-model-option-copy { display: grid; flex: 1 1 auto; min-width: 0; gap: 3px; }
 .composer-model-option-copy strong { overflow: hidden; font-size: 12px; font-weight: 680; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
 .composer-model-company { overflow: hidden; color: var(--text); font-size: 10px; font-weight: 650; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }

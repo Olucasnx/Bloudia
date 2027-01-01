@@ -16,6 +16,7 @@ test("provider labels use model-company metadata instead of gateway names", () =
   assert.equal(formatModelCompanyName("Qwen"), "Alibaba Cloud");
   assert.equal(formatModelCompanyName("MoonshotAI"), "Moonshot AI");
   assert.equal(formatModelCompanyName("NightRouter"), "Empresa do modelo");
+  assert.equal(formatModelCompanyName("Unknown Vendor"), "Empresa do modelo");
   assert.equal(formatModelCompanyName("Custom"), "Fabricante não identificado");
 });
 
