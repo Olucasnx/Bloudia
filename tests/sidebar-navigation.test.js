@@ -18,6 +18,25 @@ function createSidebarRoot() {
   };
 }
 
+test("sidebar media shortcut closes the drawer and opens the separate studio", () => {
+  const previousDocument = globalThis.document;
+  globalThis.document = { getElementById: () => ({ classList: { toggle() {} } }) };
+  try {
+    const calls = [];
+    const root = createSidebarRoot();
+    const sidebar = new Sidebar(root, {
+      onCloseDrawer: () => calls.push("drawer-closed"),
+      onOpenMedia: () => calls.push("media-opened"),
+    });
+    assert.match(root.innerHTML, /data-action="open-media"/);
+    sidebar.handleClick({ target: { closest: () => ({ dataset: { action: "open-media" } }) } });
+    assert.deepEqual(calls, ["drawer-closed", "media-opened"]);
+  } finally {
+    if (previousDocument === undefined) delete globalThis.document;
+    else globalThis.document = previousDocument;
+  }
+});
+
 test("sidebar and top bar settings controls both invoke the settings panel", async () => {
   const previousDocument = globalThis.document;
   globalThis.document = { getElementById: () => ({ classList: { toggle() {} } }) };

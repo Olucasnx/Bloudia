@@ -3,6 +3,7 @@ import { BLOUDIA_EXTERNAL_MODELS, BLOUDIA_EXTERNAL_PROVIDERS, discoverExternalMo
 import { ARENA_ROUTER_MODEL_ID, ArenaApiError, fetchArenaChatCompletion } from "../_shared/arena-adapter.js";
 import { fetchNightRouterChatCompletion, fetchNightRouterModels, NightRouterApiError } from "../_shared/nightrouter-adapter.js";
 import { countClaudeInputTokens, loadClaudeUsagePolicy, reserveClaudeUsage, settleClaudeUsage } from "../_shared/claude-usage.ts";
+import { BeatApiError, createBeatMediaTask, fetchBeatChatCompletion, fetchBeatMediaModels, fetchBeatMediaTask, fetchBeatTextModels } from "../_shared/beatapi-adapter.js";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -27,6 +28,10 @@ const PROVIDER_STREAM_MAX_OUTPUT_BYTES = 8_000_000;
 const PROVIDER_STREAM_MAX_INPUT_BYTES = 16_000_000;
 const USER_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+function getBeatApiKey(): string {
+  return Deno.env.get("BEAT_API_KEY")?.trim() || Deno.env.get("BEATAPI_API_KEY")?.trim() || "";
+}
+
 const SYSTEM_INSTRUCTION = [
   "Você é o assistente de IA da Bloudia: claro, preciso, cordial e cuidadoso.",
   "Responda em português brasileiro, salvo quando a pessoa pedir outro idioma. Não invente fatos nem diga que executou algo que não executou.",
@@ -36,7 +41,7 @@ const SYSTEM_INSTRUCTION = [
   "Finalize com poucas linhas explicando o que mudou e quais verificações foram feitas ou ficaram impossibilitadas.",
 ].join("\n\n");
 
-type ProviderId = "nvidia" | "groq" | "gemini" | "claude" | "arena";
+type ProviderId = "nvidia" | "groq" | "gemini" | "claude" | "arena" | "beatapi";
 type ProviderConfig = {
   id: string;
   providerId: ProviderId;
@@ -706,8 +711,11 @@ async function providerChatResponse(request: Request, requestId: string, input: 
   const arenaConfigured = /^[\x21-\x7E]+$/.test(arenaApiKey);
   // BLOUDIA_API_KEY is the shared, server-only NightRouter credential for the app.
   const nightRouterApiKey = Deno.env.get("BLOUDIA_API_KEY")?.trim() ?? "";
+  const beatApiKey = getBeatApiKey();
+  const beatApiConfigured = /^[\x21-\x7E]{1,4096}$/.test(beatApiKey);
   const nightRouterConfigured = /^[\x21-\x7E]{1,4096}$/.test(nightRouterApiKey);
   let nightRouterModels: Awaited<ReturnType<typeof fetchNightRouterModels>> = [];
+  let beatApiModels: Awaited<ReturnType<typeof fetchBeatTextModels>> = [];
   const modelIdInput = typeof input.modelId === "string" ? input.modelId : "";
   const needsNightRouterCatalog = input.action === "provider-status"
     || (modelIdInput !== "" && modelIdInput !== "auto" && !getRegisteredModel(modelIdInput))
@@ -716,6 +724,14 @@ async function providerChatResponse(request: Request, requestId: string, input: 
     try { nightRouterModels = await fetchNightRouterModels(nightRouterApiKey); }
     catch { nightRouterModels = []; }
   }
+  const needsBeatApiCatalog = beatApiConfigured
+    && (input.action === "provider-status"
+      || (modelIdInput !== "" && modelIdInput !== "auto" && !getRegisteredModel(modelIdInput))
+      || (providers.length === 0 && !arenaConfigured && nightRouterModels.length === 0));
+  if (needsBeatApiCatalog) {
+    try { beatApiModels = await fetchBeatTextModels({ apiKey: beatApiKey, signal: request.signal }); }
+    catch { beatApiModels = []; }
+  }
   if (input.action === "provider-status") {
     const genericChatSelection = providers.length > 0
       ? { mode: "provider-fallback", providers: providers.map(({ config }) => config.providerId) }
@@ -723,10 +739,12 @@ async function providerChatResponse(request: Request, requestId: string, input: 
         ? { mode: "arena-router", model: ARENA_ROUTER_MODEL_ID }
         : nightRouterModels.length > 0
           ? { mode: "nightrouter-model", model: nightRouterModels[0].id }
-          : { mode: "unavailable", providers: [] };
+          : beatApiModels.length > 0
+            ? { mode: "beatapi-model", model: beatApiModels[0].id }
+            : { mode: "unavailable", providers: [] };
     return jsonResponse({
-      configured: providers.length > 0 || arenaConfigured || nightRouterModels.length > 0,
-      providers: [...providers.map(({ config }) => config.providerId), ...(arenaConfigured ? ["arena"] : []), ...(nightRouterModels.length > 0 ? ["nightrouter"] : [])],
+      configured: providers.length > 0 || arenaConfigured || nightRouterModels.length > 0 || beatApiModels.length > 0,
+      providers: [...providers.map(({ config }) => config.providerId), ...(arenaConfigured ? ["arena"] : []), ...(nightRouterModels.length > 0 ? ["nightrouter"] : []), ...(beatApiModels.length > 0 ? ["beatapi"] : [])],
       availableModels: [
         ...providers.map(({ config }) => ({
           id: config.id,
@@ -735,12 +753,13 @@ async function providerChatResponse(request: Request, requestId: string, input: 
           providerName: config.providerName,
         })),
         ...nightRouterModels,
+        ...beatApiModels.filter((model) => !nightRouterModels.some((existing) => existing.id === model.id) && !providers.some(({ config }) => config.id === model.id)),
       ],
       invalidProviders: invalidProviderIds,
       genericChatSelection,
     }, 200, requestId);
   }
-  if (providers.length === 0 && !arenaConfigured && nightRouterModels.length === 0) {
+  if (providers.length === 0 && !arenaConfigured && nightRouterModels.length === 0 && beatApiModels.length === 0) {
     const invalid = invalidProviderIds.length > 0;
     return errorResponse(
       invalid ? "ASSISTANT_CONFIGURATION_ERROR" : "ASSISTANT_UNAVAILABLE",
@@ -755,6 +774,7 @@ async function providerChatResponse(request: Request, requestId: string, input: 
 
   let requestedProviderId: ProviderId | null = null;
   let requestedNightRouterModel: (typeof nightRouterModels)[number] | null = null;
+  let requestedBeatApiModel: (typeof beatApiModels)[number] | null = null;
   if (input.modelId !== undefined && input.modelId !== "auto") {
     if (typeof input.modelId !== "string" || input.modelId.length > 160) {
       return errorResponse("INVALID_MODEL", "O modelo solicitado é inválido.", 400, requestId);
@@ -767,8 +787,9 @@ async function providerChatResponse(request: Request, requestId: string, input: 
       }
     } else {
       requestedNightRouterModel = nightRouterModels.find((model) => model.id === input.modelId) ?? null;
-      if (!requestedNightRouterModel) {
-        return errorResponse(nightRouterConfigured ? "MODEL_UNAVAILABLE" : "INVALID_MODEL", "O modelo solicitado não está disponível.", nightRouterConfigured ? 404 : 400, requestId);
+      if (!requestedNightRouterModel) requestedBeatApiModel = beatApiModels.find((model) => model.id === input.modelId) ?? null;
+      if (!requestedNightRouterModel && !requestedBeatApiModel) {
+        return errorResponse(nightRouterConfigured || beatApiConfigured ? "MODEL_UNAVAILABLE" : "INVALID_MODEL", "O modelo solicitado não está disponível.", (nightRouterConfigured || beatApiConfigured) ? 404 : 400, requestId);
       }
     }
   }
@@ -817,6 +838,49 @@ async function providerChatResponse(request: Request, requestId: string, input: 
         status,
         requestId,
       );
+      if (apiError?.retryAfter) response.headers.set("Retry-After", apiError.retryAfter);
+      return response;
+    }
+  }
+
+  const beatApiModelToUse = requestedBeatApiModel
+    ?? (providers.length === 0 && !arenaConfigured && nightRouterModels.length === 0 ? beatApiModels[0] ?? null : null);
+  if (beatApiModelToUse) {
+    try {
+      const completion = await fetchBeatChatCompletion({
+        apiKey: beatApiKey,
+        model: beatApiModelToUse.id,
+        messages: normalized.messages,
+        temperature: normalized.temperature,
+        maxOutputTokens: normalized.maxOutputTokens ?? undefined,
+        signal: request.signal,
+      });
+      const headers = new Headers(CORS_HEADERS);
+      headers.set("Cache-Control", "no-store");
+      headers.set("X-Request-Id", requestId);
+      headers.set("X-Bloudia-Handler", "bloudia-provider-chat");
+      headers.set("X-Bloudia-Provider", "beatapi");
+      headers.set("X-Bloudia-Model", beatApiModelToUse.id);
+      if (completion.jsonPayload) {
+        const reply = extractReply(completion.jsonPayload);
+        if (!reply) return errorResponse("BEATAPI_INVALID_RESPONSE", "A BeatAPI retornou uma resposta inválida.", 502, requestId);
+        const usage = input.captureUsage === true ? normalizeProviderUsage(completion.jsonPayload.usage) : null;
+        const response = jsonResponse({ reply, providerUsed: "beatapi", ...(input.captureUsage === true ? { usage } : {}) }, 200, requestId);
+        for (const [name, value] of headers) response.headers.set(name, value);
+        return response;
+      }
+      headers.set("Content-Type", "text/event-stream; charset=utf-8");
+      return new Response(filterProviderStream(completion.response.body!, request.signal, input.captureUsage === true), { status: 200, headers });
+    } catch (error) {
+      if (request.signal.aborted) throw error;
+      const apiError = error instanceof BeatApiError ? error : null;
+      const status = apiError?.status ?? 502;
+      const message = status === 402 ? "A conta BeatAPI não tem créditos disponíveis."
+        : status === 401 || status === 403 ? "A chave BeatAPI não tem permissão para este modelo."
+          : status === 404 ? "Este modelo não está mais disponível na BeatAPI. Atualize a lista e escolha outro."
+            : status === 429 ? "A BeatAPI atingiu temporariamente o limite de solicitações. Tente novamente mais tarde."
+              : "Não foi possível concluir a solicitação pela BeatAPI.";
+      const response = errorResponse(apiError?.code ?? "beatapi_upstream_unavailable", message, status, requestId);
       if (apiError?.retryAfter) response.headers.set("Retry-After", apiError.retryAfter);
       return response;
     }
@@ -1060,6 +1124,45 @@ async function providerChatResponse(request: Request, requestId: string, input: 
   );
 }
 
+async function beatMediaResponse(request: Request, requestId: string, input: Record<string, unknown>): Promise<Response> {
+  const apiKey = getBeatApiKey();
+  if (!/^[\x21-\x7E]{1,4096}$/.test(apiKey)) {
+    return errorResponse("BEATAPI_CONFIGURATION_MISSING", "A área Mídia ainda não está configurada no servidor.", 503, requestId);
+  }
+  try {
+    if (input.action === "beat-media-models") {
+      const mediaType = input.mediaType;
+      const models = await fetchBeatMediaModels({ apiKey, mediaType: typeof mediaType === "string" ? mediaType : "", signal: request.signal });
+      return jsonResponse({ mediaType, models }, 200, requestId);
+    }
+    if (input.action === "beat-media-create") {
+      const mediaType = input.mediaType;
+      if (mediaType !== "image" && mediaType !== "video") return errorResponse("INVALID_MEDIA_TYPE", "Escolha imagem ou vídeo.", 400, requestId);
+      const task = await createBeatMediaTask({ apiKey, mediaType, input: input.taskInput, signal: request.signal });
+      return jsonResponse({ task }, 201, requestId);
+    }
+    if (input.action === "beat-media-task") {
+      const task = await fetchBeatMediaTask({ apiKey, taskId: typeof input.taskId === "string" ? input.taskId : "", signal: request.signal });
+      return jsonResponse({ task }, 200, requestId);
+    }
+    return errorResponse("UNKNOWN_ACTION", "A solicitação não foi reconhecida.", 400, requestId);
+  } catch (error) {
+    if (request.signal.aborted) throw error;
+    const apiError = error instanceof BeatApiError ? error : null;
+    const status = apiError?.status ?? 502;
+    const code = apiError?.code ?? "beatapi_upstream_unavailable";
+    const message = status === 402 ? "A conta BeatAPI não tem créditos disponíveis."
+      : status === 401 || status === 403 ? "A chave BeatAPI não tem permissão para esta operação."
+        : status === 404 ? "O modelo ou tarefa não está disponível."
+          : status === 429 ? "A BeatAPI está ocupada. Tente novamente em instantes."
+            : status === 400 ? "A BeatAPI recusou os parâmetros desta solicitação. Revise as opções e tente novamente."
+              : "Não foi possível completar a operação de mídia agora.";
+    const response = errorResponse(code.toUpperCase().replaceAll("-", "_"), message, status, requestId);
+    if (apiError?.retryAfter) response.headers.set("Retry-After", apiError.retryAfter);
+    return response;
+  }
+}
+
 Deno.serve(async (request: Request): Promise<Response> => {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
   const requestId = makeRequestId(request);
@@ -1080,6 +1183,9 @@ Deno.serve(async (request: Request): Promise<Response> => {
   try { input = JSON.parse(bodyText); } catch { return errorResponse("INVALID_REQUEST", "Não foi possível ler a mensagem.", 400, requestId); }
   if (!input || typeof input !== "object" || Array.isArray(input)) return errorResponse("INVALID_REQUEST", "A solicitação não foi reconhecida.", 400, requestId);
   const record = input as Record<string, unknown>;
+  if (["beat-media-models", "beat-media-create", "beat-media-task"].includes(String(record.action))) {
+    return await beatMediaResponse(request, requestId, record);
+  }
   if (record.action !== "provider-chat" && record.action !== "provider-status") {
     return errorResponse("UNKNOWN_ACTION", "A solicitação não foi reconhecida.", 400, requestId);
   }

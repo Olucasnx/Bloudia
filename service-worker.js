@@ -1,4 +1,4 @@
-const CACHE_NAME = "bloudia-shell-v199";
+const CACHE_NAME = "bloudia-shell-v202";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -20,6 +20,7 @@ const APP_SHELL = [
   "./styles/blou-professional.css",
   "./styles/professional-refinement.css",
   "./styles/sitewide-detail-polish.css",
+  "./styles/media-studio.css",
   "./styles/button-system.css",
   "./styles/experience-polish.css",
   "./assets/icons/sprite.svg",
@@ -49,6 +50,7 @@ const APP_SHELL = [
   "./components/SettingsModal.js",
   "./components/ConnectorsModal.js",
   "./components/StaticProjectWorkspace.js",
+  "./components/MediaStudio.js",
   "./utils/dom.js",
   "./utils/markdown.js",
   "./utils/sourceLinks.js",

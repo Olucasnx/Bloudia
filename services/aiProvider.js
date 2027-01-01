@@ -150,7 +150,7 @@ async function readEventStream(response, onDelta, signal) {
   }
 }
 
-const API_PROVIDER_IDS = new Set(["nvidia", "groq", "gemini", "claude", "nightrouter"]);
+const API_PROVIDER_IDS = new Set(["nvidia", "groq", "gemini", "claude", "nightrouter", "beatapi"]);
 
 function apiResponseError(payload, status) {
   const rawError = payload?.error;

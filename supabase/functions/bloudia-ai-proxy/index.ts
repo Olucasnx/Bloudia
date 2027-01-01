@@ -348,7 +348,9 @@ Deno.serve(async (request: Request): Promise<Response> => {
       targetFunction = "bloudia-integrations";
     } else if (payload._route === "agent") targetFunction = "bloudia-agent";
     else if (
-      payload.action === "provider-chat" || payload.action === "provider-status"
+      payload.action === "provider-chat" || payload.action === "provider-status" ||
+      payload.action === "beat-media-models" || payload.action === "beat-media-create" ||
+      payload.action === "beat-media-task"
     ) targetFunction = "bloudia-provider-chat";
     else if (payload.action === "speech") targetFunction = "bloudia-speech";
     else if (payload.action === "usage") targetFunction = "bloudia-ai";

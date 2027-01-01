@@ -47,16 +47,19 @@ test("registered model display metadata can be configured by the server", () => 
   assert.equal(options[1].description, "Escrita e análise aprofundadas");
 });
 
-test("NightRouter model discovery exposes sanitized dynamic models without trusting other providers", () => {
+test("NightRouter and BeatAPI discovery expose sanitized dynamic chat models without trusting other providers", () => {
   const options = getAvailableModelOptions([
     { id: "anthropic/claude-fable-5", displayName: "Claude Fable 5", providerId: "nightrouter", providerName: "NightRouter · Anthropic" },
     { id: "gpt-next-mini", displayName: "GPT Next Mini", providerId: "nightrouter", providerName: "NightRouter" },
     { id: "bad model", displayName: "Bad", providerId: "nightrouter" },
     { id: "other/model", displayName: "Not trusted", providerId: "unknown" },
+    { id: "claude-4.5-sonnet", displayName: "Claude 4.5 Sonnet", providerId: "beatapi", providerName: "BeatAPI · Anthropic" },
   ]);
-  assert.deepEqual(options.map(({ id }) => id), ["auto", "anthropic/claude-fable-5", "gpt-next-mini"]);
+  assert.deepEqual(options.map(({ id }) => id), ["auto", "anthropic/claude-fable-5", "gpt-next-mini", "claude-4.5-sonnet"]);
   assert.equal(options[1].label, "Claude Fable 5");
   assert.equal(options[1].provider, "NightRouter · Anthropic");
   assert.equal(normalizeModelId("anthropic/claude-fable-5"), "anthropic/claude-fable-5");
   assert.equal(getModelOption("gpt-next-mini").provider, "NightRouter");
+  assert.equal(options[3].provider, "BeatAPI · Anthropic");
+  assert.equal(options[3].label, "Claude 4.5 Sonnet");
 });

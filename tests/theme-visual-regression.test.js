@@ -40,7 +40,7 @@ test("Bloud mode loads its scoped responsive layout and includes it in the offli
   assert.ok(html.includes("styles/blou-professional.css?v=1"));
   assert.ok(serviceWorker.includes("./styles/blou-professional.css"));
   assert.ok(serviceWorker.includes("./styles/professional-refinement.css"));
-  assert.ok(serviceWorker.includes('CACHE_NAME = "bloudia-shell-v199"'));
+  assert.ok(serviceWorker.includes('CACHE_NAME = "bloudia-shell-v202"'));
   assert.ok(serviceWorker.includes("./services/blouStyleProfile.js"));
   assert.ok(html.indexOf("styles/blou-professional.css?v=1") > html.indexOf("styles/blou-refinements.css?v=5"));
   assert.ok(html.includes("styles/professional-refinement.css?v=8"));
@@ -173,7 +173,7 @@ test("touch entry preserves Enter for newlines, adds the slash shortcut, and ref
   assert.ok(html.includes("styles/freebuff.css?v=26"));
   assert.ok(html.includes("styles/model-picker.css?v=3"));
   assert.ok(html.includes("supabaseBootstrap.js?v=3"));
-  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v199"/);
+  assert.match(serviceWorker, /CACHE_NAME = "bloudia-shell-v202"/);
   assert.ok(html.includes("styles/design-system.css?v=2"));
   assert.ok(serviceWorker.includes("./styles/design-system.css"));
   assert.ok(html.includes("styles/landing-concept.css?v=8"));

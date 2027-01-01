@@ -9,6 +9,7 @@ import { SettingsModal } from "./components/SettingsModal.js";
 import { ConnectorsModal } from "./components/ConnectorsModal.js";
 import { ProfileModal } from "./components/ProfileModal.js";
 import { StaticProjectWorkspace } from "./components/StaticProjectWorkspace.js";
+import { MediaStudio } from "./components/MediaStudio.js";
 import { requestApiChat } from "./services/aiProvider.js";
 import { VoiceChat } from "./services/voiceChat.js";
 import { SupabaseClient } from "./services/supabaseClient.js";
@@ -165,6 +166,7 @@ export class BloudiaApp {
       onSelectChat: (id) => this.selectChat(id),
       onOpenSettings: () => this.openSettings(),
       onOpenConnectors: () => this.openConnectors(),
+      onOpenMedia: () => this.openMediaStudio(),
       onRenameChat: (id, title) => this.renameChat(id, title),
       onTogglePin: (id) => this.togglePin(id),
       onDeleteChat: (id) => this.deleteChat(id),
@@ -202,6 +204,10 @@ export class BloudiaApp {
       onToast: (message, type) => this.showToast(message, type),
     });
     this.staticProjectWorkspace.setProjects(this.staticProjects);
+    this.mediaStudio = new MediaStudio(document.getElementById("media-root"), {
+      client: this.supabaseClient,
+      onBackToChat: () => this.leaveMediaStudio(),
+    });
 
     this.composer = new Composer(document.getElementById("composer-root"), {
       onSubmit: (text, attachments, mode) => this.submitMessage(text, attachments, mode),
@@ -297,7 +303,7 @@ export class BloudiaApp {
   setScreenRoute(screen, { replace = false } = {}) {
     const browser = globalThis.window;
     if (!browser?.location || !browser?.history) return;
-    const safeScreen = ["entrar", "cadastro", "auth", "chat"].includes(screen) ? screen : "";
+    const safeScreen = ["entrar", "cadastro", "auth", "chat", "media"].includes(screen) ? screen : "";
     const current = `${browser.location.pathname}${browser.location.search}${safeScreen ? `#${safeScreen}` : ""}`;
     const method = replace ? "replaceState" : "pushState";
     browser.history[method]?.(browser.history.state, "", current);
@@ -316,6 +322,27 @@ export class BloudiaApp {
     this.landingPage.show();
   }
 
+  openMediaStudio() {
+    if (!this.authSession || this.authSession.demo) {
+      this.openAuthentication("signin");
+      return;
+    }
+    if (this.voiceConversation?.active) this.endVoiceConversation();
+    this.setScreenRoute("media");
+    this.setChatScreenVisible(false);
+    this.landingPage.hide();
+    this.authScreen.hide();
+    this.mediaStudio?.show();
+  }
+
+  leaveMediaStudio() {
+    this.mediaStudio?.hide();
+    this.setScreenRoute("chat");
+    this.setChatScreenVisible(true);
+    this.landingPage.hide();
+    this.authScreen.hide();
+  }
+
   setChatScreenVisible(visible) {
     const chatRoot = globalThis.document?.getElementById?.("chat");
     if (!chatRoot) return;
@@ -329,10 +356,25 @@ export class BloudiaApp {
       route = this.authSession ? "chat" : "";
       this.setScreenRoute(route, { replace: true });
     }
+    if (route !== "media") this.mediaStudio?.hide();
     if (["entrar", "cadastro", "auth"].includes(route)) {
       this.setChatScreenVisible(false);
       this.landingPage.hide();
       this.authScreen.show(route === "cadastro" ? "signup" : "signin");
+      return;
+    }
+    if (route === "media") {
+      if (!this.authSession || this.authSession.demo) {
+        this.setChatScreenVisible(false);
+        this.setScreenRoute("entrar", { replace: true });
+        this.landingPage.hide();
+        this.authScreen.show("signin");
+        return;
+      }
+      this.setChatScreenVisible(false);
+      this.landingPage.hide();
+      this.authScreen.hide();
+      this.mediaStudio?.show();
       return;
     }
     if (route === "chat") {

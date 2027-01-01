@@ -62,9 +62,9 @@ function renderDailyQuotaUnavailableMarkup({ loading, canRetry }) {
 }
 
 export class Sidebar {
-  constructor(root, { onNewChat, onSelectChat, onOpenSettings, onOpenConnectors, onRenameChat, onTogglePin, onDeleteChat, onCloseDrawer, onEditProfile, onSignOut, onLoadModelUsage, onRefreshQuota }) {
+  constructor(root, { onNewChat, onSelectChat, onOpenSettings, onOpenConnectors, onOpenMedia, onRenameChat, onTogglePin, onDeleteChat, onCloseDrawer, onEditProfile, onSignOut, onLoadModelUsage, onRefreshQuota }) {
     this.root = root;
-    this.handlers = { onNewChat, onSelectChat, onOpenSettings, onOpenConnectors, onRenameChat, onTogglePin, onDeleteChat, onCloseDrawer, onEditProfile, onSignOut, onLoadModelUsage, onRefreshQuota };
+    this.handlers = { onNewChat, onSelectChat, onOpenSettings, onOpenConnectors, onOpenMedia, onRenameChat, onTogglePin, onDeleteChat, onCloseDrawer, onEditProfile, onSignOut, onLoadModelUsage, onRefreshQuota };
     this.query = "";
     this.quotaDetailRequestId = 0;
     this.dailyQuota = null;
@@ -84,6 +84,7 @@ export class Sidebar {
         </div>
         <div class="sidebar-primary">
           <button class="button button-primary" type="button" data-action="new-chat">${icon("plus", 18)}<span>Novo chat</span></button>
+          <button class="button sidebar-media-button" type="button" data-action="open-media">${icon("spark", 18)}<span>Mídia</span></button>
         </div>
         <label class="sidebar-search">
           ${icon("search", 18)}
@@ -333,6 +334,11 @@ export class Sidebar {
     }
     if (action === "new-chat") {
       this.handlers.onNewChat?.();
+      return;
+    }
+    if (action === "open-media") {
+      this.handlers.onCloseDrawer?.();
+      this.handlers.onOpenMedia?.();
       return;
     }
     if (action === "open-connectors") {

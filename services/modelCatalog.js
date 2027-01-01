@@ -90,14 +90,14 @@ export function getAvailableModelOptions(providerData = []) {
           description: typeof entry.description === "string" && entry.description.trim() ? entry.description.trim().slice(0, 180) : registeredModel.description,
         });
       }
-      if (providerId !== "nightrouter" || !isSafeModelId(id) || MODELS_BY_ID.has(id)) continue;
+      if (!["nightrouter", "beatapi"].includes(providerId) || !isSafeModelId(id) || MODELS_BY_ID.has(id)) continue;
       if (!dynamicModels.has(id)) {
         dynamicModels.set(id, Object.freeze({
           id,
           providerId,
           label: typeof entry.displayName === "string" && entry.displayName.trim() ? entry.displayName.trim().slice(0, 160) : id,
-          provider: typeof entry.providerName === "string" && entry.providerName.trim() ? entry.providerName.trim().slice(0, 96) : "NightRouter",
-          description: typeof entry.description === "string" && entry.description.trim() ? entry.description.trim().slice(0, 180) : "Modelo disponível pela API NightRouter",
+          provider: typeof entry.providerName === "string" && entry.providerName.trim() ? entry.providerName.trim().slice(0, 96) : (providerId === "beatapi" ? "BeatAPI" : "NightRouter"),
+          description: typeof entry.description === "string" && entry.description.trim() ? entry.description.trim().slice(0, 180) : `Modelo disponível pela API ${providerId === "beatapi" ? "BeatAPI" : "NightRouter"}`,
         }));
       }
     }

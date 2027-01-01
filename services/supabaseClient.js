@@ -629,6 +629,32 @@ export class SupabaseClient {
     }
   }
 
+  async requestBeatMedia(action, input = {}, signal) {
+    const response = await this.invokeFunction({ action, ...input }, signal);
+    let payload = null;
+    try { payload = await response.json(); } catch { /* resposta sem JSON */ }
+    if (!response.ok) {
+      const code = typeof payload?.error?.code === "string" ? payload.error.code : "BEATAPI_REQUEST_FAILED";
+      const message = code === "BEATAPI_CONFIGURATION_MISSING"
+        ? "A área Mídia ainda não está configurada neste ambiente."
+        : response.status === 402
+          ? "A conta BeatAPI está sem créditos para esta solicitação."
+          : response.status === 401 || response.status === 403
+            ? "A chave BeatAPI não tem permissão para esta operação."
+            : response.status === 429
+              ? "A BeatAPI está ocupada. Tente novamente em instantes."
+              : response.status === 404
+                ? "O modelo ou a tarefa não está mais disponível. Atualize a lista e tente novamente."
+                : response.status === 400
+                  ? "Revise os parâmetros desta geração."
+                  : "Não foi possível concluir a operação BeatAPI agora.";
+      const error = new Error(message);
+      error.code = code;
+      throw error;
+    }
+    return payload ?? {};
+  }
+
   async synthesizeSpeech(text, signal) {
     const response = await this.invokeFunction({
       action: "speech",
