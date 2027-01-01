@@ -336,6 +336,13 @@ export class BloudiaApp {
       return;
     }
     if (route === "chat") {
+      // Browser Back from the dedicated Bloud route changes the URL to #chat,
+      // but the active conversation still points at Bloud. Restore the prior
+      // regular conversation here, just like the in-app "Voltar ao chat" action.
+      if (this.authSession && this.blouChatId && this.activeChatId === this.blouChatId) {
+        this.leaveBlouRoute();
+        return;
+      }
       if (!this.authSession) {
         this.setChatScreenVisible(false);
         this.setScreenRoute("entrar", { replace: true });

@@ -76,15 +76,16 @@ test("Bloud header provides a working return-to-chat action", () => {
   const chat = new ChatArea({ headerRoot, chatRoot, onBackToChat: () => { returned += 1; } });
   chat.renderHeader({ demoMode: false, blouMode: true });
 
-  assert.match(headerRoot.innerHTML, /data-action="back-to-chat"/);
-  assert.match(headerRoot.innerHTML, /data-action="blou-return-to-avatar"/);
-  assert.match(headerRoot.innerHTML, /aria-label="Voltar ao avatar do Bloud no início da conversa"/);
+  assert.equal((headerRoot.innerHTML.match(/data-action="back-to-chat"/g) ?? []).length, 2);
+  assert.match(headerRoot.innerHTML, /aria-label="Voltar ao chat"/);
   const brandButton = headerRoot.innerHTML.match(/<button class="blou-topbar-brand"[\s\S]*?<\/button>/)?.[0] ?? "";
+  assert.match(brandButton, /data-action="back-to-chat"/);
   assert.equal((brandButton.match(/class="blou-particle-eye"/g) ?? []).length, 2);
   assert.doesNotMatch(brandButton, /blou-particle-mouth/);
   assert.doesNotMatch(headerRoot.innerHTML, /data-action="open-blou-chat"/);
   chat.handleHeaderClick({ target: { closest: () => ({ dataset: { action: "back-to-chat" } }) } });
-  assert.equal(returned, 1);
+  chat.handleHeaderClick({ target: { closest: () => ({ dataset: { action: "back-to-chat" } }) } });
+  assert.equal(returned, 2);
 });
 
 test("Bloud header surfaces a compact statistics action only when the route is active", () => {
@@ -101,28 +102,6 @@ test("Bloud header surfaces a compact statistics action only when the route is a
 
   chat.renderHeader({ demoMode: false, blouMode: false });
   assert.doesNotMatch(headerRoot.innerHTML, /open-blou-analytics/);
-});
-
-test("Bloud avatar visibility collapses after scrolling and its header control returns to it", () => {
-  const headerRoot = { innerHTML: "", addEventListener() {} };
-  let returnedToTop = null;
-  let compact = false;
-  const scroller = {
-    scrollTop: 96,
-    scrollTo: (options) => { returnedToTop = options; },
-    classList: { toggle: (_name, value) => { compact = value; } },
-  };
-  const chatRoot = {
-    addEventListener() {},
-    classList: { contains: (name) => name === "is-blou-mode" },
-    querySelector: () => scroller,
-  };
-  const chat = new ChatArea({ headerRoot, chatRoot });
-  chat.handleScroll({ target: { closest: () => scroller } });
-  assert.equal(compact, true);
-  chat.handleHeaderClick({ target: { closest: () => ({ dataset: { action: "blou-return-to-avatar" } }) } });
-  assert.equal(returnedToTop.top, 0);
-  assert.equal(returnedToTop.behavior, "smooth");
 });
 
 test("renderAll activates Bloud presentation only for its isolated conversation", () => {
@@ -166,6 +145,27 @@ test("Bloud performance statistics only average successful responses with timest
     userMessages: 1,
     completedResponses: 3,
     averageResponseMs: 1250,
+  });
+});
+
+test("browser Back from Bloud restores the previous normal conversation", () => {
+  withRouteMocks(({ chatRoot, location }) => {
+    location.hash = "#chat";
+    const app = Object.create(BloudiaApp.prototype);
+    app.authSession = { user: { id: "account-1" } };
+    app.chats = [{ id: "regular-chat" }, { id: "blou-chat" }];
+    app.activeChatId = "blou-chat";
+    app.blouChatId = "blou-chat";
+    app.lastNonBlouChatId = "regular-chat";
+    let renders = 0;
+    app.renderAll = () => { renders += 1; };
+
+    app.syncScreenRoute();
+
+    assert.equal(app.activeChatId, "regular-chat");
+    assert.equal(location.hash, "#chat");
+    assert.equal(chatRoot.attributes.get("data-route"), "chat");
+    assert.equal(renders, 1);
   });
 });
 

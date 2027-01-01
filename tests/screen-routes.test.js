@@ -12,8 +12,8 @@ const app = await readFile(new URL("../app.js", import.meta.url), "utf8");
   assert.match(app, /\["entrar", "cadastro", "auth"\]\.includes\(route\)/);
  });
 
-test("chat links require the existing session and redirect guests to real sign-in", () => {
-  assert.match(app, /if \(route === "chat"\)\s*\{\s*if \(!this\.authSession\)\s*\{\s*this\.setChatScreenVisible\(false\);\s*this\.setScreenRoute\("entrar", \{ replace: true \}\);\s*this\.landingPage\.hide\(\);\s*this\.authScreen\.show\("signin"\)/);
+test("chat links restore the previous normal chat when returning from Bloud and guests go to sign-in", () => {
+  assert.match(app, /if \(route === "chat"\)\s*\{[\s\S]*?this\.activeChatId === this\.blouChatId\)\s*\{\s*this\.leaveBlouRoute\(\);\s*return;\s*\}\s*if \(!this\.authSession\)\s*\{\s*this\.setChatScreenVisible\(false\);\s*this\.setScreenRoute\("entrar", \{ replace: true \}\);\s*this\.landingPage\.hide\(\);\s*this\.authScreen\.show\("signin"\)/);
   assert.match(app, /setChatScreenVisible\(visible\)\s*\{[\s\S]*?aria-hidden", String\(!visible\)\)/);
   assert.match(app, /onAuthenticated\(session\)\s*\{\s*this\.authSession = session;[\s\S]*?this\.setScreenRoute\("chat", \{ replace: true \}\)/);
 });
