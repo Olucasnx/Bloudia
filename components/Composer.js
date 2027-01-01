@@ -6,7 +6,7 @@ import {
   MAX_SITE_IMAGE_REFERENCE_CHARS,
   prepareSiteImageReference,
 } from "../utils/siteImageReference.js";
-import { AUTO_MODEL_ID, AUTO_MODEL_OPTION, formatModelCompanyName, getModelOption, normalizeModelId } from "../services/modelCatalog.js";
+import { AUTO_MODEL_ID, AUTO_MODEL_OPTION, formatModelCompanyName, getModelOption, normalizeModelId, sortModelOptions } from "../services/modelCatalog.js";
 
 const MAX_FILE_BYTES = 80 * 1024;
 const TEXT_FILE_EXTENSIONS = new Set(["txt", "md", "markdown", "csv", "json", "log", "xml", "yaml", "yml", "ini", "js", "ts", "css", "html", "py", "java", "sql"]);
@@ -313,9 +313,7 @@ export class Composer {
   setModelSelection({ options = this.modelOptions, selectedModelId = this.selectedModelId, mediaOptions = this.mediaModelOptions } = {}) {
     const nextOptions = Array.isArray(options) ? options.filter((option) => option && typeof option.id === "string") : [];
     this.mediaModelOptions = Array.isArray(mediaOptions) ? mediaOptions.filter((option) => option && typeof option.id === "string") : [];
-    this.modelOptions = nextOptions.some((option) => option.id === AUTO_MODEL_ID)
-      ? nextOptions
-      : [AUTO_MODEL_OPTION, ...nextOptions];
+    this.modelOptions = [AUTO_MODEL_OPTION, ...sortModelOptions(nextOptions.filter((option) => option.id !== AUTO_MODEL_ID))];
     const normalized = normalizeModelId(selectedModelId);
     this.selectedModelId = this.modelOptions.some((option) => option.id === normalized) ? normalized : AUTO_MODEL_ID;
     this.renderModelMenu();
@@ -334,14 +332,16 @@ export class Composer {
         </button>
       `).join("")}`
       : '<div class="composer-model-catalog-empty" role="status">Catálogo de mídia indisponível no momento.</div>';
-    this.modelMenu.innerHTML = `${this.demoMode ? '<div class="composer-picker-preview-note" role="presentation">Prévia local · escolher um modelo não inicia uma chamada. Para gerar, entre na sua conta.</div>' : ""}<div class="composer-model-section-heading">Chat</div>${this.modelOptions.map((option) => `
-        <button type="button" role="menuitemradio" aria-checked="${option.id === this.selectedModelId}"
-        class="composer-model-option${option.id === this.selectedModelId ? " is-active" : ""}"
-        data-action="select-chat-model" data-model-id="${escapeHtml(option.id)}">
-        ${companyMarkMarkup(option.provider, option.label)}
-        <span class="composer-model-option-copy"><strong>${escapeHtml(option.label)}</strong><small class="composer-model-company">${escapeHtml(formatModelCompanyName(option.provider))}</small><small class="composer-model-option-detail">${escapeHtml(option.description)}</small></span>
-      </button>
-    `).join("")}${mediaOptionsMarkup}`;
+    const renderChatOption = (option) => `
+      <button type="button" role="menuitemradio" aria-checked="${option.id === this.selectedModelId}"
+      class="composer-model-option${option.id === this.selectedModelId ? " is-active" : ""}"
+      data-action="select-chat-model" data-model-id="${escapeHtml(option.id)}">
+      ${companyMarkMarkup(option.provider, option.label)}
+      <span class="composer-model-option-copy"><strong>${escapeHtml(option.label)}</strong><small class="composer-model-company">${escapeHtml(formatModelCompanyName(option.provider))}</small><small class="composer-model-option-detail">${escapeHtml(option.description)}</small></span>
+    </button>`;
+    const automaticOption = this.modelOptions.find((option) => option.id === AUTO_MODEL_ID);
+    const chatOptions = this.modelOptions.filter((option) => option.id !== AUTO_MODEL_ID);
+    this.modelMenu.innerHTML = `${this.demoMode ? '<div class="composer-picker-preview-note" role="presentation">Prévia local · escolher um modelo não inicia uma chamada. Para gerar, entre na sua conta.</div>' : ""}<div class="composer-model-section-heading">Automático</div>${automaticOption ? renderChatOption(automaticOption) : ""}<div class="composer-model-section-heading">Conversa <span>mais capazes primeiro</span></div>${chatOptions.map(renderChatOption).join("")}${mediaOptionsMarkup}`;
   }
 
   closeModeMenu({ restoreFocus = false } = {}) {

@@ -264,7 +264,14 @@ test("model picker lists public media catalog entries separately and opens the s
     assert.match(composer.modelMenu.innerHTML, new RegExp(`model-company-mark-letters[^>]*>${initials}<\\/span>`));
   }
   assert.match(composer.modelMenu.innerHTML, /is-model-generic[^>]*>[\s\S]*?model-company-generic-icon/);
+  assert.match(composer.modelMenu.innerHTML, /Conversa <span>mais capazes primeiro<\/span>/);
   const modelRows = composer.modelMenu.innerHTML.match(/<button[^>]*class="composer-model-option[\s\S]*?<\/button>/g) ?? [];
+  const modelIdsInMenu = modelRows.map((row) => row.match(/data-model-id="([^"]+)"/)?.[1]).filter(Boolean);
+  const rowPosition = (modelId) => modelIdsInMenu.indexOf(modelId);
+  assert.equal(modelIdsInMenu[0], AUTO_MODEL_ID);
+  assert.equal(modelIdsInMenu[1], "custom/claude-3.5-sonnet");
+  assert.ok(rowPosition("custom/claude-3.5-sonnet") < rowPosition("openai/chat-model"));
+  assert.ok(rowPosition("openai/chat-model") < rowPosition("beat/chat-model"));
   const visibleModelCount = modelRows.length;
   const renderedMarkCount = (composer.modelMenu.innerHTML.match(/class="model-company-mark(?: |")/g) ?? []).length;
   assert.equal(renderedMarkCount, visibleModelCount, "every model row receives a mark container");

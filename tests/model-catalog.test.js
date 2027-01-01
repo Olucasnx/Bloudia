@@ -24,8 +24,8 @@ test("only models advertised by the configured providers are selectable", () => 
   const options = getAvailableModelOptions(["gemini", "groq", "unknown", "gemini"]);
   assert.deepEqual(options.map(({ id }) => id), [
     AUTO_MODEL_ID,
-    "groq/llama-3.3-70b-versatile",
     "gemini/gemini-3.5-flash-lite",
+    "groq/llama-3.3-70b-versatile",
   ]);
   assert.equal(options.some(({ id }) => id.startsWith("nvidia/")), false);
   assert.deepEqual(getAvailableModelOptions([
@@ -73,9 +73,31 @@ test("generic Custom provider labels resolve from recognized model namespaces or
     { id: "mystery/model-v2", displayName: "Custom Engine", providerId: "beatapi", providerName: "Custom" },
   ]);
   assert.deepEqual(options.slice(1).map(({ provider }) => provider), [
-    "Meta", "OpenAI", "Alibaba Cloud", "Google", "Amazon", "Microsoft", "Snowflake", "Naver", "LG AI Research", "Tencent", "Fabricante não identificado",
+    "OpenAI", "Google", "Meta", "Alibaba Cloud", "Amazon", "Microsoft", "Tencent", "Snowflake", "Naver", "LG AI Research", "Fabricante não identificado",
   ]);
   assert.equal(getModelOption("anthropic/claude-3-7-sonnet").provider, "Anthropic");
+});
+
+test("chat models are ordered from premium Claude to OpenAI then lighter model families", () => {
+  const options = getAvailableModelOptions([
+    { id: "custom/claude-3.5-haiku", displayName: "Claude 3.5 Haiku", providerId: "beatapi", providerName: "Custom" },
+    { id: "custom/claude-sonnet-4.5", displayName: "Claude Sonnet 4.5", providerId: "beatapi", providerName: "Custom" },
+    { id: "custom/claude-opus-4.5", displayName: "Claude Opus 4.5", providerId: "beatapi", providerName: "Custom" },
+    { id: "custom/gpt-4.1-mini", displayName: "GPT-4.1 Mini", providerId: "beatapi", providerName: "Custom" },
+    { id: "custom/gpt-4.1", displayName: "GPT-4.1", providerId: "beatapi", providerName: "Custom" },
+    { id: "custom/gemini-2.5-flash", displayName: "Gemini 2.5 Flash", providerId: "beatapi", providerName: "Custom" },
+    { id: "custom/gemini-2.5-pro", displayName: "Gemini 2.5 Pro", providerId: "beatapi", providerName: "Custom" },
+  ]);
+
+  assert.deepEqual(options.slice(1).map(({ id }) => id), [
+    "custom/claude-opus-4.5",
+    "custom/claude-sonnet-4.5",
+    "custom/claude-3.5-haiku",
+    "custom/gpt-4.1",
+    "custom/gpt-4.1-mini",
+    "custom/gemini-2.5-pro",
+    "custom/gemini-2.5-flash",
+  ]);
 });
 
 test("NightRouter and BeatAPI discovery expose sanitized dynamic chat models without trusting other providers", () => {
@@ -86,11 +108,12 @@ test("NightRouter and BeatAPI discovery expose sanitized dynamic chat models wit
     { id: "other/model", displayName: "Not trusted", providerId: "unknown" },
     { id: "claude-4.5-sonnet", displayName: "Claude 4.5 Sonnet", providerId: "beatapi", providerName: "Anthropic" },
   ]);
-  assert.deepEqual(options.map(({ id }) => id), ["auto", "anthropic/claude-fable-5", "gpt-next-mini", "claude-4.5-sonnet"]);
+  assert.deepEqual(options.map(({ id }) => id), ["auto", "anthropic/claude-fable-5", "claude-4.5-sonnet", "gpt-next-mini"]);
   assert.equal(options[1].label, "Claude Fable 5");
   assert.equal(options[1].provider, "Anthropic");
   assert.equal(normalizeModelId("anthropic/claude-fable-5"), "anthropic/claude-fable-5");
   assert.equal(getModelOption("gpt-next-mini").provider, "OpenAI");
-  assert.equal(options[3].provider, "Anthropic");
-  assert.equal(options[3].label, "Claude 4.5 Sonnet");
+  assert.equal(options[2].provider, "Anthropic");
+  assert.equal(options[2].label, "Claude 4.5 Sonnet");
+  assert.equal(options[3].provider, "OpenAI");
 });

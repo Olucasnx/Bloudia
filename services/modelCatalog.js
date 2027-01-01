@@ -129,6 +129,77 @@ export function modelIdForProvider(providerId) {
   return MODEL_OPTIONS.find((model) => model.providerId === providerId)?.id ?? "";
 }
 
+const MODEL_FAMILY_ORDER = [
+  /\bclaude\b|anthropic/i,
+  /\bchatgpt\b|\bopenai\b|\bgpt[-\w]*\b|\bo[134](?:[-.][\w]+)?\b/i,
+  /\bgemini\b|\bgemma\b|google/i,
+  /\bgrok\b|\bxai\b|x\.ai/i,
+  /\bdeepseek\b/i,
+  /\bllama\b|\bmeta\b/i,
+  /\bmistral\b|\bmagistral\b|\bdevstral\b|\bcodestral\b|\bpixtral\b/i,
+  /\bqwen\b|\balibaba\b/i,
+  /\bcohere\b|\bcommand(?:[- ]?r|[- ]?a)?\b/i,
+  /\bnemotron\b|\bnvidia\b/i,
+  /\bkimi\b|\bmoonshot\b/i,
+  /\bperplexity\b/i,
+  /\b(?:nova|titan)\b|\bamazon\b/i,
+  /\bphi[- ]?\d|\bmicrosoft\b/i,
+  /\bminimax\b/i,
+  /\bhunyuan\b|\btencent\b/i,
+  /\bglm[- ]?\d|\bzhipu\b/i,
+  /\barctic\b|snowflake/i,
+  /hyperclova|\bnaver\b/i,
+  /exaone|\blg\b/i,
+  /\bstepfun\b|\bstep[- ]?\d/i,
+  /\bsolar\b|\bupstage\b/i,
+  /\bgranite\b|\bibm\b/i,
+  /\bjamba\b|\bai21\b/i,
+  /\bfalcon\b|\btii\b/i,
+  /\bolmo\b|allen institute for ai|allenai/i,
+  /\bseed[- ]?\d|bytedance/i,
+  /\bernie\b|\bbaidu\b/i,
+  /\bpangu\b|\bhuawei\b/i,
+  /\bxiaomi\b/i,
+  /\bdatabricks\b/i,
+  /hugging ?face/i,
+];
+const MODEL_LIGHTWEIGHT_HINT = /\b(?:haiku|mini|nano|lite|flash|instant|fast|small|\d{1,2}b)\b/i;
+const MODEL_PREMIUM_HINT = /\b(?:opus|pro|ultra|reasoning|thinking|large|\d{2,3}b)\b/i;
+
+function modelVersionParts(model) {
+  return `${model.label} ${model.id}`.match(/\d+(?:\.\d+)*/g)?.map(Number) ?? [];
+}
+
+function compareModelOptions(left, right) {
+  const leftText = `${left.label} ${left.provider} ${left.id}`;
+  const rightText = `${right.label} ${right.provider} ${right.id}`;
+  const leftFamily = MODEL_FAMILY_ORDER.findIndex((pattern) => pattern.test(leftText));
+  const rightFamily = MODEL_FAMILY_ORDER.findIndex((pattern) => pattern.test(rightText));
+  const leftRank = leftFamily < 0 ? MODEL_FAMILY_ORDER.length : leftFamily;
+  const rightRank = rightFamily < 0 ? MODEL_FAMILY_ORDER.length : rightFamily;
+  if (leftRank !== rightRank) return leftRank - rightRank;
+
+  const capabilityRank = (text) => MODEL_PREMIUM_HINT.test(text) ? 0 : MODEL_LIGHTWEIGHT_HINT.test(text) ? 2 : 1;
+  const tierDifference = capabilityRank(leftText) - capabilityRank(rightText);
+  if (tierDifference) return tierDifference;
+
+  const leftVersions = modelVersionParts(left);
+  const rightVersions = modelVersionParts(right);
+  for (let index = 0; index < Math.max(leftVersions.length, rightVersions.length); index += 1) {
+    const difference = (rightVersions[index] ?? 0) - (leftVersions[index] ?? 0);
+    if (difference) return difference;
+  }
+  const companyDifference = String(left.provider ?? "").localeCompare(String(right.provider ?? ""), "pt-BR", { sensitivity: "base" });
+  if (companyDifference) return companyDifference;
+  return String(left.label ?? left.id).localeCompare(String(right.label ?? right.id), "pt-BR", { numeric: true, sensitivity: "base" });
+}
+
+export function sortModelOptions(options = []) {
+  return Array.isArray(options)
+    ? [...options].filter((option) => option && typeof option === "object" && typeof option.id === "string").sort(compareModelOptions)
+    : [];
+}
+
 export function getAvailableModelOptions(providerData = []) {
   const providers = new Set();
   const registeredMetadata = new Map();
@@ -169,5 +240,6 @@ export function getAvailableModelOptions(providerData = []) {
       const metadata = registeredMetadata.get(model.id);
       return metadata ? Object.freeze({ ...model, ...metadata }) : model;
     });
-  return [AUTO_MODEL_OPTION, ...registeredModels, ...dynamicModels.values()];
+  const selectableModels = sortModelOptions([...registeredModels, ...dynamicModels.values()]);
+  return [AUTO_MODEL_OPTION, ...selectableModels];
 }
