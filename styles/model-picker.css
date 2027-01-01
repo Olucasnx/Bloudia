@@ -78,6 +78,14 @@
 .model-company-mark.is-perplexity { --company-color: #168c9d; }
 .model-company-mark.is-qwen { --company-color: #6557d2; }
 .model-company-mark.is-xiaomi { --company-color: #ff6900; }
+.model-company-mark.is-amazon { --company-color: #232f3e; }
+.model-company-mark.is-microsoft { --company-color: #5e5e5e; }
+.model-company-mark.is-snowflake { --company-color: #29b5e8; }
+.model-company-mark.is-naver { --company-color: #03c75a; }
+.model-company-mark.is-lg { --company-color: #a50034; }
+.model-company-mark.is-tencent { --company-color: #0052d9; }
+.model-company-mark.is-amazon > svg,
+.model-company-mark.is-microsoft > svg { width: 20px; height: 20px; }
 .model-company-mark.is-monogram,
 .model-company-mark.is-model-monogram { --company-color: color-mix(in srgb, var(--accent) 78%, var(--text)); }
 .model-company-mark-letters { font-size: 10px; font-weight: 800; letter-spacing: .035em; line-height: 1; }
@@ -94,6 +102,12 @@
 :root[data-theme="dark"] .model-company-mark.is-deepseek { --company-color: #82a7ff; }
 :root[data-theme="dark"] .model-company-mark.is-alibaba { --company-color: #ff9a48; }
 :root[data-theme="dark"] .model-company-mark.is-bytedance { --company-color: #82b5ff; }
+:root[data-theme="dark"] .model-company-mark.is-amazon,
+:root[data-theme="dark"] .model-company-mark.is-microsoft { --company-color: #eef2f6; }
+:root[data-theme="dark"] .model-company-mark.is-snowflake { --company-color: #70d2f6; }
+:root[data-theme="dark"] .model-company-mark.is-naver { --company-color: #2ee07a; }
+:root[data-theme="dark"] .model-company-mark.is-lg { --company-color: #ff6a9d; }
+:root[data-theme="dark"] .model-company-mark.is-tencent { --company-color: #6ea5ff; }
 .composer-model-option-copy { display: grid; flex: 1 1 auto; min-width: 0; gap: 3px; }
 .composer-model-option-copy strong { overflow: hidden; font-size: 12px; font-weight: 680; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
 .composer-model-company { overflow: hidden; color: var(--text); font-size: 10px; font-weight: 650; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }

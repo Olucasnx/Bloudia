@@ -38,6 +38,12 @@ const COMPANY_MARKS = [
   { id: "minimax", match: /minimax/i, symbol: "minimax" },
   { id: "perplexity", match: /perplexity/i, symbol: "perplexity" },
   { id: "xiaomi", match: /xiaomi/i, symbol: "xiaomi" },
+  { id: "amazon", match: /amazon/i, symbol: "amazon", viewBox: "0 0 448 512" },
+  { id: "microsoft", match: /microsoft/i, symbol: "microsoft", viewBox: "0 0 448 512" },
+  { id: "snowflake", match: /snowflake/i, symbol: "snowflake" },
+  { id: "naver", match: /naver|hyperclova/i, symbol: "naver" },
+  { id: "lg", match: /(?:^|\b)lg(?:\b|\s|[-])/i, symbol: "lg" },
+  { id: "tencent", match: /tencent/i, symbol: "tencenthy" },
 ];
 const GENERIC_COMPANY_SUFFIXES = new Set(["ai", "inc", "llc", "ltd", "limited", "corporation", "corp", "company", "co"]);
 

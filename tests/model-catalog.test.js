@@ -61,9 +61,19 @@ test("generic Custom provider labels resolve from recognized model namespaces or
   const options = getAvailableModelOptions([
     { id: "meta-llama/llama-3.3-70b", displayName: "Llama 3.3 70B", providerId: "nightrouter", providerName: "Custom" },
     { id: "gpt-4o-mini", displayName: "GPT-4o Mini", providerId: "beatapi", providerName: "Custom" },
+    { id: "custom/qwen3-32b", displayName: "Qwen3 32B", providerId: "beatapi", providerName: "Custom" },
+    { id: "custom/gemma3-12b", displayName: "Gemma3 12B", providerId: "beatapi", providerName: "Custom" },
+    { id: "custom/nova-micro", displayName: "Nova Micro", providerId: "beatapi", providerName: "Custom" },
+    { id: "custom/phi-4-mini", displayName: "Phi-4 Mini", providerId: "beatapi", providerName: "Custom" },
+    { id: "custom/arctic-instruct", displayName: "Arctic Instruct", providerId: "beatapi", providerName: "Custom" },
+    { id: "custom/hyperclova-x", displayName: "HyperCLOVA X", providerId: "beatapi", providerName: "Custom" },
+    { id: "custom/exaone-4", displayName: "EXAONE 4", providerId: "beatapi", providerName: "Custom" },
+    { id: "custom/hunyuan-turbo", displayName: "Hunyuan Turbo", providerId: "beatapi", providerName: "Custom" },
     { id: "mystery/model-v2", displayName: "Custom Engine", providerId: "beatapi", providerName: "Custom" },
   ]);
-  assert.deepEqual(options.slice(1).map(({ provider }) => provider), ["Meta", "OpenAI", "Fabricante não identificado"]);
+  assert.deepEqual(options.slice(1).map(({ provider }) => provider), [
+    "Meta", "OpenAI", "Alibaba Cloud", "Google", "Amazon", "Microsoft", "Snowflake", "Naver", "LG AI Research", "Tencent", "Fabricante não identificado",
+  ]);
   assert.equal(getModelOption("anthropic/claude-3-7-sonnet").provider, "Anthropic");
 });
 

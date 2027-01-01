@@ -222,7 +222,14 @@ test("model picker lists public media catalog entries separately and opens the s
     { id: "huggingface/chat-model", displayName: "Hugging Face Chat Model", providerId: "beatapi", providerName: "Hugging Face" },
     { id: "databricks/chat-model", displayName: "Databricks Chat Model", providerId: "beatapi", providerName: "Databricks" },
     { id: "generic/chat-model", displayName: "Generic Chat Model", providerId: "nightrouter", providerName: "NightRouter" },
+    { id: "unknown/vendor-model", displayName: "Unknown Vendor Model", providerId: "beatapi", providerName: "Unknown Vendor" },
     { id: "custom/claude-3.5-sonnet", displayName: "Claude 3.5 Sonnet", providerId: "beatapi", providerName: "Custom" },
+    { id: "custom/nova-micro", displayName: "Nova Micro", providerId: "beatapi", providerName: "Custom" },
+    { id: "custom/phi-4-mini", displayName: "Phi-4 Mini", providerId: "beatapi", providerName: "Custom" },
+    { id: "custom/arctic-instruct", displayName: "Arctic Instruct", providerId: "beatapi", providerName: "Custom" },
+    { id: "custom/hyperclova-x", displayName: "HyperCLOVA X", providerId: "beatapi", providerName: "Custom" },
+    { id: "custom/exaone-4", displayName: "EXAONE 4", providerId: "beatapi", providerName: "Custom" },
+    { id: "custom/hunyuan-turbo", displayName: "Hunyuan Turbo", providerId: "beatapi", providerName: "Custom" },
   ]).filter((option) => option.id !== AUTO_MODEL_ID);
   let opened = null;
   composer.handlers.onOpenMediaModel = (model) => { opened = model; };
@@ -241,10 +248,10 @@ test("model picker lists public media catalog entries separately and opens the s
   assert.match(composer.modelMenu.innerHTML, /sprite\.svg#brand-x-ai/);
   assert.match(composer.modelMenu.innerHTML, /data-model-id="custom\/claude-3\.5-sonnet">[\s\S]*?sprite\.svg#brand-anthropic/);
   assert.doesNotMatch(composer.modelMenu.innerHTML, /<small class="composer-model-company">Custom<\/small>/);
-  for (const company of ["perplexity", "baidu", "xiaomi", "minimax", "huawei", "huggingface", "databricks"]) {
+  for (const company of ["perplexity", "baidu", "xiaomi", "minimax", "huawei", "huggingface", "databricks", "amazon", "microsoft", "snowflake", "naver", "lg", "tencenthy"]) {
     assert.match(composer.modelMenu.innerHTML, new RegExp(`sprite\\.svg#brand-${company}`));
   }
-  assert.match(composer.modelMenu.innerHTML, /model-company-mark-letters[^>]*>TE<\/span>/);
+  assert.match(composer.modelMenu.innerHTML, /model-company-mark-letters[^>]*>UV<\/span>/);
   assert.match(composer.modelMenu.innerHTML, /is-model-monogram[^>]*>[\s\S]*?model-company-mark-letters[^>]*>GC<\/span>/);
   const visibleModelCount = (composer.modelMenu.innerHTML.match(/class="composer-model-option(?: |")/g) ?? []).length;
   const renderedMarkCount = (composer.modelMenu.innerHTML.match(/class="model-company-mark(?: |")/g) ?? []).length;

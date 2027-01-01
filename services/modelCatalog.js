@@ -32,11 +32,13 @@ const MODEL_OPTIONS = Object.freeze([
 const COMPANY_DISPLAY_NAMES = new Map([
   ["anthropic", "Anthropic"], ["openai", "OpenAI"], ["google", "Google"], ["google ai", "Google"], ["google gemini", "Google"], ["google deepmind", "Google DeepMind"],
   ["meta", "Meta"], ["meta-llama", "Meta"], ["meta llama", "Meta"], ["mistral", "Mistral AI"], ["mistralai", "Mistral AI"], ["deepseek", "DeepSeek"], ["deepseek ai", "DeepSeek"], ["nvidia", "NVIDIA"], ["nvidia nim", "NVIDIA"],
-  ["groq", "Groq"], ["xai", "xAI"], ["x.ai", "xAI"], ["x-ai", "xAI"], ["cohere", "Cohere"], ["amazon", "Amazon"], ["microsoft", "Microsoft"],
+  ["groq", "Groq"], ["xai", "xAI"], ["x.ai", "xAI"], ["x-ai", "xAI"], ["cohere", "Cohere"], ["amazon", "Amazon"], ["amazon bedrock", "Amazon"], ["amazon web services", "Amazon"], ["microsoft", "Microsoft"], ["microsoft azure", "Microsoft"], ["azure", "Microsoft"],
   ["alibaba", "Alibaba Cloud"], ["alibaba cloud", "Alibaba Cloud"], ["qwen", "Alibaba Cloud"],
   ["moonshot", "Moonshot AI"], ["moonshot ai", "Moonshot AI"], ["moonshotai", "Moonshot AI"],
   ["meta ai", "Meta"], ["tencent", "Tencent"], ["bytedance", "ByteDance"], ["zhipu", "Zhipu AI"], ["zhipu ai", "Zhipu AI"], ["z.ai", "Zhipu AI"], ["01.ai", "01.AI"], ["01-ai", "01.AI"],
   ["baidu", "Baidu"], ["minimax", "MiniMax"], ["perplexity", "Perplexity"], ["xiaomi", "Xiaomi"], ["huawei", "Huawei"], ["databricks", "Databricks"], ["hugging face", "Hugging Face"], ["huggingface", "Hugging Face"],
+  ["snowflake", "Snowflake"], ["naver", "Naver"], ["lg", "LG"], ["lg ai research", "LG AI Research"], ["stepfun", "StepFun"], ["step fun", "StepFun"], ["upstage", "Upstage"],
+  ["ibm", "IBM"], ["ai21", "AI21 Labs"], ["ai21 labs", "AI21 Labs"], ["tii", "TII"], ["technology innovation institute", "TII"], ["allen ai", "Allen Institute for AI"], ["allen institute for ai", "Allen Institute for AI"],
   ["anthropic claude", "Anthropic"], ["empresa do modelo", "Empresa do modelo"], ["fabricante não identificado", "Fabricante não identificado"],
 ]);
 
@@ -50,14 +52,18 @@ const MODEL_NAMESPACE_COMPANIES = new Map([
   ["alibaba", "Alibaba Cloud"], ["qwen", "Alibaba Cloud"], ["moonshotai", "Moonshot AI"], ["moonshot", "Moonshot AI"], ["bytedance", "ByteDance"], ["baidu", "Baidu"],
   ["huawei", "Huawei"], ["minimax", "MiniMax"], ["perplexity", "Perplexity"], ["xiaomi", "Xiaomi"], ["databricks", "Databricks"], ["huggingface", "Hugging Face"],
   ["amazon", "Amazon"], ["microsoft", "Microsoft"], ["tencent", "Tencent"], ["zhipu", "Zhipu AI"], ["z-ai", "Zhipu AI"], ["01-ai", "01.AI"],
+  ["snowflake", "Snowflake"], ["naver", "Naver"], ["lg", "LG"], ["stepfun", "StepFun"], ["stepfun-ai", "StepFun"], ["upstage", "Upstage"], ["ibm", "IBM"], ["ai21", "AI21 Labs"], ["tii", "TII"], ["allenai", "Allen Institute for AI"],
 ]);
 const MODEL_FAMILY_COMPANIES = [
-  [/\bclaude\b/i, "Anthropic"], [/\b(?:gpt[-\w]*|o[134](?:[-.][\w]+)?)\b/i, "OpenAI"],
-  [/\b(?:gemini|gemma)\b/i, "Google"], [/\bllama\b/i, "Meta"], [/\b(?:mistral|codestral|pixtral|devstral|magistral)\b/i, "Mistral AI"],
-  [/\bdeepseek\b/i, "DeepSeek"], [/\bgrok\b/i, "xAI"], [/\bcommand(?:[-\s]|$)/i, "Cohere"], [/\bqwen\b/i, "Alibaba Cloud"],
-  [/\b(?:kimi|moonshot)\b/i, "Moonshot AI"], [/\bnemotron\b/i, "NVIDIA"], [/\bhunyuan\b/i, "Tencent"], [/\bglm[-\s]?\d/i, "Zhipu AI"],
-  [/\byi[-\s]?\d/i, "01.AI"], [/\bphi[-\s]?\d/i, "Microsoft"], [/\bnova[-\s]?\w/i, "Amazon"], [/\bernie\b/i, "Baidu"],
-  [/\bminimax\b/i, "MiniMax"], [/\bpangu\b/i, "Huawei"], [/\bperplexity\b/i, "Perplexity"],
+  [/\bclaude(?=$|[-_.\s]|\d)/i, "Anthropic"], [/\b(?:gpt[-\w]*|o[134](?:[-.][\w]+)?)\b/i, "OpenAI"],
+  [/\b(?:gemini|gemma)(?=$|[-_.\s]|\d)/i, "Google"], [/\bllama(?=$|[-_.\s]|\d)/i, "Meta"], [/\b(?:mistral|codestral|pixtral|devstral|magistral)\b/i, "Mistral AI"],
+  [/\bdeepseek(?=$|[-_.\s]|[rv]\d)/i, "DeepSeek"], [/\bgrok(?=$|[-_.\s]|\d)/i, "xAI"], [/\bcommand(?:[-\s]?r|[-\s]?a)?(?:[-\s]|$)/i, "Cohere"], [/\bqwen(?=$|[-_.\s]|\d)/i, "Alibaba Cloud"],
+  [/\b(?:kimi|moonshot)(?=$|[-_.\s]|\d)/i, "Moonshot AI"], [/\bnemotron\b/i, "NVIDIA"], [/\bhunyuan/i, "Tencent"], [/\bglm[-\s]?\d/i, "Zhipu AI"],
+  [/\byi(?:[-_ ]?\d|[-_ ](?:large|medium|lightning|vision))/i, "01.AI"], [/\bphi[-\s]?\d/i, "Microsoft"], [/\bnova[-\s]?\w/i, "Amazon"], [/\bernie\b/i, "Baidu"],
+  [/\bminimax(?:[-_.\s]|\d)/i, "MiniMax"], [/\bpangu\b/i, "Huawei"], [/\bperplexity\b/i, "Perplexity"], [/\barctic(?=$|[-_.\s]|\d)/i, "Snowflake"],
+  [/\bhyperclova/i, "Naver"], [/\bexaone/i, "LG AI Research"], [/\bgranite(?=$|[-_.\s]|\d)/i, "IBM"],
+  [/\bjamba(?=$|[-_.\s]|\d)/i, "AI21 Labs"], [/\bsolar(?=$|[-_.\s]|\d)/i, "Upstage"], [/\bstep[-_ ]?\d/i, "StepFun"], [/\bfalcon(?=$|[-_.\s]|\d)/i, "TII"], [/\bolmo(?=$|[-_.\s]|\d)/i, "Allen Institute for AI"],
+  [/\b(?:aya|command)(?=$|[-_.\s]|\d)/i, "Cohere"], [/\bseed[-_ ]?\d/i, "ByteDance"],
 ];
 
 export function formatModelCompanyName(value) {
