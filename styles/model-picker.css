@@ -19,12 +19,19 @@
 }
 .composer-model-menu {
   position: absolute; z-index: 90; right: 0; bottom: calc(100% + 9px);
-  display: grid; width: min(300px, calc(100vw - 28px)); padding: 6px; gap: 3px;
+  display: grid; width: min(330px, calc(100vw - 28px)); padding: 7px; gap: 3px;
   border: 1px solid var(--border); border-radius: 14px;
   background: var(--surface-1); box-shadow: 0 16px 42px rgb(0 0 0 / 24%);
   transform-origin: bottom right; animation: model-menu-in 150ms cubic-bezier(.2,.75,.25,1) both;
 }
 .composer-model-menu[hidden] { display: none; }
+.composer-model-section-heading {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 10px 5px; color: var(--muted); font-size: 10px; font-weight: 750;
+  letter-spacing: .08em; text-transform: uppercase;
+}
+.composer-model-section-heading:not(:first-child) { margin-top: 5px; border-top: 1px solid var(--border); }
+.composer-model-section-heading span { font-size: 9px; font-weight: 600; letter-spacing: 0; text-transform: none; }
 .composer-model-option {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
   width: 100%; min-height: 56px; padding: 9px 10px;
@@ -40,7 +47,16 @@
 .composer-model-option-copy small { color: var(--muted); font-size: 10px; line-height: 1.35; }
 .composer-model-provider {
   flex: 0 0 auto; max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  color: var(--muted); font-size: 9px; font-weight: 600; letter-spacing: .025em;
+  color: var(--muted); font-size: 9px; font-weight: 650; letter-spacing: .025em;
+}
+.composer-media-model-option .composer-model-provider {
+  padding: 4px 6px; border-radius: 6px; background: var(--accent-soft); color: var(--accent);
+  font-size: 8px; letter-spacing: .04em;
+}
+.composer-model-catalog-empty { padding: 10px; color: var(--muted); font-size: 11px; }
+.composer-picker-preview-note {
+  margin: 2px 2px 5px; padding: 9px 10px; border-radius: 9px;
+  background: var(--accent-soft); color: var(--text); font-size: 10px; line-height: 1.45;
 }
 .composer-model-option[aria-checked="true"]::after {
   content: "✓"; order: 2; flex: 0 0 auto; margin-left: -6px; color: var(--accent); font-size: 12px; font-weight: 700;
@@ -60,7 +76,7 @@
     position: fixed;
     right: max(12px, var(--safe-right, 0px));
     bottom: calc(var(--safe-bottom, 0px) + 66px);
-    width: min(286px, calc(100vw - 24px));
+    width: min(330px, calc(100vw - 24px));
   }
 }
 @media (prefers-reduced-motion: reduce) {

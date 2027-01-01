@@ -19,6 +19,9 @@ verify_jwt = false
 [functions.bloudia-provider-chat]
 verify_jwt = true
 
+[functions.bloudia-public-model-catalog]
+verify_jwt = false
+
 [functions.bloudia-api-keys]
 verify_jwt = true
 

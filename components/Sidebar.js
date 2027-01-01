@@ -84,7 +84,6 @@ export class Sidebar {
         </div>
         <div class="sidebar-primary">
           <button class="button button-primary" type="button" data-action="new-chat">${icon("plus", 18)}<span>Novo chat</span></button>
-          <button class="button sidebar-media-button" type="button" data-action="open-media">${icon("spark", 18)}<span>Mídia</span></button>
         </div>
         <label class="sidebar-search">
           ${icon("search", 18)}

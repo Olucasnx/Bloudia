@@ -111,6 +111,16 @@ export class MediaStudio {
     this.root.addEventListener("submit", (event) => this.handleSubmit(event));
   }
 
+  selectCatalogModel(mediaType, modelId) {
+    if (!["image", "video"].includes(mediaType) || typeof modelId !== "string") return;
+    if (this.mediaType !== mediaType || (this.models.length && !this.models.some((model) => model.id === modelId))) this.models = [];
+    this.mediaType = mediaType;
+    this.modelId = modelId;
+    if (this.models.some((model) => model.id === modelId)) {
+      this.formValues.inputJson = createModelTemplate(this.models.find((model) => model.id === modelId));
+    }
+  }
+
   show() {
     this.active = true;
     this.root.hidden = false;

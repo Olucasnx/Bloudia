@@ -18,19 +18,13 @@ function createSidebarRoot() {
   };
 }
 
-test("sidebar media shortcut closes the drawer and opens the separate studio", () => {
+test("sidebar no longer splits media into a separate navigation button", () => {
   const previousDocument = globalThis.document;
   globalThis.document = { getElementById: () => ({ classList: { toggle() {} } }) };
   try {
-    const calls = [];
     const root = createSidebarRoot();
-    const sidebar = new Sidebar(root, {
-      onCloseDrawer: () => calls.push("drawer-closed"),
-      onOpenMedia: () => calls.push("media-opened"),
-    });
-    assert.match(root.innerHTML, /data-action="open-media"/);
-    sidebar.handleClick({ target: { closest: () => ({ dataset: { action: "open-media" } }) } });
-    assert.deepEqual(calls, ["drawer-closed", "media-opened"]);
+    new Sidebar(root, { onOpenMedia: () => assert.fail("media belongs in the model picker") });
+    assert.doesNotMatch(root.innerHTML, /data-action="open-media"|sidebar-media-button/);
   } finally {
     if (previousDocument === undefined) delete globalThis.document;
     else globalThis.document = previousDocument;

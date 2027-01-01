@@ -25,10 +25,12 @@ export class Composer {
     onToggleVoiceMode,
     onVoiceInput,
     onSelectModel,
+    onOpenMediaModel,
   }) {
     this.root = root;
-    this.handlers = { onSubmit, onStop, onFileError, onRefreshQuota, onToggleVoiceMode, onVoiceInput, onSelectModel };
+    this.handlers = { onSubmit, onStop, onFileError, onRefreshQuota, onToggleVoiceMode, onVoiceInput, onSelectModel, onOpenMediaModel };
     this.modelOptions = [AUTO_MODEL_OPTION];
+    this.mediaModelOptions = [];
     this.selectedModelId = AUTO_MODEL_ID;
     this.voiceMode = false;
     this.agentMode = false;
@@ -250,8 +252,9 @@ export class Composer {
     if (attachButton) attachButton.disabled = false;
   }
 
-  setModelSelection({ options = this.modelOptions, selectedModelId = this.selectedModelId } = {}) {
+  setModelSelection({ options = this.modelOptions, selectedModelId = this.selectedModelId, mediaOptions = this.mediaModelOptions } = {}) {
     const nextOptions = Array.isArray(options) ? options.filter((option) => option && typeof option.id === "string") : [];
+    this.mediaModelOptions = Array.isArray(mediaOptions) ? mediaOptions.filter((option) => option && typeof option.id === "string") : [];
     this.modelOptions = nextOptions.some((option) => option.id === AUTO_MODEL_ID)
       ? nextOptions
       : [AUTO_MODEL_OPTION, ...nextOptions];
@@ -263,14 +266,23 @@ export class Composer {
 
   renderModelMenu() {
     if (!this.modelMenu) return;
-    this.modelMenu.innerHTML = `${this.demoMode ? '<div class="composer-picker-preview-note" role="presentation">Prévia local · escolher um modelo não inicia uma chamada.</div>' : ""}${this.modelOptions.map((option) => `
+    this.mediaModelOptions ??= [];
+    const mediaOptionsMarkup = this.mediaModelOptions.length
+      ? `<div class="composer-model-section-heading">Imagem e vídeo <span>${this.mediaModelOptions.length} modelos</span></div>${this.mediaModelOptions.map((option) => `
+        <button type="button" class="composer-model-option composer-media-model-option" data-action="open-media-model" data-model-id="${escapeHtml(option.id)}">
+          <span class="composer-model-option-copy"><strong>${escapeHtml(option.label)}</strong><small>${escapeHtml(option.description)}</small></span>
+          <span class="composer-model-provider">${option.mediaType === "video" ? "VÍDEO" : "IMAGEM"}</span>
+        </button>
+      `).join("")}`
+      : '<div class="composer-model-catalog-empty" role="status">Catálogo de mídia indisponível no momento.</div>';
+    this.modelMenu.innerHTML = `${this.demoMode ? '<div class="composer-picker-preview-note" role="presentation">Prévia local · escolher um modelo não inicia uma chamada. Para gerar, entre na sua conta.</div>' : ""}<div class="composer-model-section-heading">Chat</div>${this.modelOptions.map((option) => `
         <button type="button" role="menuitemradio" aria-checked="${option.id === this.selectedModelId}"
         class="composer-model-option${option.id === this.selectedModelId ? " is-active" : ""}"
         data-action="select-chat-model" data-model-id="${escapeHtml(option.id)}">
         <span class="composer-model-option-copy"><strong>${escapeHtml(option.label)}</strong><small>${escapeHtml(option.description)}</small></span>
         <span class="composer-model-provider">${escapeHtml(option.provider)}</span>
       </button>
-    `).join("")}`;
+    `).join("")}${mediaOptionsMarkup}`;
   }
 
   closeModeMenu({ restoreFocus = false } = {}) {
@@ -629,6 +641,13 @@ export class Composer {
       const opening = this.modelMenu.hidden;
       this.modelMenu.hidden = !opening;
       this.modelTrigger?.setAttribute("aria-expanded", String(opening));
+      return;
+    }
+    if (target.dataset.action === "open-media-model") {
+      const model = this.mediaModelOptions.find((option) => option.id === target.dataset.modelId);
+      if (!model) return;
+      this.closeModelMenu();
+      this.handlers.onOpenMediaModel?.(model);
       return;
     }
     if (target.dataset.action === "select-chat-model") {

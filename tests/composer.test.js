@@ -22,6 +22,8 @@ function makeComposer(quota = null) {
   composer.modelTrigger = { attributes: new Map(), setAttribute(name, value) { this.attributes.set(name, value); } };
   composer.modelMenu = { innerHTML: "", hidden: true };
   composer.modelOptions = getAvailableModelOptions(["nvidia", "groq", "gemini"]);
+  composer.mediaModelOptions = [];
+  composer.handlers = {};
   composer.selectedModelId = AUTO_MODEL_ID;
   composer.canAttemptChat = true;
   composer.statusReady = true;
@@ -191,6 +193,30 @@ test("the composer offers only configured models and clearly marks the active ch
   assert.equal(composer.selectedModelId, previewModel.id);
   assert.equal(composer.modelLabel.textContent, "Modelos");
   assert.equal(providerSelectionCalls, 0);
+});
+
+test("model picker lists public media catalog entries separately and opens the selected media model", () => {
+  const composer = makeComposer();
+  const imageModel = {
+    id: "beatapi-media:image:image-model-id",
+    label: "Image Model",
+    description: "Imagem · text · image",
+    mediaType: "image",
+    mediaModelId: "image-model-id",
+  };
+  let opened = null;
+  composer.handlers.onOpenMediaModel = (model) => { opened = model; };
+  composer.setModelSelection({ mediaOptions: [imageModel] });
+  assert.match(composer.modelMenu.innerHTML, /Imagem e vídeo/);
+  assert.match(composer.modelMenu.innerHTML, /Image Model/);
+  assert.match(composer.modelMenu.innerHTML, /data-action="open-media-model"/);
+  composer.closeModelMenu = () => {};
+  composer.handleClick({ target: { closest: () => ({
+    disabled: false,
+    dataset: { action: "open-media-model", modelId: imageModel.id },
+  }) } });
+  assert.equal(opened, imageModel);
+  assert.equal(composer.selectedModelId, AUTO_MODEL_ID);
 });
 
 test("mode and model picker triggers reveal one menu at a time", () => {

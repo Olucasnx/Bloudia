@@ -629,6 +629,24 @@ export class SupabaseClient {
     }
   }
 
+  async requestPublicModelCatalog(signal) {
+    const response = await fetch(`${SUPABASE_URL}/functions/v1/bloudia-public-model-catalog`, {
+      method: "GET",
+      headers: { apikey: SUPABASE_PUBLISHABLE_KEY, Accept: "application/json" },
+      signal,
+    });
+    let payload = null;
+    try { payload = await response.json(); } catch { /* resposta sem JSON */ }
+    if (!response.ok) {
+      const error = new Error(response.status === 503
+        ? "O catálogo BeatAPI ainda não está configurado neste ambiente."
+        : "Não foi possível carregar o catálogo de modelos agora.");
+      error.code = typeof payload?.error?.code === "string" ? payload.error.code : "MODEL_CATALOG_UNAVAILABLE";
+      throw error;
+    }
+    return payload ?? {};
+  }
+
   async requestBeatMedia(action, input = {}, signal) {
     const response = await this.invokeFunction({ action, ...input }, signal);
     let payload = null;

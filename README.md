@@ -37,6 +37,10 @@ O `.env.example` lista os nomes das variáveis, mas a chave fica vazia. **Não**
 
 A cota interna compartilhada de **5 horas por usuário/dia**, renovada à meia-noite UTC, continua aplicada aos modos **Agente** e **Site**. O chat normal usa as quotas próprias dos provedores e não consome essa cota interna. O compositor indica a rota automática do chat; Agente e Site continuam usando o modelo integrado.
 
+## Catálogo de modelos de mídia
+
+O seletor do compositor exibe os modelos de imagem e vídeo publicados pela BeatAPI, inclusive na prévia local sem sessão. A lista é carregada por `bloudia-public-model-catalog`, uma Edge Function somente de leitura, com cache curto e `verify_jwt = false`; os schemas são filtrados pelo adapter do servidor. Cadastre `BEAT_API_KEY` ou `BEATAPI_API_KEY` somente nas secrets do Supabase de staging para popular o catálogo. A chave nunca vai ao navegador. Escolher um item na prévia só abre o login; a entrada no estúdio e qualquer geração continuam exigindo uma conta autenticada através do proxy protegido.
+
 ## Apps conectados e modo Agente
 
 O modo **Agente** pode pesquisar informações públicas na web pela ferramenta Google Search do Gemini sem depender de uma conexão Gmail/GitHub; as fontes retornadas pela busca aparecem junto à resposta. A pesquisa usa a mesma `GEMINI_API_KEY` já configurada no servidor. Não inclua informações privadas, dados pessoais ou credenciais em consultas públicas.

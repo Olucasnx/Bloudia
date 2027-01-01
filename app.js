@@ -47,6 +47,22 @@ const MAX_AGENT_REQUEST_BYTES = 650_000;
 // Deixa espaço no corpo de 700 KB para instruções e outros campos, mesmo com escapes JSON.
 const MAX_CHAT_CONTEXT_BYTES = 625_000;
 const SITE_IMAGE_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+const DEMO_CHAT_PROVIDERS = Object.freeze(["nvidia", "groq", "gemini", "claude"]);
+
+function getMediaPickerOptions(catalog = {}) {
+  return [
+    ...(Array.isArray(catalog.imageModels) ? catalog.imageModels.map((model) => ({ ...model, mediaType: "image" })) : []),
+    ...(Array.isArray(catalog.videoModels) ? catalog.videoModels.map((model) => ({ ...model, mediaType: "video" })) : []),
+  ].filter((model) => typeof model.id === "string" && model.id)
+    .map((model) => ({
+      id: `beatapi-media:${model.mediaType}:${model.id}`,
+      label: model.name || model.id,
+      provider: "BeatAPI",
+      description: `${model.mediaType === "video" ? "Vídeo" : "Imagem"} · ${Array.isArray(model.inputModes) && model.inputModes.length ? model.inputModes.join(" · ") : "parâmetros do modelo"}`,
+      mediaType: model.mediaType,
+      mediaModelId: model.id,
+    }));
+}
 
 function normalizeSiteImageReferences(attachments) {
   const images = (Array.isArray(attachments) ? attachments : []).filter((attachment) => (
@@ -120,6 +136,7 @@ export class BloudiaApp {
     this.settings = loadSettings();
     this.selectedModelId = normalizeModelId(this.settings.modelId);
     this.availableModelOptions = getAvailableModelOptions([]);
+    this.mediaModelOptions = [];
     this.chats = loadChats();
     this.staticProjects = loadStaticProjects();
     this.supabaseClient = new SupabaseClient();
@@ -217,6 +234,7 @@ export class BloudiaApp {
       onToggleVoiceMode: () => this.toggleVoiceMode(),
       onVoiceInput: () => this.toggleVoiceInput(),
       onSelectModel: (modelId) => this.selectModel(modelId),
+      onOpenMediaModel: (model) => this.openMediaStudio(model),
     });
     this.composer.setVoiceCapabilities({
       recognition: this.voiceChat.supportsInput,
@@ -298,6 +316,17 @@ export class BloudiaApp {
     this.landingPage.show();
     this.syncScreenRoute();
     this.initializeAuthentication();
+    void this.loadPublicMediaCatalog();
+  }
+
+  async loadPublicMediaCatalog() {
+    try {
+      const catalog = await this.supabaseClient.requestPublicModelCatalog();
+      this.mediaModelOptions = getMediaPickerOptions(catalog);
+    } catch {
+      this.mediaModelOptions = [];
+    }
+    this.renderAll();
   }
 
   setScreenRoute(screen, { replace = false } = {}) {
@@ -322,7 +351,7 @@ export class BloudiaApp {
     this.landingPage.show();
   }
 
-  openMediaStudio() {
+  openMediaStudio(model = null) {
     if (!this.authSession || this.authSession.demo) {
       this.openAuthentication("signin");
       return;
@@ -332,6 +361,9 @@ export class BloudiaApp {
     this.setChatScreenVisible(false);
     this.landingPage.hide();
     this.authScreen.hide();
+    if (model?.mediaModelId && ["image", "video"].includes(model.mediaType)) {
+      this.mediaStudio?.selectCatalogModel(model.mediaType, model.mediaModelId);
+    }
     this.mediaStudio?.show();
   }
 
@@ -886,12 +918,12 @@ export class BloudiaApp {
       ? AUTO_MODEL_ID
       : preferredModelId;
     const modelOptions = state.demoMode
-      ? getAvailableModelOptions(["nvidia", "groq", "gemini", "claude"])
+      ? getAvailableModelOptions(DEMO_CHAT_PROVIDERS)
       : !state.statusReady && selectedModelId !== AUTO_MODEL_ID
         ? [...this.availableModelOptions, getModelOption(selectedModelId)].filter(Boolean)
         : this.availableModelOptions;
     this.selectedModelId = selectedModelId;
-    this.composer.setModelSelection({ options: modelOptions, selectedModelId });
+    this.composer.setModelSelection({ options: modelOptions, selectedModelId, mediaOptions: this.mediaModelOptions });
 
     this.sidebar.setOpen(this.drawerOpen);
     this.sidebar.renderChats(this.chats, this.activeChatId);
