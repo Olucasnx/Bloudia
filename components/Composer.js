@@ -31,6 +31,13 @@ const COMPANY_MARKS = [
   { id: "alibaba", match: /alibaba|qwen/i, symbol: "alibabacloud" },
   { id: "moonshot", match: /moonshot|kimi/i, symbol: "moonshotai" },
   { id: "bytedance", match: /bytedance/i, symbol: "bytedance" },
+  { id: "baidu", match: /baidu/i, symbol: "baidu" },
+  { id: "databricks", match: /databricks/i, symbol: "databricks" },
+  { id: "huggingface", match: /hugging\s*face|huggingface/i, symbol: "huggingface" },
+  { id: "huawei", match: /huawei/i, symbol: "huawei" },
+  { id: "minimax", match: /minimax/i, symbol: "minimax" },
+  { id: "perplexity", match: /perplexity/i, symbol: "perplexity" },
+  { id: "xiaomi", match: /xiaomi/i, symbol: "xiaomi" },
 ];
 const GENERIC_COMPANY_SUFFIXES = new Set(["ai", "inc", "llc", "ltd", "limited", "corporation", "corp", "company", "co"]);
 
@@ -48,15 +55,15 @@ function companyMonogram(company) {
   return initials.toLocaleUpperCase("pt-BR");
 }
 
-function companyMarkMarkup(company) {
+function companyMarkMarkup(company, modelLabel = "") {
   const displayName = formatModelCompanyName(company);
   const brand = COMPANY_MARKS.find((candidate) => candidate.match.test(displayName));
+  const isGeneric = ["Empresa do modelo", "Fabricante não identificado"].includes(displayName);
+  const monogramSource = isGeneric ? modelLabel || displayName : displayName;
   const mark = brand
     ? `<svg viewBox="${brand.viewBox ?? "0 0 24 24"}" focusable="false" aria-hidden="true"><use href="./assets/icons/sprite.svg#brand-${brand.symbol}"></use></svg>`
-    : displayName === "Empresa do modelo"
-      ? icon("sparkles", 18)
-      : `<span class="model-company-mark-letters" aria-hidden="true">${escapeHtml(companyMonogram(displayName))}</span>`;
-  return `<span class="model-company-mark${brand ? ` is-${brand.id}` : displayName === "Empresa do modelo" ? " is-generic" : " is-monogram"}" aria-hidden="true">${mark}</span>`;
+    : `<span class="model-company-mark-letters" aria-hidden="true">${escapeHtml(companyMonogram(monogramSource))}</span>`;
+  return `<span class="model-company-mark${brand ? ` is-${brand.id}` : isGeneric ? " is-model-monogram" : " is-monogram"}" aria-hidden="true">${mark}</span>`;
 }
 
 export class Composer {
@@ -313,7 +320,7 @@ export class Composer {
     const mediaOptionsMarkup = this.mediaModelOptions.length
       ? `<div class="composer-model-section-heading">Imagem e vídeo <span>${this.mediaModelOptions.length} modelos</span></div>${this.mediaModelOptions.map((option) => `
         <button type="button" class="composer-model-option composer-media-model-option" data-action="open-media-model" data-model-id="${escapeHtml(option.id)}">
-          ${companyMarkMarkup(option.provider)}
+          ${companyMarkMarkup(option.provider, option.label)}
           <span class="composer-model-option-copy"><strong>${escapeHtml(option.label)}</strong><small class="composer-model-company">${escapeHtml(formatModelCompanyName(option.provider))}</small><small class="composer-model-option-detail">${escapeHtml(option.description)}</small></span>
           <span class="composer-model-type-tag">${option.mediaType === "video" ? "VÍDEO" : "IMAGEM"}</span>
         </button>
@@ -323,7 +330,7 @@ export class Composer {
         <button type="button" role="menuitemradio" aria-checked="${option.id === this.selectedModelId}"
         class="composer-model-option${option.id === this.selectedModelId ? " is-active" : ""}"
         data-action="select-chat-model" data-model-id="${escapeHtml(option.id)}">
-        ${companyMarkMarkup(option.provider)}
+        ${companyMarkMarkup(option.provider, option.label)}
         <span class="composer-model-option-copy"><strong>${escapeHtml(option.label)}</strong><small class="composer-model-company">${escapeHtml(formatModelCompanyName(option.provider))}</small><small class="composer-model-option-detail">${escapeHtml(option.description)}</small></span>
       </button>
     `).join("")}${mediaOptionsMarkup}`;

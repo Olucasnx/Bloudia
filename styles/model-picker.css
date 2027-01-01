@@ -70,8 +70,18 @@
 .model-company-mark.is-deepseek { --company-color: #5786fe; }
 .model-company-mark.is-alibaba { --company-color: #ff6a00; }
 .model-company-mark.is-bytedance { --company-color: #3c8cff; }
-.model-company-mark.is-monogram { --company-color: color-mix(in srgb, var(--accent) 78%, var(--text)); }
+.model-company-mark.is-baidu { --company-color: #2932e1; }
+.model-company-mark.is-databricks { --company-color: #ff3621; }
+.model-company-mark.is-huggingface { --company-color: #d99600; }
+.model-company-mark.is-huawei { --company-color: #cf102d; }
+.model-company-mark.is-minimax { --company-color: #426bff; }
+.model-company-mark.is-perplexity { --company-color: #168c9d; }
+.model-company-mark.is-qwen { --company-color: #6557d2; }
+.model-company-mark.is-xiaomi { --company-color: #ff6900; }
+.model-company-mark.is-monogram,
+.model-company-mark.is-model-monogram { --company-color: color-mix(in srgb, var(--accent) 78%, var(--text)); }
 .model-company-mark-letters { font-size: 10px; font-weight: 800; letter-spacing: .035em; line-height: 1; }
+.model-company-mark.is-model-monogram .model-company-mark-letters { font-size: 9px; letter-spacing: .025em; }
 :root[data-theme="dark"] .model-company-mark.is-anthropic,
 :root[data-theme="dark"] .model-company-mark.is-openai,
 :root[data-theme="dark"] .model-company-mark.is-moonshot,

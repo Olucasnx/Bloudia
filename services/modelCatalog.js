@@ -31,24 +31,59 @@ const MODEL_OPTIONS = Object.freeze([
 
 const COMPANY_DISPLAY_NAMES = new Map([
   ["anthropic", "Anthropic"], ["openai", "OpenAI"], ["google", "Google"], ["google ai", "Google"], ["google gemini", "Google"], ["google deepmind", "Google DeepMind"],
-  ["meta", "Meta"], ["mistral", "Mistral AI"], ["deepseek", "DeepSeek"], ["nvidia", "NVIDIA"], ["nvidia nim", "NVIDIA"],
-  ["groq", "Groq"], ["xai", "xAI"], ["x.ai", "xAI"], ["cohere", "Cohere"], ["amazon", "Amazon"],
+  ["meta", "Meta"], ["meta-llama", "Meta"], ["meta llama", "Meta"], ["mistral", "Mistral AI"], ["mistralai", "Mistral AI"], ["deepseek", "DeepSeek"], ["deepseek ai", "DeepSeek"], ["nvidia", "NVIDIA"], ["nvidia nim", "NVIDIA"],
+  ["groq", "Groq"], ["xai", "xAI"], ["x.ai", "xAI"], ["x-ai", "xAI"], ["cohere", "Cohere"], ["amazon", "Amazon"], ["microsoft", "Microsoft"],
   ["alibaba", "Alibaba Cloud"], ["alibaba cloud", "Alibaba Cloud"], ["qwen", "Alibaba Cloud"],
   ["moonshot", "Moonshot AI"], ["moonshot ai", "Moonshot AI"], ["moonshotai", "Moonshot AI"],
-  ["meta ai", "Meta"], ["deepseek ai", "DeepSeek"],
-  ["tencent", "Tencent"], ["bytedance", "ByteDance"], ["zhipu", "Zhipu AI"], ["zhipu ai", "Zhipu AI"], ["01.ai", "01.AI"],
-  ["anthropic claude", "Anthropic"], ["empresa do modelo", "Empresa do modelo"],
+  ["meta ai", "Meta"], ["tencent", "Tencent"], ["bytedance", "ByteDance"], ["zhipu", "Zhipu AI"], ["zhipu ai", "Zhipu AI"], ["z.ai", "Zhipu AI"], ["01.ai", "01.AI"], ["01-ai", "01.AI"],
+  ["baidu", "Baidu"], ["minimax", "MiniMax"], ["perplexity", "Perplexity"], ["xiaomi", "Xiaomi"], ["huawei", "Huawei"], ["databricks", "Databricks"], ["hugging face", "Hugging Face"], ["huggingface", "Hugging Face"],
+  ["anthropic claude", "Anthropic"], ["empresa do modelo", "Empresa do modelo"], ["fabricante não identificado", "Fabricante não identificado"],
 ]);
+
+const GENERIC_COMPANY_NAMES = new Set([
+  "", "custom", "unknown", "other", "unspecified", "unlisted", "n/a", "na", "none", "null", "provider",
+  "empresa do modelo", "nightrouter", "beatapi",
+]);
+const MODEL_NAMESPACE_COMPANIES = new Map([
+  ["anthropic", "Anthropic"], ["openai", "OpenAI"], ["google", "Google"], ["google-deepmind", "Google DeepMind"], ["meta", "Meta"], ["meta-llama", "Meta"],
+  ["mistral", "Mistral AI"], ["mistralai", "Mistral AI"], ["deepseek", "DeepSeek"], ["nvidia", "NVIDIA"], ["groq", "Groq"], ["x-ai", "xAI"], ["xai", "xAI"], ["cohere", "Cohere"],
+  ["alibaba", "Alibaba Cloud"], ["qwen", "Alibaba Cloud"], ["moonshotai", "Moonshot AI"], ["moonshot", "Moonshot AI"], ["bytedance", "ByteDance"], ["baidu", "Baidu"],
+  ["huawei", "Huawei"], ["minimax", "MiniMax"], ["perplexity", "Perplexity"], ["xiaomi", "Xiaomi"], ["databricks", "Databricks"], ["huggingface", "Hugging Face"],
+  ["amazon", "Amazon"], ["microsoft", "Microsoft"], ["tencent", "Tencent"], ["zhipu", "Zhipu AI"], ["z-ai", "Zhipu AI"], ["01-ai", "01.AI"],
+]);
+const MODEL_FAMILY_COMPANIES = [
+  [/\bclaude\b/i, "Anthropic"], [/\b(?:gpt[-\w]*|o[134](?:[-.][\w]+)?)\b/i, "OpenAI"],
+  [/\b(?:gemini|gemma)\b/i, "Google"], [/\bllama\b/i, "Meta"], [/\b(?:mistral|codestral|pixtral|devstral|magistral)\b/i, "Mistral AI"],
+  [/\bdeepseek\b/i, "DeepSeek"], [/\bgrok\b/i, "xAI"], [/\bcommand(?:[-\s]|$)/i, "Cohere"], [/\bqwen\b/i, "Alibaba Cloud"],
+  [/\b(?:kimi|moonshot)\b/i, "Moonshot AI"], [/\bnemotron\b/i, "NVIDIA"], [/\bhunyuan\b/i, "Tencent"], [/\bglm[-\s]?\d/i, "Zhipu AI"],
+  [/\byi[-\s]?\d/i, "01.AI"], [/\bphi[-\s]?\d/i, "Microsoft"], [/\bnova[-\s]?\w/i, "Amazon"], [/\bernie\b/i, "Baidu"],
+  [/\bminimax\b/i, "MiniMax"], [/\bpangu\b/i, "Huawei"], [/\bperplexity\b/i, "Perplexity"],
+];
 
 export function formatModelCompanyName(value) {
   let company = typeof value === "string" ? value.trim() : "";
   company = company.replace(/^(?:NightRouter|BeatAPI)\s*[·:]\s*/i, "").trim();
-  if (!company || /^(?:NightRouter|BeatAPI)$/i.test(company)) return "Empresa do modelo";
-  const known = COMPANY_DISPLAY_NAMES.get(company.toLowerCase());
+  const normalized = company.toLowerCase();
+  if (GENERIC_COMPANY_NAMES.has(normalized)) {
+    return normalized === "custom" ? "Fabricante não identificado" : "Empresa do modelo";
+  }
+  const known = COMPANY_DISPLAY_NAMES.get(normalized);
   if (known) return known;
   return company.replace(/\b([a-z])/g, (letter) => letter.toUpperCase());
 }
 
+function resolveModelCompanyName(providerName, modelId, modelLabel) {
+  const normalizedProvider = formatModelCompanyName(providerName);
+  if (!["Empresa do modelo", "Fabricante não identificado"].includes(normalizedProvider)) return normalizedProvider;
+
+  const namespace = String(modelId ?? "").split("/")[0].trim().toLowerCase();
+  const namespaceCompany = MODEL_NAMESPACE_COMPANIES.get(namespace);
+  if (namespaceCompany) return namespaceCompany;
+
+  const modelDescription = `${String(modelLabel ?? "")} ${String(modelId ?? "")}`;
+  const family = MODEL_FAMILY_COMPANIES.find(([pattern]) => pattern.test(modelDescription));
+  return family?.[1] ?? "Fabricante não identificado";
+}
 export const AUTO_MODEL_ID = "auto";
 export const AUTO_MODEL_OPTION = Object.freeze({
   id: AUTO_MODEL_ID,
@@ -79,7 +114,7 @@ export function getModelOption(modelId) {
     id: modelId,
     providerId: "nightrouter",
     label: modelId,
-    provider: "Empresa do modelo",
+    provider: resolveModelCompanyName("Empresa do modelo", modelId, modelId),
     description: "Modelo de conversa e criação disponível",
   });
 }
@@ -106,7 +141,7 @@ export function getAvailableModelOptions(providerData = []) {
         providers.add(providerId);
         registeredMetadata.set(id, {
           label: typeof entry.displayName === "string" && entry.displayName.trim() ? entry.displayName.trim().slice(0, 96) : registeredModel.label,
-          provider: typeof entry.providerName === "string" && entry.providerName.trim() ? formatModelCompanyName(entry.providerName).slice(0, 96) : registeredModel.provider,
+          provider: typeof entry.providerName === "string" && entry.providerName.trim() ? resolveModelCompanyName(entry.providerName, id, entry.displayName).slice(0, 96) : registeredModel.provider,
           description: typeof entry.description === "string" && entry.description.trim() ? entry.description.trim().slice(0, 180) : registeredModel.description,
         });
       }
@@ -116,7 +151,7 @@ export function getAvailableModelOptions(providerData = []) {
           id,
           providerId,
           label: typeof entry.displayName === "string" && entry.displayName.trim() ? entry.displayName.trim().slice(0, 160) : id,
-          provider: formatModelCompanyName(entry.providerName),
+          provider: resolveModelCompanyName(entry.providerName, id, entry.displayName),
           description: typeof entry.description === "string" && entry.description.trim() ? entry.description.trim().slice(0, 180) : "Modelo de conversa e criação disponível",
         }));
       }

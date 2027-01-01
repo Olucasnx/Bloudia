@@ -213,6 +213,16 @@ test("model picker lists public media catalog entries separately and opens the s
     { id: "xai/chat-model", displayName: "xAI Chat Model", providerId: "beatapi", providerName: "xAI" },
     { id: "tencent/chat-model", displayName: "Tencent Chat Model", providerId: "beatapi", providerName: "Tencent" },
     { id: "openai/chat-model", displayName: "OpenAI Chat Model", providerId: "beatapi", providerName: "OpenAI" },
+    { id: "perplexity/chat-model", displayName: "Perplexity Chat Model", providerId: "beatapi", providerName: "Perplexity" },
+    { id: "qwen/chat-model", displayName: "Qwen Chat Model", providerId: "beatapi", providerName: "Qwen" },
+    { id: "baidu/chat-model", displayName: "Baidu Chat Model", providerId: "beatapi", providerName: "Baidu" },
+    { id: "xiaomi/chat-model", displayName: "Xiaomi Chat Model", providerId: "beatapi", providerName: "Xiaomi" },
+    { id: "minimax/chat-model", displayName: "MiniMax Chat Model", providerId: "beatapi", providerName: "MiniMax" },
+    { id: "huawei/chat-model", displayName: "Huawei Chat Model", providerId: "beatapi", providerName: "Huawei" },
+    { id: "huggingface/chat-model", displayName: "Hugging Face Chat Model", providerId: "beatapi", providerName: "Hugging Face" },
+    { id: "databricks/chat-model", displayName: "Databricks Chat Model", providerId: "beatapi", providerName: "Databricks" },
+    { id: "generic/chat-model", displayName: "Generic Chat Model", providerId: "nightrouter", providerName: "NightRouter" },
+    { id: "custom/claude-3.5-sonnet", displayName: "Claude 3.5 Sonnet", providerId: "beatapi", providerName: "Custom" },
   ]).filter((option) => option.id !== AUTO_MODEL_ID);
   let opened = null;
   composer.handlers.onOpenMediaModel = (model) => { opened = model; };
@@ -229,7 +239,16 @@ test("model picker lists public media catalog entries separately and opens the s
   assert.match(composer.modelMenu.innerHTML, /sprite\.svg#brand-groq/);
   assert.match(composer.modelMenu.innerHTML, /sprite\.svg#brand-cohere/);
   assert.match(composer.modelMenu.innerHTML, /sprite\.svg#brand-x-ai/);
+  assert.match(composer.modelMenu.innerHTML, /data-model-id="custom\/claude-3\.5-sonnet">[\s\S]*?sprite\.svg#brand-anthropic/);
+  assert.doesNotMatch(composer.modelMenu.innerHTML, /<small class="composer-model-company">Custom<\/small>/);
+  for (const company of ["perplexity", "baidu", "xiaomi", "minimax", "huawei", "huggingface", "databricks"]) {
+    assert.match(composer.modelMenu.innerHTML, new RegExp(`sprite\\.svg#brand-${company}`));
+  }
   assert.match(composer.modelMenu.innerHTML, /model-company-mark-letters[^>]*>TE<\/span>/);
+  assert.match(composer.modelMenu.innerHTML, /is-model-monogram[^>]*>[\s\S]*?model-company-mark-letters[^>]*>GC<\/span>/);
+  const visibleModelCount = (composer.modelMenu.innerHTML.match(/class="composer-model-option(?: |")/g) ?? []).length;
+  const renderedMarkCount = (composer.modelMenu.innerHTML.match(/class="model-company-mark(?: |")/g) ?? []).length;
+  assert.equal(renderedMarkCount, visibleModelCount, "every chat and media model row has a brand mark or model monogram");
   assert.doesNotMatch(composer.modelMenu.innerHTML, /NightRouter|BeatAPI/);
   assert.match(composer.modelMenu.innerHTML, /Imagem e vídeo/);
   assert.match(composer.modelMenu.innerHTML, /Image Model/);

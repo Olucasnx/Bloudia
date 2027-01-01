@@ -16,6 +16,7 @@ test("provider labels use model-company metadata instead of gateway names", () =
   assert.equal(formatModelCompanyName("Qwen"), "Alibaba Cloud");
   assert.equal(formatModelCompanyName("MoonshotAI"), "Moonshot AI");
   assert.equal(formatModelCompanyName("NightRouter"), "Empresa do modelo");
+  assert.equal(formatModelCompanyName("Custom"), "Fabricante não identificado");
 });
 
 test("only models advertised by the configured providers are selectable", () => {
@@ -56,6 +57,16 @@ test("registered model display metadata can be configured by the server", () => 
   assert.equal(options[1].description, "Escrita e análise aprofundadas");
 });
 
+test("generic Custom provider labels resolve from recognized model namespaces or families", () => {
+  const options = getAvailableModelOptions([
+    { id: "meta-llama/llama-3.3-70b", displayName: "Llama 3.3 70B", providerId: "nightrouter", providerName: "Custom" },
+    { id: "gpt-4o-mini", displayName: "GPT-4o Mini", providerId: "beatapi", providerName: "Custom" },
+    { id: "mystery/model-v2", displayName: "Custom Engine", providerId: "beatapi", providerName: "Custom" },
+  ]);
+  assert.deepEqual(options.slice(1).map(({ provider }) => provider), ["Meta", "OpenAI", "Fabricante não identificado"]);
+  assert.equal(getModelOption("anthropic/claude-3-7-sonnet").provider, "Anthropic");
+});
+
 test("NightRouter and BeatAPI discovery expose sanitized dynamic chat models without trusting other providers", () => {
   const options = getAvailableModelOptions([
     { id: "anthropic/claude-fable-5", displayName: "Claude Fable 5", providerId: "nightrouter", providerName: "Anthropic" },
@@ -68,7 +79,7 @@ test("NightRouter and BeatAPI discovery expose sanitized dynamic chat models wit
   assert.equal(options[1].label, "Claude Fable 5");
   assert.equal(options[1].provider, "Anthropic");
   assert.equal(normalizeModelId("anthropic/claude-fable-5"), "anthropic/claude-fable-5");
-  assert.equal(getModelOption("gpt-next-mini").provider, "Empresa do modelo");
+  assert.equal(getModelOption("gpt-next-mini").provider, "OpenAI");
   assert.equal(options[3].provider, "Anthropic");
   assert.equal(options[3].label, "Claude 4.5 Sonnet");
 });
