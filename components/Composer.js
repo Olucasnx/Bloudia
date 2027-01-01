@@ -17,6 +17,7 @@ function isTextFile(file) {
 }
 
 const COMPANY_MARKS = [
+  { id: "bloudia", match: /bloudia/i, symbol: "bloudia", viewBox: "0 0 48 48" },
   { id: "anthropic", match: /anthropic/i, symbol: "anthropic" },
   { id: "openai", match: /openai/i, symbol: "openai", viewBox: "0 0 512 512" },
   { id: "google", match: /google|deepmind|gemini/i, symbol: "google" },

@@ -219,6 +219,8 @@ test("model picker lists public media catalog entries separately and opens the s
   composer.setModelSelection({ options: [...composer.modelOptions, ...liveChatModels], mediaOptions: [imageModel] });
   assert.match(composer.modelMenu.innerHTML, /Night Chat Model/);
   assert.match(composer.modelMenu.innerHTML, /Beat Chat Model/);
+  assert.match(composer.modelMenu.innerHTML, /is-bloudia/);
+  assert.match(composer.modelMenu.innerHTML, /sprite\.svg#brand-bloudia/);
   assert.match(composer.modelMenu.innerHTML, /is-anthropic/);
   assert.match(composer.modelMenu.innerHTML, /is-google/);
   assert.match(composer.modelMenu.innerHTML, /sprite\.svg#brand-anthropic/);

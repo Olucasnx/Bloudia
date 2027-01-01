@@ -62,6 +62,7 @@
 .model-company-mark.is-groq > svg,
 .model-company-mark.is-xai > svg { width: 29px; height: auto; }
 .model-company-mark.is-cohere > svg { width: 23px; height: auto; }
+.model-company-mark.is-bloudia { --company-color: #2563eb; }
 .model-company-mark.is-google { --company-color: #4285f4; }
 .model-company-mark.is-meta { --company-color: #0467df; }
 .model-company-mark.is-nvidia { --company-color: #76b900; }
@@ -75,6 +76,7 @@
 :root[data-theme="dark"] .model-company-mark.is-openai,
 :root[data-theme="dark"] .model-company-mark.is-moonshot,
 :root[data-theme="dark"] .model-company-mark.is-xai { --company-color: #f1f3f6; }
+:root[data-theme="dark"] .model-company-mark.is-bloudia { --company-color: #76a7ff; }
 :root[data-theme="dark"] .model-company-mark.is-google { --company-color: #8ab4f8; }
 :root[data-theme="dark"] .model-company-mark.is-meta { --company-color: #6aa7ff; }
 :root[data-theme="dark"] .model-company-mark.is-nvidia { --company-color: #9bd334; }
