@@ -262,8 +262,8 @@ test("streamed Markdown and code stay readable on narrow screens", () => {
 });
 
 test("model choices keep readable type and contrast in both themes", () => {
-  assert.match(modelPicker, /\.composer-model-option-copy strong \{ font-size: 12px; font-weight: 650/);
-  assert.match(composer, /<strong>\$\{escapeHtml\(option\.label\)\}<\/strong>[\s\S]*?<small>\$\{escapeHtml\(option\.description\)\}<\/small>/);
+  assert.match(modelPicker, /\.composer-model-option-copy strong \{[^}]*font-size: 12px; font-weight: 680/);
+  assert.match(composer, /<strong>\$\{escapeHtml\(option\.label\)\}<\/strong>[\s\S]*?<small[^>]*>\$\{escapeHtml\(option\.description\)\}<\/small>/);
   assert.match(professionalRefinement, /#chat \.composer-model-menu \{[\s\S]*?background: var\(--ui-surface\) !important;[\s\S]*?color: var\(--ui-text\) !important;/);
   assert.match(professionalRefinement, /#chat \.composer-model-option-copy strong \{[\s\S]*?color: var\(--ui-text\) !important;[\s\S]*?font-size: 14px/);
   assert.match(professionalRefinement, /#chat \.composer-model-option-copy small,[\s\S]*?color: var\(--ui-muted\) !important;[\s\S]*?font-size: 12px/);
