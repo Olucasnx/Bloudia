@@ -165,6 +165,7 @@ test("provider chat uses Nemotron first, applies NVIDIA's requested settings, an
     return stream("Resposta final.", "não deve aparecer no chat");
   }, {
     action: "provider-chat",
+    modelId: "nvidia/nemotron-3-ultra-550b-a55b",
     messages: [{ role: "user", content: "Faça um exemplo." }],
     systemPrompt: "Instrução do app",
     temperature: 0.35,
@@ -522,34 +523,34 @@ test("Claude stays unavailable when server policy lookup fails", async () => {
   assert.doesNotMatch(await response.text(), /claude-policy-not-enough-mock|service-role-test-only/);
 });
 
-test("missing providers are skipped and failures fall through from Groq to Gemini", async () => {
+test("ranked Gemini failures fall through to Groq without repeating a provider", async () => {
   setSecrets({ GROQ_API_KEY: "groq-only-test-key", GEMINI_API_KEY: "gemini-fallback-test-key" });
   const calls = [];
   const response = await invoke(async (url, init) => {
     calls.push(String(url));
     const payload = JSON.parse(init.body);
-    if (url.includes("groq.com")) {
-      assert.equal(payload.model, "llama-3.3-70b-versatile");
-      assert.equal(payload.temperature, 0.35);
+    if (url.includes("generativelanguage.googleapis.com")) {
+      assert.equal(payload.model, "gemini-3.5-flash-lite");
+      assert.equal(Object.hasOwn(payload, "temperature"), false);
       assert.equal(Object.hasOwn(payload, "max_tokens"), false);
       assert.equal(Object.hasOwn(payload, "max_completion_tokens"), false);
       return Response.json({ error: { message: "rate limited" } }, { status: 429 });
     }
-    assert.equal(url, "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions");
-    assert.equal(payload.model, "gemini-3.5-flash-lite");
-    assert.equal(Object.hasOwn(payload, "temperature"), false);
+    assert.equal(url, "https://api.groq.com/openai/v1/chat/completions");
+    assert.equal(payload.model, "llama-3.3-70b-versatile");
+    assert.equal(payload.temperature, 0.35);
     assert.equal(Object.hasOwn(payload, "max_tokens"), false);
     assert.equal(Object.hasOwn(payload, "max_completion_tokens"), false);
-    return Response.json({ choices: [{ message: { content: "Resposta do Gemini." } }] });
+    return Response.json({ choices: [{ message: { content: "Resposta do Groq." } }] });
   }, { action: "provider-chat", prompt: "Olá", temperature: 0.35 });
 
   assert.deepEqual(calls, [
-    "https://api.groq.com/openai/v1/chat/completions",
     "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+    "https://api.groq.com/openai/v1/chat/completions",
   ]);
   assert.equal(response.status, 200);
-  assert.equal(response.headers.get("x-bloudia-provider"), "gemini");
-  assert.deepEqual(await response.json(), { reply: "Resposta do Gemini.", providerUsed: "gemini" });
+  assert.equal(response.headers.get("x-bloudia-provider"), "groq");
+  assert.deepEqual(await response.json(), { reply: "Resposta do Groq.", providerUsed: "groq" });
 });
 
 test("an explicitly selected model routes only to its registered provider", async () => {
@@ -611,11 +612,11 @@ test("all upstream failures return safe diagnostics without leaking credentials 
   assert.equal(response.status, 429);
   assert.equal(payload.error.code, "PROVIDERS_RATE_LIMITED");
   assert.deepEqual(attempted, [
-    "https://integrate.api.nvidia.com/v1/chat/completions",
-    "https://api.groq.com/openai/v1/chat/completions",
     "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+    "https://api.groq.com/openai/v1/chat/completions",
+    "https://integrate.api.nvidia.com/v1/chat/completions",
   ]);
-  assert.deepEqual(payload.error.attemptedProviders, ["nvidia", "groq", "gemini"]);
+  assert.deepEqual(payload.error.attemptedProviders, ["gemini", "groq", "nvidia"]);
   assert.match(payload.error.message, /atingiram.*limites/i);
   for (const key of Object.values(keys)) assert.equal(JSON.stringify(payload).includes(key), false);
   assert.equal(JSON.stringify(payload).includes("private upstream detail"), false);

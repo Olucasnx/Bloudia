@@ -11,6 +11,29 @@ export const ARENA_MODEL_CATALOG_CACHE_TTL_MS = 60_000;
 let arenaModelCatalogCache = null;
 const MODEL_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,159}$/;
 
+export function isArenaChatCompletionModel(model) {
+  if (!model || typeof model !== "object" || Array.isArray(model)
+    || typeof model.id !== "string" || !MODEL_ID_PATTERN.test(model.id)
+    || model.id === ARENA_ROUTER_MODEL_ID || model.id === ARENA_ROUTER_RESPONSE_MODEL_ID) return false;
+
+  const declaredEndpoints = Array.isArray(model.endpoints) ? model.endpoints
+    : Array.isArray(model.supported_endpoints) ? model.supported_endpoints
+      : null;
+  if (declaredEndpoints && !declaredEndpoints.some((endpoint) => typeof endpoint === "string"
+    && (endpoint.includes("chat/completions") || endpoint === "chat" || endpoint === "text-generation"))) return false;
+
+  const taskText = [model.type, model.task, model.architecture?.modality, model.architecture?.input_modalities]
+    .flatMap((value) => Array.isArray(value) ? value : [value])
+    .filter((value) => typeof value === "string")
+    .join(" ").toLowerCase();
+  if (/\b(?:embedding|rerank|moderation|image-generation|audio-generation|speech-to-text|text-to-speech|video-generation)\b/.test(taskText)) return false;
+
+  const outputModalities = model.output_modalities ?? model.architecture?.output_modalities;
+  if (Array.isArray(outputModalities) && outputModalities.length > 0
+    && !outputModalities.some((modality) => typeof modality === "string" && modality.toLowerCase() === "text")) return false;
+  return true;
+}
+
 export class ArenaApiError extends Error {
   constructor({ status = 502, code = "arena_upstream_unavailable", retryAfter = null, traceId = null, name = "ArenaApiError" } = {}) {
     super(code);

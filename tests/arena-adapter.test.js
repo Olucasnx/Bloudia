@@ -8,6 +8,7 @@ import {
   classifyArenaErrorStatus,
   fetchArenaChatCompletion,
   fetchArenaModels,
+  isArenaChatCompletionModel,
   normalizeRetryAfter,
 } from "../supabase/functions/_shared/arena-adapter.js";
 
@@ -29,6 +30,14 @@ test("Arena model discovery uses bearer authentication and preserves upstream mo
   assert.equal(call.init.headers.Authorization, `Bearer ${SECRET}`);
   assert.equal(result.data[0].id, MODEL);
   assert.equal(result.data[0].owned_by, "mock-owner");
+});
+
+test("Arena chat catalog includes accessible text chat models and filters non-chat endpoints", () => {
+  assert.equal(isArenaChatCompletionModel({ id: MODEL, supported_endpoints: ["/v1/chat/completions"], output_modalities: ["text"] }), true);
+  assert.equal(isArenaChatCompletionModel({ id: "arena-auto" }), false);
+  assert.equal(isArenaChatCompletionModel({ id: "image-only", output_modalities: ["image"] }), false);
+  assert.equal(isArenaChatCompletionModel({ id: "embed-only", type: "embedding" }), false);
+  assert.equal(isArenaChatCompletionModel({ id: "no-chat", endpoints: ["/v1/images/generations"] }), false);
 });
 
 test("Arena chat selection forwards OpenAI-compatible controls and returns router metadata separately", async () => {

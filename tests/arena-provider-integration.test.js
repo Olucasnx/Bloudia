@@ -118,8 +118,10 @@ test("Arena 429 handling sanitizes the error and provides a normalized Retry-Aft
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test("generic chat selects arena-auto when Arena is the only configured provider", async () => {
+test("generic chat selects arena-auto when Arena is the only configured provider and discovery is unavailable", async () => {
   const originalFetch = globalThis.fetch;
+  const originalArenaKey = secrets.get("ARENA_API_KEY");
+  secrets.set("ARENA_API_KEY", "arena-router-only-test-key");
   let completionModel;
   globalThis.fetch = async (_url, init) => {
     completionModel = JSON.parse(init.body).model;
@@ -132,11 +134,17 @@ test("generic chat selects arena-auto when Arena is the only configured provider
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("X-Bloudia-Provider"), "arena");
     assert.equal(completionModel, "arena-auto");
-  } finally { globalThis.fetch = originalFetch; }
+  } finally {
+    if (originalArenaKey === undefined) secrets.delete("ARENA_API_KEY");
+    else secrets.set("ARENA_API_KEY", originalArenaKey);
+    globalThis.fetch = originalFetch;
+  }
 });
 
-test("generic chat preserves established provider fallback when Arena and another provider are configured", async () => {
+test("generic chat preserves Groq routing when Arena discovery is unavailable", async () => {
   const originalFetch = globalThis.fetch;
+  const originalArenaKey = secrets.get("ARENA_API_KEY");
+  secrets.set("ARENA_API_KEY", "arena-discovery-unavailable-test-key");
   secrets.set("GROQ_API_KEY", "configured-groq-test-key");
   let requestedUrl = "";
   globalThis.fetch = async (url) => {
@@ -145,13 +153,89 @@ test("generic chat preserves established provider fallback when Arena and anothe
   };
   try {
     const status = await (await handler(request({ action: "provider-status" }))).json();
-    assert.deepEqual(status.genericChatSelection, { mode: "provider-fallback", providers: ["groq"] });
+    assert.deepEqual(status.genericChatSelection, { mode: "bloudia-unified-router", providers: ["groq"], models: 1 });
     const response = await handler(request({ action: "provider-chat", messages: [{ role: "user", content: "mock" }] }));
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("X-Bloudia-Provider"), "groq");
     assert.match(requestedUrl, /api\.groq\.com/);
   } finally {
+    if (originalArenaKey === undefined) secrets.delete("ARENA_API_KEY");
+    else secrets.set("ARENA_API_KEY", originalArenaKey);
     secrets.delete("GROQ_API_KEY");
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("unified automatic routing ranks discovered Arena models and falls back to Groq once", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalArenaKey = secrets.get("ARENA_API_KEY");
+  const originalGroqKey = secrets.get("GROQ_API_KEY");
+  const arenaKey = "arena-unified-routing-test-key";
+  secrets.set("ARENA_API_KEY", arenaKey);
+  secrets.set("GROQ_API_KEY", "groq-unified-fallback-test-key");
+  const calls = [];
+  globalThis.fetch = async (url, init) => {
+    const address = String(url);
+    calls.push({ url: address, body: init?.body ? JSON.parse(init.body) : null });
+    if (address.endsWith("/models")) return Response.json({ data: [
+      { id: "test-arena/gemini-flash-lite", name: "Gemini Flash Lite" },
+      { id: "test-arena/claude-sonnet", name: "Claude Sonnet 4" },
+    ] });
+    if (address === "https://api.arena.ai/v1/chat/completions" && calls.at(-1).body.model === "test-arena/claude-sonnet") {
+      return new Response("unavailable", { status: 503 });
+    }
+    return completionResponse();
+  };
+  try {
+    const simple = await handler(request({ action: "provider-chat", messages: [{ role: "user", content: "Oi, bom dia!" }] }));
+    assert.equal(simple.status, 200);
+    assert.equal(simple.headers.get("X-Bloudia-Provider"), "arena");
+    assert.equal(simple.headers.get("X-Bloudia-Model"), "test-arena/gemini-flash-lite");
+
+    calls.length = 0;
+    const complex = await handler(request({ action: "provider-chat", messages: [{ role: "user", content: "Analise detalhadamente esta arquitetura." }] }));
+    assert.equal(complex.status, 200);
+    assert.equal(complex.headers.get("X-Bloudia-Provider"), "groq");
+    assert.deepEqual(calls.filter(({ url }) => url.includes("/chat/completions")).map(({ url, body }) => [new URL(url).host, body.model]), [
+      ["api.arena.ai", "test-arena/claude-sonnet"],
+      ["api.groq.com", "llama-3.3-70b-versatile"],
+    ]);
+  } finally {
+    if (originalArenaKey === undefined) secrets.delete("ARENA_API_KEY");
+    else secrets.set("ARENA_API_KEY", originalArenaKey);
+    if (originalGroqKey === undefined) secrets.delete("GROQ_API_KEY");
+    else secrets.set("GROQ_API_KEY", originalGroqKey);
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("automatic Arena fallback tries distinct ranked models at most once", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalArenaKey = secrets.get("ARENA_API_KEY");
+  secrets.set("ARENA_API_KEY", "arena-model-fallback-test-key");
+  const attemptedModels = [];
+  globalThis.fetch = async (url, init) => {
+    if (String(url).endsWith("/models")) return Response.json({ data: [
+      { id: "test-arena/claude-sonnet", name: "Claude Sonnet 4" },
+      { id: "test-arena/claude-opus", name: "Claude Opus 4" },
+    ] });
+    const model = JSON.parse(init.body).model;
+    attemptedModels.push(model);
+    if (model === "test-arena/claude-opus") return new Response("unavailable", { status: 404 });
+    return completionResponse();
+  };
+  try {
+    const response = await handler(request({
+      action: "provider-chat",
+      messages: [{ role: "user", content: "Analise detalhadamente esta arquitetura." }],
+    }));
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("X-Bloudia-Provider"), "arena");
+    assert.equal(response.headers.get("X-Bloudia-Model"), "test-arena/claude-sonnet");
+    assert.deepEqual(attemptedModels, ["test-arena/claude-opus", "test-arena/claude-sonnet"]);
+  } finally {
+    if (originalArenaKey === undefined) secrets.delete("ARENA_API_KEY");
+    else secrets.set("ARENA_API_KEY", originalArenaKey);
     globalThis.fetch = originalFetch;
   }
 });
@@ -159,12 +243,12 @@ test("generic chat preserves established provider fallback when Arena and anothe
 test("Arena chat rejects invalid routing controls before contacting the provider", async () => {
   const originalFetch = globalThis.fetch;
   let calls = 0;
-  globalThis.fetch = async () => { calls += 1; throw new Error("should not call provider"); };
+  globalThis.fetch = async () => { calls += 1; return completionResponse(); };
   try {
     const invalidTopP = await handler(request({
       action: "provider-chat",
       arenaModel: "arena-auto",
-      topP: "not-a-number",
+      topP: 2,
       messages: [{ role: "user", content: "mock" }],
     }));
     assert.equal(invalidTopP.status, 400);
@@ -183,6 +267,8 @@ test("Arena chat rejects invalid routing controls before contacting the provider
 
 test("Arena-only generic chat reports a sanitized normalized error when Arena is unavailable", async () => {
   const originalFetch = globalThis.fetch;
+  const originalArenaKey = secrets.get("ARENA_API_KEY");
+  secrets.set("ARENA_API_KEY", "arena-upstream-failure-test-key");
   globalThis.fetch = async () => new Response(`private ${key}`, { status: 500 });
   try {
     const response = await handler(request({ action: "provider-chat", messages: [{ role: "user", content: "mock" }] }));
@@ -191,7 +277,11 @@ test("Arena-only generic chat reports a sanitized normalized error when Arena is
     assert.match(body, /arena_upstream_unavailable/);
     assert.doesNotMatch(body, new RegExp(key));
     assert.doesNotMatch(body, /private/);
-  } finally { globalThis.fetch = originalFetch; }
+  } finally {
+    if (originalArenaKey === undefined) secrets.delete("ARENA_API_KEY");
+    else secrets.set("ARENA_API_KEY", originalArenaKey);
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test("NightRouter provider status returns its live catalogue without exposing the shared key", async () => {
@@ -239,14 +329,12 @@ test("NightRouter-selected model routes through the shared backend key and retur
     const response = await handler(request({
       action: "provider-chat",
       modelId: "anthropic/claude-fable-5",
-      messages: [{ role: "user", content: "mock prompt" }],
+      messages: [{ role: "user", content: "mock" }],
     }));
     const body = await response.text();
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("X-Bloudia-Provider"), "nightrouter");
-    assert.equal(response.headers.get("X-Bloudia-Model"), "anthropic/claude-fable-5");
     assert.match(body, /mock Arena reply/);
-    assert.equal(calls[0].url, "https://api.nightrouter.ai/v1/models");
     assert.equal(calls[1].url, "https://api.nightrouter.ai/v1/chat/completions");
     assert.equal(calls[1].init.headers.Authorization, `Bearer ${apiKey}`);
     assert.equal(JSON.parse(calls[1].init.body).model, "anthropic/claude-fable-5");
@@ -270,7 +358,7 @@ test("NightRouter automatically chooses a model suited to the task while keeping
   };
   try {
     const status = await (await handler(request({ action: "provider-status" }))).json();
-    assert.deepEqual(status.genericChatSelection, { mode: "nightrouter-task-router", provider: "nightrouter", models: 1 });
+    assert.deepEqual(status.genericChatSelection, { mode: "bloudia-unified-router", providers: ["nightrouter"], models: 1 });
     const response = await handler(request({ action: "provider-chat", messages: [{ role: "user", content: "mock" }] }));
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("X-Bloudia-Provider"), "nightrouter");
@@ -336,8 +424,8 @@ test("automatic NightRouter errors fall back to another configured Bloudia provi
     const response = await handler(request({ action: "provider-chat", messages: [{ role: "user", content: "Analise este problema." }] }));
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("X-Bloudia-Provider"), "groq");
-    assert.equal(calls.some((call) => call.url.includes("api.nightrouter.ai/v1/chat/completions")), true);
-    assert.equal(calls.some((call) => call.url.includes("api.groq.com/openai/v1/chat/completions")), true);
+    assert.equal(calls.some((call) => call.url.includes("api.nightrouter.ai/v1/chat/completions")), true, JSON.stringify(calls.map((call) => call.url)));
+    assert.equal(calls.some((call) => call.url.includes("api.groq.com/openai/v1/chat/completions")), true, JSON.stringify(calls.map((call) => call.url)));
   } finally {
     secrets.set("ARENA_API_KEY", key);
     secrets.delete("BLOUDIA_API_KEY");

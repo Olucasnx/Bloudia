@@ -1,8 +1,8 @@
 import { loadPersistentMemoryContext } from "../_shared/bloudia-memory.ts";
 import { BLOUDIA_EXTERNAL_MODELS, BLOUDIA_EXTERNAL_PROVIDERS, discoverExternalModels, getRegisteredModel } from "../_shared/bloudia-model-registry.js";
-import { ARENA_ROUTER_MODEL_ID, ArenaApiError, fetchArenaChatCompletion } from "../_shared/arena-adapter.js";
+import { ARENA_ROUTER_MODEL_ID, ArenaApiError, fetchArenaChatCompletion, isArenaChatCompletionModel } from "../_shared/arena-adapter.js";
 import { fetchNightRouterChatCompletion, fetchNightRouterModels, NightRouterApiError } from "../_shared/nightrouter-adapter.js";
-import { selectNightRouterModelForTask } from "../_shared/nightrouter-model-router.js";
+import { rankModelsForTask } from "../_shared/bloudia-model-router.js";
 import { countClaudeInputTokens, loadClaudeUsagePolicy, reserveClaudeUsage, settleClaudeUsage } from "../_shared/claude-usage.ts";
 import { BeatApiError, createBeatMediaTask, fetchBeatChatCompletion, fetchBeatMediaModels, fetchBeatMediaTask, fetchBeatTextModels } from "../_shared/beatapi-adapter.js";
 
@@ -702,6 +702,92 @@ function filterProviderStreamForProvider(
   );
 }
 
+async function dynamicModelResponse(
+  request: Request,
+  requestId: string,
+  input: Record<string, unknown>,
+  normalized: { messages: Array<{ role: string; content: string }>; temperature: number; maxOutputTokens: number | null },
+  model: Record<string, any>,
+  arenaApiKey: string,
+  nightRouterApiKey: string,
+  beatApiKey: string,
+): Promise<Response> {
+  const providerId = model.providerId;
+  const captureUsage = input.captureUsage === true;
+  const commonHeaders = new Headers(CORS_HEADERS);
+  commonHeaders.set("Cache-Control", "no-store");
+  commonHeaders.set("X-Request-Id", requestId);
+  commonHeaders.set("X-Bloudia-Handler", "bloudia-provider-chat");
+  commonHeaders.set("X-Bloudia-Provider", providerId);
+  commonHeaders.set("X-Bloudia-Model", model.id);
+
+  if (providerId === "nightrouter") {
+    const completion = await fetchNightRouterChatCompletion({
+      apiKey: nightRouterApiKey,
+      model: model.id,
+      messages: normalized.messages,
+      temperature: normalized.temperature,
+      maxOutputTokens: normalized.maxOutputTokens ?? undefined,
+      signal: request.signal,
+    });
+    if (completion.jsonPayload) {
+      const reply = extractReply(completion.jsonPayload);
+      if (!reply) throw new Error("nightrouter_empty_response");
+      const usage = captureUsage ? normalizeProviderUsage(completion.jsonPayload.usage) : null;
+      const response = jsonResponse({ reply, providerUsed: providerId, ...(captureUsage ? { usage } : {}) }, 200, requestId);
+      for (const [name, value] of commonHeaders) response.headers.set(name, value);
+      return response;
+    }
+    commonHeaders.set("Content-Type", "text/event-stream; charset=utf-8");
+    return new Response(filterProviderStream(completion.response.body!, request.signal, captureUsage), { status: 200, headers: commonHeaders });
+  }
+
+  if (providerId === "beatapi") {
+    const completion = await fetchBeatChatCompletion({
+      apiKey: beatApiKey,
+      model: model.id,
+      messages: normalized.messages,
+      temperature: normalized.temperature,
+      maxOutputTokens: normalized.maxOutputTokens ?? undefined,
+      signal: request.signal,
+    });
+    if (completion.jsonPayload) {
+      const reply = extractReply(completion.jsonPayload);
+      if (!reply) throw new Error("beatapi_empty_response");
+      const usage = captureUsage ? normalizeProviderUsage(completion.jsonPayload.usage) : null;
+      const response = jsonResponse({ reply, providerUsed: providerId, ...(captureUsage ? { usage } : {}) }, 200, requestId);
+      for (const [name, value] of commonHeaders) response.headers.set(name, value);
+      return response;
+    }
+    commonHeaders.set("Content-Type", "text/event-stream; charset=utf-8");
+    return new Response(filterProviderStream(completion.response.body!, request.signal, captureUsage), { status: 200, headers: commonHeaders });
+  }
+
+  if (providerId === "arena") {
+    const completion = await fetchArenaChatCompletion({
+      apiKey: arenaApiKey,
+      model: model.id,
+      messages: normalized.messages,
+      temperature: normalized.temperature,
+      maxOutputTokens: normalized.maxOutputTokens ?? undefined,
+      signal: request.signal,
+    });
+    commonHeaders.set("X-Arena-Routing-Mode", completion.routingMode);
+    if (completion.jsonPayload) {
+      const reply = extractReply(completion.jsonPayload);
+      if (!reply) throw new Error("arena_empty_response");
+      const usage = captureUsage ? normalizeProviderUsage(completion.jsonPayload.usage) : null;
+      const response = jsonResponse({ reply, providerUsed: providerId, ...(captureUsage ? { usage } : {}) }, 200, requestId);
+      for (const [name, value] of commonHeaders) response.headers.set(name, value);
+      return response;
+    }
+    commonHeaders.set("Content-Type", "text/event-stream; charset=utf-8");
+    return new Response(filterProviderStream(completion.response.body!, request.signal, captureUsage), { status: 200, headers: commonHeaders });
+  }
+
+  throw new Error("unsupported_dynamic_provider");
+}
+
 async function providerChatResponse(request: Request, requestId: string, input: Record<string, unknown>, userId: string): Promise<Response> {
   const providerFetch = fetch;
   const claudeOptedIn = Deno.env.get("CLAUDE_API_ENABLED")?.trim().toLowerCase() === "true"
@@ -715,36 +801,54 @@ async function providerChatResponse(request: Request, requestId: string, input: 
   const beatApiKey = getBeatApiKey();
   const beatApiConfigured = /^[\x21-\x7E]{1,4096}$/.test(beatApiKey);
   const nightRouterConfigured = /^[\x21-\x7E]{1,4096}$/.test(nightRouterApiKey);
+  let arenaModels: Array<Record<string, unknown>> = [];
   let nightRouterModels: Awaited<ReturnType<typeof fetchNightRouterModels>> = [];
   let beatApiModels: Awaited<ReturnType<typeof fetchBeatTextModels>> = [];
   const modelIdInput = typeof input.modelId === "string" ? input.modelId : "";
   const isAutomaticModelRequest = input.arenaModel === undefined && (modelIdInput === "" || modelIdInput === "auto");
+  const isArenaModelRequest = typeof input.arenaModel === "string" && input.arenaModel !== ARENA_ROUTER_MODEL_ID;
+  const needsArenaCatalog = arenaConfigured && (input.action === "provider-status" || isAutomaticModelRequest || isArenaModelRequest);
   const needsNightRouterCatalog = input.action === "provider-status"
     || (modelIdInput !== "" && modelIdInput !== "auto" && !getRegisteredModel(modelIdInput))
     || (nightRouterConfigured && isAutomaticModelRequest)
     || (providers.length === 0 && !arenaConfigured && nightRouterConfigured);
-  if (nightRouterConfigured && needsNightRouterCatalog) {
-    try { nightRouterModels = await fetchNightRouterModels(nightRouterApiKey); }
-    catch { nightRouterModels = []; }
+  const [arenaCatalogResult, nightRouterCatalogResult] = await Promise.allSettled([
+    needsArenaCatalog
+      ? discoverExternalModels("arena", arenaApiKey, { signal: request.signal })
+      : Promise.resolve(null),
+    nightRouterConfigured && needsNightRouterCatalog
+      ? fetchNightRouterModels(nightRouterApiKey, { signal: request.signal })
+      : Promise.resolve(null),
+  ]);
+  if (arenaCatalogResult.status === "fulfilled" && arenaCatalogResult.value) {
+    arenaModels = arenaCatalogResult.value.data.filter(isArenaChatCompletionModel) as Array<Record<string, unknown>>;
+  }
+  if (nightRouterCatalogResult.status === "fulfilled" && nightRouterCatalogResult.value) {
+    nightRouterModels = nightRouterCatalogResult.value;
   }
   const needsBeatApiCatalog = beatApiConfigured
     && (input.action === "provider-status"
       || (modelIdInput !== "" && modelIdInput !== "auto" && !getRegisteredModel(modelIdInput))
-      || (providers.length === 0 && !arenaConfigured && nightRouterModels.length === 0));
+      || isAutomaticModelRequest);
   if (needsBeatApiCatalog) {
     try { beatApiModels = await fetchBeatTextModels({ apiKey: beatApiKey, signal: request.signal }); }
     catch { beatApiModels = []; }
   }
   if (input.action === "provider-status") {
-    const genericChatSelection = nightRouterModels.length > 0
-      ? { mode: "nightrouter-task-router", provider: "nightrouter", models: nightRouterModels.length }
-      : providers.length > 0
-        ? { mode: "provider-fallback", providers: providers.map(({ config }) => config.providerId) }
-        : arenaConfigured
-          ? { mode: "arena-router", model: ARENA_ROUTER_MODEL_ID }
-          : beatApiModels.length > 0
-            ? { mode: "beatapi-model", model: beatApiModels[0].id }
-            : { mode: "unavailable", providers: [] };
+    const internalProviderIds = [...new Set([
+      ...providers.map(({ config }) => config.providerId),
+      ...(arenaModels.length ? ["arena"] : []),
+      ...(nightRouterModels.length ? ["nightrouter"] : []),
+      ...(beatApiModels.length ? ["beatapi"] : []),
+    ])];
+    const internalModelCount = providers.length + arenaModels.length + nightRouterModels.length + beatApiModels.length;
+    const genericChatSelection = internalModelCount > 0
+      ? { mode: "bloudia-unified-router", providers: internalProviderIds, models: internalModelCount }
+      : arenaConfigured
+        ? { mode: "arena-router", model: ARENA_ROUTER_MODEL_ID }
+        : beatApiModels.length > 0
+          ? { mode: "beatapi-model", model: beatApiModels[0].id }
+          : { mode: "unavailable", providers: [] };
     return jsonResponse({
       configured: providers.length > 0 || arenaConfigured || nightRouterModels.length > 0 || beatApiModels.length > 0,
       providers: [...providers.map(({ config }) => config.providerId), ...(arenaConfigured ? ["arena"] : []), ...(nightRouterModels.length > 0 ? ["nightrouter"] : []), ...(beatApiModels.length > 0 ? ["beatapi"] : [])],
@@ -800,10 +904,68 @@ async function providerChatResponse(request: Request, requestId: string, input: 
   const normalized = validateMessages(input);
   if (!normalized) return errorResponse("INVALID_MESSAGES", "Envie mensagens válidas e uma instrução com até 10.000 caracteres.", 400, requestId);
 
-  const automaticNightRouterModel = isAutomaticModelRequest
-    ? selectNightRouterModelForTask(nightRouterModels, normalized.messages)
-    : null;
-  const nightRouterModelToUse = requestedNightRouterModel ?? automaticNightRouterModel;
+  const staticRoutingModels = providers
+    .filter(({ config }) => normalized.maxOutputTokens === null || config.providerId !== "gemini")
+    .map(({ config }) => ({
+      id: config.id,
+      providerId: config.providerId,
+      displayName: config.displayName,
+      providerName: config.providerName,
+      description: config.family,
+    }));
+  const unifiedModelRanking = rankModelsForTask([
+    ...arenaModels.map((model) => ({
+      ...model,
+      providerId: "arena",
+      displayName: typeof model.name === "string" && model.name.trim() ? model.name : model.id,
+      providerName: typeof model.owned_by === "string" && model.owned_by.trim() ? model.owned_by : "Arena AI",
+    })),
+    ...nightRouterModels,
+    ...beatApiModels,
+    ...staticRoutingModels,
+  ], normalized.messages);
+  const automaticModelChoice = isAutomaticModelRequest ? unifiedModelRanking[0] ?? null : null;
+  const automaticDynamicCandidates: Array<Record<string, any>> = [];
+  const dynamicCandidateCounts = new Map<string, number>();
+  for (const candidate of unifiedModelRanking) {
+    if (candidate.providerId !== "arena" && candidate.providerId !== "nightrouter" && candidate.providerId !== "beatapi") continue;
+    const count = dynamicCandidateCounts.get(candidate.providerId) ?? 0;
+    if (count >= 3) continue;
+    automaticDynamicCandidates.push(candidate);
+    dynamicCandidateCounts.set(candidate.providerId, count + 1);
+  }
+  const attemptedDynamicModelKeys = new Set<string>();
+  const automaticDynamicFailureStatuses: number[] = [];
+  let automaticDynamicRetryAfter = "";
+  const attemptAutomaticDynamicModel = async (model: Record<string, any>) => {
+    const key = `${model.providerId}:${model.id}`;
+    if (attemptedDynamicModelKeys.has(key)) return null;
+    attemptedDynamicModelKeys.add(key);
+    try {
+      return await dynamicModelResponse(request, requestId, input, normalized, model, arenaApiKey, nightRouterApiKey, beatApiKey);
+    } catch (error) {
+      if (request.signal.aborted) throw error;
+      const apiError = error instanceof ArenaApiError || error instanceof NightRouterApiError || error instanceof BeatApiError ? error : null;
+      const status = apiError?.status ?? 502;
+      automaticDynamicFailureStatuses.push(status);
+      if (apiError?.retryAfter) automaticDynamicRetryAfter = normalizeRetryAfter(apiError.retryAfter) ?? automaticDynamicRetryAfter;
+      console.error("[bloudia-provider-chat] Automatic model failed; continuing through unified fallback", {
+        requestId,
+        provider: model.providerId,
+        model: model.id,
+        status,
+        code: apiError?.code ?? (error instanceof Error ? error.name : "UnknownError"),
+        ...(apiError instanceof ArenaApiError && apiError.traceId ? { traceId: apiError.traceId } : {}),
+      });
+      return null;
+    }
+  };
+  if (automaticModelChoice && (automaticModelChoice.providerId === "arena" || automaticModelChoice.providerId === "nightrouter" || automaticModelChoice.providerId === "beatapi")) {
+    const response = await attemptAutomaticDynamicModel(automaticModelChoice);
+    if (response) return response;
+  }
+
+  const nightRouterModelToUse = requestedNightRouterModel;
   if (nightRouterModelToUse) {
     try {
       const completion = await fetchNightRouterChatCompletion({
@@ -844,20 +1006,11 @@ async function providerChatResponse(request: Request, requestId: string, input: 
         requestId,
       );
       if (apiError?.retryAfter) response.headers.set("Retry-After", apiError.retryAfter);
-      if (automaticNightRouterModel && (providers.length > 0 || arenaConfigured)) {
-        console.error("[bloudia-provider-chat] Automatic NightRouter model failed; using configured fallback", {
-          requestId,
-          status,
-          model: automaticNightRouterModel.id,
-        });
-      } else {
-        return response;
-      }
+      return response;
     }
   }
 
-  const beatApiModelToUse = requestedBeatApiModel
-    ?? (providers.length === 0 && !arenaConfigured && nightRouterModels.length === 0 ? beatApiModels[0] ?? null : null);
+  const beatApiModelToUse = requestedBeatApiModel;
   if (beatApiModelToUse) {
     try {
       const completion = await fetchBeatChatCompletion({
@@ -901,7 +1054,8 @@ async function providerChatResponse(request: Request, requestId: string, input: 
 
   // Generic chat uses Arena's router only when Arena is the sole configured provider.
   // With NVIDIA, Groq, or Gemini available, keep the established provider fallback path.
-  if (input.arenaModel === undefined && providers.length === 0 && arenaConfigured) {
+  if (input.arenaModel === undefined && isAutomaticModelRequest && providers.length === 0 && arenaConfigured
+    && arenaModels.length === 0 && !attemptedDynamicModelKeys.has(`arena:${ARENA_ROUTER_MODEL_ID}`)) {
     input.arenaModel = ARENA_ROUTER_MODEL_ID;
   }
   if (input.arenaModel !== undefined) {
@@ -923,7 +1077,7 @@ async function providerChatResponse(request: Request, requestId: string, input: 
     try {
       if (requestedModel !== ARENA_ROUTER_MODEL_ID) {
         const catalog = await discoverExternalModels("arena", arenaApiKey);
-        if (!catalog.data.some((model: { id: string }) => model.id === requestedModel)) {
+        if (!catalog.data.some((model: { id: string }) => model.id === requestedModel && isArenaChatCompletionModel(model))) {
           return errorResponse("MODEL_NOT_FOUND", "O modelo solicitado não está disponível.", 404, requestId);
         }
       }
@@ -987,6 +1141,11 @@ async function providerChatResponse(request: Request, requestId: string, input: 
     (requestedProviderId === null || config.providerId === requestedProviderId)
     && (maxOutputTokens === null || config.providerId !== "gemini")
   ));
+  if (isAutomaticModelRequest) {
+    const staticRank = new Map(unifiedModelRanking.map((model, index) => [model.id, index]));
+    eligibleProviders.sort((left, right) => (staticRank.get(left.config.id) ?? Number.MAX_SAFE_INTEGER)
+      - (staticRank.get(right.config.id) ?? Number.MAX_SAFE_INTEGER));
+  }
   if (maxOutputTokens !== null && eligibleProviders.length === 0) {
     return errorResponse("OUTPUT_LIMIT_UNAVAILABLE", "O limite de saída solicitado não é compatível com os provedores configurados.", 503, requestId, { providers: [] });
   }
@@ -1098,6 +1257,14 @@ async function providerChatResponse(request: Request, requestId: string, input: 
     return response;
   }
 
+  if (isAutomaticModelRequest) {
+    for (const candidate of automaticDynamicCandidates) {
+      if (attemptedDynamicModelKeys.has(`${candidate.providerId}:${candidate.id}`)) continue;
+      const response = await attemptAutomaticDynamicModel(candidate);
+      if (response) return response;
+    }
+  }
+
   if (claudeQuotaFailure) {
     const unavailable = ["quota_service_unavailable", "policy_disabled", "token_count_unavailable"].includes(claudeQuotaFailure);
     const message = claudeQuotaFailure === "token_count_unavailable"
@@ -1112,6 +1279,14 @@ async function providerChatResponse(request: Request, requestId: string, input: 
       requestId,
       { provider: "claude" },
     );
+  }
+
+  if (attemptedProviders.length === 0
+    && automaticDynamicFailureStatuses.length > 0
+    && automaticDynamicFailureStatuses.every((status) => status === 429)) {
+    const response = errorResponse("PROVIDERS_RATE_LIMITED", "Os provedores de IA atingiram temporariamente seus limites. Tente novamente mais tarde.", 429, requestId);
+    if (automaticDynamicRetryAfter) response.headers.set("Retry-After", automaticDynamicRetryAfter);
+    return response;
   }
 
   if (providerFailureStatuses.length === attemptedProviders.length

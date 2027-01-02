@@ -1,0 +1,52 @@
+name: Deploy Bloudia Staging provider-chat
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_staging:
+        description: Deploy only to the hard-coded Bloudia Staging project
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bloudia-staging-provider-chat
+  cancel-in-progress: false
+
+jobs:
+  deploy-staging:
+    if: inputs.confirm_staging == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: bloudia-staging
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run Arena adapter, router, and provider regression tests
+        run: >-
+          node --test
+          tests/arena-adapter.test.js
+          tests/arena-provider-integration.test.js
+          tests/bloudia-model-router.test.js
+          tests/edge-provider-chat.test.js
+      - name: Install pinned Supabase CLI
+        run: npm install --global supabase@3.8.0
+      - name: Deploy and verify the exact bundle in Staging
+        run: bash scripts/deploy-staging-provider-chat.sh
+      - name: Preserve the verified deployment artifact
+        if: always() && hashFiles('.staging-deploy-tmp/provider-chat-publish.bundle.js') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: bloudia-staging-provider-chat-${{ github.sha }}
+          path: .staging-deploy-tmp/provider-chat-publish.bundle.js
+          if-no-files-found: error
+          retention-days: 14
