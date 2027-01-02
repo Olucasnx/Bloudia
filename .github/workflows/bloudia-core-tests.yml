@@ -20,6 +20,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install locked Node.js dependencies
+        run: npm ci
       - name: Run complete regression suite
         run: npm test
       - name: Run dataset preparation tests
