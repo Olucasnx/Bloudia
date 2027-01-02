@@ -2,6 +2,7 @@ import { loadPersistentMemoryContext } from "../_shared/bloudia-memory.ts";
 import { BLOUDIA_EXTERNAL_MODELS, BLOUDIA_EXTERNAL_PROVIDERS, discoverExternalModels, getRegisteredModel } from "../_shared/bloudia-model-registry.js";
 import { ARENA_ROUTER_MODEL_ID, ArenaApiError, fetchArenaChatCompletion } from "../_shared/arena-adapter.js";
 import { fetchNightRouterChatCompletion, fetchNightRouterModels, NightRouterApiError } from "../_shared/nightrouter-adapter.js";
+import { selectNightRouterModelForTask } from "../_shared/nightrouter-model-router.js";
 import { countClaudeInputTokens, loadClaudeUsagePolicy, reserveClaudeUsage, settleClaudeUsage } from "../_shared/claude-usage.ts";
 import { BeatApiError, createBeatMediaTask, fetchBeatChatCompletion, fetchBeatMediaModels, fetchBeatMediaTask, fetchBeatTextModels } from "../_shared/beatapi-adapter.js";
 
@@ -717,8 +718,10 @@ async function providerChatResponse(request: Request, requestId: string, input: 
   let nightRouterModels: Awaited<ReturnType<typeof fetchNightRouterModels>> = [];
   let beatApiModels: Awaited<ReturnType<typeof fetchBeatTextModels>> = [];
   const modelIdInput = typeof input.modelId === "string" ? input.modelId : "";
+  const isAutomaticModelRequest = input.arenaModel === undefined && (modelIdInput === "" || modelIdInput === "auto");
   const needsNightRouterCatalog = input.action === "provider-status"
     || (modelIdInput !== "" && modelIdInput !== "auto" && !getRegisteredModel(modelIdInput))
+    || (nightRouterConfigured && isAutomaticModelRequest)
     || (providers.length === 0 && !arenaConfigured && nightRouterConfigured);
   if (nightRouterConfigured && needsNightRouterCatalog) {
     try { nightRouterModels = await fetchNightRouterModels(nightRouterApiKey); }
@@ -733,12 +736,12 @@ async function providerChatResponse(request: Request, requestId: string, input: 
     catch { beatApiModels = []; }
   }
   if (input.action === "provider-status") {
-    const genericChatSelection = providers.length > 0
-      ? { mode: "provider-fallback", providers: providers.map(({ config }) => config.providerId) }
-      : arenaConfigured
-        ? { mode: "arena-router", model: ARENA_ROUTER_MODEL_ID }
-        : nightRouterModels.length > 0
-          ? { mode: "nightrouter-model", model: nightRouterModels[0].id }
+    const genericChatSelection = nightRouterModels.length > 0
+      ? { mode: "nightrouter-task-router", provider: "nightrouter", models: nightRouterModels.length }
+      : providers.length > 0
+        ? { mode: "provider-fallback", providers: providers.map(({ config }) => config.providerId) }
+        : arenaConfigured
+          ? { mode: "arena-router", model: ARENA_ROUTER_MODEL_ID }
           : beatApiModels.length > 0
             ? { mode: "beatapi-model", model: beatApiModels[0].id }
             : { mode: "unavailable", providers: [] };
@@ -797,8 +800,10 @@ async function providerChatResponse(request: Request, requestId: string, input: 
   const normalized = validateMessages(input);
   if (!normalized) return errorResponse("INVALID_MESSAGES", "Envie mensagens válidas e uma instrução com até 10.000 caracteres.", 400, requestId);
 
-  const nightRouterModelToUse = requestedNightRouterModel
-    ?? (providers.length === 0 && !arenaConfigured ? nightRouterModels[0] ?? null : null);
+  const automaticNightRouterModel = isAutomaticModelRequest
+    ? selectNightRouterModelForTask(nightRouterModels, normalized.messages)
+    : null;
+  const nightRouterModelToUse = requestedNightRouterModel ?? automaticNightRouterModel;
   if (nightRouterModelToUse) {
     try {
       const completion = await fetchNightRouterChatCompletion({
@@ -839,7 +844,15 @@ async function providerChatResponse(request: Request, requestId: string, input: 
         requestId,
       );
       if (apiError?.retryAfter) response.headers.set("Retry-After", apiError.retryAfter);
-      return response;
+      if (automaticNightRouterModel && (providers.length > 0 || arenaConfigured)) {
+        console.error("[bloudia-provider-chat] Automatic NightRouter model failed; using configured fallback", {
+          requestId,
+          status,
+          model: automaticNightRouterModel.id,
+        });
+      } else {
+        return response;
+      }
     }
   }
 

@@ -96,7 +96,7 @@ export const AUTO_MODEL_OPTION = Object.freeze({
   providerId: "",
   label: "Automático",
   provider: "Bloudia",
-  description: "Escolhe um modelo disponível e tenta outra opção se preciso",
+  description: "Bloudia escolhe um modelo disponível para a tarefa e tenta outra opção se preciso",
 });
 
 const MODELS_BY_ID = new Map(MODEL_OPTIONS.map((model) => [model.id, model]));

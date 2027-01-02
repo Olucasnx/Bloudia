@@ -161,7 +161,11 @@ test("streaming Chat Completions keeps the public model alias and returns author
   assert.doesNotMatch(body, /gemini|groq|nvidia/i);
   const providerCall = calls.find((call) => call.url.pathname.endsWith("/functions/v1/bloudia-provider-chat"));
   assert.ok(providerCall);
-  assert.equal(JSON.parse(providerCall.init.body).captureUsage, true);
+  const providerRequest = JSON.parse(providerCall.init.body);
+  assert.equal(providerRequest.captureUsage, true);
+  assert.equal(providerRequest.action, "provider-chat");
+  assert.equal(providerRequest.modelId, undefined);
+  assert.equal(providerRequest.arenaModel, undefined);
   const usageCall = calls.find((call) => call.url.pathname.endsWith("/bloudia_api_usage"));
   assert.ok(usageCall);
   const usage = JSON.parse(usageCall.init.body);

@@ -257,7 +257,7 @@ test("NightRouter-selected model routes through the shared backend key and retur
   }
 });
 
-test("NightRouter is the automatic fallback when it is the only configured model gateway", async () => {
+test("NightRouter automatically chooses a model suited to the task while keeping other providers as fallbacks", async () => {
   const originalFetch = globalThis.fetch;
   const apiKey = "nightrouter-auto-key-secret";
   const calls = [];
@@ -270,7 +270,7 @@ test("NightRouter is the automatic fallback when it is the only configured model
   };
   try {
     const status = await (await handler(request({ action: "provider-status" }))).json();
-    assert.deepEqual(status.genericChatSelection, { mode: "nightrouter-model", model: "gpt-next-mini" });
+    assert.deepEqual(status.genericChatSelection, { mode: "nightrouter-task-router", provider: "nightrouter", models: 1 });
     const response = await handler(request({ action: "provider-chat", messages: [{ role: "user", content: "mock" }] }));
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("X-Bloudia-Provider"), "nightrouter");
@@ -279,6 +279,70 @@ test("NightRouter is the automatic fallback when it is the only configured model
   } finally {
     secrets.set("ARENA_API_KEY", key);
     secrets.delete("BLOUDIA_API_KEY");
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("NightRouter task routing picks a premium model for complex analysis and a lightweight model for a greeting", async () => {
+  const originalFetch = globalThis.fetch;
+  const apiKey = "nightrouter-task-routing-test-key";
+  const requestedModels = [];
+  secrets.set("BLOUDIA_API_KEY", apiKey);
+  secrets.delete("ARENA_API_KEY");
+  globalThis.fetch = async (url, init) => {
+    if (String(url).endsWith("/models")) return Response.json({ data: [
+      { id: "google/gemini-2.5-flash-lite", name: "Gemini 2.5 Flash-Lite" },
+      { id: "anthropic/claude-sonnet-4", name: "Claude Sonnet 4" },
+      { id: "openai/gpt-5-mini", name: "GPT-5 Mini" },
+    ] });
+    requestedModels.push(JSON.parse(init.body).model);
+    return completionResponse();
+  };
+  try {
+    const complex = await handler(request({
+      action: "provider-chat",
+      messages: [{ role: "user", content: "Analise estas opções, compare os riscos e monte um plano detalhado." }],
+    }));
+    assert.equal(complex.status, 200);
+    assert.equal(complex.headers.get("X-Bloudia-Model"), "anthropic/claude-sonnet-4");
+
+    const simple = await handler(request({ action: "provider-chat", messages: [{ role: "user", content: "Oi, bom dia!" }] }));
+    assert.equal(simple.status, 200);
+    assert.equal(simple.headers.get("X-Bloudia-Model"), "google/gemini-2.5-flash-lite");
+    assert.deepEqual(requestedModels, ["anthropic/claude-sonnet-4", "google/gemini-2.5-flash-lite"]);
+  } finally {
+    secrets.set("ARENA_API_KEY", key);
+    secrets.delete("BLOUDIA_API_KEY");
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("automatic NightRouter errors fall back to another configured Bloudia provider", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalGroqKey = secrets.get("GROQ_API_KEY");
+  secrets.set("BLOUDIA_API_KEY", "nightrouter-auto-fallback-key");
+  secrets.set("GROQ_API_KEY", "configured-groq-fallback-key");
+  secrets.delete("ARENA_API_KEY");
+  const calls = [];
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url: String(url), init });
+    if (String(url).endsWith("/models")) return Response.json({ data: [{ id: "anthropic/claude-sonnet-4", name: "Claude Sonnet 4" }] });
+    if (String(url).includes("api.nightrouter.ai/v1/chat/completions")) {
+      return new Response("{}", { status: 429, headers: { "Retry-After": "2" } });
+    }
+    return completionResponse();
+  };
+  try {
+    const response = await handler(request({ action: "provider-chat", messages: [{ role: "user", content: "Analise este problema." }] }));
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("X-Bloudia-Provider"), "groq");
+    assert.equal(calls.some((call) => call.url.includes("api.nightrouter.ai/v1/chat/completions")), true);
+    assert.equal(calls.some((call) => call.url.includes("api.groq.com/openai/v1/chat/completions")), true);
+  } finally {
+    secrets.set("ARENA_API_KEY", key);
+    secrets.delete("BLOUDIA_API_KEY");
+    if (originalGroqKey === undefined) secrets.delete("GROQ_API_KEY");
+    else secrets.set("GROQ_API_KEY", originalGroqKey);
     globalThis.fetch = originalFetch;
   }
 });
