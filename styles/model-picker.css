@@ -1,0 +1,160 @@
+/* Model choice: compact in the composer, with a readable touch menu. */
+.composer-model-picker { position: relative; display: inline-flex; align-items: center; min-width: 0; }
+.composer-model-trigger {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-width: 0; max-width: min(210px, 34vw); min-height: 32px; padding: 0 9px;
+  border: 1px solid transparent; border-radius: 9px;
+  background: transparent; color: var(--muted); cursor: pointer;
+  transition: color 160ms ease, background 160ms ease, border-color 160ms ease;
+}
+.composer-model-trigger > svg:first-child { flex: 0 0 auto; color: var(--accent); }
+.composer-model-trigger > svg:last-child { flex: 0 0 auto; color: var(--muted); transition: transform 160ms ease; }
+.composer-model-trigger:hover:not(:disabled),
+.composer-model-trigger[aria-expanded="true"] { color: var(--text); background: var(--surface-2); border-color: var(--border); }
+.composer-model-trigger[aria-expanded="true"] > svg:last-child { transform: rotate(180deg); }
+.composer-model-trigger:disabled { cursor: not-allowed; opacity: .66; }
+.composer-model-label {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: inherit; font-size: 12px; font-weight: 600;
+}
+.composer-model-menu {
+  position: absolute; z-index: 90; right: 0; bottom: calc(100% + 9px);
+  display: grid; width: min(330px, calc(100vw - 28px)); padding: 7px; gap: 3px;
+  border: 1px solid var(--border); border-radius: 14px;
+  background: var(--surface-1); box-shadow: 0 16px 42px rgb(0 0 0 / 24%);
+  transform-origin: bottom right; animation: model-menu-in 150ms cubic-bezier(.2,.75,.25,1) both;
+}
+.composer-model-menu[hidden] { display: none; }
+.composer-model-section-heading {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 10px 5px; color: var(--muted); font-size: 10px; font-weight: 750;
+  letter-spacing: .08em; text-transform: uppercase;
+}
+.composer-model-section-heading:not(:first-child) { margin-top: 5px; border-top: 1px solid var(--border); }
+.composer-model-section-heading span { font-size: 9px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.composer-model-option {
+  display: flex; align-items: center; gap: 11px;
+  width: 100%; min-height: 68px; padding: 10px;
+  border: 1px solid transparent; border-radius: 12px; text-align: left;
+  background: transparent; color: var(--text); cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, transform 140ms ease;
+}
+.composer-model-option:hover,
+.composer-model-option.is-active { background: color-mix(in srgb, var(--accent-soft) 74%, var(--surface-2)); }
+.composer-model-option:hover { transform: translateY(-1px); }
+.composer-model-option.is-active { border-color: color-mix(in srgb, var(--accent) 28%, transparent); }
+.model-company-mark {
+  --company-color: var(--accent);
+  display: grid; flex: 0 0 36px; width: 36px; height: 36px; place-items: center;
+  overflow: hidden; border: 1px solid color-mix(in srgb, var(--company-color) 20%, var(--border));
+  border-radius: 12px;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--company-color) 14%, var(--surface-1)), var(--surface-2));
+  color: var(--company-color); box-shadow: inset 0 1px 0 rgb(255 255 255 / 35%);
+}
+.model-company-mark > svg { display: block; width: 22px; height: 22px; }
+.model-company-mark > svg:not(.bloudia-icon) { fill: currentColor; }
+.model-company-mark.is-model-generic > .model-company-generic-icon { fill: none; stroke: currentColor; }
+.model-company-mark.is-anthropic,
+.model-company-mark.is-openai,
+.model-company-mark.is-moonshot,
+.model-company-mark.is-xai { --company-color: #242424; }
+.model-company-mark.is-groq { --company-color: #f43e01; }
+.model-company-mark.is-cohere { --company-color: #355146; background: #fff; }
+.model-company-mark.is-groq > svg,
+.model-company-mark.is-xai > svg { width: 29px; height: auto; }
+.model-company-mark.is-cohere > svg { width: 23px; height: auto; }
+.model-company-mark.is-bloudia { --company-color: #2563eb; }
+.model-company-mark.is-google { --company-color: #4285f4; }
+.model-company-mark.is-meta { --company-color: #0467df; }
+.model-company-mark.is-nvidia { --company-color: #76b900; }
+.model-company-mark.is-mistral { --company-color: #fa520f; }
+.model-company-mark.is-deepseek { --company-color: #5786fe; }
+.model-company-mark.is-alibaba { --company-color: #ff6a00; }
+.model-company-mark.is-bytedance { --company-color: #3c8cff; }
+.model-company-mark.is-baidu { --company-color: #2932e1; }
+.model-company-mark.is-databricks { --company-color: #ff3621; }
+.model-company-mark.is-huggingface { --company-color: #d99600; }
+.model-company-mark.is-huawei { --company-color: #cf102d; }
+.model-company-mark.is-minimax { --company-color: #426bff; }
+.model-company-mark.is-perplexity { --company-color: #168c9d; }
+.model-company-mark.is-qwen { --company-color: #6557d2; }
+.model-company-mark.is-xiaomi { --company-color: #ff6900; }
+.model-company-mark.is-amazon { --company-color: #232f3e; }
+.model-company-mark.is-microsoft { --company-color: #5e5e5e; }
+.model-company-mark.is-snowflake { --company-color: #29b5e8; }
+.model-company-mark.is-naver { --company-color: #03c75a; }
+.model-company-mark.is-lg { --company-color: #a50034; }
+.model-company-mark.is-tencent { --company-color: #0052d9; }
+.model-company-mark.is-zhipu { --company-color: #1745d1; }
+.model-company-mark.is-amazon > svg,
+.model-company-mark.is-microsoft > svg { width: 20px; height: 20px; }
+.model-company-mark.is-monogram,
+.model-company-mark.is-model-monogram { --company-color: color-mix(in srgb, var(--accent) 78%, var(--text)); }
+.model-company-mark-letters { font-size: 10px; font-weight: 800; letter-spacing: .035em; line-height: 1; }
+.model-company-mark.is-model-monogram .model-company-mark-letters { font-size: 9px; letter-spacing: .025em; }
+:root[data-theme="dark"] .model-company-mark.is-anthropic,
+:root[data-theme="dark"] .model-company-mark.is-openai,
+:root[data-theme="dark"] .model-company-mark.is-moonshot,
+:root[data-theme="dark"] .model-company-mark.is-xai { --company-color: #f1f3f6; }
+:root[data-theme="dark"] .model-company-mark.is-bloudia { --company-color: #76a7ff; }
+:root[data-theme="dark"] .model-company-mark.is-google { --company-color: #8ab4f8; }
+:root[data-theme="dark"] .model-company-mark.is-meta { --company-color: #6aa7ff; }
+:root[data-theme="dark"] .model-company-mark.is-nvidia { --company-color: #9bd334; }
+:root[data-theme="dark"] .model-company-mark.is-mistral { --company-color: #ff835a; }
+:root[data-theme="dark"] .model-company-mark.is-deepseek { --company-color: #82a7ff; }
+:root[data-theme="dark"] .model-company-mark.is-alibaba { --company-color: #ff9a48; }
+:root[data-theme="dark"] .model-company-mark.is-bytedance { --company-color: #82b5ff; }
+:root[data-theme="dark"] .model-company-mark.is-amazon,
+:root[data-theme="dark"] .model-company-mark.is-microsoft { --company-color: #eef2f6; }
+:root[data-theme="dark"] .model-company-mark.is-snowflake { --company-color: #70d2f6; }
+:root[data-theme="dark"] .model-company-mark.is-naver { --company-color: #2ee07a; }
+:root[data-theme="dark"] .model-company-mark.is-lg { --company-color: #ff6a9d; }
+:root[data-theme="dark"] .model-company-mark.is-tencent { --company-color: #6ea5ff; }
+:root[data-theme="dark"] .model-company-mark.is-zhipu { --company-color: #829bff; }
+.composer-model-option-copy { display: grid; flex: 1 1 auto; min-width: 0; gap: 3px; }
+.composer-model-option-copy strong { overflow: hidden; font-size: 12px; font-weight: 680; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+.composer-model-company { overflow: hidden; color: var(--text); font-size: 10px; font-weight: 650; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+.composer-model-option-detail { overflow: hidden; color: var(--muted); font-size: 9px; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.composer-model-type-tag {
+  flex: 0 0 auto; padding: 5px 7px; border: 1px solid var(--border); border-radius: 7px;
+  background: var(--surface-2); color: var(--muted); font-size: 8px; font-weight: 750; letter-spacing: .055em;
+}
+.composer-model-catalog-empty { padding: 10px; color: var(--muted); font-size: 11px; }
+.composer-picker-preview-note {
+  margin: 2px 2px 7px; padding: 10px 11px; border: 1px solid color-mix(in srgb, var(--accent) 14%, transparent); border-radius: 10px;
+  background: linear-gradient(110deg, color-mix(in srgb, var(--accent-soft) 78%, var(--surface-1)), var(--surface-2)); color: var(--text); font-size: 10px; line-height: 1.45;
+}
+.composer-model-option[aria-checked="true"]::after {
+  content: "✓"; order: 2; display: grid; flex: 0 0 20px; width: 20px; height: 20px; place-items: center;
+  margin-left: auto; border-radius: 50%; background: var(--accent); color: var(--surface-1); font-size: 11px; font-weight: 800;
+}
+.composer-model-option:disabled { cursor: not-allowed; opacity: .86; }
+@keyframes model-menu-in {
+  from { opacity: 0; transform: translateY(5px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (max-width: 520px) {
+  .composer-toolbar-controls { gap: 4px; }
+  .composer-model-picker { position: static; }
+  .composer-model-trigger { max-width: min(158px, 40vw); min-height: 34px; padding-inline: 7px; }
+  .composer-model-label { font-size: 11px; }
+  .composer-model-menu {
+    position: fixed;
+    right: max(12px, var(--safe-right, 0px));
+    bottom: calc(var(--safe-bottom, 0px) + 66px);
+    width: min(330px, calc(100vw - 24px));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .composer-model-menu { animation: none; }
+  .composer-model-trigger, .composer-model-option { transition: none; }
+}
+.composer-model-menu {
+  max-height: min(62dvh, 520px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+@media (max-width: 520px) {
+  .composer-model-menu { max-height: min(68dvh, calc(100dvh - 104px)); }
+}

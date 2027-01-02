@@ -1,4 +1,4 @@
-const CACHE_NAME = "bloudia-shell-v116";
+const CACHE_NAME = "bloudia-shell-v202";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -6,15 +6,39 @@ const APP_SHELL = [
   "./styles/tokens.css",
   "./styles/main.css",
   "./styles/freebuff.css",
+  "./styles/model-picker.css",
+  "./styles/product-tone.css",
+  "./styles/design-system.css",
+  "./styles/landing-concept.css",
+  "./styles/auth-entry.css",
+  "./styles/editorial-ui.css",
+  "./styles/auth-responsive.css",
+  "./styles/chatbot-theme.css",
+  "./styles/ui-consistency.css",
+  "./styles/blou.css",
+  "./styles/blou-refinements.css",
+  "./styles/blou-professional.css",
+  "./styles/professional-refinement.css",
+  "./styles/sitewide-detail-polish.css",
+  "./styles/media-studio.css",
+  "./styles/button-system.css",
+  "./styles/experience-polish.css",
+  "./assets/icons/sprite.svg",
   "./services/storage.js",
   "./services/assistantStatus.js",
   "./services/integrationStatus.js",
   "./services/modelUsage.js",
   "./services/aiProvider.js",
   "./services/supabaseClient.js",
+  "./services/supabaseEnvironment.js",
+  "./services/supabaseBootstrap.js",
   "./services/deviceMode.js",
   "./services/voiceChat.js",
+  "./services/blouStyleProfile.js",
+  "./services/blouNeuralCore.js",
   "./components/AuthScreen.js",
+  "./components/BlouPet.js",
+  "./components/BloudOrb.js",
   "./components/LandingPage.js",
   "./components/ProfileModal.js",
   "./components/Sidebar.js",
@@ -26,6 +50,7 @@ const APP_SHELL = [
   "./components/SettingsModal.js",
   "./components/ConnectorsModal.js",
   "./components/StaticProjectWorkspace.js",
+  "./components/MediaStudio.js",
   "./utils/dom.js",
   "./utils/markdown.js",
   "./utils/sourceLinks.js",
@@ -60,7 +85,9 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
 
   const requestUrl = new URL(request.url);
-  if (requestUrl.origin !== self.location.origin || requestUrl.pathname.startsWith("/api/")) return;
+  if (requestUrl.origin !== self.location.origin
+    || requestUrl.pathname.startsWith("/api/")
+    || requestUrl.pathname.endsWith("/supabase-runtime-config.js")) return;
 
   event.respondWith(
     fetch(request)

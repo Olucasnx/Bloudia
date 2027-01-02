@@ -1,0 +1,555 @@
+/*
+ * Site-wide visual contract based on the conversation screen.
+ * Keep the existing page structure and interactions; this layer only aligns
+ * colors, type, surfaces, controls and responsive spacing across each screen.
+ */
+:root[data-theme="dark"],
+:root:not([data-theme]) {
+  --ui-canvas: #1e1f21;
+  --ui-surface: #343537;
+  --ui-surface-soft: #171819;
+  --ui-surface-raised: #292a2c;
+  --ui-border: rgb(255 255 255 / 12%);
+  --ui-text: #f4f4f2;
+  --ui-muted: #a3a3a3;
+  --ui-accent: #1f5bff;
+  --ui-accent-hover: #1648d8;
+  --ui-focus: #7ea2ff;
+  --ui-scrim: rgb(0 0 0 / 68%);
+  --ui-shadow: 0 18px 52px rgb(0 0 0 / 32%);
+}
+
+:root[data-theme="light"] {
+  --ui-canvas: #f8f8f6;
+  --ui-surface: #ffffff;
+  --ui-surface-soft: #eeede9;
+  --ui-surface-raised: #f3f2ef;
+  --ui-border: rgb(34 34 32 / 14%);
+  --ui-text: #222220;
+  --ui-muted: #77766f;
+  --ui-accent: #1f5bff;
+  --ui-accent-hover: #1648d8;
+  --ui-focus: #1f5bff;
+  --ui-scrim: rgb(0 0 0 / 42%);
+  --ui-shadow: 0 18px 52px rgb(0 0 0 / 18%);
+}
+
+html,
+body {
+  background: var(--ui-canvas) !important;
+  color: var(--ui-text) !important;
+  font-family: "DM Sans", Inter, ui-sans-serif, system-ui, sans-serif !important;
+}
+
+body,
+button,
+input,
+textarea,
+select {
+  font-family: "DM Sans", Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
+#chat {
+  --bg: var(--ui-canvas);
+  --box: var(--ui-surface);
+  --soft: var(--ui-surface-soft);
+  --ink: var(--ui-text);
+  --mut: var(--ui-muted);
+  background: var(--ui-canvas) !important;
+  color: var(--ui-text) !important;
+  font-family: "DM Sans", Inter, ui-sans-serif, system-ui, sans-serif !important;
+}
+
+#chat #app-shell,
+#chat .app-main,
+#chat .chat-area,
+#chat .message-scroll,
+#chat .composer-shell,
+#chat .topbar {
+  background-color: var(--ui-canvas) !important;
+  background-image: none !important;
+  color: var(--ui-text) !important;
+}
+
+#chat .sidebar {
+  background: var(--ui-surface-soft) !important;
+  border-color: var(--ui-border) !important;
+  color: var(--ui-text) !important;
+}
+
+#chat .user-bubble,
+#chat .composer-card,
+#chat .composer-mode-menu,
+#chat .composer-model-menu,
+#chat .dropdown-menu,
+#chat .popover {
+  background: var(--ui-surface) !important;
+  border-color: var(--ui-border) !important;
+  color: var(--ui-text) !important;
+}
+
+#chat .composer-card {
+  border: 1px solid var(--ui-border) !important;
+  border-radius: 14px !important;
+  box-shadow: none !important;
+}
+
+#chat .composer-card:focus-within {
+  outline: 2px solid color-mix(in srgb, var(--ui-accent) 76%, transparent) !important;
+  outline-offset: 2px;
+}
+
+#chat .composer-submit:not(.is-stop) {
+  background: var(--ui-accent) !important;
+  color: #fff !important;
+}
+
+#chat .composer-submit:hover:not(:disabled) {
+  background: var(--ui-accent-hover) !important;
+  color: #fff !important;
+}
+
+#chat .composer-mode-menu .is-active,
+#chat .composer-model-menu .is-active {
+  background: var(--ui-accent) !important;
+  color: #fff !important;
+}
+
+#chat :focus-visible,
+#landing-root :focus-visible,
+#auth-root :focus-visible,
+.settings-overlay :focus-visible,
+.connectors-overlay :focus-visible,
+.profile-overlay :focus-visible,
+.static-project-overlay :focus-visible,
+.voice-conversation :focus-visible {
+  outline: 2px solid var(--ui-focus) !important;
+  outline-offset: 3px;
+}
+
+/* Landing: keep its content and motion, but use the chat palette and controls. */
+#landing-root {
+  background: var(--ui-canvas) !important;
+  color: var(--ui-text) !important;
+  font-family: "DM Sans", Inter, ui-sans-serif, system-ui, sans-serif !important;
+}
+
+#landing-root .landing-page {
+  background: var(--ui-canvas) !important;
+  color: var(--ui-text) !important;
+  font-family: "DM Sans", Inter, ui-sans-serif, system-ui, sans-serif !important;
+}
+
+#landing-root .landing-nav-header,
+#landing-root .hero,
+#landing-root .landing-modes,
+#landing-root .landing-footer,
+#landing-root .landing-how,
+#landing-root .landing-preview,
+#landing-root .landing-feature {
+  background: var(--ui-canvas) !important;
+  color: var(--ui-text) !important;
+}
+
+#landing-root .landing-nav-header,
+#landing-root .landing-preview,
+#landing-root .landing-preview-top,
+#landing-root .landing-feature,
+#landing-root .tabs {
+  border-color: var(--ui-border) !important;
+}
+
+#landing-root .hero h1,
+#landing-root .landing-modes h2,
+#landing-root .landing-section-heading h2,
+#landing-root .landing-preview-chat h2,
+#landing-root .landing-feature h3,
+#landing-root .intro p,
+#landing-root .ask {
+  color: var(--ui-text) !important;
+  font-family: "DM Sans", Inter, ui-sans-serif, system-ui, sans-serif !important;
+}
+
+#landing-root .landing-page p,
+#landing-root .landing-preview-chat > p,
+#landing-root .landing-preview-title,
+#landing-root .landing-preview-label,
+#landing-root .landing-feature p,
+#landing-root .landing-footer p {
+  color: var(--ui-muted) !important;
+}
+
+#landing-root .landing-nav-header nav a,
+#landing-root .landing-login,
+#landing-root .landing-footer a {
+  color: var(--ui-text) !important;
+}
+
+#landing-root .landing-nav-header nav a:first-child,
+#landing-root .go,
+#landing-root .tabs button[aria-selected="true"],
+#landing-root .landing-primary-cta,
+#landing-root .landing-header-cta {
+  border: 1px solid transparent !important;
+  border-radius: 10px !important;
+  background: var(--ui-accent) !important;
+  color: #fff !important;
+  box-shadow: none !important;
+  text-decoration: none !important;
+}
+
+#landing-root .go:hover,
+#landing-root .tabs button[aria-selected="true"]:hover,
+#landing-root .landing-primary-cta:hover,
+#landing-root .landing-header-cta:hover {
+  background: var(--ui-accent-hover) !important;
+  color: #fff !important;
+}
+
+#landing-root .tabs {
+  border-bottom-width: 1px !important;
+}
+
+#landing-root .tabs button {
+  border-radius: 8px 8px 0 0;
+  color: var(--ui-muted) !important;
+  font-family: inherit !important;
+}
+
+#landing-root .answer,
+#landing-root .landing-example-question {
+  border-color: var(--ui-border) !important;
+  background: var(--ui-surface) !important;
+  color: var(--ui-text) !important;
+}
+
+#landing-root .landing-footer {
+  border-top: 1px solid var(--ui-border) !important;
+}
+
+#landing-root .landing-footer > a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 18px;
+  border-radius: 10px;
+  background: var(--ui-accent) !important;
+  color: #fff !important;
+  font-size: 15px !important;
+  font-weight: 600 !important;
+  letter-spacing: normal !important;
+  line-height: 1.4;
+  text-decoration: none;
+}
+
+#landing-root .landing-footer > a:hover {
+  background: var(--ui-accent-hover) !important;
+}
+
+#landing-root .landing-preview {
+  border: 1px solid var(--ui-border) !important;
+  border-radius: 14px !important;
+  box-shadow: none !important;
+}
+
+#landing-root .landing-feature {
+  border: 1px solid var(--ui-border) !important;
+  border-radius: 12px !important;
+  box-shadow: none !important;
+}
+
+/* Authentication uses the same quiet surfaces as the chat, not a separate theme. */
+#auth-root .auth-overlay {
+  align-items: center;
+  justify-content: center;
+  background: var(--ui-canvas) !important;
+  color: var(--ui-text) !important;
+  font-family: "DM Sans", Inter, ui-sans-serif, system-ui, sans-serif !important;
+}
+
+#auth-root .auth-stage {
+  justify-content: center;
+  min-height: 0;
+  padding: clamp(20px, 5vw, 34px);
+  border: 1px solid var(--ui-border);
+  border-radius: 16px;
+  background: var(--ui-canvas);
+  box-shadow: none;
+}
+
+#auth-root .auth-points {
+  height: clamp(66px, 15vh, 112px);
+  margin: 0 auto 4px;
+}
+
+#auth-root .auth-brand {
+  min-height: 56px;
+}
+
+#auth-root .auth-brand-word,
+#auth-root .auth-title {
+  color: var(--ui-text) !important;
+  font-family: "DM Sans", Inter, ui-sans-serif, system-ui, sans-serif !important;
+  letter-spacing: -.045em;
+}
+
+#auth-root .auth-brand-word {
+  font-size: clamp(34px, 9vw, 48px);
+  font-weight: 700;
+}
+
+#auth-root .auth-title {
+  font-size: 28px;
+  font-weight: 600;
+}
+
+#auth-root .auth-copy,
+#auth-root .auth-switch-row,
+#auth-root .auth-security-note,
+#auth-root .auth-demo-button,
+#auth-root .auth-back-button {
+  color: var(--ui-muted) !important;
+}
+
+#auth-root .auth-field input,
+#auth-root .auth-google-button {
+  border: 1px solid var(--ui-border) !important;
+  border-radius: 10px !important;
+  background: var(--ui-surface) !important;
+  color: var(--ui-text) !important;
+}
+
+#auth-root .auth-field input::placeholder {
+  color: var(--ui-muted) !important;
+}
+
+#auth-root .auth-submit {
+  border: 0 !important;
+  border-radius: 10px !important;
+  background: var(--ui-accent) !important;
+  color: #fff !important;
+}
+
+#auth-root .auth-submit:hover:not(:disabled) {
+  background: var(--ui-accent-hover) !important;
+}
+
+#auth-root .auth-switch-row button {
+  color: var(--ui-accent) !important;
+}
+
+#auth-root .auth-feedback {
+  border: 1px solid var(--ui-border);
+  border-radius: 10px;
+  background: var(--ui-surface);
+}
+
+#auth-root .auth-feedback.is-error { color: #ffaaa3; }
+#auth-root .auth-feedback.is-success { color: #7ed7a1; }
+
+/* Settings, connectors, profile and project review share modal surfaces. */
+.settings-overlay,
+.connectors-overlay,
+.profile-overlay,
+.static-project-overlay {
+  background: var(--ui-scrim) !important;
+  color: var(--ui-text) !important;
+  backdrop-filter: blur(3px);
+}
+
+.settings-overlay .settings-dialog,
+.connectors-overlay .connectors-dialog,
+.profile-overlay .profile-dialog,
+.static-project-overlay .static-project-dialog {
+  border: 1px solid var(--ui-border) !important;
+  border-radius: 16px !important;
+  background: var(--ui-canvas) !important;
+  color: var(--ui-text) !important;
+  box-shadow: var(--ui-shadow) !important;
+  font-family: "DM Sans", Inter, ui-sans-serif, system-ui, sans-serif !important;
+}
+
+.settings-dialog .settings-heading,
+.connectors-dialog .connectors-heading,
+.profile-dialog h2,
+.static-project-dialog h2 {
+  color: var(--ui-text) !important;
+  font-family: "DM Sans", Inter, ui-sans-serif, system-ui, sans-serif !important;
+  font-weight: 600 !important;
+  letter-spacing: -.03em;
+}
+
+.settings-dialog .settings-content,
+.settings-dialog .settings-home,
+.settings-dialog .settings-detail-page,
+.settings-dialog .settings-nav,
+.settings-dialog .settings-footer,
+.connectors-dialog .connectors-content,
+.connectors-dialog .connectors-header,
+.profile-dialog,
+.static-project-dialog .static-project-workspace,
+.static-project-dialog .static-project-main,
+.static-project-dialog .static-project-library-content {
+  background: var(--ui-canvas) !important;
+  color: var(--ui-text) !important;
+}
+
+.settings-dialog .settings-list-row,
+.settings-dialog .settings-integration-row,
+.settings-dialog .settings-memory-row,
+.settings-dialog .settings-api-key-row,
+.settings-dialog .settings-api-event,
+.settings-dialog .settings-api-secret,
+.settings-dialog .settings-api-notice,
+.profile-dialog .profile-section,
+.static-project-dialog .static-project-sidebar,
+.static-project-dialog .static-project-toolbar,
+.static-project-dialog .static-project-footer {
+  border-color: var(--ui-border) !important;
+  background: var(--ui-surface) !important;
+  color: var(--ui-text) !important;
+  box-shadow: none !important;
+}
+
+.settings-dialog :is(p, .settings-section-copy, .settings-description, .settings-list-description, .settings-integration-status, .settings-integration-note, .settings-api-list-heading span),
+.connectors-dialog :is(p, small),
+.profile-dialog :is(p, small),
+.static-project-dialog :is(p, small, .static-project-local-note, .static-project-footer-note, .static-project-footer-limit) {
+  color: var(--ui-muted) !important;
+}
+
+.settings-dialog :is(input:not([type="range"]), textarea, select),
+.connectors-dialog :is(input, textarea, select),
+.profile-dialog :is(input, textarea, select),
+.static-project-dialog .static-project-editor {
+  border: 1px solid var(--ui-border) !important;
+  border-radius: 10px !important;
+  background: var(--ui-surface) !important;
+  color: var(--ui-text) !important;
+}
+
+.settings-dialog :is(input, textarea, select)::placeholder,
+.connectors-dialog :is(input, textarea, select)::placeholder,
+.profile-dialog :is(input, textarea, select)::placeholder {
+  color: var(--ui-muted) !important;
+}
+
+.settings-dialog :is(button.button-primary, .theme-option.is-selected),
+.connectors-dialog button.button-primary,
+.profile-dialog button.button-primary,
+.static-project-dialog .static-project-button-primary {
+  border-color: transparent !important;
+  border-radius: 10px !important;
+  background: var(--ui-accent) !important;
+  color: #fff !important;
+  box-shadow: none !important;
+}
+
+.settings-dialog button.button-primary:hover:not(:disabled),
+.connectors-dialog button.button-primary:hover:not(:disabled),
+.profile-dialog button.button-primary:hover:not(:disabled),
+.static-project-dialog .static-project-button-primary:hover:not(:disabled) {
+  background: var(--ui-accent-hover) !important;
+}
+
+.settings-dialog .settings-section-title,
+.settings-dialog .settings-page-title,
+.settings-dialog .settings-home-title,
+.static-project-dialog .static-project-header h2 {
+  color: var(--ui-text) !important;
+  font-family: "DM Sans", Inter, ui-sans-serif, system-ui, sans-serif !important;
+}
+
+.static-project-dialog .static-project-preview-note {
+  border-color: var(--ui-border) !important;
+  background: var(--ui-surface-soft) !important;
+  color: var(--ui-muted) !important;
+}
+
+/* Voice mode retains its visualizer, while its shell follows the chat theme. */
+.voice-conversation {
+  border: 1px solid var(--ui-border) !important;
+  border-radius: 16px !important;
+  background: var(--ui-canvas) !important;
+  color: var(--ui-text) !important;
+  font-family: "DM Sans", Inter, ui-sans-serif, system-ui, sans-serif !important;
+  box-shadow: var(--ui-shadow) !important;
+}
+
+.voice-conversation::before { opacity: .18; }
+.voice-conversation-status,
+.voice-conversation-brand-name { color: var(--ui-text) !important; }
+.voice-conversation-description,
+.voice-conversation-indicator-label { color: var(--ui-muted) !important; }
+.voice-conversation-end { border-radius: 10px !important; background: var(--ui-accent) !important; color: #fff !important; }
+
+.toast-viewport .toast {
+  border-color: var(--ui-border) !important;
+  border-radius: 10px !important;
+  background: var(--ui-surface) !important;
+  color: var(--ui-text) !important;
+}
+
+@media (max-width: 740px) {
+  #auth-root .auth-overlay {
+    justify-content: center;
+    padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+
+  #auth-root .auth-stage {
+    max-width: 460px;
+    padding: 20px;
+  }
+
+  #landing-root .landing-page { min-height: 100dvh; }
+  #landing-root .landing-nav-header { min-height: 56px; height: auto; gap: 10px; }
+  #landing-root .landing-nav-header nav { gap: 8px; }
+  #landing-root .intro { align-items: start; }
+  #landing-root .landing-footer { padding-top: 32px !important; }
+
+  .settings-overlay,
+  .connectors-overlay,
+  .profile-overlay,
+  .static-project-overlay {
+    align-items: flex-end !important;
+    padding: env(safe-area-inset-top, 0px) 0 0 !important;
+  }
+
+  .settings-overlay .settings-dialog,
+  .connectors-overlay .connectors-dialog,
+  .profile-overlay .profile-dialog,
+  .static-project-overlay .static-project-dialog {
+    width: 100% !important;
+    max-width: 760px !important;
+    max-height: min(92dvh, 860px) !important;
+    margin: 0 auto !important;
+    border-radius: 16px 16px 0 0 !important;
+    padding-bottom: env(safe-area-inset-bottom, 0px) !important;
+  }
+}
+
+@media (max-height: 620px) {
+  #auth-root .auth-overlay { align-items: flex-start; }
+  #auth-root .auth-stage { margin-block: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #landing-root *,
+  #landing-root *::before,
+  #landing-root *::after,
+  #auth-root *,
+  #auth-root *::before,
+  #auth-root *::after,
+  .settings-overlay *,
+  .connectors-overlay *,
+  .profile-overlay *,
+  .static-project-overlay *,
+  .voice-conversation *,
+  .toast-viewport * {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}

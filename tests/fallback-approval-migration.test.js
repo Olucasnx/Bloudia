@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const migration = readFileSync(
-  new URL("../supabase/migrations/20261216130000_bloudia_one_time_fallback_approval.sql", import.meta.url),
+  new URL("../supabase/migrations/20261216175118_bloudia_one_time_fallback_approval.sql", import.meta.url),
   "utf8",
 );
 

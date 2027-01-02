@@ -1,0 +1,27 @@
+/*
+ * Shared icon rendering only. The visual design (palette, layout, spacing and
+ * component surfaces) remains the existing Bloudia system in freebuff.css,
+ * main.css and product-tone.css; this layer deliberately adds no new theme.
+ */
+:root[data-theme] .bloudia-icon {
+  display: inline-block;
+  flex: 0 0 auto;
+  overflow: visible;
+  vertical-align: -.15em;
+  fill: none !important;
+  stroke: currentColor !important;
+  stroke-width: 1.65 !important;
+  stroke-linecap: round !important;
+  stroke-linejoin: round !important;
+}
+
+:root[data-theme] .bloudia-icon use {
+  fill: none;
+  stroke: currentColor;
+}
+
+:root[data-theme] .bloudia-icon-brand,
+:root[data-theme] .bloudia-icon-brand use {
+  fill: currentColor !important;
+  stroke: none !important;
+}

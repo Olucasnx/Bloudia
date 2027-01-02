@@ -12,8 +12,9 @@ test("gateway validates hashed keys and exposes only the Bloudia model alias", (
   assert.ok(gateway.includes("SHA-256"));
   assert.ok(gateway.includes("requestedOutputTokens"));
   assert.ok(gateway.includes("max_completion_tokens"));
-  assert.ok(gateway.includes('input.model !== "bloudia"'));
-  assert.ok(gateway.includes('model: "bloudia"'));
+  assert.ok(gateway.includes('requestedModel !== "bloudia"'));
+  assert.ok(gateway.includes('model: "bloudia"') || gateway.includes('model: publicModel'));
+  assert.ok(gateway.includes("arenaModel: requestedModel"));
   assert.doesNotMatch(gateway, /gemini|groq|nvidia/i);
 });
 
@@ -47,7 +48,7 @@ test("only the public API route disables JWT verification", () => {
 test("streaming responses are translated to OpenAI-style Bloudia chunks without provider metadata", () => {
   assert.ok(gateway.includes("text/event-stream; charset=utf-8"));
   assert.ok(gateway.includes('"chat.completion.chunk"'));
-  assert.ok(gateway.includes('model: "bloudia"'));
+  assert.ok(gateway.includes('model: "bloudia"') || gateway.includes('model: publicModel'));
   assert.ok(gateway.includes('send("data: [DONE]'));
   assert.doesNotMatch(gateway, /streaming_not_ready|gemini|groq|nvidia/i);
 });

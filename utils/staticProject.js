@@ -134,7 +134,7 @@ export function buildStaticProjectPreviewDocument(value) {
     else html += scriptTag;
   }
 
-  const policy = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' data:; img-src data: blob:; font-src data:; connect-src 'none'; media-src data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; child-src 'none'; navigate-to 'none'";
+  const policy = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' data:; img-src data: blob:; font-src data:; connect-src 'none'; media-src data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; child-src 'none'";
   const policyTag = `<meta http-equiv="Content-Security-Policy" content="${escapeHtmlAttribute(policy)}">`;
   const doctypeMatch = html.match(/^\s*<!doctype\b[^>]*>/i);
   if (doctypeMatch) {

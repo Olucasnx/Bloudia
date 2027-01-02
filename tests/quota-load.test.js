@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { installRuntimeSupabaseConfig } from "./helpers/test-supabase-config.js";
 
+installRuntimeSupabaseConfig();
 const priorWindow = globalThis.window;
 globalThis.window = { addEventListener() {} };
 const { BloudiaApp } = await import("../app.js");

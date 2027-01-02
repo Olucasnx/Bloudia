@@ -16,7 +16,7 @@ const modelUsageMigration = await readFile(
   "utf8",
 );
 const deepSeekRetirementMigration = await readFile(
-  new URL("../supabase/migrations/20261209101500_retire_deepseek_model_support.sql", import.meta.url),
+  new URL("../supabase/migrations/20261209110321_retire_deepseek_model_support.sql", import.meta.url),
   "utf8",
 );
 const ownDailyQuotaMigration = await readFile(
@@ -28,11 +28,11 @@ const gemmaCloudMigration = await readFile(
   "utf8",
 );
 const elapsedQuotaMigration = await readFile(
-  new URL("../supabase/migrations/20261210120000_charge_daily_quota_by_elapsed_time.sql", import.meta.url),
+  new URL("../supabase/migrations/20261209191953_charge_daily_quota_by_elapsed_time.sql", import.meta.url),
   "utf8",
 );
 const legacyModelQuotaMigration = await readFile(
-  new URL("../supabase/migrations/20261211120000_add_ollama_glm_53_flash.sql", import.meta.url),
+  new URL("../supabase/migrations/20261214031721_add_ollama_glm_53_flash.sql", import.meta.url),
   "utf8",
 );
 

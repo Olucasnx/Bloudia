@@ -108,5 +108,5 @@ Nesta execução, Gemini permanece o candidato preferido por qualidade prelimina
 - Token vinculado ao usuário autenticado, à tarefa (Agent/Site) e ao hash dos parâmetros normalizados da solicitação.
 - Expiração de 90 segundos e consumo atômico, de uso único, no PostgreSQL.
 - Testes cobrem tentativa de escolher provedor diretamente, alteração do pedido, uso por outra conta, replay, retry aprovado e falhas seguras do provedor alternativo.
-- Migration: `supabase/migrations/20261216130000_bloudia_one_time_fallback_approval.sql`.
+- Migration: `supabase/migrations/20261216175118_bloudia_one_time_fallback_approval.sql`.
 - **Status de publicação:** código e migration estão apenas nesta branch. Não foram aplicados no Supabase, integrados à `main` nem publicados na Vercel.

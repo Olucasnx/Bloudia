@@ -1,0 +1,147 @@
+/* Bloudia button polish: a compact shared grammar without flattening component meaning. */
+:root[data-theme] {
+  --control-height: 40px;
+  --control-height-primary: 44px;
+  --control-height-compact: 34px;
+  --control-radius: 10px;
+  --control-radius-compact: 8px;
+  --control-font: var(--font-sans, Inter, ui-sans-serif, sans-serif);
+  --control-line: var(--ui-border, var(--line, #3f3f3f));
+  --control-motion: 160ms cubic-bezier(.2, .7, .2, 1);
+}
+
+/* Standalone actions share one type scale, corner and motion. */
+:root[data-theme] :is(
+  .button, .button-small, .button-primary,
+  .auth-submit, .auth-google-button, .auth-demo-button, .auth-back-button,
+  .agent-approval-button, .static-project-button, .static-project-message-open,
+  .message-action, .voice-conversation-end, .voice-conversation-retry,
+  .blou-return-chat, .blou-analysis-trigger, .blou-welcome-notice > button,
+  .demo-notice > button, .integration-disconnect, .profile-remove-avatar,
+  .settings-clear-history, .settings-profile-edit,
+  .landing-primary-cta, .landing-secondary-cta, .landing-header-cta,
+  .landing-hero-actions .go, .landing-download-platforms button,
+  .settings-footer-actions > button
+) {
+  box-sizing: border-box;
+  min-height: var(--control-height) !important;
+  border-radius: var(--control-radius) !important;
+  font-family: var(--control-font) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+  line-height: 1.2 !important;
+  text-decoration: none;
+  box-shadow: none !important;
+  transition: background-color var(--control-motion), border-color var(--control-motion), color var(--control-motion), opacity var(--control-motion), transform var(--control-motion) !important;
+}
+
+/* Secondary and utility actions align at 34px while preserving the touch target. */
+:root[data-theme] :is(
+  .button-small, .message-action, .integration-disconnect,
+  .settings-clear-history, .settings-profile-edit, .profile-remove-avatar,
+  .voice-conversation-retry, .blou-analysis-trigger, .blou-return-chat
+) {
+  min-height: var(--control-height-compact) !important;
+  border-radius: var(--control-radius-compact) !important;
+  font-size: 12px !important;
+  font-weight: 550 !important;
+}
+
+/* Primary actions share a modest size increase, not a heavier shadow. */
+:root[data-theme] :is(
+  .button-primary, .auth-submit, .auth-google-button,
+  .landing-primary-cta, .landing-header-cta, .landing-hero-actions .go,
+  .voice-conversation-end, .agent-approval-button.is-approve,
+  .static-project-button-primary
+) {
+  min-height: var(--control-height-primary) !important;
+  border-radius: var(--control-radius) !important;
+  font-size: 13px !important;
+  font-weight: 650 !important;
+}
+
+:root[data-theme] :is(
+  .button:not(.button-primary), .auth-demo-button, .auth-back-button,
+  .agent-approval-button:not(.is-approve), .static-project-button-secondary,
+  .static-project-message-open, .voice-conversation-retry,
+  .blou-return-chat, .blou-analysis-trigger, .blou-welcome-notice > button,
+  .demo-notice > button, .landing-secondary-cta
+) { border-color: var(--control-line); }
+
+:root[data-theme] :is(
+  .button, .button-small, .button-primary, .auth-submit, .auth-google-button,
+  .auth-demo-button, .auth-back-button, .agent-approval-button,
+  .static-project-button, .static-project-message-open, .message-action,
+  .voice-conversation-end, .voice-conversation-retry, .blou-return-chat,
+  .blou-analysis-trigger, .blou-welcome-notice > button, .demo-notice > button,
+  .integration-disconnect, .profile-remove-avatar, .settings-clear-history,
+  .settings-profile-edit, .landing-primary-cta, .landing-secondary-cta,
+  .landing-header-cta, .landing-hero-actions .go, .landing-download-platforms button,
+  .settings-footer-actions > button
+):focus-visible {
+  outline: 2px solid var(--ui-accent, var(--accent, #3b82f6)) !important;
+  outline-offset: 2px !important;
+}
+
+:root[data-theme] :is(
+  .button, .button-small, .button-primary, .auth-submit, .auth-google-button,
+  .auth-demo-button, .auth-back-button, .agent-approval-button,
+  .static-project-button, .static-project-message-open, .message-action,
+  .voice-conversation-end, .voice-conversation-retry, .blou-return-chat,
+  .blou-analysis-trigger, .blou-welcome-notice > button, .demo-notice > button,
+  .integration-disconnect, .profile-remove-avatar, .settings-clear-history,
+  .settings-profile-edit, .landing-primary-cta, .landing-secondary-cta,
+  .landing-header-cta, .landing-hero-actions .go, .landing-download-platforms button,
+  .settings-footer-actions > button
+):disabled { cursor: not-allowed; }
+
+/* Icon-only controls get the same quiet 36px hit target. */
+:root[data-theme] :is(
+  .icon-button, .close-button, .sidebar-close, .connectors-close,
+  .static-project-close, .blou-analytics-close, .settings-back-button
+) {
+  box-sizing: border-box;
+  width: 36px !important;
+  min-width: 36px !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 !important;
+  border-radius: 10px !important;
+  transition: background-color var(--control-motion), color var(--control-motion), border-color var(--control-motion), transform var(--control-motion) !important;
+}
+
+/* Composer controls stay compact and visually distinct from page-level actions. */
+:root[data-theme] :is(
+  .composer-tool-button, .composer-mode-trigger, .composer-model-trigger,
+  .composer-voice-mode, .composer-mic-button, .composer-submit
+) {
+  box-sizing: border-box;
+  border-radius: 9px !important;
+  font-family: var(--control-font) !important;
+  font-weight: 550 !important;
+  letter-spacing: 0 !important;
+  transition: background-color var(--control-motion), color var(--control-motion), border-color var(--control-motion), transform var(--control-motion) !important;
+}
+
+:root[data-theme] .conversation-action { border-radius: 8px !important; }
+:root[data-theme] .composer-quota-retry,
+:root[data-theme] .daily-quota-retry { font-family: var(--control-font); text-underline-offset: 3px; }
+
+:root[data-theme] :is(
+  .button, .button-small, .button-primary, .auth-submit, .auth-google-button,
+  .auth-demo-button, .auth-back-button, .agent-approval-button,
+  .static-project-button, .static-project-message-open, .message-action,
+  .voice-conversation-end, .voice-conversation-retry, .blou-return-chat,
+  .blou-analysis-trigger, .blou-welcome-notice > button, .demo-notice > button,
+  .integration-disconnect, .profile-remove-avatar, .settings-clear-history,
+  .settings-profile-edit, .landing-primary-cta, .landing-secondary-cta,
+  .landing-header-cta, .landing-hero-actions .go, .landing-download-platforms button,
+  .settings-footer-actions > button, .icon-button, .composer-tool-button,
+  .composer-mode-trigger, .composer-model-trigger, .composer-voice-mode,
+  .composer-mic-button, .composer-submit
+):active:not(:disabled) { transform: scale(.985); }
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme] :is(button, .button, .icon-button) { transition-duration: .01ms !important; }
+}

@@ -1,3 +1,5 @@
+import { AUTO_MODEL_ID, isSelectableModelId, modelIdForProvider, normalizeModelId } from "./modelCatalog.js";
+
 function createAbortError() {
   if (typeof DOMException !== "undefined") return new DOMException("A geração foi interrompida.", "AbortError");
   const error = new Error("A geração foi interrompida.");
@@ -9,52 +11,10 @@ function assertNotAborted(signal) {
   if (signal?.aborted) throw createAbortError();
 }
 
-function wait(milliseconds, signal) {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) {
-      reject(createAbortError());
-      return;
-    }
-    const timer = setTimeout(() => {
-      signal?.removeEventListener("abort", abort);
-      resolve();
-    }, milliseconds);
-    const abort = () => {
-      clearTimeout(timer);
-      signal?.removeEventListener("abort", abort);
-      reject(createAbortError());
-    };
-    signal?.addEventListener("abort", abort, { once: true });
-  });
-}
-
 function normalizedMessages(messages) {
   return (Array.isArray(messages) ? messages : [])
     .filter((message) => (message?.role === "user" || message?.role === "assistant") && typeof message.content === "string")
     .map((message) => ({ role: message.role, content: message.content }));
-}
-
-function makeDemoResponse(messages) {
-  const lastUserMessage = [...messages].reverse().find((message) => message.role === "user")?.content ?? "";
-  const excerpt = lastUserMessage.trim().replace(/\s+/g, " ").slice(0, 150);
-  const excerptLine = excerpt ? `\n\n**Sua mensagem:** “${excerpt}${lastUserMessage.length > excerpt.length ? "…" : ""}”` : "";
-  return `**Modo de demonstração local**\n\nEsta resposta de exemplo foi criada no próprio dispositivo; o assistente conectado não foi chamado.${excerptLine}\n\nCrie uma conta ou entre no Bloudia para conversar com o assistente.`;
-}
-
-async function streamDemo({ messages, signal, onDelta }) {
-  const answer = makeDemoResponse(messages);
-  const chunks = answer.match(/\S+\s*/g) ?? [answer];
-  for (const chunk of chunks) {
-    assertNotAborted(signal);
-    onDelta(chunk);
-    await wait(15, signal);
-  }
-  return answer;
-}
-
-export async function streamDemoChat({ messages, signal, onDelta = () => {} } = {}) {
-  assertNotAborted(signal);
-  return streamDemo({ messages: normalizedMessages(messages), signal, onDelta });
 }
 
 function safeDiagnostic(value) {
@@ -190,7 +150,7 @@ async function readEventStream(response, onDelta, signal) {
   }
 }
 
-const API_PROVIDER_IDS = new Set(["nvidia", "groq", "gemini"]);
+const API_PROVIDER_IDS = new Set(["nvidia", "groq", "gemini", "claude", "nightrouter", "beatapi"]);
 
 function apiResponseError(payload, status) {
   const rawError = payload?.error;
@@ -204,7 +164,7 @@ function apiResponseError(payload, status) {
   }
   if (status === 401 || status === 403) return new Error("Sua sessão do Bloudia expirou. Entre novamente para continuar.");
   if (status === 404) return new Error("A rota de IA não foi encontrada. Verifique a publicação da Vercel e da Edge Function do Supabase.");
-  if (status === 503) return new Error("O assistente ainda não está configurado. Confira as secrets NVIDIA, Groq e Gemini nas Edge Functions do Supabase.");
+  if (status === 503) return new Error("O assistente ainda não está configurado. Confira as secrets dos provedores nas Edge Functions do Supabase.");
   if (status === 502) return new Error("Os provedores de IA estão indisponíveis ou atingiram seus limites. Tente novamente em alguns instantes.");
   return new Error("Não foi possível gerar uma resposta. Tente novamente.");
 }
@@ -215,6 +175,7 @@ export async function requestApiChat({
   prompt,
   systemPrompt = "",
   temperature = 0.7,
+  modelId = AUTO_MODEL_ID,
   signal,
   onDelta = () => {},
 } = {}) {
@@ -249,6 +210,7 @@ export async function requestApiChat({
         ...(normalized.length ? { messages: normalized } : { prompt }),
         systemPrompt: String(systemPrompt ?? "").slice(0, 10_000),
         temperature: Number.isFinite(Number(temperature)) ? Math.min(2, Math.max(0, Number(temperature))) : 0.7,
+        ...(normalizeModelId(modelId) !== AUTO_MODEL_ID ? { modelId: normalizeModelId(modelId) } : {}),
       }),
       signal,
     });
@@ -290,5 +252,15 @@ export async function requestApiChat({
     : API_PROVIDER_IDS.has(payloadProvider)
       ? payloadProvider
       : "";
-  return { reply: reply.trim(), providerUsed };
+  const selectedModelId = normalizeModelId(modelId);
+  const responseModelId = response.headers.get("X-Bloudia-Model") ?? "";
+  return {
+    reply: reply.trim(),
+    providerUsed,
+    modelId: selectedModelId !== AUTO_MODEL_ID
+      ? selectedModelId
+      : isSelectableModelId(responseModelId)
+        ? responseModelId
+        : modelIdForProvider(providerUsed),
+  };
 }

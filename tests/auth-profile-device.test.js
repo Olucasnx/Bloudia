@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { resolveDeviceLayout } from "../services/deviceMode.js";
-import { SupabaseClient } from "../services/supabaseClient.js";
+import { installRuntimeSupabaseConfig, TEST_SUPABASE_PROJECT_REF } from "./helpers/test-supabase-config.js";
+
+installRuntimeSupabaseConfig();
+const { SupabaseClient } = await import("../services/supabaseClient.js");
 
 const SESSION_KEY = "bloudia:supabase-session:v1";
 
@@ -261,7 +264,7 @@ test("avatar uploads are scoped to the user, saved to profile metadata, and old 
     assert.match(upload.url.pathname, /^\/storage\/v1\/object\/avatars\/user-123\//);
     assert.equal(upload.init.headers["Content-Type"], "image/png");
     assert.equal(profileBody.data.display_name, "New name");
-    assert.match(profileBody.data.avatar_url, /^https:\/\/xzvuihlchawfpskumukw\.supabase\.co\/storage\/v1\/object\/public\/avatars\/user-123\//);
+    assert.match(profileBody.data.avatar_url, new RegExp(`^https://${TEST_SUPABASE_PROJECT_REF}\\.supabase\\.co/storage/v1/object/public/avatars/user-123/`));
     assert.match(profileBody.data.avatar_url, /\?v=/);
     assert.notEqual(profileBody.data.avatar_path, "user-123/old.jpg");
     assert.deepEqual(JSON.parse(deletion.init.body), { prefixes: ["user-123/old.jpg"] });

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const migration = await readFile(new URL("../supabase/migrations/20261210130000_add_user_app_integrations.sql", import.meta.url), "utf8");
+const migration = await readFile(new URL("../supabase/migrations/20261212160335_add_user_app_integrations.sql", import.meta.url), "utf8");
 const config = await readFile(new URL("../supabase/config.toml", import.meta.url), "utf8");
 
  test("app integration credential tables are private to trusted server functions", () => {

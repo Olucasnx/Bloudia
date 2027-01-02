@@ -1,0 +1,476 @@
+/* Bloudia visual standard: restrained, editorial, and consistent across screens. */
+:root[data-theme="dark"],
+:root:not([data-theme]) {
+  --ui-canvas: #121212;
+  --ui-surface: #1c1c1c;
+  --ui-surface-soft: #181818;
+  --ui-surface-raised: #222222;
+  --ui-border: #353535;
+  --ui-text: #f5f5f5;
+  --ui-muted: #a0a0a0;
+  --ui-accent: #3b82f6;
+  --ui-accent-hover: #2563eb;
+  --ui-focus: #7eafff;
+  --ui-scrim: rgb(0 0 0 / 62%);
+  --ui-shadow: 0 12px 32px rgb(0 0 0 / 24%);
+  --bg: var(--ui-canvas);
+  --bg-deep: var(--ui-canvas);
+  --surface: var(--ui-surface);
+  --surface-1: var(--ui-surface);
+  --surface-2: #222;
+  --surface-3: #292929;
+  --surface-hover: #292929;
+  --surface-sunken: var(--ui-canvas);
+  --border: var(--ui-border);
+  --line: var(--ui-border);
+  --line-strong: #454545;
+  --line-soft: var(--ui-border);
+  --text: var(--ui-text);
+  --text-soft: var(--ui-text);
+  --muted: var(--ui-muted);
+  --subtle: #858585;
+  --icon: #a0a0a0;
+  --accent: var(--ui-accent);
+  --accent-hover: var(--ui-accent-hover);
+  --accent-line: var(--ui-accent);
+  --accent-text: #70a7ff;
+  --brand-ink: var(--ui-accent);
+  --action-bg: var(--ui-accent);
+  --action-hover: var(--ui-accent-hover);
+  --accent-fill: var(--ui-accent);
+  --accent-fill-hover: var(--ui-accent-hover);
+  --focus-ring: 0 0 0 2px var(--ui-focus);
+  --shadow-xs: none;
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: none;
+  --depth-card: none;
+  --depth-panel: none;
+  --gloss: none;
+  --edge: none;
+  --edge-strong: none;
+  --edge-accent: none;
+  --edge-press: none;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --ui-canvas: #fff;
+  --ui-surface: #f5f5f5;
+  --ui-surface-soft: #fafafa;
+  --ui-surface-raised: #f0f0f0;
+  --ui-border: #dedede;
+  --ui-text: #171717;
+  --ui-muted: #626262;
+  --ui-accent: #2563eb;
+  --ui-accent-hover: #1d4ed8;
+  --ui-focus: #2563eb;
+  --ui-scrim: rgb(0 0 0 / 40%);
+  --ui-shadow: 0 12px 32px rgb(0 0 0 / 14%);
+  --bg: var(--ui-canvas);
+  --bg-deep: var(--ui-canvas);
+  --surface: var(--ui-surface);
+  --surface-1: var(--ui-surface);
+  --surface-2: #f0f0f0;
+  --surface-3: #e9e9e9;
+  --surface-hover: #e9e9e9;
+  --surface-sunken: var(--ui-canvas);
+  --border: var(--ui-border);
+  --line: var(--ui-border);
+  --line-strong: #cecece;
+  --line-soft: var(--ui-border);
+  --text: var(--ui-text);
+  --text-soft: var(--ui-text);
+  --muted: var(--ui-muted);
+  --subtle: #767676;
+  --icon: #626262;
+  --accent: var(--ui-accent);
+  --accent-hover: var(--ui-accent-hover);
+  --accent-line: var(--ui-accent);
+  --accent-text: #1d4ed8;
+  --brand-ink: var(--ui-accent);
+  --action-bg: var(--ui-accent);
+  --action-hover: var(--ui-accent-hover);
+  --accent-fill: var(--ui-accent);
+  --accent-fill-hover: var(--ui-accent-hover);
+  --focus-ring: 0 0 0 2px var(--ui-focus);
+}
+
+:root[data-theme] {
+  --control-radius: 8px;
+  --control-radius-compact: 7px;
+  --radius-xs: 4px;
+  --radius-sm: 7px;
+  --radius-md: 9px;
+  --radius-lg: 11px;
+  --radius-xl: 14px;
+  --ui-motion-ease: cubic-bezier(.2, .7, .2, 1);
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: var(--ui-text);
+  background: var(--ui-canvas);
+}
+
+:root[data-theme] :is(body, button, input, textarea, select) {
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+}
+
+:root[data-theme] body,
+:root[data-theme] #chat,
+:root[data-theme] #app-shell,
+:root[data-theme] #chat .app-main,
+:root[data-theme] #chat .chat-area,
+:root[data-theme] #chat .message-scroll,
+:root[data-theme] #chat .composer-shell,
+:root[data-theme] #chat .topbar,
+:root[data-theme] #landing-root,
+:root[data-theme] #landing-root .landing-page,
+:root[data-theme] #auth-root .auth-overlay {
+  background-color: var(--ui-canvas) !important;
+  background-image: none !important;
+  color: var(--ui-text) !important;
+}
+
+/* One flat surface language; borders mark structure, not decoration. */
+:root[data-theme] :is(
+  .sidebar, .composer-card, .user-bubble, .popover, .dropdown-menu,
+  .composer-mode-menu, .composer-model-menu, .settings-dialog,
+  .connectors-dialog, .profile-dialog, .static-project-dialog,
+  .auth-card, .auth-field input, .settings-dialog input,
+  .settings-dialog textarea, .settings-dialog select,
+  .settings-list-row, .settings-integration-row, .settings-memory-row,
+  .settings-api-key-row, .settings-api-event, .settings-api-secret,
+  .settings-api-notice, .profile-section, .static-project-sidebar,
+  .static-project-toolbar, .static-project-footer, .landing-console,
+  .landing-feature, .landing-preview, .landing-download-platforms button,
+  .voice-conversation, .toast, .blou-welcome-notice
+) {
+  background-image: none !important;
+  box-shadow: none !important;
+}
+
+:root[data-theme] :is(
+  .sidebar, .composer-card, .user-bubble, .popover, .dropdown-menu,
+  .composer-mode-menu, .composer-model-menu, .settings-dialog,
+  .connectors-dialog, .profile-dialog, .static-project-dialog,
+  .auth-card, .auth-field input, .settings-dialog input,
+  .settings-dialog textarea, .settings-dialog select,
+  .settings-list-row, .settings-integration-row, .settings-memory-row,
+  .settings-api-key-row, .settings-api-event, .settings-api-secret,
+  .settings-api-notice, .profile-section, .static-project-sidebar,
+  .static-project-toolbar, .static-project-footer, .landing-console,
+  .landing-feature, .landing-preview, .landing-download-platforms button,
+  .voice-conversation, .toast, .blou-welcome-notice
+) {
+  border-color: var(--ui-border) !important;
+  color: var(--ui-text);
+}
+
+:root[data-theme] .sidebar { background-color: var(--ui-surface-soft) !important; }
+:root[data-theme] :is(.composer-card, .user-bubble, .popover, .dropdown-menu, .composer-mode-menu, .composer-model-menu, .settings-dialog, .connectors-dialog, .profile-dialog, .static-project-dialog, .auth-field input, .settings-dialog input, .settings-dialog textarea, .settings-dialog select, .landing-console, .landing-feature, .landing-preview, .voice-conversation, .toast, .blou-welcome-notice) {
+  background-color: var(--ui-surface) !important;
+}
+:root[data-theme] :is(.settings-list-row, .settings-integration-row, .settings-memory-row, .settings-api-key-row, .settings-api-event, .settings-api-secret, .settings-api-notice, .profile-section, .static-project-sidebar, .static-project-toolbar, .static-project-footer) {
+  background-color: var(--ui-surface-soft) !important;
+}
+
+/* Remove decorative AI motifs: orbit rings, glow fields, grid backdrops and shimmer. */
+:root[data-theme] :is(
+  .landing-glow, .landing-orbit, .landing-art-aura, .landing-art-orbit,
+  .landing-art-crosshair, .landing-art-coordinate, .landing-art-caption,
+  .landing-grid, .landing-hero-art, .welcome-art
+) { display: none !important; }
+:root[data-theme] :is(.welcome-panel, .landing-hero, .landing-root, .landing-capability-grid, .landing-final-cta)::before,
+:root[data-theme] :is(.welcome-panel, .landing-hero, .landing-root, .landing-capability-grid, .landing-final-cta)::after {
+  display: none !important;
+  content: none !important;
+}
+
+:root[data-theme] #landing-root :is(.landing-kicker, .landing-section-kicker, .landing-console-heading, .landing-console-head, .landing-console-context, .landing-mode-number, .landing-footer-brand, .landing-footer-signoff) {
+  font-family: inherit !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+:root[data-theme] #landing-root .hero h1 em { color: inherit !important; font-style: normal; }
+:root[data-theme] #landing-root .landing-console {
+  border: 1px solid var(--ui-border) !important;
+  border-top: 1px solid var(--ui-border) !important;
+  border-radius: 12px !important;
+}
+:root[data-theme] #landing-root .landing-console-rule,
+:root[data-theme] #landing-root .landing-console-rule span { background: var(--ui-border) !important; }
+:root[data-theme] #landing-root .landing-hero-actions .go,
+:root[data-theme] #landing-root .landing-primary-cta,
+:root[data-theme] #landing-root .landing-header-cta,
+:root[data-theme] #landing-root .landing-download-platforms button:not(:disabled) {
+  border-radius: 8px !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+:root[data-theme] #landing-root .go:hover,
+:root[data-theme] .landing-primary-cta:hover,
+:root[data-theme] .auth-submit:hover:not(:disabled) {
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+/* Shared chat surfaces and controls stay quiet in regular and Bloud modes. */
+:root[data-theme] #chat :is(.topbar, .sidebar) { border-color: var(--ui-border) !important; }
+:root[data-theme] #chat .composer-card {
+  border: 1px solid var(--ui-border) !important;
+  border-radius: 12px !important;
+  background: var(--ui-surface) !important;
+  box-shadow: none !important;
+}
+:root[data-theme] #chat .composer-card:focus-within {
+  outline: 2px solid color-mix(in srgb, var(--ui-focus) 72%, transparent) !important;
+  outline-offset: 2px;
+}
+:root[data-theme] #chat .user-bubble {
+  border: 1px solid var(--ui-border) !important;
+  border-radius: 12px !important;
+  background: var(--ui-surface) !important;
+}
+:root[data-theme] #chat .composer-submit:not(.is-stop),
+:root[data-theme] #auth-root .auth-submit,
+:root[data-theme] .settings-footer .button-primary,
+:root[data-theme] .static-project-button-primary {
+  border-color: transparent !important;
+  border-radius: 8px !important;
+  background: var(--ui-accent) !important;
+  color: #fff !important;
+  box-shadow: none !important;
+}
+:root[data-theme] #chat .composer-submit:hover:not(:disabled),
+:root[data-theme] #auth-root .auth-submit:hover:not(:disabled),
+:root[data-theme] .settings-footer .button-primary:hover:not(:disabled),
+:root[data-theme] .static-project-button-primary:hover:not(:disabled) {
+  background: var(--ui-accent-hover) !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+:root[data-theme] :is(button, a, input, textarea, select):focus-visible {
+  outline-color: var(--ui-focus) !important;
+}
+:root[data-theme] :is(.icon-button, .close-button, .composer-tool-button, .composer-mode-trigger, .composer-model-trigger, .composer-voice-mode, .composer-mic-button) {
+  box-shadow: none !important;
+  background-image: none !important;
+}
+:root[data-theme] :is(.icon-button:hover, .close-button:hover, .composer-tool-button:hover, .composer-mode-trigger:hover, .composer-model-trigger:hover) {
+  transform: none !important;
+}
+
+/* Keep Bloud colors coherent while preserving its established particle orb. */
+#chat.is-blou-mode {
+  --bg: var(--ui-canvas);
+  --box: var(--ui-surface);
+  --soft: var(--ui-surface-raised);
+  --ink: var(--ui-text);
+  --mut: var(--ui-muted);
+  --surface: var(--ui-surface);
+  --surface-2: var(--ui-surface-raised);
+  --text: var(--ui-text);
+  --muted: var(--ui-muted);
+  --accent: var(--ui-accent);
+  background: var(--ui-canvas) !important;
+}
+:root[data-theme="light"] #chat.is-blou-mode { --accent-text: #1d4ed8; }
+#chat.is-blou-mode .blou-analysis-trigger { border-radius: 8px !important; background: transparent !important; color: var(--ui-muted) !important; }
+#chat.is-blou-mode .blou-analysis-trigger:hover { border-color: var(--ui-border) !important; background: var(--ui-surface) !important; color: var(--ui-text) !important; }
+#chat.is-blou-mode .blou-welcome-notice { border-radius: 10px !important; background: var(--ui-surface) !important; }
+#blou-root .blou-analytics { background: var(--ui-canvas) !important; color: var(--ui-text) !important; }
+#blou-root .blou-analytics :is(h2, h3, strong) { color: var(--ui-text) !important; }
+#blou-root .blou-analytics :is(p, span, small, summary) { color: var(--ui-muted); }
+#blou-root .blou-analytics :is(.blou-performance-grid > div, .blou-style-insights, .blou-analytics-preferences) { background: transparent !important; box-shadow: none !important; }
+#blou-root .blou-analytics .blou-analytics-bar > i { background: var(--ui-surface-raised) !important; }
+#blou-root .blou-analytics .blou-analytics-bar > i b { background: var(--ui-accent) !important; }
+
+/* Availability is informational, not a disabled download action. */
+#landing-root .landing-download-options {
+  display: grid;
+  width: min(100%, 540px);
+  gap: 9px;
+  margin-top: 25px !important;
+  color: var(--ui-muted);
+}
+#landing-root .landing-download-options > p {
+  display: grid;
+  gap: 3px;
+}
+#landing-root .landing-download-options > p strong {
+  color: var(--ui-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+#landing-root .landing-download-options > p span {
+  color: var(--ui-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+#landing-root .landing-download-platforms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+#landing-root .landing-download-platform {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  color: var(--ui-text);
+  font-size: 12px;
+  font-weight: 500;
+}
+#landing-root .landing-download-platform small {
+  color: var(--ui-muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+@media (max-width: 520px) {
+  #landing-root .landing-download-options { margin-top: 22px !important; }
+}
+
+/* A clear, editorial capability grid with enough detail to explain real workflows. */
+#landing-root .landing-capabilities-intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(220px, .85fr);
+  align-items: end;
+  gap: 10px 40px;
+  width: 100%;
+  max-width: none;
+  height: auto;
+  min-height: 0;
+  background: transparent !important;
+  color: var(--ui-text) !important;
+}
+#landing-root .landing-capabilities-kicker {
+  margin: 0 0 10px !important;
+  color: var(--ui-accent) !important;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .02em;
+}
+#landing-root .landing-capabilities-kicker { grid-column: 1 / -1; }
+#landing-root .landing-capabilities-intro h2 {
+  grid-column: 1;
+  margin: 0 !important;
+  color: var(--ui-text) !important;
+  font-size: clamp(27px, 3.2vw, 38px);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -.04em;
+  text-wrap: balance;
+}
+#landing-root .landing-capabilities-lead {
+  grid-column: 2;
+  max-width: 58ch;
+  margin: 12px 0 0 !important;
+  color: var(--ui-muted) !important;
+  font-size: 15px;
+  line-height: 1.65;
+}
+#landing-root .landing-capabilities-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 30px;
+  /* editorial-ui resets descendant margins with !important; preserve this section rhythm. */
+  margin-top: 38px !important;
+}
+#landing-root .hero h1 {
+  line-height: 1.04;
+  letter-spacing: -.055em;
+}
+#landing-root .landing-capability-item {
+  min-width: 0;
+  padding: 18px 0 24px;
+  border-top: 1px solid var(--ui-border);
+}
+#landing-root .landing-capability-title {
+  margin: 0;
+  color: var(--ui-text);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -.015em;
+  overflow-wrap: anywhere;
+}
+#landing-root .landing-capability-copy {
+  max-width: 38ch;
+  margin: 9px 0 0 !important;
+  color: var(--ui-muted) !important;
+  font-size: 14px;
+  line-height: 1.7;
+  text-wrap: pretty;
+}
+@media (max-width: 860px) {
+  #landing-root .landing-capabilities-list { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
+}
+@media (max-width: 680px) {
+  #landing-root .landing-capabilities-intro {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  #landing-root .landing-capabilities-kicker,
+  #landing-root .landing-capabilities-intro h2,
+  #landing-root .landing-capabilities-lead { grid-column: 1; }
+  #landing-root .hero h1 {
+    max-width: 100%;
+    font-size: clamp(38px, 11vw, 52px);
+    line-height: 1.08;
+    letter-spacing: -.055em;
+    text-wrap: balance;
+  }
+  #landing-root .landing-capabilities-list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    margin-top: 28px !important;
+  }
+}
+@media (max-width: 520px) {
+  #landing-root .landing-capabilities-intro h2 { font-size: clamp(26px, 8vw, 32px); }
+  #landing-root .landing-capabilities-lead { font-size: 14px; }
+  #landing-root .landing-capabilities-list { grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 26px !important; }
+  #landing-root .landing-capability-item { padding: 15px 0 19px; }
+  #landing-root .landing-capability-copy { max-width: none; font-size: 14px; }
+}
+
+/* Model-menu contrast is explicit so theme or cascade changes cannot wash out labels. */
+#chat .composer-model-menu {
+  border-color: var(--ui-border) !important;
+  background: var(--ui-surface) !important;
+  color: var(--ui-text) !important;
+  box-shadow: 0 14px 34px rgb(0 0 0 / 28%) !important;
+}
+#chat .composer-model-option {
+  min-height: 62px;
+  border-color: transparent !important;
+  color: var(--ui-text) !important;
+}
+#chat .composer-model-option:hover,
+#chat .composer-model-option:focus-visible {
+  border-color: var(--ui-border) !important;
+  background: var(--ui-surface-raised) !important;
+}
+#chat .composer-model-option.is-active,
+#chat .composer-model-option.is-active:hover {
+  border-color: color-mix(in srgb, var(--ui-accent) 42%, var(--ui-border)) !important;
+  background: color-mix(in srgb, var(--ui-accent) 12%, var(--ui-surface)) !important;
+}
+#chat .composer-model-option-copy strong {
+  color: var(--ui-text) !important;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+#chat .composer-model-option-copy small,
+#chat .composer-model-provider {
+  color: var(--ui-muted) !important;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.45;
+  letter-spacing: 0;
+}
+#chat .composer-model-provider { max-width: 104px; }
+#chat .composer-model-option[aria-checked="true"]::after { color: var(--ui-accent); }
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme] :is(button, a, input, textarea, select) { transition-duration: .01ms !important; }
+}

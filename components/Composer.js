@@ -6,6 +6,7 @@ import {
   MAX_SITE_IMAGE_REFERENCE_CHARS,
   prepareSiteImageReference,
 } from "../utils/siteImageReference.js";
+import { AUTO_MODEL_ID, AUTO_MODEL_OPTION, formatModelCompanyName, getModelOption, normalizeModelId, sortModelOptions } from "../services/modelCatalog.js";
 
 const MAX_FILE_BYTES = 80 * 1024;
 const TEXT_FILE_EXTENSIONS = new Set(["txt", "md", "markdown", "csv", "json", "log", "xml", "yaml", "yml", "ini", "js", "ts", "css", "html", "py", "java", "sql"]);
@@ -13,6 +14,64 @@ const TEXT_FILE_EXTENSIONS = new Set(["txt", "md", "markdown", "csv", "json", "l
 function isTextFile(file) {
   const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
   return file.type.startsWith("text/") || file.type === "application/json" || file.type === "application/xml" || TEXT_FILE_EXTENSIONS.has(extension);
+}
+
+const COMPANY_MARKS = [
+  { id: "bloudia", match: /bloudia/i, symbol: "bloudia", viewBox: "0 0 48 48" },
+  { id: "anthropic", match: /anthropic/i, symbol: "anthropic" },
+  { id: "openai", match: /openai/i, symbol: "openai", viewBox: "0 0 512 512" },
+  { id: "google", match: /google|deepmind|gemini/i, symbol: "google" },
+  { id: "meta", match: /meta/i, symbol: "meta" },
+  { id: "nvidia", match: /nvidia/i, symbol: "nvidia" },
+  { id: "groq", match: /groq/i, symbol: "groq", viewBox: "0 0 512 146" },
+  { id: "mistral", match: /mistral/i, symbol: "mistralai" },
+  { id: "deepseek", match: /deepseek/i, symbol: "deepseek" },
+  { id: "xai", match: /xai/i, symbol: "x-ai", viewBox: "0 0 512 196" },
+  { id: "cohere", match: /cohere/i, symbol: "cohere", viewBox: "0 0 512 263" },
+  { id: "alibaba", match: /alibaba|qwen/i, symbol: "alibabacloud" },
+  { id: "moonshot", match: /moonshot|kimi/i, symbol: "moonshotai" },
+  { id: "bytedance", match: /bytedance/i, symbol: "bytedance" },
+  { id: "baidu", match: /baidu/i, symbol: "baidu" },
+  { id: "databricks", match: /databricks/i, symbol: "databricks" },
+  { id: "huggingface", match: /hugging\s*face|huggingface/i, symbol: "huggingface" },
+  { id: "huawei", match: /huawei/i, symbol: "huawei" },
+  { id: "minimax", match: /minimax/i, symbol: "minimax" },
+  { id: "perplexity", match: /perplexity/i, symbol: "perplexity" },
+  { id: "xiaomi", match: /xiaomi/i, symbol: "xiaomi" },
+  { id: "amazon", match: /amazon/i, symbol: "amazon", viewBox: "0 0 448 512" },
+  { id: "microsoft", match: /microsoft/i, symbol: "microsoft", viewBox: "0 0 448 512" },
+  { id: "snowflake", match: /snowflake/i, symbol: "snowflake" },
+  { id: "naver", match: /naver|hyperclova/i, symbol: "naver" },
+  { id: "lg", match: /(?:^|\b)lg(?:\b|\s|[-])/i, symbol: "lg" },
+  { id: "tencent", match: /tencent/i, symbol: "tencenthy" },
+  { id: "zhipu", match: /zhipu|z\.ai/i, symbol: "zdotai" },
+];
+const GENERIC_COMPANY_SUFFIXES = new Set(["ai", "inc", "llc", "ltd", "limited", "corporation", "corp", "company", "co"]);
+
+function companyMonogram(company) {
+  const words = company
+    .replace(/&/g, " ")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()
+    .split(/\s+/)
+    .filter((word) => word && !GENERIC_COMPANY_SUFFIXES.has(word.toLowerCase()));
+  if (!words.length) return "AI";
+  const initials = words.length > 1
+    ? words.slice(0, 2).map((word) => Array.from(word)[0]).join("")
+    : Array.from(words[0]).slice(0, 2).join("");
+  return initials.toLocaleUpperCase("pt-BR");
+}
+
+function companyMarkMarkup(company, modelLabel = "") {
+  const displayName = formatModelCompanyName(company);
+  const brand = COMPANY_MARKS.find((candidate) => candidate.match.test(displayName));
+  const isGeneric = ["Empresa do modelo", "Fabricante não identificado"].includes(displayName);
+  const mark = brand
+    ? `<svg viewBox="${brand.viewBox ?? "0 0 24 24"}" focusable="false" aria-hidden="true"><use href="./assets/icons/sprite.svg#brand-${brand.symbol}"></use></svg>`
+    : isGeneric
+      ? icon("spark", 20, "model-company-generic-icon")
+      : `<span class="model-company-mark-letters" aria-hidden="true">${escapeHtml(companyMonogram(displayName))}</span>`;
+  return `<span class="model-company-mark${brand ? ` is-${brand.id}` : isGeneric ? " is-model-generic is-model-monogram" : " is-monogram"}" aria-hidden="true">${mark}</span>`;
 }
 
 export class Composer {
@@ -23,9 +82,14 @@ export class Composer {
     onRefreshQuota,
     onToggleVoiceMode,
     onVoiceInput,
+    onSelectModel,
+    onOpenMediaModel,
   }) {
     this.root = root;
-    this.handlers = { onSubmit, onStop, onFileError, onRefreshQuota, onToggleVoiceMode, onVoiceInput };
+    this.handlers = { onSubmit, onStop, onFileError, onRefreshQuota, onToggleVoiceMode, onVoiceInput, onSelectModel, onOpenMediaModel };
+    this.modelOptions = [AUTO_MODEL_OPTION];
+    this.mediaModelOptions = [];
+    this.selectedModelId = AUTO_MODEL_ID;
     this.voiceMode = false;
     this.agentMode = false;
     this.siteMode = false;
@@ -48,9 +112,9 @@ export class Composer {
           <form class="composer-card" id="composer-form" autocomplete="off">
             <div class="composer-attachments" id="composer-attachments" hidden></div>
             <label class="visually-hidden" for="message-input">Sua mensagem</label>
-            <textarea class="composer-textarea" id="message-input" rows="1" maxlength="30000" placeholder="Escreva sua mensagem..." enterkeyhint="send" autocapitalize="sentences" spellcheck="true"></textarea>
+            <textarea class="composer-textarea" id="message-input" rows="1" maxlength="30000" placeholder="Escreva uma pergunta ou descreva sua ideia..." enterkeyhint="enter" autocapitalize="sentences" spellcheck="true"></textarea>
             <div class="composer-toolbar">
-              <input class="file-input-hidden" id="context-file-input" type="file" accept=".txt,.md,.markdown,.csv,.json,.log,.xml,.yaml,.yml,.ini,.js,.ts,.css,.html,.py,.java,.sql,.jpg,.jpeg,.png,.webp,text/*,application/json,image/jpeg,image/png,image/webp" multiple />
+              <input class="file-input-hidden" id="context-file-input" type="file" accept=".txt,.md,.markdown,.csv,.json,.log,.xml,.yaml,.yml,.ini,.js,.ts,.css,.html,.py,.java,.sql,.jpg,.jpeg,.png,.webp,text/*,application/json,image/jpeg,image/png,image/webp" aria-label="Anexar arquivos ou imagens de referência" multiple />
               <div class="composer-toolbar-primary">
                 <button class="composer-tool-button" type="button" data-action="attach-file" aria-label="Anexar texto ou referência visual" title="Anexar arquivo ou imagem de referência">${icon("plus", 20)}<span class="attach-label">Anexar</span></button>
               </div>
@@ -60,20 +124,24 @@ export class Composer {
                     <span id="composer-mode-current">Chat</span>${icon("chevron", 14)}
                   </button>
                   <div class="composer-mode-menu" id="composer-mode-menu" role="menu" aria-label="Escolher modo" hidden>
-                    <button type="button" role="menuitemradio" aria-checked="true" data-action="set-conversation-mode" data-mode="chat" id="composer-chat-mode"><span>Chat</span><small>Conversa normal</small></button>
+                    <button type="button" role="menuitemradio" aria-checked="true" data-action="set-conversation-mode" data-mode="chat" id="composer-chat-mode"><span>Chat</span><small>Converse com o modelo escolhido</small></button>
                     <button type="button" role="menuitemradio" aria-checked="false" data-action="set-conversation-mode" data-mode="agent" id="composer-agent-mode"><span>Agente</span><small>Pesquisa e ferramentas</small></button>
                     <button type="button" role="menuitemradio" aria-checked="false" data-action="set-conversation-mode" data-mode="site" id="composer-site-mode"><span>Site</span><small>Criar e revisar sites</small></button>
+                    <div class="composer-picker-preview-note" id="composer-mode-preview-note" role="presentation" hidden>Prévia local · selecionar um modo não inicia pesquisas nem cria um site.</div>
                   </div>
                 </div>
-                <span class="composer-model-status" id="composer-model-status" aria-label="Chat normal: alternância automática entre NVIDIA NIM, Groq e Gemini" title="O chat alterna automaticamente entre NVIDIA NIM, Groq e Gemini">
-                  <span class="composer-model-label" id="composer-model-label">Auto</span>
-                </span>
+                <div class="composer-model-picker" id="composer-model-picker">
+                  <button class="composer-model-trigger" type="button" id="composer-model-trigger" data-action="toggle-model-menu" aria-haspopup="menu" aria-expanded="false" aria-controls="composer-model-menu" aria-label="Escolher modelo">
+                    ${icon("grid", 15)}<span class="composer-model-label" id="composer-model-label">Automático</span>${icon("chevron", 13)}
+                  </button>
+                  <div class="composer-model-menu" id="composer-model-menu" role="menu" aria-label="Escolher modelo" hidden></div>
+                </div>
               </div>
               <button class="composer-voice-mode" type="button" data-action="toggle-voice-mode" id="composer-voice-mode" aria-label="Ativar respostas faladas" aria-pressed="false" title="Ativar respostas faladas">
                 ${icon("volumeOff", 17)}<span class="voice-mode-label">Voz</span>
               </button>
               <button class="composer-mic-button" type="button" data-action="voice-input" id="composer-voice-input" aria-label="Falar mensagem" aria-pressed="false" title="Falar mensagem" disabled>${icon("mic", 18)}</button>
-              <span class="composer-assistant-status" id="composer-assistant-status">Preparando</span>
+              <span class="composer-assistant-status" id="composer-assistant-status" role="status" aria-live="polite">Preparando</span>
               <button class="composer-submit" type="submit" id="composer-submit" aria-label="Enviar mensagem" title="Enviar mensagem">${icon("arrowUp", 20)}</button>
             </div>
           </form>
@@ -92,7 +160,9 @@ export class Composer {
     this.fileInput = this.root.querySelector("#context-file-input");
     this.attachmentsRoot = this.root.querySelector("#composer-attachments");
     this.assistantStatus = this.root.querySelector("#composer-assistant-status");
-    this.modelStatus = this.root.querySelector("#composer-model-status");
+    this.modelStatus = this.root.querySelector("#composer-model-picker");
+    this.modelTrigger = this.root.querySelector("#composer-model-trigger");
+    this.modelMenu = this.root.querySelector("#composer-model-menu");
     this.voiceModeButton = this.root.querySelector("#composer-voice-mode");
     this.chatModeButton = this.root.querySelector("#composer-chat-mode");
     this.agentModeButton = this.root.querySelector("#composer-agent-mode");
@@ -100,6 +170,7 @@ export class Composer {
     this.modeTrigger = this.root.querySelector("#composer-mode-trigger");
     this.modeCurrent = this.root.querySelector("#composer-mode-current");
     this.modeMenu = this.root.querySelector("#composer-mode-menu");
+    this.modePreviewNote = this.root.querySelector("#composer-mode-preview-note");
     this.voiceInputButton = this.root.querySelector("#composer-voice-input");
     this.modelLabel = this.root.querySelector("#composer-model-label");
     this.quotaStatusRoot = this.root.querySelector("#composer-quota-status");
@@ -115,25 +186,45 @@ export class Composer {
       this.updateSubmitButton();
     });
     this.textarea.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+      const isTouch = globalThis.matchMedia?.("(hover: none) and (pointer: coarse)").matches;
+      if (event.key === "Enter" && !event.shiftKey && !event.isComposing && !isTouch) {
         event.preventDefault();
         this.submit();
       }
     });
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+      if (event.target?.closest?.("input, textarea, select, [contenteditable], [role=dialog]")) return;
+      if (document.querySelector("[aria-modal=true]:not([hidden])")) return;
+      event.preventDefault();
+      this.textarea.focus();
+    });
     this.fileInput.addEventListener("change", () => this.handleFiles(this.fileInput.files));
     this.root.addEventListener("click", (event) => this.handleClick(event));
     document.addEventListener("click", (event) => {
-      if (!this.root.contains(event.target) && this.modeMenu && !this.modeMenu.hidden) {
-        this.modeMenu.hidden = true;
-        this.modeTrigger?.setAttribute("aria-expanded", "false");
+      if (!this.root.contains(event.target)) {
+        this.closeModeMenu();
+        this.closeModelMenu();
       }
     });
     this.root.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && this.modeMenu && !this.modeMenu.hidden) {
-        this.modeMenu.hidden = true;
-        this.modeTrigger?.setAttribute("aria-expanded", "false");
-        this.modeTrigger?.focus({ preventScroll: true });
+      if (event.key === "Escape") {
+        if (this.modelMenu && !this.modelMenu.hidden) {
+          this.closeModelMenu({ restoreFocus: true });
+        } else if (this.modeMenu && !this.modeMenu.hidden) {
+          this.closeModeMenu({ restoreFocus: true });
+        }
+        return;
       }
+      if (!this.modelMenu || this.modelMenu.hidden || !["ArrowDown", "ArrowUp"].includes(event.key)) return;
+      const options = [...this.modelMenu.querySelectorAll("[data-action=select-chat-model]")];
+      if (!options.length) return;
+      event.preventDefault();
+      const focusedIndex = options.indexOf(document.activeElement);
+      const nextIndex = event.key === "ArrowDown"
+        ? focusedIndex < 0 ? 0 : (focusedIndex + 1) % options.length
+        : focusedIndex < 0 ? options.length - 1 : (focusedIndex - 1 + options.length) % options.length;
+      options[nextIndex].focus({ preventScroll: true });
     });
     this.updateModelLabel();
     this.updateSubmitButton();
@@ -143,7 +234,7 @@ export class Composer {
   updateAssistantStatus() {
     if (!this.assistantStatus) return;
     this.assistantStatus.textContent = this.demoMode
-      ? "Demo"
+      ? "Prévia"
       : !this.canAttemptChat
         ? "Entre"
         : !this.statusReady
@@ -155,12 +246,12 @@ export class Composer {
 
     const hint = this.root.querySelector("#composer-hint");
     if (!hint) return;
-    const defaultHint = this.agentMode
-      ? "Agente ativo · pesquisa na web e consulta apps conectados; pede aprovação antes de enviar ou alterar algo."
-      : this.siteMode
-        ? "Criação de sites · descreva o público e o estilo. Referências visuais são enviadas para análise e não ficam no histórico local; reenvie-as em revisões futuras."
-        : this.demoMode
-          ? "Enter envia · Shift + Enter quebra linha"
+    const defaultHint = this.demoMode
+      ? `Prévia interativa de ${this.siteMode ? "Site" : this.agentMode ? "Agente" : "Chat"} · nada será enviado até você entrar.`
+      : this.agentMode
+        ? "Agente ativo · pesquisa na web e consulta apps conectados; pede aprovação antes de enviar ou alterar algo."
+        : this.siteMode
+          ? "Criação de sites · descreva o público e o estilo. Referências visuais são enviadas para análise e não ficam no histórico local; reenvie-as em revisões futuras."
           : !this.canAttemptChat
             ? "Entre para enviar mensagens."
             : !this.statusReady
@@ -175,26 +266,33 @@ export class Composer {
           ? "Ouvindo… termine sua fala ou toque no microfone para concluir."
           : "Ouvindo… a transcrição aparecerá aqui para você revisar."
         : this.voiceMode
-        ? this.voiceCapabilities.recognition
-          ? "Modo voz ativo · fale no microfone; a resposta será narrada com voz IA do Gemini."
-          : "Modo voz ativo · escreva para ouvir a resposta com voz IA."
-        : defaultHint;
+          ? this.demoMode
+            ? "Prévia da voz ativa · entre para enviar a mensagem e ouvir uma resposta conectada."
+            : this.voiceCapabilities.recognition
+              ? "Modo voz ativo · fale no microfone; a resposta será narrada com voz IA do Gemini."
+              : "Modo voz ativo · escreva para ouvir a resposta com voz IA."
+          : defaultHint;
   }
 
   updateAgentModeButton() {
-    const modeDisabled = this.demoMode || !this.canAttemptChat || this.isGenerating || this.voiceConversationActive;
+    const modeUnavailable = (!this.canAttemptChat && !this.demoMode) || this.isGenerating || this.voiceConversationActive;
     const currentMode = this.siteMode ? "site" : this.agentMode ? "agent" : "chat";
     const modeLabel = currentMode === "site" ? "Site" : currentMode === "agent" ? "Agente" : "Chat";
     if (this.modeTrigger) {
-      this.modeTrigger.disabled = modeDisabled;
-      this.modeTrigger.title = modeDisabled ? "O seletor de modo não está disponível agora." : "Escolher modo de conversa";
+      this.modeTrigger.disabled = modeUnavailable;
+      this.modeTrigger.title = this.demoMode
+        ? "Prévia interativa dos modos; entrar para enviar ao assistente."
+        : modeUnavailable
+          ? "O seletor de modo não está disponível agora."
+          : "Escolher modo de conversa";
       this.modeTrigger.setAttribute("aria-label", `Modo atual: ${modeLabel}. Escolher outro modo`);
     }
     if (this.modeCurrent) this.modeCurrent.textContent = modeLabel;
     for (const [button, mode] of [[this.chatModeButton, "chat"], [this.agentModeButton, "agent"], [this.siteModeButton, "site"]]) {
       if (!button) continue;
       const active = currentMode === mode;
-      button.disabled = modeDisabled;
+      button.disabled = modeUnavailable;
+      button.setAttribute("aria-disabled", String(button.disabled));
       button.setAttribute("aria-checked", String(active));
       button.classList.toggle("is-active", active);
     }
@@ -202,13 +300,71 @@ export class Composer {
       ? "Peça ao agente para pesquisar na web ou consultar apps conectados…"
       : this.siteMode
         ? "Descreva o site, o público e o estilo visual desejado…"
-        : "Escreva sua mensagem...";
+        : this.blouMode
+          ? this.demoMode ? "Entre para enviar uma mensagem ao Bloud…" : "Escreva para o Bloud…"
+          : this.demoMode
+            ? "Entre para enviar uma mensagem ao Bloudia…"
+            : "Escreva uma pergunta ou descreva sua ideia...";
+    this.textarea.disabled = false;
+    const attachButton = this.root?.querySelector?.("[data-action='attach-file']");
+    if (attachButton) attachButton.disabled = false;
   }
 
-  setAssistantStatus({ assistantConfigured = false, statusReady = false, canAttemptChat = false, demoMode = false } = {}) {
-    this.canAttemptChat = Boolean(canAttemptChat || demoMode);
-    this.canChat = this.canAttemptChat;
+  setModelSelection({ options = this.modelOptions, selectedModelId = this.selectedModelId, mediaOptions = this.mediaModelOptions } = {}) {
+    const nextOptions = Array.isArray(options) ? options.filter((option) => option && typeof option.id === "string") : [];
+    this.mediaModelOptions = Array.isArray(mediaOptions) ? mediaOptions.filter((option) => option && typeof option.id === "string") : [];
+    this.modelOptions = [AUTO_MODEL_OPTION, ...sortModelOptions(nextOptions.filter((option) => option.id !== AUTO_MODEL_ID))];
+    const normalized = normalizeModelId(selectedModelId);
+    this.selectedModelId = this.modelOptions.some((option) => option.id === normalized) ? normalized : AUTO_MODEL_ID;
+    this.renderModelMenu();
+    this.updateModelLabel();
+  }
+
+  renderModelMenu() {
+    if (!this.modelMenu) return;
+    this.mediaModelOptions ??= [];
+    const mediaOptionsMarkup = this.mediaModelOptions.length
+      ? `<div class="composer-model-section-heading">Imagem e vídeo <span>${this.mediaModelOptions.length} modelos</span></div>${this.mediaModelOptions.map((option) => `
+        <button type="button" class="composer-model-option composer-media-model-option" data-action="open-media-model" data-model-id="${escapeHtml(option.id)}">
+          ${companyMarkMarkup(option.provider, option.label)}
+          <span class="composer-model-option-copy"><strong>${escapeHtml(option.label)}</strong><small class="composer-model-company">${escapeHtml(formatModelCompanyName(option.provider))}</small><small class="composer-model-option-detail">${escapeHtml(option.description)}</small></span>
+          <span class="composer-model-type-tag">${option.mediaType === "video" ? "VÍDEO" : "IMAGEM"}</span>
+        </button>
+      `).join("")}`
+      : '<div class="composer-model-catalog-empty" role="status">Catálogo de mídia indisponível no momento.</div>';
+    const renderChatOption = (option) => `
+      <button type="button" role="menuitemradio" aria-checked="${option.id === this.selectedModelId}"
+      class="composer-model-option${option.id === this.selectedModelId ? " is-active" : ""}"
+      data-action="select-chat-model" data-model-id="${escapeHtml(option.id)}">
+      ${companyMarkMarkup(option.provider, option.label)}
+      <span class="composer-model-option-copy"><strong>${escapeHtml(option.label)}</strong><small class="composer-model-company">${escapeHtml(formatModelCompanyName(option.provider))}</small><small class="composer-model-option-detail">${escapeHtml(option.description)}</small></span>
+    </button>`;
+    const automaticOption = this.modelOptions.find((option) => option.id === AUTO_MODEL_ID);
+    const chatOptions = this.modelOptions.filter((option) => option.id !== AUTO_MODEL_ID);
+    this.modelMenu.innerHTML = `${this.demoMode ? '<div class="composer-picker-preview-note" role="presentation">Prévia local · escolher um modelo não inicia uma chamada. Para gerar, entre na sua conta.</div>' : ""}<div class="composer-model-section-heading">Automático</div>${automaticOption ? renderChatOption(automaticOption) : ""}<div class="composer-model-section-heading">Conversa <span>mais capazes primeiro</span></div>${chatOptions.map(renderChatOption).join("")}${mediaOptionsMarkup}`;
+  }
+
+  closeModeMenu({ restoreFocus = false } = {}) {
+    if (!this.modeMenu || this.modeMenu.hidden) return;
+    this.modeMenu.hidden = true;
+    this.modeTrigger?.setAttribute("aria-expanded", "false");
+    if (restoreFocus) this.modeTrigger?.focus({ preventScroll: true });
+  }
+
+  closeModelMenu({ restoreFocus = false } = {}) {
+    if (!this.modelMenu || this.modelMenu.hidden) return;
+    this.modelMenu.hidden = true;
+    this.modelTrigger?.setAttribute("aria-expanded", "false");
+    if (restoreFocus) this.modelTrigger?.focus({ preventScroll: true });
+  }
+
+  setAssistantStatus({ assistantConfigured = false, statusReady = false, canAttemptChat = false, demoMode = false, blouMode = false } = {}) {
     this.demoMode = Boolean(demoMode);
+    this.blouMode = Boolean(blouMode);
+    this.canAttemptChat = Boolean(canAttemptChat && !this.demoMode);
+    this.canChat = this.canAttemptChat;
+    if (this.modePreviewNote) this.modePreviewNote.hidden = !this.demoMode;
+    this.renderModelMenu();
     if (!this.canAttemptChat || this.demoMode) {
       this.agentMode = false;
       this.siteMode = false;
@@ -257,9 +413,11 @@ export class Composer {
       const label = this.voiceMode ? "Desativar voz IA" : "Ativar voz IA do Gemini";
       this.voiceModeButton.disabled = !this.voiceCapabilities.speech;
       this.voiceModeButton.setAttribute("aria-label", label);
-      this.voiceModeButton.setAttribute("title", this.voiceCapabilities.speech
-        ? label
-        : "A leitura em voz alta não é compatível com este navegador");
+      this.voiceModeButton.setAttribute("title", this.demoMode
+        ? "Prévia da preferência de voz; respostas faladas exigem uma conta conectada."
+        : this.voiceCapabilities.speech
+          ? label
+          : "A leitura em voz alta não é compatível com este navegador");
       this.voiceModeButton.setAttribute("aria-pressed", String(this.voiceMode));
       this.voiceModeButton.classList.toggle("is-active", this.voiceMode);
       this.voiceModeButton.innerHTML = `${icon(this.voiceMode ? "volume" : "volumeOff", 17)}<span class="voice-mode-label">Voz IA</span>`;
@@ -268,15 +426,16 @@ export class Composer {
     if (this.voiceInputButton) {
       const unsupported = !this.voiceCapabilities.recognition;
       const label = this.voiceConversationActive ? "Encerrar conversa por voz" : "Iniciar conversa por voz";
-      this.voiceInputButton.disabled = unsupported || !this.canAttemptChat || this.isGenerating;
+      // Keep unavailable actions clickable so they can explain the next step instead of silently doing nothing.
+      this.voiceInputButton.disabled = this.isGenerating;
       this.voiceInputButton.classList.toggle("is-listening", this.voiceListening);
       this.voiceInputButton.classList.toggle("is-conversation-active", this.voiceConversationActive);
       this.voiceInputButton.setAttribute("aria-pressed", String(this.voiceConversationActive));
       this.voiceInputButton.setAttribute("aria-label", this.voiceConversationActive ? label : this.voiceListening ? "Microfone ativo" : label);
       this.voiceInputButton.setAttribute("title", unsupported
-        ? "O reconhecimento de voz não é compatível com este navegador"
-        : !this.canAttemptChat
-          ? "Entre para usar o microfone"
+        ? "O reconhecimento de voz não é compatível com este navegador. Clique para ver alternativas."
+        : this.demoMode || !this.canAttemptChat
+          ? "Entre na sua conta para usar a conversa por voz."
           : this.isGenerating
             ? "Aguarde a resposta terminar para falar"
             : label);
@@ -342,17 +501,27 @@ export class Composer {
 
   updateModelLabel() {
     if (!this.modelLabel || !this.modelStatus) return;
-    const label = this.demoMode ? "Demo" : this.siteMode ? "Site" : this.agentMode ? "Agente" : "Auto";
+    const selected = this.modelOptions.find((option) => option.id === this.selectedModelId)
+      ?? getModelOption(AUTO_MODEL_ID);
+    const label = this.demoMode ? "Modelos" : this.siteMode ? "Site" : this.agentMode ? "Agente" : selected.label;
     const description = this.demoMode
-      ? "Demonstração local; não chama um provedor conectado."
+      ? "Prévia interativa; a seleção é local e não chama modelos até você entrar."
       : this.siteMode
-        ? "O modo Site usa o agente integrado para criar os arquivos."
+        ? "O modo Site usa o agente integrado; a escolha de modelo se aplica ao Chat."
         : this.agentMode
-          ? "O Agente usa o modelo integrado e a cota diária compartilhada."
-          : "O chat alterna automaticamente entre NVIDIA NIM, Groq e Gemini.";
+          ? "O modo Agente usa o modelo integrado; a escolha de modelo se aplica ao Chat."
+          : selected.description;
+    const disabled = (!this.demoMode && (!this.canAttemptChat || !this.statusReady))
+      || this.isGenerating || this.agentMode || this.siteMode || this.modelOptions.length <= 1;
     this.modelLabel.textContent = label;
-    this.modelStatus.setAttribute("aria-label", description);
-    this.modelStatus.title = description;
+    this.modelStatus.setAttribute("aria-label", `Modelo: ${label}. ${description}`);
+    this.modelStatus.title = disabled && !this.demoMode && !this.agentMode && !this.siteMode
+      ? "Entre e aguarde a disponibilidade dos modelos para escolher."
+      : description;
+    this.modelTrigger.disabled = disabled;
+    this.modelTrigger.setAttribute("aria-label", `Modelo: ${label}`);
+    this.modelTrigger.setAttribute("title", this.modelStatus.title);
+    if (disabled) this.closeModelMenu();
   }
 
   setGenerating(isGenerating) {
@@ -362,8 +531,8 @@ export class Composer {
     this.updateAgentModeButton();
   }
 
-  setConversationMode(mode) {
-    const allowed = !this.demoMode && this.canAttemptChat && !this.voiceConversationActive && !this.isGenerating;
+  setConversationMode(mode, { force = false } = {}) {
+    const allowed = (this.demoMode || this.canAttemptChat) && !this.voiceConversationActive && (force || !this.isGenerating);
     this.agentMode = allowed && mode === "agent";
     this.siteMode = allowed && mode === "site";
     this.updateAgentModeButton();
@@ -470,18 +639,21 @@ export class Composer {
     if (this.isGenerating) {
       this.submitButton.disabled = false;
       this.submitButton.classList.add("is-stop");
-      this.submitButton.setAttribute("aria-label", "Parar geração");
-      this.submitButton.setAttribute("title", "Parar geração");
+      this.submitButton.setAttribute("aria-label", "Parar resposta");
+      this.submitButton.setAttribute("title", "Parar resposta");
       this.submitButton.innerHTML = icon("stop", 18);
       return;
     }
     const hasContent = Boolean(this.textarea?.value.trim() || this.attachments.length);
     const quotaInsufficient = (this.agentMode || this.siteMode) && this.dailyQuota?.remainingMs === 0;
-    this.submitButton.disabled = !hasContent || !this.canChat || Boolean(quotaInsufficient);
+    const shouldDisable = !hasContent || (!this.demoMode && !this.canChat) || Boolean(quotaInsufficient);
+    if (this.submitButton.disabled !== shouldDisable) this.submitButton.disabled = shouldDisable;
     this.submitButton.classList.remove("is-stop");
-    this.submitButton.setAttribute("aria-label", quotaInsufficient ? "Saldo diário esgotado" : "Enviar mensagem");
-    this.submitButton.setAttribute("title", quotaInsufficient ? "Saldo diário esgotado" : "Enviar mensagem");
-    this.submitButton.innerHTML = icon("arrowUp", 20);
+    const submitLabel = quotaInsufficient ? "Saldo diário esgotado" : this.demoMode ? "Entrar para enviar mensagem" : "Enviar mensagem";
+    if (this.submitButton.getAttribute?.("aria-label") !== submitLabel) this.submitButton.setAttribute("aria-label", submitLabel);
+    if (this.submitButton.getAttribute?.("title") !== submitLabel) this.submitButton.setAttribute("title", submitLabel);
+    const sendIcon = icon("arrowUp", 20);
+    if (this.submitButton.innerHTML !== sendIcon) this.submitButton.innerHTML = sendIcon;
   }
 
   submit() {
@@ -510,6 +682,7 @@ export class Composer {
     }
     if (target.dataset.action === "toggle-mode-menu") {
       if (target.disabled || !this.modeMenu) return;
+      this.closeModelMenu();
       const opening = this.modeMenu.hidden;
       this.modeMenu.hidden = !opening;
       this.modeTrigger?.setAttribute("aria-expanded", String(opening));
@@ -518,12 +691,40 @@ export class Composer {
     if (target.dataset.action === "set-conversation-mode") {
       if (target.disabled) return;
       this.setConversationMode(target.dataset.mode);
-      if (this.modeMenu) this.modeMenu.hidden = true;
-      this.modeTrigger?.setAttribute("aria-expanded", "false");
+      this.closeModeMenu();
+      return;
+    }
+    if (target.dataset.action === "toggle-model-menu") {
+      if (target.disabled || !this.modelMenu) return;
+      this.closeModeMenu();
+      const opening = this.modelMenu.hidden;
+      this.modelMenu.hidden = !opening;
+      this.modelTrigger?.setAttribute("aria-expanded", String(opening));
+      return;
+    }
+    if (target.dataset.action === "open-media-model") {
+      const model = this.mediaModelOptions.find((option) => option.id === target.dataset.modelId);
+      if (!model) return;
+      this.closeModelMenu();
+      this.handlers.onOpenMediaModel?.(model);
+      return;
+    }
+    if (target.dataset.action === "select-chat-model") {
+      if (target.disabled || this.modelTrigger?.disabled) return;
+      const modelId = normalizeModelId(target.dataset.modelId);
+      if (!this.modelOptions.some((option) => option.id === modelId)) return;
+      this.selectedModelId = modelId;
+      this.renderModelMenu();
+      this.updateModelLabel();
+      this.closeModelMenu();
+      if (!this.demoMode) this.handlers.onSelectModel?.(modelId);
       return;
     }
     if (target.dataset.action === "toggle-voice-mode") {
-      if (!target.disabled) this.handlers.onToggleVoiceMode?.();
+      if (!target.disabled) {
+        if (this.demoMode) this.setVoiceMode(!this.voiceMode);
+        else this.handlers.onToggleVoiceMode?.();
+      }
       return;
     }
     if (target.dataset.action === "voice-input") {

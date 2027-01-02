@@ -1,6 +1,11 @@
-export const SUPABASE_URL = "https://xzvuihlchawfpskumukw.supabase.co";
-// This publishable key is intentionally public; provider secrets remain server-side.
-export const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_FLq1NnCUGebQpKCH4kylOQ_fwQGXF2v";
+import { getRuntimeSupabaseEnvironment } from "./supabaseEnvironment.js";
+
+// This config contains only the public URL/key for the environment selected at build time.
+const supabaseEnvironment = getRuntimeSupabaseEnvironment();
+export const SUPABASE_URL = supabaseEnvironment.url;
+export const SUPABASE_PUBLISHABLE_KEY = supabaseEnvironment.publishableKey;
+export const SUPABASE_PROJECT_REF = supabaseEnvironment.projectRef;
+export const SUPABASE_ENVIRONMENT = supabaseEnvironment.environment;
 const EDGE_FUNCTION_NAME = "bloudia-ai-proxy";
 const SESSION_KEY = "bloudia:supabase-session:v1";
 const PKCE_VERIFIER_KEY = `${SESSION_KEY}:pkce-verifier`;
@@ -395,6 +400,76 @@ export class SupabaseClient {
     return this.session.access_token;
   }
 
+  async loadBlouState(expectedUserId = "") {
+    const accessToken = await this.getAccessToken();
+    if (expectedUserId && this.session?.user?.id !== expectedUserId) throw sessionExpiredError();
+    const response = await fetch(`${SUPABASE_URL}/rest/v1/blou_states?select=state,revision,updated_at&limit=1`, {
+      headers: {
+        apikey: SUPABASE_PUBLISHABLE_KEY,
+        Authorization: `Bearer ${accessToken}`,
+        Accept: "application/json",
+      },
+    });
+    if (!response.ok) {
+      const error = new Error(response.status === 404
+        ? "A sincronização do Blou ainda não foi habilitada neste ambiente."
+        : "Não foi possível carregar a memória sincronizada do Blou.");
+      error.code = response.status === 404 ? "BLOU_SCHEMA_MISSING" : "BLOU_SYNC_LOAD_FAILED";
+      throw error;
+    }
+    const rows = await response.json();
+    return Array.isArray(rows) ? rows[0] ?? null : null;
+  }
+
+  async saveBlouState(state, expectedUserId = "") {
+    const accessToken = await this.getAccessToken();
+    const userId = this.session?.user?.id;
+    if (typeof userId !== "string" || !userId || (expectedUserId && userId !== expectedUserId)) throw sessionExpiredError();
+    const serialized = JSON.stringify(state ?? {});
+    if (serialized.length > 200_000) {
+      const error = new Error("A memória do Blou ultrapassou o limite permitido.");
+      error.code = "BLOU_STATE_TOO_LARGE";
+      throw error;
+    }
+    const response = await fetch(`${SUPABASE_URL}/rest/v1/blou_states?on_conflict=user_id`, {
+      method: "POST",
+      headers: {
+        apikey: SUPABASE_PUBLISHABLE_KEY,
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+        Prefer: "resolution=merge-duplicates,return=representation",
+      },
+      body: JSON.stringify({
+        user_id: userId,
+        state,
+        revision: Math.max(1, Math.floor(Number(state?.revision) || 1)),
+        updated_at: new Date().toISOString(),
+      }),
+    });
+    if (!response.ok) {
+      const error = new Error("Não foi possível sincronizar a memória do Blou.");
+      error.code = response.status === 404 ? "BLOU_SCHEMA_MISSING" : "BLOU_SYNC_SAVE_FAILED";
+      throw error;
+    }
+    const rows = await response.json();
+    return Array.isArray(rows) ? rows[0] ?? null : null;
+  }
+
+  async deleteBlouState() {
+    const accessToken = await this.getAccessToken();
+    const userId = this.session?.user?.id;
+    if (typeof userId !== "string" || !userId) throw sessionExpiredError();
+    const response = await fetch(`${SUPABASE_URL}/rest/v1/blou_states?user_id=eq.${encodeURIComponent(userId)}`, {
+      method: "DELETE",
+      headers: {
+        apikey: SUPABASE_PUBLISHABLE_KEY,
+        Authorization: `Bearer ${accessToken}`,
+      },
+    });
+    if (!response.ok) throw new Error("Não foi possível apagar a memória sincronizada do Blou.");
+    return true;
+  }
+
   async signOut() {
     const session = this.session ?? this.readStoredSession();
     if (session?.access_token) {
@@ -493,11 +568,12 @@ export class SupabaseClient {
     return result ?? {};
   }
 
-  async manageApiKeys({ method = "GET", id = "", view = "", label = "" } = {}) {
+  async manageApiKeys({ method = "GET", id = "", view = "", label = "", permanent = false } = {}) {
     const accessToken = await this.getAccessToken();
     const url = new URL(`${SUPABASE_URL}/functions/v1/bloudia-api-keys`);
     if (id) url.searchParams.set("id", id);
     if (view) url.searchParams.set("view", view);
+    if (permanent) url.searchParams.set("permanent", "true");
     const headers = {
       apikey: SUPABASE_PUBLISHABLE_KEY,
       Authorization: `Bearer ${accessToken}`,
@@ -551,6 +627,50 @@ export class SupabaseClient {
       error.requestId = requestId;
       throw error;
     }
+  }
+
+  async requestPublicModelCatalog(signal) {
+    const response = await fetch(`${SUPABASE_URL}/functions/v1/bloudia-public-model-catalog`, {
+      method: "GET",
+      headers: { apikey: SUPABASE_PUBLISHABLE_KEY, Accept: "application/json" },
+      signal,
+    });
+    let payload = null;
+    try { payload = await response.json(); } catch { /* resposta sem JSON */ }
+    if (!response.ok) {
+      const error = new Error(response.status === 503
+        ? "Os catálogos de modelos ainda não estão configurados neste ambiente."
+        : "Não foi possível carregar o catálogo de modelos agora.");
+      error.code = typeof payload?.error?.code === "string" ? payload.error.code : "MODEL_CATALOG_UNAVAILABLE";
+      throw error;
+    }
+    return payload ?? {};
+  }
+
+  async requestBeatMedia(action, input = {}, signal) {
+    const response = await this.invokeFunction({ action, ...input }, signal);
+    let payload = null;
+    try { payload = await response.json(); } catch { /* resposta sem JSON */ }
+    if (!response.ok) {
+      const code = typeof payload?.error?.code === "string" ? payload.error.code : "BEATAPI_REQUEST_FAILED";
+      const message = code === "BEATAPI_CONFIGURATION_MISSING"
+        ? "A área Mídia ainda não está configurada neste ambiente."
+        : response.status === 402
+          ? "A conta BeatAPI está sem créditos para esta solicitação."
+          : response.status === 401 || response.status === 403
+            ? "A chave BeatAPI não tem permissão para esta operação."
+            : response.status === 429
+              ? "A BeatAPI está ocupada. Tente novamente em instantes."
+              : response.status === 404
+                ? "O modelo ou a tarefa não está mais disponível. Atualize a lista e tente novamente."
+                : response.status === 400
+                  ? "Revise os parâmetros desta geração."
+                  : "Não foi possível concluir a operação BeatAPI agora.";
+      const error = new Error(message);
+      error.code = code;
+      throw error;
+    }
+    return payload ?? {};
   }
 
   async synthesizeSpeech(text, signal) {

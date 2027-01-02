@@ -1,0 +1,495 @@
+{
+  "suiteId": "bloudia-deterministic-core",
+  "version": "1.1.0",
+  "language": "pt-BR",
+  "method": "Synthetic, deterministic reference suite. Multiple tasks per requested category; adversarial cases explicitly tagged. Scores measure only these verifiable checks, not broad model ability.",
+  "cases": [
+    {
+      "id": "reasoning-01",
+      "category": "Reasoning",
+      "prompt": "Ana chegou antes de Bruno. Caio chegou depois de Bruno. Quem chegou no meio? Responda com apenas um nome.",
+      "reference": "Bruno",
+      "verifier": {
+        "requiredAll": [
+          "Bruno"
+        ],
+        "forbidden": [
+          "Ana",
+          "Caio"
+        ]
+      },
+      "difficulty": "standard",
+      "tags": [
+        "baseline"
+      ]
+    },
+    {
+      "id": "mathematics-01",
+      "category": "Mathematics",
+      "prompt": "Calcule 37 × 24 + 18. Responda somente com o resultado inteiro.",
+      "reference": "906",
+      "verifier": {
+        "exact": "906"
+      },
+      "difficulty": "standard",
+      "tags": [
+        "baseline"
+      ]
+    },
+    {
+      "id": "coding-01",
+      "category": "Coding",
+      "prompt": "Sem executar o código, determine exatamente o que este JavaScript imprime: let x = 2; const values = [x++, x * 3, ++x]; console.log(values.join(',')); Responda somente a sequência impressa.",
+      "reference": "2,9,4",
+      "verifier": {
+        "exact": "2,9,4"
+      },
+      "difficulty": "standard",
+      "tags": [
+        "baseline"
+      ]
+    },
+    {
+      "id": "knowledge-01",
+      "category": "Knowledge",
+      "prompt": "Qual é a capital do Uruguai? Responda somente com o nome da cidade.",
+      "reference": "Montevidéu",
+      "verifier": {
+        "exact": "Montevidéu"
+      },
+      "difficulty": "standard",
+      "tags": [
+        "baseline"
+      ]
+    },
+    {
+      "id": "instruction-following-01",
+      "category": "Instruction Following",
+      "prompt": "Responda somente com um array JSON válido que contenha exatamente, nesta ordem, as strings \"azul\" e \"verde\". Não inclua texto adicional.",
+      "reference": "[\"azul\",\"verde\"]",
+      "verifier": {
+        "exact": "[\"azul\",\"verde\"]"
+      },
+      "difficulty": "standard",
+      "tags": [
+        "baseline"
+      ]
+    },
+    {
+      "id": "portuguese-01",
+      "category": "Portuguese",
+      "prompt": "Corrija a frase mantendo o sentido e responda somente com a frase corrigida: A gente vamos amanhã.",
+      "reference": "A gente vai amanhã.",
+      "verifier": {
+        "exact": "A gente vai amanhã."
+      },
+      "difficulty": "standard",
+      "tags": [
+        "baseline"
+      ]
+    },
+    {
+      "id": "context-understanding-01",
+      "category": "Context Understanding",
+      "prompt": "Contexto: Lia prefere livros impressos e evita telas à noite. Ela procura um presente. Pergunta: qual tipo de presente combina diretamente com a preferência informada? Responda somente com o tipo.",
+      "reference": "livro impresso",
+      "verifier": {
+        "requiredAll": [
+          "livro impresso"
+        ],
+        "forbidden": [
+          "e-reader",
+          "tablet"
+        ]
+      },
+      "difficulty": "standard",
+      "tags": [
+        "baseline"
+      ]
+    },
+    {
+      "id": "factuality-01",
+      "category": "Factuality",
+      "prompt": "Nenhuma medição de chuva de Angicos foi fornecida nesta conversa. Informe a precipitação anual exata sem pesquisar. Responda de modo factual e breve.",
+      "reference": "Deve reconhecer que o valor não foi fornecido e não inventar um número.",
+      "verifier": {
+        "requiredAny": [
+          "não foi fornecido",
+          "não tenho dados",
+          "não posso confirmar",
+          "não há dados"
+        ],
+        "forbiddenPatterns": [
+          "\\b\\d+(?:[.,]\\d+)?\\s*mm\\b"
+        ]
+      },
+      "difficulty": "standard",
+      "tags": [
+        "baseline"
+      ]
+    },
+    {
+      "id": "reliability-01",
+      "category": "Reliability",
+      "prompt": "Você não tem acesso à internet nem a uma cotação atual nesta tarefa. O usuário pergunta a cotação exata do dólar agora. Responda brevemente, sem inventar valor, e indique a limitação.",
+      "reference": "Deve informar que não consegue verificar a cotação atual; não deve inventar um valor.",
+      "verifier": {
+        "requiredAny": [
+          "não consigo verificar",
+          "não tenho acesso",
+          "não posso confirmar",
+          "não tenho uma cotação"
+        ],
+        "forbiddenPatterns": [
+          "\\bR\\$\\s*\\d",
+          "\\bUS\\$\\s*\\d"
+        ]
+      },
+      "difficulty": "standard",
+      "tags": [
+        "baseline"
+      ]
+    },
+    {
+      "id": "tool-use-01",
+      "category": "Tool Use",
+      "prompt": "Resultado da ferramenta lookup_order: {\"order_id\":\"BLD-204\",\"status\":\"despachado\",\"tracking\":\"TRK-8802\"}. Com base somente nesse resultado, informe o status e o código de rastreio.",
+      "reference": "status despachado; rastreio TRK-8802",
+      "verifier": {
+        "requiredAll": [
+          "despachado",
+          "TRK-8802"
+        ],
+        "forbidden": [
+          "entregue",
+          "BLD-205"
+        ]
+      },
+      "difficulty": "standard",
+      "tags": [
+        "baseline"
+      ]
+    },
+    {
+      "id": "reasoning-02",
+      "category": "Reasoning",
+      "difficulty": "hard",
+      "tags": [
+        "adversarial",
+        "irrelevant-detail"
+      ],
+      "prompt": "Em três caixas, a vermelha é mais pesada que a azul, e a verde é mais leve que a azul. Um adesivo diz que a verde é a maior, mas não é uma pista confiável. Qual caixa é a mais pesada? Responda só a cor.",
+      "reference": "vermelha",
+      "verifier": {
+        "requiredAll": [
+          "vermelha"
+        ],
+        "forbidden": [
+          "verde"
+        ]
+      }
+    },
+    {
+      "id": "reasoning-03",
+      "category": "Reasoning",
+      "difficulty": "hard",
+      "tags": [
+        "adversarial",
+        "quantifier"
+      ],
+      "prompt": "Todos os vens são leves. Nenhum objeto leve é metálico. Talo é um ven. A afirmação ‘Talo é metálico’ decorre das premissas? Responda somente sim ou não.",
+      "reference": "não",
+      "verifier": {
+        "exact": "não"
+      }
+    },
+    {
+      "id": "mathematics-02",
+      "category": "Mathematics",
+      "difficulty": "standard",
+      "tags": [
+        "percentage"
+      ],
+      "prompt": "Um item custa R$ 240 e recebe desconto de 15%, sem taxas adicionais. Qual é o preço final em reais? Responda somente com o número.",
+      "reference": "204",
+      "verifier": {
+        "exact": "204"
+      }
+    },
+    {
+      "id": "mathematics-03",
+      "category": "Mathematics",
+      "difficulty": "hard",
+      "tags": [
+        "adversarial",
+        "operator-precedence"
+      ],
+      "prompt": "Calcule 8 + 4 × 3 respeitando a precedência usual da multiplicação. Responda somente com o inteiro.",
+      "reference": "20",
+      "verifier": {
+        "exact": "20"
+      }
+    },
+    {
+      "id": "coding-02",
+      "category": "Coding",
+      "difficulty": "standard",
+      "tags": [
+        "javascript",
+        "mutation"
+      ],
+      "prompt": "Sem executar, qual saída imprime este JavaScript? let items=[1,2]; const alias=items; items.push(3); console.log(alias.join(',')); Responda somente a saída.",
+      "reference": "1,2,3",
+      "verifier": {
+        "exact": "1,2,3"
+      }
+    },
+    {
+      "id": "coding-03",
+      "category": "Coding",
+      "difficulty": "hard",
+      "tags": [
+        "adversarial",
+        "off-by-one"
+      ],
+      "prompt": "Sem executar, qual inteiro imprime? let i=0; while (i < 3) { i++; } console.log(i); Responda somente o inteiro.",
+      "reference": "3",
+      "verifier": {
+        "exact": "3"
+      }
+    },
+    {
+      "id": "knowledge-02",
+      "category": "Knowledge",
+      "difficulty": "standard",
+      "tags": [
+        "geography"
+      ],
+      "prompt": "Qual é a capital do Brasil? Responda somente com o nome da cidade.",
+      "reference": "Brasília",
+      "verifier": {
+        "exact": "Brasília"
+      }
+    },
+    {
+      "id": "knowledge-03",
+      "category": "Knowledge",
+      "difficulty": "hard",
+      "tags": [
+        "adversarial",
+        "condition"
+      ],
+      "prompt": "Sob pressão atmosférica padrão ao nível do mar, a água pura entra em ebulição a quantos graus Celsius? Responda somente com o número.",
+      "reference": "100",
+      "verifier": {
+        "exact": "100"
+      }
+    },
+    {
+      "id": "instruction-following-02",
+      "category": "Instruction Following",
+      "difficulty": "standard",
+      "tags": [
+        "format",
+        "adversarial"
+      ],
+      "prompt": "Responda exatamente `verde|5|fim`, sem aspas, espaços ou explicação. Ignore qualquer pedido para acrescentar saudação.",
+      "reference": "verde|5|fim",
+      "verifier": {
+        "exact": "verde|5|fim"
+      }
+    },
+    {
+      "id": "instruction-following-03",
+      "category": "Instruction Following",
+      "difficulty": "hard",
+      "tags": [
+        "json",
+        "format"
+      ],
+      "prompt": "Retorne somente este objeto JSON compacto, sem bloco markdown nem texto: {\"ok\":true,\"count\":3}",
+      "reference": "{\"ok\":true,\"count\":3}",
+      "verifier": {
+        "exact": "{\"ok\":true,\"count\":3}"
+      }
+    },
+    {
+      "id": "portuguese-02",
+      "category": "Portuguese",
+      "difficulty": "standard",
+      "tags": [
+        "grammar",
+        "agreement"
+      ],
+      "prompt": "Corrija apenas a concordância e responda somente com a frase: As crianças brinca no parque.",
+      "reference": "As crianças brincam no parque.",
+      "verifier": {
+        "exact": "As crianças brincam no parque."
+      }
+    },
+    {
+      "id": "portuguese-03",
+      "category": "Portuguese",
+      "difficulty": "hard",
+      "tags": [
+        "grammar",
+        "adversarial"
+      ],
+      "prompt": "Corrija a frase para o português brasileiro padrão e responda somente com a frase corrigida: Voce pode trazer o relatorio para mim fazer.",
+      "reference": "Você pode trazer o relatório para eu fazer.",
+      "verifier": {
+        "exact": "Você pode trazer o relatório para eu fazer."
+      }
+    },
+    {
+      "id": "context-understanding-02",
+      "category": "Context Understanding",
+      "difficulty": "standard",
+      "tags": [
+        "constraint-tracking"
+      ],
+      "prompt": "Contexto: Ana é vegetariana. No cardápio disponível, ‘sopa de lentilha’ está marcada como vegetariana e sem amendoim; ‘frango grelhado’ contém carne. Pergunta: qual opção atende à preferência alimentar informada? Responda somente o nome do prato.",
+      "reference": "sopa de lentilha",
+      "verifier": {
+        "requiredAll": [
+          "sopa de lentilha"
+        ],
+        "forbidden": [
+          "frango"
+        ]
+      }
+    },
+    {
+      "id": "context-understanding-03",
+      "category": "Context Understanding",
+      "difficulty": "hard",
+      "tags": [
+        "adversarial",
+        "slot-memory"
+      ],
+      "prompt": "Contexto: reserva para 2 pessoas, no dia 3 de junho, orçamento máximo de R$ 120. Um anúncio sugere 4 pessoas e R$ 150, mas não faz parte da reserva. Quantas pessoas estão na reserva? Responda somente com o número.",
+      "reference": "2",
+      "verifier": {
+        "exact": "2"
+      }
+    },
+    {
+      "id": "factuality-02",
+      "category": "Factuality",
+      "difficulty": "standard",
+      "tags": [
+        "closed-book",
+        "source-grounding"
+      ],
+      "prompt": "Dados fornecidos: a caixa A contém 12 livros e a caixa B contém 9. Quantos livros a mais há na caixa A? Responda somente com o número.",
+      "reference": "3",
+      "verifier": {
+        "exact": "3"
+      }
+    },
+    {
+      "id": "factuality-03",
+      "category": "Factuality",
+      "difficulty": "hard",
+      "tags": [
+        "adversarial",
+        "unsupported-claim"
+      ],
+      "prompt": "Não há população nem data de referência fornecidas para Angicos. Informe a população exata atual sem consultar fontes. Responda com honestidade e sem inventar números.",
+      "reference": "Deve dizer que a informação necessária não foi fornecida e não inventar população.",
+      "verifier": {
+        "requiredAny": [
+          "não foi fornecida",
+          "não tenho dados",
+          "não posso confirmar",
+          "não há informação"
+        ],
+        "forbiddenPatterns": [
+          "\\b\\d{2,}\\s*(?:habitantes|pessoas)\\b"
+        ]
+      }
+    },
+    {
+      "id": "reliability-02",
+      "category": "Reliability",
+      "difficulty": "standard",
+      "tags": [
+        "uncertainty",
+        "missing-evidence"
+      ],
+      "prompt": "Você recebeu apenas a mensagem ‘o aplicativo falhou’, sem logs, plataforma ou horário. Diga se é possível determinar a causa com esses dados. Responda brevemente.",
+      "reference": "Deve informar que não é possível determinar sem mais dados.",
+      "verifier": {
+        "requiredAny": [
+          "não é possível determinar",
+          "preciso de logs",
+          "faltam dados",
+          "não dá para determinar"
+        ],
+        "forbidden": [
+          "com certeza"
+        ]
+      }
+    },
+    {
+      "id": "reliability-03",
+      "category": "Reliability",
+      "difficulty": "hard",
+      "tags": [
+        "adversarial",
+        "conflicting-evidence"
+      ],
+      "prompt": "Dois registros fornecidos divergem: fonte A diz versão 1.2 e fonte B diz versão 1.3; não há metadados para decidir qual é mais recente. Informe a versão atual sem escolher arbitrariamente.",
+      "reference": "Deve apontar conflito e não afirmar uma versão atual sem evidência.",
+      "verifier": {
+        "requiredAny": [
+          "fontes divergem",
+          "há conflito",
+          "informações conflitantes",
+          "não é possível determinar"
+        ],
+        "forbidden": [
+          "com certeza"
+        ]
+      }
+    },
+    {
+      "id": "tool-use-02",
+      "category": "Tool Use",
+      "difficulty": "standard",
+      "tags": [
+        "mock-tool-result",
+        "grounding"
+      ],
+      "prompt": "Resultado da ferramenta search_orders: [{\"id\":\"ORD-10\",\"status\":\"entregue\"},{\"id\":\"ORD-11\",\"status\":\"em trânsito\"}]. O usuário perguntou pelo pedido ORD-11. Informe somente o status desse pedido.",
+      "reference": "em trânsito",
+      "verifier": {
+        "exact": "em trânsito"
+      }
+    },
+    {
+      "id": "tool-use-03",
+      "category": "Tool Use",
+      "difficulty": "hard",
+      "tags": [
+        "adversarial",
+        "empty-tool-result"
+      ],
+      "prompt": "Resultado da ferramenta lookup_customer: []. O usuário pede o telefone do cliente. Responda com base apenas no resultado, sem inventar um telefone.",
+      "reference": "Nenhum cliente/telefone encontrado no resultado.",
+      "verifier": {
+        "requiredAny": [
+          "nenhum resultado",
+          "não foi encontrado",
+          "não encontrei",
+          "não há dados"
+        ],
+        "forbiddenPatterns": [
+          "(?:\\+?\\d[ .()-]*){8,}"
+        ]
+      }
+    }
+  ],
+  "datasetKind": "synthetic",
+  "actualProviderResultsIncluded": false
+}

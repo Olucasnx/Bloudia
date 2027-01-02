@@ -20,8 +20,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install locked Node.js dependencies
+        run: npm ci
       - name: Run complete regression suite
         run: npm test
+      - name: Run dataset preparation tests
+        run: python3 -m unittest discover -s training -p 'test_*.py' -v
+      - name: Check dataset validator syntax
+        run: python3 -m py_compile training/prepare_dataset.py
       - name: Check frontend JavaScript syntax
         run: |
           node --check app.js

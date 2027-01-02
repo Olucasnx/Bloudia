@@ -62,9 +62,9 @@ function renderDailyQuotaUnavailableMarkup({ loading, canRetry }) {
 }
 
 export class Sidebar {
-  constructor(root, { onNewChat, onSelectChat, onOpenSettings, onOpenConnectors, onRenameChat, onTogglePin, onDeleteChat, onCloseDrawer, onEditProfile, onSignOut, onLoadModelUsage, onRefreshQuota }) {
+  constructor(root, { onNewChat, onSelectChat, onOpenSettings, onOpenConnectors, onOpenMedia, onRenameChat, onTogglePin, onDeleteChat, onCloseDrawer, onEditProfile, onSignOut, onLoadModelUsage, onRefreshQuota }) {
     this.root = root;
-    this.handlers = { onNewChat, onSelectChat, onOpenSettings, onOpenConnectors, onRenameChat, onTogglePin, onDeleteChat, onCloseDrawer, onEditProfile, onSignOut, onLoadModelUsage, onRefreshQuota };
+    this.handlers = { onNewChat, onSelectChat, onOpenSettings, onOpenConnectors, onOpenMedia, onRenameChat, onTogglePin, onDeleteChat, onCloseDrawer, onEditProfile, onSignOut, onLoadModelUsage, onRefreshQuota };
     this.query = "";
     this.quotaDetailRequestId = 0;
     this.dailyQuota = null;
@@ -76,7 +76,7 @@ export class Sidebar {
       <div class="drawer-backdrop" data-action="close-drawer" aria-hidden="true"></div>
       <aside class="sidebar" aria-label="Navegação e histórico de conversas">
         <div class="sidebar-header">
-          <a class="brand-lockup" href="./" aria-label="Bloudia, início" data-action="home">
+          <a class="brand-lockup" href="./" data-action="home">
             ${brandMarkMarkup({ className: "brand-mark", decorative: true })}
             <span class="brand-copy"><span class="brand-name">Bloudia</span><span class="brand-sub">Agente</span></span>
           </a>
@@ -333,6 +333,11 @@ export class Sidebar {
     }
     if (action === "new-chat") {
       this.handlers.onNewChat?.();
+      return;
+    }
+    if (action === "open-media") {
+      this.handlers.onCloseDrawer?.();
+      this.handlers.onOpenMedia?.();
       return;
     }
     if (action === "open-connectors") {

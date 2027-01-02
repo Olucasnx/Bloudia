@@ -1,16 +1,12 @@
 import { escapeHtml, icon } from "../utils/dom.js";
 import { renderMarkdown } from "../utils/markdown.js";
 import { normalizeSources } from "../utils/sourceLinks.js";
+import { getModelOption } from "../services/modelCatalog.js";
 import { brandMarkMarkup } from "./BrandMark.js";
+import { mountBloudOrb } from "./BloudOrb.js";
 
-const CHAT_PROVIDER_LABELS = Object.freeze({ nvidia: "NVIDIA NIM", groq: "Groq", gemini: "Gemini" });
-
-const SUGGESTIONS = [
-  { label: "Explique um assunto", text: "Explique um assunto difícil em palavras simples." },
-  { label: "Revise um texto", text: "Revise este texto e deixe-o mais claro." },
-  { label: "Planeje minha semana", text: "Ajude-me a planejar uma semana mais leve." },
-  { label: "Crie ideias", text: "Me dê ideias criativas para…" },
-];
+const CHAT_PROVIDER_LABELS = Object.freeze({ nvidia: "NVIDIA NIM", groq: "Groq", gemini: "Gemini", claude: "Anthropic", nightrouter: "NightRouter" });
+const GENERATION_MARK = brandMarkMarkup({ className: "generation-brand-mark", decorative: true });
 
 export function formatGenerationElapsed(milliseconds) {
   const totalSeconds = Math.max(0, Math.floor((Number(milliseconds) || 0) / 1000));
@@ -138,30 +134,32 @@ function renderStaticProjectCard(project, chatId, messageId) {
   `;
 }
 
-function renderAssistantMessage(message, chatId, searchSuggestionsHtml = "") {
+function renderAssistantMessage(message, chatId, searchSuggestionsHtml = "", blouMode = false) {
   const isStreaming = message.status === "streaming";
   const body = message.content
     ? renderMarkdown(message.content)
-    : (isStreaming ? `<div class="typing-indicator" role="status"><span class="generation-indicator" aria-hidden="true">${icon("spark", 17)}</span><span>Pensando</span><span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>` : "");
+    : (isStreaming ? `<div class="typing-indicator" role="status"><span class="generation-indicator" aria-hidden="true">${GENERATION_MARK}</span><span>Preparando resposta</span><span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>` : "");
   const error = message.error ? `<div class="message-error">${escapeHtml(message.error)}</div>` : "";
   const streamingIndicator = isStreaming && message.content
-    ? `<div class="typing-indicator" role="status"><span class="generation-indicator" aria-hidden="true">${icon("spark", 17)}</span><span>Gerando resposta</span><span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>`
+    ? `<div class="typing-indicator" role="status"><span class="generation-indicator" aria-hidden="true">${GENERATION_MARK}</span><span>Preparando resposta</span><span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>`
     : "";
   const actions = isStreaming
-    ? `<button class="message-action" type="button" data-action="stop-generation" data-chat-id="${escapeHtml(chatId)}">${icon("stop", 15)}<span>Parar geração</span></button>`
+    ? `<button class="message-action" type="button" data-action="stop-generation" data-chat-id="${escapeHtml(chatId)}">${icon("stop", 15)}<span>Parar resposta</span></button>`
     : `<button class="message-action" type="button" data-action="copy-message" data-id="${escapeHtml(message.id)}" aria-label="Copiar resposta">${icon("copy", 15)}<span>Copiar</span></button>
-       ${message.agentMode ? "" : `<button class="message-action" type="button" data-action="regenerate-message" data-id="${escapeHtml(message.id)}" data-chat-id="${escapeHtml(chatId)}">${icon("refresh", 15)}<span>Regenerar</span></button>`}`;
-  const providerLabel = !message.agentMode && !message.siteMode && Object.hasOwn(CHAT_PROVIDER_LABELS, message.providerUsed)
-    ? CHAT_PROVIDER_LABELS[message.providerUsed]
+       ${message.agentMode ? "" : `<button class="message-action" type="button" data-action="regenerate-message" data-id="${escapeHtml(message.id)}" data-chat-id="${escapeHtml(chatId)}">${icon("refresh", 15)}<span>Tentar outra resposta</span></button>`}`;
+  const selectedModel = getModelOption(message.modelId);
+  const modelLabel = selectedModel && selectedModel.id !== "auto" ? selectedModel.label : "";
+  const providerLabel = !message.agentMode && !message.siteMode
+    ? modelLabel || (Object.hasOwn(CHAT_PROVIDER_LABELS, message.providerUsed) ? CHAT_PROVIDER_LABELS[message.providerUsed] : "")
     : "";
   const providerBadge = providerLabel
-    ? `<span class="message-provider" title="Provedor que gerou a resposta">via ${escapeHtml(providerLabel)}</span>`
+    ? `<span class="message-provider" title="Modelo que gerou a resposta">${modelLabel ? "Modelo" : "via"} ${escapeHtml(providerLabel)}</span>`
     : "";
 
   return `
     <article class="message message-assistant" data-message-id="${escapeHtml(message.id)}">
       <div class="message-head">
-        <span class="message-avatar">${icon(message.siteMode ? "file" : message.agentMode ? "bot" : "chat", 13)}</span><span>${message.siteMode ? "Bloudia · criador de sites" : message.agentMode ? "Bloudia · agente" : "Bloudia"}</span>${providerBadge}${formatStatus(message)}
+        <span class="message-avatar">${icon(blouMode ? "chat" : message.siteMode ? "file" : message.agentMode ? "search" : "chat", 13)}</span><span>${blouMode ? "Bloud" : message.siteMode ? "Bloudia · criador de sites" : message.agentMode ? "Bloudia · agente" : "Bloudia"}</span>${providerBadge}${formatStatus(message)}
       </div>
       <div class="assistant-message-body">${body}${streamingIndicator}${error}</div>
       ${(Array.isArray(message.pendingActions) ? message.pendingActions : []).map((action) => renderPendingAgentAction(action, chatId, message.id)).join("")}
@@ -173,9 +171,58 @@ function renderAssistantMessage(message, chatId, searchSuggestionsHtml = "") {
   `;
 }
 
+function renderBlouFaceMarkup(extraClass = "", { interactive = true, showMouth = true } = {}) {
+  const eyeShape = ["0011100", "0111110", "1111111", "1111111", "0111110", "0011100", "0001000"];
+  const mouthShape = ["10000000001", "01000000010", "00100000100", "00011111000"];
+  const renderEye = () => `
+    <span class="blou-particle-eye">
+      <span class="blou-eye-dot-grid">${eyeShape.map((row) => [...row].map((bit) => `<i class="${bit === "1" ? "is-lit" : ""}"></i>`).join("")).join("")}</span>
+      <span class="blou-eye-pupil">${Array.from({ length: 9 }, () => "<i></i>").join("")}</span>
+    </span>`;
+  const mouth = `<span class="blou-particle-mouth" aria-hidden="true">${mouthShape.map((row) => [...row].map((bit) => `<i class="${bit === "1" ? "is-lit" : ""}"></i>`).join("")).join("")}</span>`;
+  const tag = interactive ? "button" : "span";
+  const attributes = interactive
+    ? 'type="button" data-action="blou-blink" aria-label="Fazer o Bloud piscar"'
+    : 'aria-hidden="true"';
+  return `
+    <${tag} class="blou-face-control ${extraClass}" ${attributes}>
+      <span class="blou-face-eyes">${renderEye()}${renderEye()}</span>
+      ${showMouth ? mouth : ""}
+    </${tag}>`;
+}
+
+function renderBloudOrbMarkup(extraClass = "") {
+  return `<div class="bloud-orb-stage ${extraClass}"><canvas data-blou-orb role="img" aria-label="Bloud, um companheiro de partículas azuis. Toque ou clique para interagir; ele permanece centralizado."></canvas></div>`;
+}
+
+function renderBlouPresence(isSpeaking = false) {
+  return `
+    <section class="blou-presence ${isSpeaking ? "is-speaking" : ""}" aria-label="Bloud">
+      ${renderBloudOrbMarkup("blou-presence-orb")}
+      <div class="blou-presence-caption"><strong>Bloud</strong><span>${isSpeaking ? "Estou falando com você" : "Estou aqui com você"}</span></div>
+    </section>
+  `;
+}
+
+function renderBlouWelcome(canAttemptChat, demoMode) {
+  const notice = demoMode
+    ? `<div class="blou-welcome-notice" role="status"><span>Prévia local. As mensagens não são enviadas nem recebem respostas inventadas.</span><button type="button" data-action="exit-demo">Entrar para conversar</button></div>`
+    : canAttemptChat
+      ? ""
+      : `<div class="blou-welcome-notice" role="status">Entre na sua conta para começar a conversar comigo.</div>`;
+  return `
+    <section class="blou-welcome-panel" aria-label="Conversa com Bloud">
+      ${renderBloudOrbMarkup("blou-hero-orb")}
+      <h1>Oi, eu sou o Bloud.</h1>
+      <p>Um espaço tranquilo para pensar em voz alta.</p>
+      ${notice}
+    </section>
+  `;
+}
+
 function renderWelcome(assistantConfigured, statusReady, canAttemptChat, demoMode) {
   const notice = demoMode
-    ? `<div class="demo-notice"><span>Demonstração local · respostas de exemplo.</span><button type="button" data-action="exit-demo">Entrar</button></div>`
+    ? `<div class="demo-notice"><span>Prévia local · as mensagens não são enviadas nem recebem respostas inventadas.</span><button type="button" data-action="exit-demo">Entrar para conversar</button></div>`
     : !canAttemptChat
       ? `<div class="demo-notice" role="status">Entre para começar uma conversa.</div>`
       : !statusReady
@@ -183,34 +230,39 @@ function renderWelcome(assistantConfigured, statusReady, canAttemptChat, demoMod
         : !assistantConfigured
           ? `<div class="demo-notice" role="status">Não foi possível confirmar a disponibilidade. Você ainda pode tentar enviar.</div>`
           : "";
-  const suggestionIcons = ["message-square", "edit", "calendar", "lightbulb"];
   return `
     <section class="welcome-panel" aria-label="Boas-vindas">
       ${brandMarkMarkup({ className: "welcome-mark", decorative: true })}
-      <h1 class="welcome-title">O que posso ajudar você a criar?</h1>
+      <h1 class="welcome-title">O que você está tentando resolver?</h1>
       ${notice}
-      <p class="welcome-copy">Converse, explore ideias e transforme planos em projetos.</p>
-      <div class="suggestion-grid" aria-label="Sugestões para começar">
-        ${SUGGESTIONS.map((suggestion, index) => `
-          <button class="suggestion-card" type="button" data-action="suggestion" data-prompt="${escapeHtml(suggestion.text)}">
-            <span class="suggestion-icon" aria-hidden="true">${icon(suggestionIcons[index], 17)}</span>
-            <span class="suggestion-label">${escapeHtml(suggestion.label)}</span>
-            <span class="suggestion-arrow" aria-hidden="true">${icon("arrow-up-right", 15)}</span>
-          </button>
-        `).join("")}
-      </div>
+      <p class="welcome-copy">Comece com uma pergunta, um rascunho ou uma ideia. Organize o próximo passo no seu ritmo.</p>
     </section>
   `;
 }
 
 export class ChatArea {
-  constructor({ headerRoot, chatRoot, onToggleDrawer, onNewChat, onSuggestion, onCopyMessage, onCopyCode, onRegenerate, onStop, onAgentAction, onOpenSettings, onExitDemo, onOpenStaticProject, onOpenStaticProjects }) {
+  constructor({ headerRoot, chatRoot, onToggleDrawer, onNewChat, onCopyMessage, onCopyCode, onRegenerate, onStop, onAgentAction, onOpenSettings, onExitDemo, onOpenStaticProject, onOpenStaticProjects, onOpenBlouAnalytics, onOpenBlouChat, onBackToChat }) {
     this.headerRoot = headerRoot;
     this.chatRoot = chatRoot;
-    this.handlers = { onToggleDrawer, onNewChat, onSuggestion, onCopyMessage, onCopyCode, onRegenerate, onStop, onAgentAction, onOpenSettings, onExitDemo, onOpenStaticProject, onOpenStaticProjects };
+    this.blouOrbCleanup = [];
+    this.handlers = { onToggleDrawer, onNewChat, onCopyMessage, onCopyCode, onRegenerate, onStop, onAgentAction, onOpenSettings, onExitDemo, onOpenStaticProject, onOpenStaticProjects, onOpenBlouAnalytics, onOpenBlouChat, onBackToChat };
 
     this.headerRoot.addEventListener("click", (event) => this.handleHeaderClick(event));
     this.chatRoot.addEventListener("click", (event) => this.handleChatClick(event));
+    this.handleScroll = (event) => {
+      const scroll = event.currentTarget?.classList?.contains?.("message-scroll")
+        ? event.currentTarget
+        : event.target?.closest?.(".message-scroll");
+      if (!scroll || !this.chatRoot.classList?.contains?.("is-blou-mode")) return;
+      scroll.classList?.toggle?.("is-scrolled", scroll.scrollTop > 64);
+    };
+  }
+
+  refreshVisibleState() {
+    const scroll = this.chatRoot.querySelector?.(".message-scroll");
+    if (scroll && this.chatRoot.classList?.contains?.("is-blou-mode")) {
+      scroll.classList?.toggle?.("is-scrolled", scroll.scrollTop > 64);
+    }
   }
 
   mountSearchSuggestions(root = this.chatRoot) {
@@ -229,13 +281,14 @@ export class ChatArea {
     }
   }
 
-  renderHeader({ demoMode }) {
+  renderHeader({ demoMode, blouMode = false }) {
     const plan = demoMode ? "Demonstração" : "Plano gratuito";
     this.headerRoot.innerHTML = `
-      <div class="topbar">
+      <div class="topbar ${blouMode ? "blou-topbar" : ""}">
         <button class="icon-button topbar-menu" type="button" id="topbar-menu-button" data-action="toggle-drawer" aria-label="Abrir conversas">${icon("menu", 20)}</button>
-        <span class="topbar-plan">${escapeHtml(plan)}</span>
+        ${blouMode ? `<button class="blou-topbar-brand" type="button" data-action="back-to-chat" aria-label="Voltar ao chat">${renderBlouFaceMarkup("blou-mini-face", { interactive: false, showMouth: false })}<strong>Bloud</strong></button><button class="blou-return-chat" type="button" data-action="back-to-chat">${icon("arrowLeft", 15)}<span>Voltar ao chat</span></button>` : `<span class="topbar-plan">${escapeHtml(plan)}</span><button class="topbar-blou" type="button" data-action="open-blou-chat" aria-label="Conversar com Bloud" title="Conversar com Bloud">${renderBlouFaceMarkup("blou-mini-face", { interactive: false, showMouth: false })}<span class="topbar-blou-label">Bloud</span></button>`}
         <span class="topbar-spacer"></span>
+        ${blouMode && this.handlers.onOpenBlouAnalytics ? `<button class="blou-analysis-trigger" type="button" data-action="open-blou-analytics" aria-label="Abrir estatísticas do Bloud" title="Estatísticas do Bloud">${icon("gauge", 16)}<span>Estatísticas</span></button>` : ""}
         <button class="icon-button topbar-new-chat" type="button" data-action="new-chat" aria-label="Iniciar novo chat" title="Novo chat">${icon("edit", 18)}</button>
         <button class="icon-button topbar-projects" type="button" data-action="open-static-projects" aria-label="Sites salvos" title="Abrir sites salvos">${icon("folder", 18)}</button>
         <button class="icon-button topbar-settings" type="button" data-action="open-settings" aria-label="Configurações" title="Configurações">${icon("settings", 18)}</button>
@@ -251,30 +304,46 @@ export class ChatArea {
     demoMode = false,
     forceScrollToBottom = false,
     searchSuggestionsByMessage = new Map(),
+    blouMode = false,
   }) {
     const scroll = this.chatRoot.querySelector(".message-scroll");
+    const previousScrollTop = scroll?.scrollTop ?? 0;
     const wasNearBottom = !scroll || scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 150;
     const messages = chat?.messages ?? [];
     const isWelcome = messages.length === 0;
     this.chatRoot.classList.toggle("is-welcome", isWelcome);
+    this.chatRoot.classList.toggle("is-blou-mode", blouMode);
+    if (this.chatRoot.dataset) this.chatRoot.dataset.blouMode = blouMode ? "true" : "false";
+    globalThis.document?.getElementById?.("chat")?.classList.toggle("is-blou-mode", blouMode);
+    const blouIsSpeaking = Boolean(blouMode && messages.some((message) => message.role === "assistant" && message.status === "streaming"));
     const body = isWelcome
-      ? renderWelcome(assistantConfigured, statusReady, canAttemptChat, demoMode)
-      : messages.map((message) => message.role === "user"
+      ? (blouMode ? renderBlouWelcome(canAttemptChat, demoMode) : renderWelcome(assistantConfigured, statusReady, canAttemptChat, demoMode))
+      : `${blouMode ? renderBlouPresence(blouIsSpeaking) : ""}${messages.map((message) => message.role === "user"
         ? renderUserMessage(message)
-        : renderAssistantMessage(message, chat.id, searchSuggestionsByMessage.get(message.id))).join("");
+        : renderAssistantMessage(message, chat.id, searchSuggestionsByMessage.get(message.id), blouMode)).join("")}`;
 
+    this.blouOrbCleanup.forEach((cleanup) => cleanup());
+    this.blouOrbCleanup = [];
     this.chatRoot.innerHTML = `
       <div class="message-scroll" id="message-scroll" role="log" aria-label="Mensagens da conversa" aria-live="off">
         <div class="message-column${isWelcome ? " is-welcome" : ""}">${body}</div>
       </div>
     `;
-    this.mountSearchSuggestions(this.chatRoot);
-    if (forceScrollToBottom || wasNearBottom || isWelcome) {
-      requestAnimationFrame(() => {
-        const nextScroll = this.chatRoot.querySelector(".message-scroll");
-        if (nextScroll) nextScroll.scrollTop = isWelcome ? 0 : nextScroll.scrollHeight;
-      });
+    this.chatRoot.querySelector(".message-scroll")?.addEventListener?.("scroll", this.handleScroll, { passive: true });
+    if (blouMode) {
+      const orbCanvases = this.chatRoot.querySelectorAll?.("[data-blou-orb]") ?? [];
+      this.blouOrbCleanup = [...orbCanvases].map((canvas) => (
+        mountBloudOrb(canvas, { speaking: canvas.closest?.(".blou-presence")?.classList.contains("is-speaking") === true })
+      ));
     }
+    this.mountSearchSuggestions(this.chatRoot);
+    requestAnimationFrame(() => {
+      const nextScroll = this.chatRoot.querySelector(".message-scroll");
+      if (!nextScroll) return;
+      if (forceScrollToBottom || wasNearBottom || isWelcome) nextScroll.scrollTop = isWelcome ? 0 : nextScroll.scrollHeight;
+      else nextScroll.scrollTop = previousScrollTop;
+      this.refreshVisibleState();
+    });
   }
 
   render(state) {
@@ -284,14 +353,15 @@ export class ChatArea {
   }
 
   updateStreamingMessage(messageId, content, sources, searchSuggestionsHtml = "") {
+    this.chatRoot.querySelector(".blou-presence")?.classList.add("is-speaking");
     const article = [...this.chatRoot.querySelectorAll("[data-message-id]")]
       .find((item) => item.dataset.messageId === messageId);
     const body = article?.querySelector(".assistant-message-body");
     if (!body) return;
     const scroll = this.chatRoot.querySelector(".message-scroll");
     const wasNearBottom = !scroll || scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 150;
-    const typing = `<div class="typing-indicator" role="status"><span class="generation-indicator" aria-hidden="true">${icon("spark", 17)}</span><span>Gerando resposta</span><span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>`;
-    body.innerHTML = content ? `${renderMarkdown(content)}${typing}` : `<div class="typing-indicator" role="status">Pensando<span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>`;
+    const typing = `<div class="typing-indicator" role="status"><span class="generation-indicator" aria-hidden="true">${GENERATION_MARK}</span><span>Preparando resposta</span><span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>`;
+    body.innerHTML = content ? `${renderMarkdown(content)}${typing}` : `<div class="typing-indicator" role="status">Preparando resposta<span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span></div>`;
     const existingSources = article.querySelector(".message-sources");
     const nextSources = normalizeSources(sources);
     if (nextSources.length) {
@@ -334,13 +404,37 @@ export class ChatArea {
   handleHeaderClick(event) {
     const target = event.target.closest("[data-action]");
     if (!target) return;
+    if (target.dataset.action === "blou-blink") {
+      target.classList.remove("is-blinking");
+      void target.offsetWidth;
+      target.classList.add("is-blinking");
+      window.setTimeout(() => target.classList.remove("is-blinking"), 620);
+      return;
+    }
     if (target.dataset.action === "toggle-drawer") this.handlers.onToggleDrawer?.();
     if (target.dataset.action === "new-chat") this.handlers.onNewChat?.();
+    if (target.dataset.action === "open-blou-chat") this.handlers.onOpenBlouChat?.();
+    if (target.dataset.action === "blou-return-to-avatar") {
+      const scroll = this.chatRoot.querySelector?.(".message-scroll");
+      scroll?.scrollTo?.({ top: 0, behavior: globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      if (scroll && !scroll.scrollTo) scroll.scrollTop = 0;
+    }
+    if (target.dataset.action === "open-blou-analytics") this.handlers.onOpenBlouAnalytics?.();
+    if (target.dataset.action === "back-to-chat") this.handlers.onBackToChat?.();
     if (target.dataset.action === "open-static-projects") this.handlers.onOpenStaticProjects?.();
     if (target.dataset.action === "open-settings") this.handlers.onOpenSettings?.();
   }
 
   handleChatClick(event) {
+    const blinkButton = event.target.closest('[data-action="blou-blink"]');
+    if (blinkButton) {
+      const eyes = blinkButton;
+      eyes.classList.remove("is-blinking");
+      void eyes.offsetWidth;
+      eyes.classList.add("is-blinking");
+      window.setTimeout(() => eyes.classList.remove("is-blinking"), 620);
+      return;
+    }
     const codeButton = event.target.closest('[data-action="copy-code"]');
     if (codeButton) {
       const code = codeButton.closest(".code-block")?.querySelector("pre code")?.textContent ?? "";
@@ -355,7 +449,6 @@ export class ChatArea {
     if (action === "reject-agent-action") this.handlers.onAgentAction?.(chatId, messageId, id, "reject");
     if (action === "check-agent-action") this.handlers.onAgentAction?.(chatId, messageId, id, "check");
     if (action === "open-static-project") this.handlers.onOpenStaticProject?.(chatId, id);
-    if (action === "suggestion") this.handlers.onSuggestion?.(target.dataset.prompt ?? "");
     if (action === "open-settings") this.handlers.onOpenSettings?.();
     if (action === "exit-demo") this.handlers.onExitDemo?.();
     if (action === "copy-message") this.handlers.onCopyMessage?.(id);

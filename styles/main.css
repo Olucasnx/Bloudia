@@ -606,6 +606,35 @@ a:active svg {
 .topbar-projects,
 .topbar-settings { width: 38px; height: 38px; }
 
+.topbar-blou {
+  display: inline-flex;
+  min-height: 36px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 12px;
+  border: 1px solid rgb(79 165 255 / 35%);
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgb(42 111 255 / 17%), rgb(55 190 255 / 12%));
+  color: var(--text);
+  font: 600 12px/1 "DM Sans", system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 160ms ease, background 160ms ease, transform 160ms ease;
+}
+.topbar-blou svg { color: #60baff; }
+.topbar-blou:hover { border-color: rgb(79 165 255 / 70%); background: linear-gradient(135deg, rgb(42 111 255 / 28%), rgb(55 190 255 / 20%)); transform: translateY(-1px); }
+.topbar-blou:focus-visible { outline: 2px solid #72c8ff; outline-offset: 3px; }
+
+@media (max-width: 600px) {
+  .topbar-blou { width: 36px; min-height: 36px; padding: 0; }
+  .topbar-blou .topbar-blou-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .topbar-blou { transition: none; }
+}
+
 /* ---------------------------------------------------------- chat area -- */
 
 .chat-area {
@@ -3785,6 +3814,14 @@ body { background: var(--bg); }
 .composer-mode-menu button:hover:not(:disabled),
 .composer-mode-menu button.is-active { background: var(--accent-soft); color: var(--accent-text); }
 .composer-mode-menu button:active:not(:disabled) { transform: scale(.985); }
+.composer-mode-menu button:disabled { cursor: not-allowed; opacity: .9; }
+.composer-picker-preview-note {
+  padding: 7px 9px 8px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.35;
+}
 @keyframes mode-menu-in {
   from { opacity: 0; transform: translateY(7px) scale(.97); }
   to { opacity: 1; transform: translateY(0) scale(1); }

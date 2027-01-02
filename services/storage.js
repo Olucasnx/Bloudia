@@ -1,4 +1,5 @@
 import { normalizeStaticProjectMessage, normalizeStaticProjectRecord } from "../utils/staticProject.js";
+import { isSelectableModelId, normalizeModelId } from "./modelCatalog.js";
 
 const STORAGE_KEYS = Object.freeze({
   legacyRegistry: "bloudia:registry:v1",
@@ -8,14 +9,16 @@ const STORAGE_KEYS = Object.freeze({
   ui: "bloudia:ui:v1",
 });
 
-const CHAT_PROVIDERS = new Set(["nvidia", "groq", "gemini"]);
+const CHAT_PROVIDERS = new Set(["nvidia", "groq", "gemini", "claude"]);
 
 const DEFAULT_SETTINGS = Object.freeze({
   theme: "dark",
   systemPrompt: "",
   temperature: 0.7,
   deviceMode: "auto",
+  defaultMode: "chat",
   voiceMode: false,
+  modelId: "auto",
 });
 
 function readJson(key, fallback) {
@@ -52,7 +55,9 @@ function normalizeSettings(candidate = {}) {
     systemPrompt: String(settings.systemPrompt ?? DEFAULT_SETTINGS.systemPrompt).slice(0, 10000),
     temperature: Math.round(clampNumber(settings.temperature, 0, 2, DEFAULT_SETTINGS.temperature) * 10) / 10,
     deviceMode: settings.deviceMode === "mobile" ? "mobile" : DEFAULT_SETTINGS.deviceMode,
+    defaultMode: ["chat", "agent", "site"].includes(settings.defaultMode) ? settings.defaultMode : DEFAULT_SETTINGS.defaultMode,
     voiceMode: settings.voiceMode === true,
+    modelId: normalizeModelId(settings.modelId),
   };
 }
 
@@ -69,11 +74,13 @@ export function clearLegacyRegistry() {
 export function loadSettings() {
   const stored = readJson(STORAGE_KEYS.settings, {});
   const settings = normalizeSettings(stored);
-  const allowedKeys = new Set(["theme", "systemPrompt", "temperature", "deviceMode", "voiceMode"]);
+  const allowedKeys = new Set(["theme", "systemPrompt", "temperature", "deviceMode", "defaultMode", "voiceMode", "modelId"]);
   const storedDeviceMode = stored && typeof stored === "object" ? stored.deviceMode : undefined;
+  const storedModelId = stored && typeof stored === "object" ? stored.modelId : undefined;
   const shouldPersist = Boolean(stored && typeof stored === "object"
     && (Object.keys(stored).some((key) => !allowedKeys.has(key))
-      || (typeof storedDeviceMode === "string" && storedDeviceMode !== settings.deviceMode)));
+      || (typeof storedDeviceMode === "string" && storedDeviceMode !== settings.deviceMode)
+      || (typeof storedModelId === "string" && storedModelId !== settings.modelId)));
 
   try {
     window.localStorage.removeItem("bloudia:model-selection-migration");
@@ -132,7 +139,10 @@ function normalizeMessage(message) {
       ? { attachments: message.attachments.map((item) => String(item?.name ?? item)).filter(Boolean).slice(0, 12) }
       : {}),
     ...(CHAT_PROVIDERS.has(message.providerUsed) ? { providerUsed: message.providerUsed } : {}),
+    ...(isSelectableModelId(message.modelId) && message.modelId !== "auto" ? { modelId: message.modelId } : {}),
     createdAt: Number(message.createdAt) || Date.now(),
+    ...(Number.isFinite(Number(message.startedAt)) && Number(message.startedAt) > 0 ? { startedAt: Number(message.startedAt) } : {}),
+    ...(Number.isFinite(Number(message.completedAt)) && Number(message.completedAt) > 0 ? { completedAt: Number(message.completedAt) } : {}),
     ...(status ? { status: status === "streaming" ? "stopped" : status } : {}),
     ...(message.error ? { error: String(message.error) } : {}),
     ...(message.agentMode === true ? { agentMode: true } : {}),
@@ -163,6 +173,7 @@ function normalizeChat(chat) {
     createdAt: Number(chat.createdAt) || Date.now(),
     updatedAt: Number(chat.updatedAt) || Number(chat.createdAt) || Date.now(),
     pinned: Boolean(chat.pinned),
+    ...(isSelectableModelId(chat.modelId) ? { modelId: chat.modelId } : {}),
     messages,
   };
 }

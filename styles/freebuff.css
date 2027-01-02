@@ -31,12 +31,12 @@
   --chip-fill: transparent;
   --chip-line: var(--border);
   --accent-line: var(--accent);
-  --accent-text: var(--accent);
-  --action-bg: var(--accent);
-  --action-ink: #FFFFFF;
-  --action-hover: var(--accent-hover);
-  --accent-fill: var(--accent);
-  --accent-fill-hover: var(--accent-hover);
+  --accent-text: #3F86F7;
+  --action-bg: #3F86F7;
+  --action-ink: #0B1220;
+  --action-hover: #4A8DFF;
+  --accent-fill: #3F86F7;
+  --accent-fill-hover: #4A8DFF;
   --brand-ink: var(--accent);
   --live: var(--accent);
   --success: var(--accent);
@@ -66,9 +66,9 @@
   --bg: #FFFFFF;
   --surface: #F5F5F5;
   --border: #E0E0E0;
-  --icon: #6B7280;
+  --icon: #5F6774;
   --text: #121212;
-  --muted: #6B7280;
+  --muted: #5F6774;
   --accent: #2563EB;
   --accent-hover: #1D4ED8;
   --accent-soft: #EFF6FF;
@@ -498,8 +498,7 @@ a,
 }
 .composer-card:focus-within {
   border-color: var(--border) !important;
-  outline: 2px solid var(--accent) !important;
-  outline-offset: 1px !important;
+  outline: none !important;
   box-shadow: none !important;
 }
 .composer-textarea,
@@ -660,6 +659,9 @@ textarea::placeholder { color: var(--muted) !important; }
 .settings-memory-row,
 .settings-api-key-row,
 .settings-api-event { border-color: var(--border) !important; background: transparent !important; color: var(--text) !important; }
+.settings-api-key-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex: none; }
+.settings-api-key-delete { color: var(--danger) !important; }
+.settings-api-key-delete:hover:not(:disabled) { color: var(--danger) !important; }
 .settings-api-notice,
 .settings-api-secret,
 .settings-profile-summary { border: 1px solid var(--border) !important; border-radius: 10px !important; background: var(--surface) !important; color: var(--text) !important; }
@@ -898,9 +900,431 @@ html:root[data-theme] body:not(.landing-active) #app-shell .sidebar .sidebar-pri
   color: var(--text) !important;
   opacity: 1 !important;
 }
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell {
+  padding: 0 calc(var(--safe-right, 0px) + 16px) calc(var(--safe-bottom, 0px) + 16px) calc(var(--safe-left, 0px) + 16px) !important;
+  background: var(--bg) !important;
+}
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-frame {
+  width: 100% !important;
+  max-width: 640px !important;
+  margin-inline: auto !important;
+}
 html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell form.composer-card {
-  border-color: var(--border) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  width: 100% !important;
+  min-height: 188px !important;
+  height: auto !important;
+  padding: 20px 22px 14px !important;
+  border: 2px solid var(--border) !important;
+  border-radius: 28px !important;
+  outline: 0 !important;
   background: var(--surface) !important;
   background-color: var(--surface) !important;
   opacity: 1 !important;
+  box-shadow: 0 5px 0 color-mix(in srgb, var(--border) 55%, var(--bg)), inset 0 1px 0 rgb(255 255 255 / 8%) !important;
+  transition: box-shadow .18s ease, border-color .18s ease, outline-color .18s ease !important;
+}
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell form.composer-card:focus-within {
+  border-color: var(--border) !important;
+  outline: none !important;
+  box-shadow: 0 5px 0 color-mix(in srgb, var(--border) 55%, var(--bg)), inset 0 1px 0 rgb(255 255 255 / 8%) !important;
+}
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-textarea,
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-textarea:focus,
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-textarea:focus-visible {
+  flex: 1 1 auto !important;
+  min-height: 44px !important;
+  padding: 7px 2px 0 !important;
+  font-size: clamp(20px, 4.2vw, 30px) !important;
+  line-height: 1.32 !important;
+}
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-toolbar {
+  flex: none !important;
+  min-height: 64px !important;
+  margin-top: auto !important;
+  gap: 4px !important;
+}
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-tool-button,
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-mode-trigger,
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-voice-mode,
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-mic-button {
+  width: 44px !important;
+  min-width: 44px !important;
+  height: 44px !important;
+  min-height: 44px !important;
+  border: 0 !important;
+  border-radius: 12px !important;
+  background: transparent !important;
+  color: var(--icon) !important;
+}
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-mode-trigger {
+  width: auto !important;
+  min-width: 0 !important;
+  padding: 0 6px !important;
+  font-size: 13px !important;
+}
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-mode-trigger:hover,
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-tool-button:hover,
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-voice-mode:hover:not(:disabled),
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-mic-button:hover:not(:disabled) {
+  background: var(--surface-2) !important;
+  color: var(--text) !important;
+}
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-voice-mode { margin-left: auto !important; }
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-model-status,
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-model-label {
+  color: var(--muted) !important;
+  font-size: 12px !important;
+}
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-submit {
+  flex: none !important;
+  width: clamp(52px, 8.9vw, 64px) !important;
+  min-width: clamp(52px, 8.9vw, 64px) !important;
+  height: clamp(52px, 8.9vw, 64px) !important;
+  min-height: clamp(52px, 8.9vw, 64px) !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 20px !important;
+  background: var(--accent) !important;
+  color: #FFFFFF !important;
+  opacity: 1 !important;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 24%), 0 5px 0 color-mix(in srgb, var(--accent-hover) 75%, #000000) !important;
+  transition: transform .16s ease, box-shadow .16s ease, background-color .16s ease !important;
+}
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-submit:hover:not(:disabled) {
+  background: var(--accent-hover) !important;
+  color: #FFFFFF !important;
+  transform: translateY(-2px) !important;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 24%), 0 7px 0 color-mix(in srgb, var(--accent-hover) 75%, #000000) !important;
+}
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-submit:active:not(:disabled) {
+  transform: translateY(3px) !important;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 18%), 0 2px 0 color-mix(in srgb, var(--accent-hover) 75%, #000000) !important;
+}
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-submit:disabled {
+  background: var(--accent) !important;
+  color: #FFFFFF !important;
+  opacity: .58 !important;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 16%), 0 3px 0 color-mix(in srgb, var(--accent-hover) 75%, #000000) !important;
+}
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-submit svg {
+  width: 25px !important;
+  height: 25px !important;
+  color: currentColor !important;
+}
+@media (max-width: 600px) {
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell {
+    padding-right: calc(var(--safe-right, 0px) + 12px) !important;
+    padding-bottom: calc(var(--safe-bottom, 0px) + 12px) !important;
+    padding-left: calc(var(--safe-left, 0px) + 12px) !important;
+  }
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell form.composer-card {
+    min-height: 124px !important;
+    padding: 12px 14px 8px !important;
+    border-radius: 20px !important;
+    box-shadow: 0 4px 0 color-mix(in srgb, var(--border) 55%, var(--bg)), inset 0 1px 0 rgb(255 255 255 / 8%) !important;
+  }
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-textarea,
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-textarea:focus,
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-textarea:focus-visible {
+    min-height: 40px !important;
+    padding-top: 4px !important;
+    font-size: 18px !important;
+  }
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-toolbar { min-height: 42px !important; }
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-tool-button,
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-mode-trigger,
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-voice-mode,
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-mic-button {
+    width: 36px !important;
+    min-width: 36px !important;
+    height: 36px !important;
+    min-height: 36px !important;
+  }
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-mode-trigger {
+    width: auto !important;
+    min-width: 0 !important;
+  }
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-submit {
+    width: 44px !important;
+    min-width: 44px !important;
+    height: 44px !important;
+    min-height: 44px !important;
+    border-radius: 13px !important;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 24%), 0 4px 0 color-mix(in srgb, var(--accent-hover) 75%, #000000) !important;
+  }
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-submit svg {
+    width: 22px !important;
+    height: 22px !important;
+  }
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-submit:hover:not(:disabled) {
+    transform: translateY(-1px) !important;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 24%), 0 5px 0 color-mix(in srgb, var(--accent-hover) 75%, #000000) !important;
+  }
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-submit:active:not(:disabled) {
+    transform: translateY(2px) !important;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 18%), 0 1px 0 color-mix(in srgb, var(--accent-hover) 75%, #000000) !important;
+  }
+}
+
+/* Discreet 3D finish: reserve depth for primary surfaces, not every tiny control. */
+:root[data-theme] {
+  --depth-edge: color-mix(in srgb, var(--border) 58%, var(--bg));
+  --depth-highlight: rgb(255 255 255 / 9%);
+  --depth-card: inset 0 1px 0 var(--depth-highlight), 0 2px 0 var(--depth-edge);
+  --depth-panel: inset 0 1px 0 var(--depth-highlight), 0 3px 0 var(--depth-edge), 0 16px 30px -24px rgb(0 0 0 / 42%);
+}
+:root[data-theme="light"] { --depth-highlight: rgb(255 255 255 / 82%); }
+
+/* Raised panels and content cards; no added shadow on icons or nested actions. */
+:root[data-theme] .settings-dialog,
+:root[data-theme] .connectors-dialog,
+:root[data-theme] .profile-dialog,
+:root[data-theme] .static-project-dialog,
+:root[data-theme] .auth-card,
+:root[data-theme] .landing-preview,
+:root[data-theme] .composer-mode-menu,
+:root[data-theme] .dropdown-menu,
+:root[data-theme] .popover,
+:root[data-theme] .toast {
+  box-shadow: var(--depth-panel) !important;
+}
+:root[data-theme] .suggestion-card,
+:root[data-theme] .landing-feature,
+:root[data-theme] .settings-hub-card,
+:root[data-theme] .integration-card,
+:root[data-theme] .static-project-library-card,
+:root[data-theme] .static-project-message-card,
+:root[data-theme] .agent-approval-card,
+:root[data-theme] .settings-api-notice,
+:root[data-theme] .settings-api-secret,
+:root[data-theme] .settings-profile-summary {
+  box-shadow: var(--depth-card) !important;
+}
+:root[data-theme] .landing-feature {
+  min-height: 0;
+  padding: 16px !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 14px !important;
+  background: var(--surface) !important;
+}
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .chat-area.is-welcome .suggestion-grid > button.suggestion-card,
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .chat-area.is-welcome .suggestion-grid > button.suggestion-card:hover,
+html:root[data-theme] body:not(.landing-active) #app-shell .app-main .chat-area.is-welcome .suggestion-grid > button.suggestion-card:active {
+  border: 1px solid var(--border) !important;
+  border-radius: 12px !important;
+  background: var(--surface) !important;
+  box-shadow: var(--depth-card) !important;
+  transform: none !important;
+}
+:root[data-theme] .settings-list-row {
+  margin-block: 3px !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 10px !important;
+  background: var(--surface) !important;
+  box-shadow: inset 0 1px 0 var(--depth-highlight), 0 1px 0 var(--depth-edge) !important;
+}
+:root[data-theme] .settings-integration-row,
+:root[data-theme] .settings-memory-row,
+:root[data-theme] .settings-api-key-row {
+  margin-block: 6px !important;
+  padding: 11px 12px !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 10px !important;
+  background: var(--surface) !important;
+  box-shadow: var(--depth-card) !important;
+}
+:root[data-theme] .user-bubble { box-shadow: var(--depth-card) !important; }
+
+/* A light inset edge keeps editable fields related to the raised composer. */
+:root[data-theme] .textarea-large,
+:root[data-theme] .settings-select,
+:root[data-theme] .settings-api-input,
+:root[data-theme] .auth-field input,
+:root[data-theme] .profile-dialog input {
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--border) 38%, var(--bg)) !important;
+}
+
+/* Primary actions get a small pressable edge; icon-only buttons stay flat. */
+:root[data-theme] .landing-primary-cta,
+:root[data-theme] .auth-submit,
+:root[data-theme] .static-project-button-primary {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 20%), 0 2px 0 color-mix(in srgb, var(--accent-hover) 70%, #000000) !important;
+}
+:root[data-theme] .landing-primary-cta:active,
+:root[data-theme] .auth-submit:active:not(:disabled),
+:root[data-theme] .static-project-button-primary:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 16%), 0 1px 0 color-mix(in srgb, var(--accent-hover) 70%, #000000) !important;
+}
+:root[data-theme] .conversation-item:hover,
+:root[data-theme] .conversation-item.is-active {
+  box-shadow: inset 0 1px 0 var(--depth-highlight), 0 1px 0 var(--depth-edge) !important;
+}
+@media (max-width: 600px) {
+  :root[data-theme] {
+    --depth-card: inset 0 1px 0 var(--depth-highlight), 0 1px 0 var(--depth-edge);
+    --depth-panel: inset 0 1px 0 var(--depth-highlight), 0 2px 0 var(--depth-edge), 0 12px 24px -22px rgb(0 0 0 / 40%);
+  }
+  :root[data-theme] .landing-feature { padding: 13px !important; }
+  :root[data-theme] body:not(.landing-active) #app-shell .app-main .chat-area.is-welcome .suggestion-grid {
+    gap: 6px !important;
+    margin-top: 20px !important;
+  }
+  :root[data-theme] body:not(.landing-active) #app-shell .app-main .chat-area.is-welcome .suggestion-grid > button.suggestion-card,
+  :root[data-theme] body:not(.landing-active) #app-shell .app-main .chat-area.is-welcome .suggestion-grid > button.suggestion-card:hover,
+  :root[data-theme] body:not(.landing-active) #app-shell .app-main .chat-area.is-welcome .suggestion-grid > button.suggestion-card:active {
+    min-height: 50px !important;
+    padding: 8px 12px !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    transform: none !important;
+  }
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell form.composer-card {
+    border-width: 1px !important;
+    box-shadow: 0 2px 0 color-mix(in srgb, var(--border) 55%, var(--bg)) !important;
+  }
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-submit {
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 24%), 0 2px 0 color-mix(in srgb, var(--accent-hover) 75%, #000000) !important;
+  }
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-submit:hover:not(:disabled) {
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 24%), 0 3px 0 color-mix(in srgb, var(--accent-hover) 75%, #000000) !important;
+  }
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-submit:active:not(:disabled) {
+    transform: translateY(1px) !important;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 18%), 0 1px 0 color-mix(in srgb, var(--accent-hover) 75%, #000000) !important;
+  }
+  :root[data-theme] .sidebar-footer {
+    display: flex !important;
+    flex: none !important;
+    flex-direction: column !important;
+    gap: 6px !important;
+    padding-bottom: calc(var(--safe-bottom, 0px) + 8px) !important;
+  }
+  :root[data-theme] .local-note { min-height: 22px; }
+
+  /* The legacy .brand-mark mask belongs to the old CSS-mask logo, not the inline SVG. */
+  :root[data-theme] .sidebar-header .brand-lockup .brand-mark {
+    -webkit-mask: none !important;
+    mask: none !important;
+  }
+  :root[data-theme] .sidebar-header .brand-lockup .brand-mark .app-mark-glyph {
+    width: 28px !important;
+    height: 28px !important;
+    font-size: 28px !important;
+  }
+
+  /* Settings categories should read as a clean list, not a stack of boxed tiles. */
+  :root[data-theme] .settings-list-row {
+    min-height: 62px !important;
+    margin: 0 !important;
+    padding: 10px 4px !important;
+    border: 0 !important;
+    border-bottom: 1px solid var(--border) !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    transform: none !important;
+  }
+  :root[data-theme] .settings-list-row:last-child { border-bottom: 0 !important; }
+}
+
+/* Keep the entry and demo aligned to the viewport without a debug banner. */
+.auth-hero { display: none !important; }
+.auth-stage { gap: 0 !important; }
+.auth-card { border-radius: 20px !important; }
+.auth-title { margin-top: 26px !important; }
+.auth-form { gap: 13px !important; margin-top: 24px !important; }
+.auth-field input { height: 46px !important; font-size: 16px !important; }
+.auth-switch-row { margin-top: 20px !important; }
+.auth-divider { margin: 20px 0 16px !important; }
+.auth-google-button { min-height: 48px !important; }
+.auth-demo-button { min-height: 48px !important; margin-top: 10px !important; }
+.auth-demo-copy { margin-top: 10px !important; }
+.auth-security-note { margin-top: 12px !important; padding-block: 10px !important; }
+
+/* Keep the complete composer toolbar on one line on phones. */
+@media (max-width: 600px) {
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-toolbar {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    min-width: 0 !important;
+    gap: 2px !important;
+  }
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-toolbar-controls {
+    display: flex !important;
+    flex: 0 1 auto !important;
+    flex-wrap: nowrap !important;
+    width: auto !important;
+    min-width: 0 !important;
+    grid-column: auto !important;
+    gap: 1px !important;
+  }
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-model-status {
+    flex: 0 1 auto !important;
+    min-width: 0 !important;
+    max-width: 104px !important;
+    overflow: hidden !important;
+  }
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-voice-mode {
+    margin-left: auto !important;
+  }
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-submit {
+    flex: 0 0 44px !important;
+    margin-left: 0 !important;
+  }
+}
+@media (max-width: 360px) {
+  html:root[data-theme] body:not(.landing-active) #app-shell .app-main .composer-shell .composer-model-status {
+    display: none !important;
+  }
+}
+
+/* Touch devices: avoid input zoom and keep primary tap targets comfortable. */
+@media (hover: none) and (pointer: coarse) {
+  textarea.composer-textarea,
+  .settings-dialog input,
+  .settings-dialog textarea,
+  .settings-dialog select { font-size: 16px !important; }
+  .composer-mic-button,
+  .composer-voice-mode,
+  .topbar button { min-width: 44px; min-height: 44px; }
+  .composer-hint { display: none; }
+  button,
+  a { touch-action: manipulation; }
+}
+
+/* Ensure solid primary actions keep readable text in both palettes. */
+:root[data-theme="dark"] .auth-submit,
+:root[data-theme="dark"] .settings-footer .button-primary {
+  background: #3F86F7 !important;
+  border-color: #3F86F7 !important;
+  color: #0B1220 !important;
+}
+:root[data-theme="light"] .auth-submit,
+:root[data-theme="light"] .settings-footer .button-primary {
+  background: #2563EB !important;
+  border-color: #2563EB !important;
+  color: #FFFFFF !important;
+}
+:root[data-theme="dark"] .theme-option.is-selected,
+:root[data-theme="dark"] button[data-mode="auto"] {
+  color: #3F86F7 !important;
+}
+:root[data-theme="dark"] .theme-option.is-selected,
+:root[data-theme="dark"] button[data-mode="auto"] {
+  color: #4A8DFF !important;
+}
+:root[data-theme="light"] .welcome-copy,
+:root[data-theme="light"] .settings-section-copy,
+:root[data-theme="light"] .settings-list-value,
+:root[data-theme="light"] .theme-option:not(.is-selected) {
+  color: #5F6774 !important;
 }

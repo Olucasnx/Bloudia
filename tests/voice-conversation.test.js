@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { installRuntimeSupabaseConfig } from "./helpers/test-supabase-config.js";
 
+installRuntimeSupabaseConfig();
 globalThis.window = { addEventListener() {}, localStorage: { setItem() {} } };
 const { BloudiaApp } = await import("../app.js");
 const { VoiceConversation } = await import("../components/VoiceConversation.js");
@@ -169,6 +171,20 @@ test("audio playback failures appear on the voice screen and leave retry availab
   assert.equal(cancelledListening, true);
   assert.deepEqual(toasts, []);
   assert.ok(viewEvents.some(([event, state]) => event === "update" && state?.state === "error"));
+});
+
+test("voice action reports unsupported browser capability instead of silently stopping", () => {
+  const app = Object.create(BloudiaApp.prototype);
+  const toasts = [];
+  app.authSession = { user: { id: "user-1" } };
+  app.voiceConversation = { active: false };
+  app.voiceChat = { supportsInput: false, supportsOutput: true };
+  app.showToast = (message, type) => toasts.push({ message, type });
+
+  assert.equal(app.toggleVoiceInput(), false);
+  assert.equal(toasts.length, 1);
+  assert.equal(toasts[0].type, "error");
+  assert.match(toasts[0].message, /Chrome ou Safari/i);
 });
 
 test("the microphone opens a dedicated turn-taking voice screen and submits transcripts into chat", () => {
